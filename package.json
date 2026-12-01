@@ -1,0 +1,78 @@
+{
+  "name": "vscode-svelte",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Live development for VS Code extensions with Svelte webviews: edits apply in your own VS Code, no window reload",
+  "license": "Apache-2.0",
+  "bin": {
+    "vscode-svelte": "./src/cli.ts"
+  },
+  "workspaces": [
+    "examples/*"
+  ],
+  "type": "module",
+  "sideEffects": [
+    "./src/cli.ts",
+    "**/*.css"
+  ],
+  "imports": {
+    "#*": "./src/*"
+  },
+  "exports": {
+    ".": "./src/shared/config.ts",
+    "./entrypoint": "./src/entrypoint/define.ts",
+    "./webview": "./src/webview/webview.ts",
+    "./inset": "./src/webview/inset.ts",
+    "./page": "./src/webview/page.ts",
+    "./guard": "./src/lib/zod-guard.ts",
+    "./pade": "./src/pade/pade.ts",
+    "./window": "./src/webview/window/window.ts",
+    "./components": {
+      "types": "./src/components/index.ts",
+      "svelte": "./src/components/index.ts",
+      "default": "./src/components/index.ts"
+    }
+  },
+  "scripts": {
+    "check": "tsc && svelte-check --tsconfig src/components/tsconfig.json --fail-on-warnings",
+    "test": "node --test \"src/**/*.test.ts\"",
+    "lint": "avi12-lint",
+    "lint:fix": "avi12-lint --fix",
+    "fallow": "fallow audit"
+  },
+  "dependencies": {
+    "pade-ide-bridge": "file:../pade/packages/ide-bridge-client",
+    "vite": "^8.4.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "@types/vscode": "^1.105.0",
+    "eslint": "^10.15.0",
+    "eslint-plugin-svelte": "3.24.1",
+    "fallow": "2.103.0",
+    "globals": "^17.13.0",
+    "lint-config": "github:avi12/lint-config#v0.13.1",
+    "oxfmt": "^0.79.0",
+    "oxlint": "1.94.0",
+    "postcss-html": "^2.0.1",
+    "stylelint": "^18.0.0",
+    "stylelint-config-ccb": "^3.32.0",
+    "svelte": "^5.59.2",
+    "svelte-check": "^4.7.8",
+    "svelte-eslint-parser": "1.10.1",
+    "typescript": "^5.9.0",
+    "typescript-eslint": "^8.72.1"
+  },
+  "peerDependencies": {
+    "svelte": "^5.0.0"
+  },
+  "peerDependenciesMeta": {
+    "svelte": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

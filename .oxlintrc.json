@@ -1,0 +1,53 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "extends": [
+    "./node_modules/lint-config/packages/oxlint-config/library.json",
+    "./node_modules/lint-config/packages/oxlint-plugin-naming/preset.json"
+  ],
+  "rules": {
+    "naming/convention": [
+      "error",
+      {
+        "allowedNames": [
+          {
+            "reason": "VS Code's undocumented flag on a contributed theme that makes it watch the theme file",
+            "names": ["_watch"]
+          }
+        ]
+      }
+    ]
+  },
+  "ignorePatterns": ["node_modules/**", "examples/*/out/**"],
+  "overrides": [
+    {
+      "files": ["examples/*/entrypoints/*.ts", "examples/*/entrypoints/*/index.ts"],
+      "rules": {
+        "no-restricted-exports": "off"
+      }
+    },
+    {
+      "files": ["src/runtime/**/*.cjs"],
+      "rules": {
+        "typescript/no-require-imports": "off"
+      }
+    },
+    {
+      "files": ["src/testing/runtime/fake-vscode.ts"],
+      "rules": {
+        "house/positional-parameters": "off"
+      }
+    },
+    {
+      "files": ["src/webview/window/messages.ts", "src/webview/window/progress.ts", "src/webview/window/quick-pick.ts"],
+      "rules": {
+        "house/positional-parameters": "off"
+      }
+    },
+    {
+      "files": ["src/cli.ts"],
+      "rules": {
+        "house/tree-shaking": "off"
+      }
+    }
+  ]
+}

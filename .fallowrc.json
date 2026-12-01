@@ -1,0 +1,14 @@
+{
+  "$schema": "./node_modules/fallow/schema.json",
+  "extends": ["./node_modules/lint-config/packages/fallow-config/fallow.json"],
+  "entry": [
+    "src/runtime/**/*.cjs",
+    "src/webview/dev/reload.ts",
+    "examples/*/vscode-svelte.config.ts",
+    "examples/*/entrypoints/*.ts",
+    "examples/*/entrypoints/*/index.ts",
+    "examples/*/entrypoints/*/main.ts"
+  ],
+  "ignorePatterns": ["examples/*/out/**"],
+  "ignoreDependencies": ["postcss-html", "vscode-svelte"]
+}
