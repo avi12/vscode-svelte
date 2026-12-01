@@ -1,0 +1,67 @@
+/*
+ * What the controls share: VS Code's font, its focus outline and its input look. The `--vscode-svelte-*` custom
+ * properties, which the README lists, change them
+ */
+.vscode-svelte-control {
+  font-family: var(--vscode-svelte-font-family, var(--vscode-font-family));
+  font-size: var(--vscode-svelte-font-size, var(--vscode-font-size));
+  line-height: var(--vscode-svelte-line-height, 1.4);
+}
+
+.vscode-svelte-control:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: var(--vscode-svelte-focus-offset, 2px);
+}
+
+.vscode-svelte-control:disabled {
+  cursor: default;
+  opacity: var(--vscode-svelte-disabled-opacity, 0.4);
+}
+
+/* Read by assistive technology, unseen */
+.vscode-svelte-visually-hidden {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.vscode-svelte-input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 3px 6px;
+  border: 1px solid var(--vscode-input-border, var(--vscode-contrastBorder, transparent));
+  border-radius: 2px;
+  background: var(--vscode-input-background);
+  color: var(--vscode-input-foreground);
+}
+
+.vscode-svelte-input:focus-visible {
+  outline-offset: -1px;
+}
+
+.vscode-svelte-input::placeholder {
+  color: var(--vscode-input-placeholderForeground);
+}
+
+.vscode-svelte-input[aria-invalid="true"] {
+  border-color: var(--vscode-inputValidation-errorBorder);
+}
+
+.vscode-svelte-toggle {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--vscode-button-background);
+}
+
+.vscode-svelte-choice {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--vscode-foreground);
+  font-family: var(--vscode-font-family);
+  font-size: var(--vscode-font-size);
+}
