@@ -1,0 +1,16 @@
+{
+  "colors": [
+    {
+      "name": "Ink",
+      "value": "#06182b"
+    },
+    {
+      "name": "Accent",
+      "value": "#00a3cc"
+    },
+    {
+      "name": "Paper",
+      "value": "#d5e4f0"
+    }
+  ]
+}
