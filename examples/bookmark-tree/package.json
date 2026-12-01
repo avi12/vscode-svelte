@@ -1,0 +1,123 @@
+{
+  "name": "bookmark-tree",
+  "displayName": "Bookmark Tree",
+  "version": "0.0.1",
+  "private": true,
+  "description": "A vscode-svelte example: line bookmarks in a tree view, shaped by settings that apply live",
+  "categories": [
+    "Other"
+  ],
+  "license": "Apache-2.0",
+  "publisher": "vscode-svelte-examples",
+  "type": "module",
+  "sideEffects": false,
+  "main": "./out/extension.cjs",
+  "scripts": {
+    "build": "node ./node_modules/vscode-svelte/src/cli.ts build",
+    "dev": "node ./node_modules/vscode-svelte/src/cli.ts dev",
+    "install:dev": "node ./node_modules/vscode-svelte/src/cli.ts install",
+    "check": "tsc -p tsconfig.json",
+    "package": "node ./node_modules/vscode-svelte/src/cli.ts build && bunx @vscode/vsce package --no-dependencies --skip-license --allow-missing-repository"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "@types/vscode": "^1.105.0",
+    "typescript": "^5.9.0",
+    "vite": "^8.4.0",
+    "vscode-svelte": "workspace:*",
+    "zod": "4.6.7"
+  },
+  "contributes": {
+    "views": {
+      "explorer": [
+        {
+          "id": "bookmarkTree.bookmarks",
+          "name": "Bookmarks"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "bookmarkTree.bookmarks",
+        "contents": "No bookmarks yet.\n[Bookmark the Current Line](command:bookmarkTree.toggle)"
+      }
+    ],
+    "commands": [
+      {
+        "command": "bookmarkTree.toggle",
+        "title": "Toggle Line Bookmark",
+        "category": "Bookmark Tree",
+        "icon": "$(bookmark)"
+      },
+      {
+        "command": "bookmarkTree.remove",
+        "title": "Remove Bookmark",
+        "category": "Bookmark Tree",
+        "icon": "$(close)"
+      },
+      {
+        "command": "bookmarkTree.clear",
+        "title": "Remove All Bookmarks",
+        "category": "Bookmark Tree",
+        "icon": "$(clear-all)"
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "bookmarkTree.remove",
+          "when": "false"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "bookmarkTree.toggle",
+          "when": "view == bookmarkTree.bookmarks",
+          "group": "navigation@1"
+        },
+        {
+          "command": "bookmarkTree.clear",
+          "when": "view == bookmarkTree.bookmarks",
+          "group": "navigation@2"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "bookmarkTree.remove",
+          "when": "view == bookmarkTree.bookmarks && viewItem == bookmark",
+          "group": "inline"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Bookmark Tree",
+      "properties": {
+        "bookmarkTree.groupByFile": {
+          "type": "boolean",
+          "default": true,
+          "description": "Group the bookmarks under their files."
+        },
+        "bookmarkTree.sortOrder": {
+          "type": "string",
+          "enum": [
+            "position",
+            "newestFirst"
+          ],
+          "default": "position",
+          "description": "The order of the bookmarks."
+        },
+        "bookmarkTree.highlightLines": {
+          "type": "boolean",
+          "default": true,
+          "description": "Highlight the bookmarked lines in editors."
+        }
+      }
+    }
+  },
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "engines": {
+    "vscode": "^1.105.0"
+  }
+}
