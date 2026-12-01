@@ -1,0 +1,49 @@
+{
+  "name": "language-lab",
+  "displayName": "Language Lab",
+  "version": "0.0.1",
+  "private": true,
+  "description": "A vscode-svelte example: completions, hovers, diagnostics, quick fixes and CodeLens for a small language",
+  "categories": [
+    "Programming Languages"
+  ],
+  "license": "Apache-2.0",
+  "publisher": "vscode-svelte-examples",
+  "type": "module",
+  "sideEffects": false,
+  "main": "./out/extension.cjs",
+  "scripts": {
+    "build": "node ./node_modules/vscode-svelte/src/cli.ts build",
+    "dev": "node ./node_modules/vscode-svelte/src/cli.ts dev",
+    "install:dev": "node ./node_modules/vscode-svelte/src/cli.ts install",
+    "check": "tsc -p tsconfig.json",
+    "package": "node ./node_modules/vscode-svelte/src/cli.ts build && bunx @vscode/vsce package --no-dependencies --skip-license --allow-missing-repository"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "@types/vscode": "^1.105.0",
+    "typescript": "^5.9.0",
+    "vite": "^8.4.0",
+    "vscode-svelte": "workspace:*"
+  },
+  "contributes": {
+    "languages": [
+      {
+        "id": "feature-flags",
+        "aliases": [
+          "Feature Flags"
+        ],
+        "extensions": [
+          ".flags"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ]
+  },
+  "activationEvents": [
+    "onLanguage:feature-flags"
+  ],
+  "engines": {
+    "vscode": "^1.105.0"
+  }
+}

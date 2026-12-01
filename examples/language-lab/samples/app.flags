@@ -1,0 +1,5 @@
+# One flag per line: name = on | off
+darkMode = on
+betaSerch = off
+telemetry = maybe
+darkMode = off
