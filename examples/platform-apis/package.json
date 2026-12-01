@@ -1,0 +1,147 @@
+{
+  "name": "platform-apis",
+  "displayName": "Platform APIs",
+  "version": "0.0.1",
+  "private": true,
+  "description": "A vscode-svelte example: tasks, terminals, tests, source control, comments, chat, tools and secrets",
+  "categories": [
+    "AI",
+    "Chat",
+    "SCM Providers",
+    "Testing"
+  ],
+  "license": "Apache-2.0",
+  "publisher": "vscode-svelte-examples",
+  "type": "module",
+  "sideEffects": false,
+  "main": "./out/extension.cjs",
+  "scripts": {
+    "build": "node ./node_modules/vscode-svelte/src/cli.ts build",
+    "dev": "node ./node_modules/vscode-svelte/src/cli.ts dev",
+    "install:dev": "node ./node_modules/vscode-svelte/src/cli.ts install",
+    "check": "tsc -p tsconfig.json",
+    "package": "node ./node_modules/vscode-svelte/src/cli.ts build && bunx @vscode/vsce package --no-dependencies --skip-license --allow-missing-repository"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "@types/vscode": "^1.105.0",
+    "typescript": "^5.9.0",
+    "vite": "^8.4.0",
+    "vscode-svelte": "workspace:*",
+    "zod": "4.6.7"
+  },
+  "contributes": {
+    "taskDefinitions": [
+      {
+        "type": "platformApisChecks",
+        "properties": {}
+      }
+    ],
+    "commands": [
+      {
+        "command": "platformApis.openTerminal",
+        "title": "Open Check Terminal",
+        "category": "Platform APIs"
+      },
+      {
+        "command": "platformApis.takeSnapshot",
+        "title": "Take Snapshot",
+        "category": "Platform APIs",
+        "icon": "$(check)"
+      },
+      {
+        "command": "platformApis.addNote",
+        "title": "Add Note",
+        "category": "Platform APIs"
+      },
+      {
+        "command": "platformApis.deleteThread",
+        "title": "Delete Note Thread",
+        "category": "Platform APIs",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "platformApis.tryTool",
+        "title": "Try the Check Tool",
+        "category": "Platform APIs"
+      },
+      {
+        "command": "platformApis.storeToken",
+        "title": "Store Token",
+        "category": "Platform APIs"
+      },
+      {
+        "command": "platformApis.forgetToken",
+        "title": "Forget Token",
+        "category": "Platform APIs"
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "platformApis.addNote",
+          "when": "false"
+        },
+        {
+          "command": "platformApis.deleteThread",
+          "when": "false"
+        }
+      ],
+      "comments/commentThread/context": [
+        {
+          "command": "platformApis.addNote",
+          "when": "commentController == platformApis.notes",
+          "group": "inline"
+        }
+      ],
+      "comments/commentThread/title": [
+        {
+          "command": "platformApis.deleteThread",
+          "when": "commentController == platformApis.notes",
+          "group": "navigation"
+        }
+      ]
+    },
+    "chatParticipants": [
+      {
+        "id": "platformApis.checks",
+        "name": "checks",
+        "fullName": "Checks",
+        "description": "Evaluates arithmetic checks such as 2 + 3 = 5",
+        "commands": [
+          {
+            "name": "run",
+            "description": "Run every check in the workspace"
+          }
+        ]
+      }
+    ],
+    "languageModelTools": [
+      {
+        "name": "platformApis_evaluateCheck",
+        "displayName": "Evaluate Check",
+        "toolReferenceName": "evaluateCheck",
+        "canBeReferencedInPrompt": true,
+        "modelDescription": "Evaluates one arithmetic check between two integers, such as `2 + 3 = 5`, and says whether it holds.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "check": {
+              "type": "string",
+              "description": "The check: `<integer> <+ - * /> <integer> = <number>`."
+            }
+          },
+          "required": [
+            "check"
+          ]
+        }
+      }
+    ]
+  },
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "engines": {
+    "vscode": "^1.105.0"
+  }
+}
