@@ -1,0 +1,152 @@
+// `vscode-svelte/window`: VS Code's native UI, called from a webview page, under the names of VS Code's own
+// namespaces. The host answers for the pages `showPage` shows, and only what its `allow` names
+import * as zod from "zod/mini";
+
+import { createGuard } from "#lib/zod-guard.ts";
+
+import { requestHost } from "./client.ts";
+import { messageFunction } from "./messages.ts";
+import { withProgress } from "./progress.ts";
+import { WINDOW_METHOD } from "./protocol.ts";
+import { showQuickPick } from "./quick-pick.ts";
+
+export type { MessageItem, MessageOptions } from "./messages.ts";
+export type { CancellationToken, Progress, ProgressOptions } from "./progress.ts";
+export { ProgressLocation, QuickPickItemKind } from "./protocol.ts";
+export type { QuickPickItem, QuickPickOptions } from "./quick-pick.ts";
+
+/** VS Code's `InputBoxOptions`, without `validateInput`: check the answer and ask again instead. */
+export interface InputBoxOptions {
+  title?: string;
+  value?: string;
+  valueSelection?: [number, number];
+  prompt?: string;
+  placeHolder?: string;
+  password?: boolean;
+  ignoreFocusOut?: boolean;
+}
+
+/** VS Code's `SaveDialogOptions`, with URIs as strings. */
+export interface SaveDialogOptions {
+  defaultUri?: string;
+  saveLabel?: string;
+  filters?: Record<string, string[]>;
+  title?: string;
+}
+
+/** VS Code's `OpenDialogOptions`, with URIs as strings. */
+export interface OpenDialogOptions {
+  defaultUri?: string;
+  openLabel?: string;
+  canSelectFiles?: boolean;
+  canSelectFolders?: boolean;
+  canSelectMany?: boolean;
+  filters?: Record<string, string[]>;
+  title?: string;
+}
+
+const isText = createGuard(zod.string());
+const isOptionalText = createGuard(zod.optional(zod.string()));
+const isOptionalTexts = createGuard(zod.optional(zod.array(zod.string())));
+const isBoolean = createGuard(zod.boolean());
+const isNothing = createGuard(zod.undefined());
+const isAnything = createGuard(zod.unknown());
+
+/** VS Code's `window` namespace, as far as a page may use it. */
+export const window = {
+  showQuickPick,
+  showInputBox(options: InputBoxOptions = {}) {
+    return requestHost({
+      call: {
+        method: WINDOW_METHOD.SHOW_INPUT_BOX,
+        args: {
+          options
+        }
+      },
+      isAnswer: isOptionalText
+    });
+  },
+  showInformationMessage: messageFunction(WINDOW_METHOD.SHOW_INFORMATION_MESSAGE),
+  showWarningMessage: messageFunction(WINDOW_METHOD.SHOW_WARNING_MESSAGE),
+  showErrorMessage: messageFunction(WINDOW_METHOD.SHOW_ERROR_MESSAGE),
+  /** Resolves with the chosen URIs as strings. */
+  showOpenDialog(options: OpenDialogOptions = {}) {
+    return requestHost({
+      call: {
+        method: WINDOW_METHOD.SHOW_OPEN_DIALOG,
+        args: {
+          options
+        }
+      },
+      isAnswer: isOptionalTexts
+    });
+  },
+  /** Resolves with the chosen URI as a string. */
+  showSaveDialog(options: SaveDialogOptions = {}) {
+    return requestHost({
+      call: {
+        method: WINDOW_METHOD.SHOW_SAVE_DIALOG,
+        args: {
+          options
+        }
+      },
+      isAnswer: isOptionalText
+    });
+  },
+  withProgress
+};
+
+/** VS Code's `env` namespace, as far as a page may use it. */
+export const env = {
+  clipboard: {
+    readText() {
+      return requestHost({
+        call: {
+          method: WINDOW_METHOD.READ_CLIPBOARD,
+          args: {}
+        },
+        isAnswer: isText
+      });
+    },
+    async writeText(value: string) {
+      await requestHost({
+        call: {
+          method: WINDOW_METHOD.WRITE_CLIPBOARD,
+          args: {
+            value
+          }
+        },
+        isAnswer: isNothing
+      });
+    }
+  },
+  /** Opens a URI, given as a string, with the schemes the host allows. */
+  openExternal(target: string) {
+    return requestHost({
+      call: {
+        method: WINDOW_METHOD.OPEN_EXTERNAL,
+        args: {
+          target
+        }
+      },
+      isAnswer: isBoolean
+    });
+  }
+};
+
+/** VS Code's `commands` namespace, as far as a page may use it. */
+export const commands = {
+  /** Runs an allowed command; the result is untrusted data, so check it before use. */
+  executeCommand(command: string, ...rest: unknown[]) {
+    return requestHost({
+      call: {
+        method: WINDOW_METHOD.EXECUTE_COMMAND,
+        args: {
+          command,
+          rest
+        }
+      },
+      isAnswer: isAnything
+    });
+  }
+};
