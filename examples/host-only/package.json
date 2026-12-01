@@ -1,0 +1,56 @@
+{
+  "name": "host-only",
+  "displayName": "Host Only",
+  "version": "0.0.1",
+  "private": true,
+  "description": "A vscode-svelte example with no webviews: a command, a status bar item and TODO highlights, each swapped live",
+  "categories": [
+    "Other"
+  ],
+  "license": "Apache-2.0",
+  "publisher": "vscode-svelte-examples",
+  "type": "module",
+  "sideEffects": false,
+  "main": "./out/extension.cjs",
+  "scripts": {
+    "build": "node ./node_modules/vscode-svelte/src/cli.ts build",
+    "dev": "node ./node_modules/vscode-svelte/src/cli.ts dev",
+    "install:dev": "node ./node_modules/vscode-svelte/src/cli.ts install",
+    "check": "tsc -p tsconfig.json",
+    "package": "node ./node_modules/vscode-svelte/src/cli.ts build && bunx @vscode/vsce package --no-dependencies --skip-license --allow-missing-repository"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "@types/vscode": "^1.105.0",
+    "typescript": "^5.9.0",
+    "vite": "^8.4.0",
+    "vscode-svelte": "workspace:*"
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "hostOnly.nextTodo",
+        "title": "Go to Next TODO",
+        "category": "Host Only"
+      }
+    ],
+    "colors": [
+      {
+        "id": "hostOnly.todoForeground",
+        "description": "The color of TODO and FIXME comments",
+        "defaults": {
+          "dark": "editorWarning.foreground",
+          "light": "editorWarning.foreground",
+          "highContrast": "editorWarning.foreground",
+          "highContrastLight": "editorWarning.foreground"
+        }
+      }
+    ]
+  },
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "engines": {
+    "vscode": "^1.105.0"
+  }
+}
