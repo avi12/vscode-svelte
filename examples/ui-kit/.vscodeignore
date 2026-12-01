@@ -1,0 +1,5 @@
+**
+!out/**
+!assets/**
+!package.json
+!README.md
