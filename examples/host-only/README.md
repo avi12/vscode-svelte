@@ -10,12 +10,16 @@ swaps every host edit by itself; `bun run dev` is only for manifest, dependency 
 3. In `utils/todo-decorations.ts`, change `fontWeight: "bold"` to `fontStyle: "italic"` and save: the swap disposes the
    old decoration type with its highlights, and the new code redraws every visible editor at once, since it draws in
    `activate` rather than waiting for the next edit
+4. The activity bar's checklist opens the TODOs view, with the command as its title-bar button: the container, the view
+   and the button are declared in `entrypoints/todo-container.ts`, `entrypoints/todo-tree.ts` and
+   `entrypoints/next-todo.ts`, and `build` writes them into `package.json`
 
 | File                        | Holds                                   |
 | --------------------------- | --------------------------------------- |
 | `utils/todos.ts`            | Finding TODOs in a text; no VS Code API |
 | `utils/todo-decorations.ts` | The highlights of every visible editor  |
 | `utils/todo-status.ts`      | The status bar count                    |
+| `utils/todo-tree.ts`        | The TODOs view                          |
 | `utils/next-todo.ts`        | The command                             |
 
 `../README.md` explains how to run it

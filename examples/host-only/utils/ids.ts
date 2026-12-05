@@ -5,6 +5,14 @@ export const COMMAND = {
   NEXT_TODO: "hostOnly.nextTodo"
 } as const;
 
+/** The view container of `contributes.viewsContainers`, in the activity bar. */
+export const VIEW_CONTAINER = "hostOnly";
+
+/** The views of `contributes.views`. */
+export const VIEW = {
+  TODOS: "hostOnly.todos"
+} as const;
+
 /** The theme colors of `contributes.colors`. */
 export const COLOR = {
   TODO_FOREGROUND: "hostOnly.todoForeground"

@@ -32,7 +32,8 @@
       {
         "command": "hostOnly.nextTodo",
         "title": "Go to Next TODO",
-        "category": "Host Only"
+        "category": "Host Only",
+        "icon": "$(arrow-down)"
       }
     ],
     "keybindings": [
@@ -41,6 +42,32 @@
         "key": "ctrl+alt+n"
       }
     ],
+    "views": {
+      "hostOnly": [
+        {
+          "id": "hostOnly.todos",
+          "name": "TODOs"
+        }
+      ]
+    },
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "hostOnly",
+          "title": "Host Only",
+          "icon": "$(checklist)"
+        }
+      ]
+    },
+    "menus": {
+      "view/title": [
+        {
+          "command": "hostOnly.nextTodo",
+          "when": "view == hostOnly.todos",
+          "group": "navigation"
+        }
+      ]
+    },
     "configuration": {
       "properties": {
         "hostOnly.isStatusShown": {
@@ -74,11 +101,23 @@
     "commands": [
       "hostOnly.nextTodo"
     ],
+    "commandIcons": [
+      "hostOnly.nextTodo"
+    ],
     "keybindings": [
       "hostOnly.nextTodo | ctrl+alt+n"
     ],
     "settings": [
       "hostOnly.isStatusShown"
+    ],
+    "views": [
+      "hostOnly.todos"
+    ],
+    "viewsContainers": [
+      "hostOnly"
+    ],
+    "menus": [
+      "view/title | hostOnly.nextTodo | view == hostOnly.todos | navigation"
     ]
   }
 }
