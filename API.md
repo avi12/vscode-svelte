@@ -710,9 +710,11 @@ host (vscode.dev, github.dev, Codespaces in the browser), as `examples/host-only
 
 - Under `"type": "module"` the entry is a `.cjs` file: the host takes a `.js` one for an ES module, which it cannot run.
   It fetches `web.cjs.js`, so the same bundle is written under that name too
-- A web worker has no Node builtins: `build` stops at an import of one and names the importing module. An installed
-  package of the same name, such as `events`, is bundled. `vscode-svelte/web` imports Node modules, so a web extension
-  cannot use it
+- A web worker has no Node builtins. `events`, `path` and `path/posix` are answered by the packages `events` and
+  `pathe`; `build` stops at an import of any other and names the importing module. An installed package of the same name
+  is bundled in its place
+- `vscode-svelte/web` works there, except `chrome.downloads` (VS Code gives no Downloads folder) and `devicePage` (a web
+  worker cannot listen on a port): each throws saying so
 
 ### Developing one
 
@@ -723,17 +725,24 @@ web worker extension host with VS Code's own flags:
 code --extensionDevelopmentPath=<folder> --extensionDevelopmentKind=web
 ```
 
-Host entrypoints swap with no reload by the same generations as on the desktop, and webview pages hot swap. Not there,
-as `dev --web` says when it starts:
+Host entrypoints swap with no reload by the same generations as on the desktop, and webview pages hot swap. So does
+vscode-svelte's web runtime: `browser` holds only a bootstrap, which fetches the runtime from the dev server and hands
+what runs to the new one (an edit of the bootstrap itself is pending until you reload).
 
-- Contributions and manifest edits apply at the next window reload
-- An import of a Node builtin fails with its name, and the running version stays
-- Web requests in flight do not survive a swap: a web worker has no relay process
-- What code registers after an `await` belongs to its entrypoint only if one entrypoint imports the module
-- A panel opened after an `await` in a command is not opened again by the new code
+- A GET or HEAD request without a `signal` that is in flight during a swap is handed to the new generation, not sent
+  again
+- What code registers after an `await` belongs to its entrypoint, also from modules several entrypoints share: the dev
+  server carries the scope over each `await` (not `for await` or async generators)
+
+Not there, as `dev --web` says when it starts:
+
+- Contributions, manifest edits and `_locales` translations apply at the next window reload
+- An import of any Node builtin but `events` and `path` fails with its name, and the running version stays
 - Each dependency is bundled alone, so two that share a third get a copy each
-- Workers, language and debug servers and TypeScript server plugins are not run or swapped
-- Translations in `_locales`, and edits of vscode-svelte's web runtime, apply at the next window reload
+- Workers, language servers and TypeScript server plugins are not run or swapped. Debug adapter executables and servers
+  cannot run in a web extension host at all; only inline adapters
+- A browser on another machine is not served: both dev servers are plain HTTP on the loopback address and the pages'
+  server asks no token, so exposing them would publish your sources
 
 ## Accessibility
 
