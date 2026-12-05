@@ -33,10 +33,20 @@ function adopt({ description, plan }) {
     ([, value]) => typeof value !== "string" || !PLACEHOLDER.test(value)
   );
   try {
-    Object.assign(description, Object.fromEntries(texts), { contributes: plan.contributes });
+    Object.assign(description, Object.fromEntries(texts), { contributes: ownContributions(plan.contributes) });
   } catch (error) {
     throw new RouteError(Route.MANIFEST, Object(error).message);
   }
+}
+
+/**
+ * `contributes` without the TypeScript server plugins: VS Code's TypeScript extension reads them off every extension
+ * of this host, so it would load each one the companions contribute a second time.
+ * @param {unknown} contributes
+ */
+function ownContributions(contributes) {
+  const entries = Object.entries(Object(contributes));
+  return Object.fromEntries(entries.filter(([key]) => key !== "typescriptServerPlugins"));
 }
 
 /** What `file` holds, nothing while it does not exist. @param {string} file */

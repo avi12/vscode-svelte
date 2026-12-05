@@ -8,8 +8,8 @@ use serde_json::{Map, Value};
 use vscode_sources::{normalize, read_jsonc};
 
 use crate::install::contributed::strings_in;
-use crate::support::contributions::ThemeContribution;
-use crate::support::entries::EntryKind;
+use crate::support::contributions::{ContributionKind, ThemeContribution};
+use crate::support::entries::{plugin_entry, EntryKind};
 
 /// Whether a change of the file makes another companion, or reaches the one there is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -53,6 +53,17 @@ fn beside(root: &Path, bundle: &Path) -> impl Iterator<Item = PathBuf> {
         .map(move |entry| folder.join(entry.file_name()))
 }
 
+/// The files of the plugins `value` names, which tsserver resolves from the folder of the extension
+/// that contributes them. A plugin takes a new implementation where it is.
+fn plugins<'a>(root: &'a Path, value: &'a Value) -> impl Iterator<Item = PathBuf> + 'a {
+    value
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|plugin| plugin.get("name").and_then(Value::as_str))
+        .flat_map(move |name| beside(root, Path::new(&plugin_entry(name))))
+}
+
 /// The theme files of `contributes` that are copied beside their assets, relative to the extension
 /// folder. A color theme is none: it stays where it is, where VS Code watches it.
 pub(super) fn copied_themes(root: &Path, contributes: &Map<String, Value>) -> Vec<PathBuf> {
@@ -81,6 +92,10 @@ pub(super) fn assets(root: &Path, contributes: &Map<String, Value>) -> Assets {
         if ThemeContribution::named(key).is_some() {
             continue;
         }
+        if key == ContributionKind::TypeScriptServerPlugins.key() {
+            named.extend(plugins(root, value).map(|file| (file, Reach::InPlace)));
+            continue;
+        }
         let mut strings = Vec::new();
         strings_in(value, &mut strings);
         for file in strings
@@ -89,7 +104,9 @@ pub(super) fn assets(root: &Path, contributes: &Map<String, Value>) -> Assets {
         {
             let is_side_bundle = file
                 .to_str()
-                .is_some_and(|name| EntryKind::of_output(name).is_some());
+                .and_then(EntryKind::of_output)
+                // A file a manifest names in a dependency is no plugin of ours
+                .is_some_and(|kind| kind != EntryKind::TypeScriptPlugin);
             if is_side_bundle {
                 named.extend(beside(root, &file).map(|file| (file, Reach::InPlace)));
                 continue;

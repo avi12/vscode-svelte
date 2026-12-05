@@ -21,8 +21,9 @@ struct Outcome {
 }
 
 /// What to do and say about the `placed` bundles. On `is_first`, a notebook or preview opened
-/// before may still run bundles without what swaps them.
-fn outcome(placed: &[String], is_first: bool) -> Outcome {
+/// before may still run bundles without what swaps them. `loaded` names the plugin entries that
+/// were installed before, which tsserver may hold.
+fn outcome(placed: &[String], is_first: bool, loaded: &BTreeSet<String>) -> Outcome {
     let mut found = Outcome::default();
     for kind in EntryKind::ALL {
         let files: Vec<&str> = placed
@@ -38,8 +39,15 @@ fn outcome(placed: &[String], is_first: bool) -> Outcome {
                 .host_run
                 .extend(files.iter().map(|file| (*file).to_owned()));
         }
+        let is_plugin = kind == EntryKind::TypeScriptPlugin;
+        // tsserver keeps the entry it loaded, which swaps the implementation beside it by itself
+        let is_entry_kept = is_plugin && files.iter().any(|file| loaded.contains(*file));
         let files = files.join(", ");
-        let line = if kind.is_run_by_host() {
+        let line = if is_entry_kept {
+            format!("Pending until you run \"TypeScript: Restart TS Server\": {files}")
+        } else if is_plugin {
+            format!("Swapping into the TypeScript server: {files}")
+        } else if kind.is_run_by_host() {
             format!("Restarting what runs {files}")
         } else if is_first {
             format!("Pending until you reopen what was open before dev: {files}")
@@ -59,14 +67,17 @@ pub(super) struct SideBuilds {
     is_stale: bool,
     /// Whether bundles were installed since `dev` started.
     has_installed: bool,
+    /// The plugin entries installed since then.
+    plugin_entries: BTreeSet<String>,
 }
 
 impl SideBuilds {
     /// Whether `file` lies in a folder the bundles are written to.
     pub(super) fn is_output(&self, root: &Path, file: &Path) -> bool {
-        self.entries
-            .iter()
-            .any(|entry| file.starts_with(root.join(entry.kind.folder())))
+        self.entries.iter().any(|entry| {
+            let folder = Path::new(&entry.output).parent();
+            folder.is_some_and(|folder| file.starts_with(root.join(folder)))
+        })
     }
 
     fn rebuild(&mut self, options: &Options) -> Result<Outcome> {
@@ -77,7 +88,12 @@ impl SideBuilds {
         // Only now, so nothing is told of a version that is not there yet
         place(&bundled.signals)?;
         let is_first = !std::mem::replace(&mut self.has_installed, true);
-        let found = outcome(&placed, is_first);
+        let found = outcome(&placed, is_first, &self.plugin_entries);
+        let plugins = self
+            .entries
+            .iter()
+            .filter(|entry| entry.kind == EntryKind::TypeScriptPlugin);
+        self.plugin_entries = plugins.map(|entry| entry.output.clone()).collect();
         if !found.host_run.is_empty() {
             install::announce(&options.root, &options.extensions_dir, &found.host_run)?;
         }
@@ -116,6 +132,8 @@ impl SideBuilds {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeSet;
+
     use crate::session::side::{outcome, Outcome};
 
     #[test]
@@ -136,7 +154,16 @@ mod tests {
             .map(str::to_owned)
             .to_vec(),
         };
-        assert_eq!(outcome(&placed, false), expected);
-        assert_eq!(outcome(&[], true), Outcome::default());
+        let none = BTreeSet::new();
+        assert_eq!(outcome(&placed, false, &none), expected);
+        assert_eq!(outcome(&[], true, &none), Outcome::default());
+        let entry = "node_modules/hints/index.js".to_owned();
+        let line = |loaded: &BTreeSet<String>| {
+            outcome(std::slice::from_ref(&entry), false, loaded)
+                .lines
+                .join("")
+        };
+        assert!(line(&none).starts_with("Swapping into the TypeScript server"));
+        assert!(line(&BTreeSet::from([entry.clone()])).starts_with("Pending until"));
     }
 }
