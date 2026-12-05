@@ -6,7 +6,7 @@ use std::path::Path;
 
 mod profile;
 
-pub use profile::{compiling_scripts, extension_host};
+pub use profile::{compiling_scripts, extension_host, web_extension_host};
 
 /// The fingerprint of what the exported values of the configuration file `config`, in the extension
 /// folder `root`, are made from.

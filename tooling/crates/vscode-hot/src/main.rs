@@ -5,7 +5,8 @@
 //! To the core's command line it adds a `--watch` for each source folder outside the extension,
 //! and takes `--settings-changed <line>`: the line it prints on stderr once the extension's
 //! settings differ, at which the loader starts a fresh server; and `--compile-scripts`, with which
-//! the loader compiles every script, as it must when the host Vite config has plugins.
+//! the loader compiles every script, as it must when the host Vite config has plugins; and `--web`,
+//! with which dependencies resolve for a web extension host.
 
 use std::process::ExitCode;
 
@@ -14,14 +15,27 @@ mod settings;
 /// The core's flag that names vscode-svelte's own sources, watched when they are linked.
 const FRAMEWORK: &str = "--framework";
 const COMPILE_SCRIPTS: &str = "--compile-scripts";
+const WEB: &str = "--web";
+
+/// Takes `flag` out of `arguments`; whether it was there.
+fn take(arguments: &mut Vec<std::ffi::OsString>, flag: &str) -> bool {
+    let Some(position) = arguments.iter().position(|found| found == flag) else {
+        return false;
+    };
+    arguments.remove(position);
+    true
+}
 
 fn main() -> ExitCode {
     let mut arguments: Vec<_> = std::env::args_os().skip(1).collect();
     // Alive as long as the server, which is what keeps it watching
     let _settings = settings::take(&mut arguments);
-    let mut profile = vscode_hot::extension_host();
-    if let Some(position) = arguments.iter().position(|found| found == COMPILE_SCRIPTS) {
-        arguments.remove(position);
+    let mut profile = if take(&mut arguments, WEB) {
+        vscode_hot::web_extension_host()
+    } else {
+        vscode_hot::extension_host()
+    };
+    if take(&mut arguments, COMPILE_SCRIPTS) {
         profile = vscode_hot::compiling_scripts(profile);
     }
     let arguments = vscode_sources::watching_sources(arguments, Some(FRAMEWORK));
