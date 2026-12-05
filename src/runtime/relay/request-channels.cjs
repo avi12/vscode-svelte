@@ -2,7 +2,6 @@
 // What a `defineRequest` entrypoint's requests go through. A channel lasts as long as the loader, or the built
 // extension, so the response of a request goes to the handler registered when it arrives, not when it was sent
 "use strict";
-const { AsyncResource } = require("node:async_hooks");
 
 /** How long a response waits for a handler, which a swap registers within moments. */
 const HANDLER_WAIT_MILLISECONDS = 120_000;
@@ -19,6 +18,17 @@ const REQUEST_SCOPE_PREFIX = "request:";
 /** @type {Map<string, Channel>} */
 const channels = new Map();
 
+/**
+ * Keeps a handler running as the code that registers it. A web extension host has no `async_hooks`, so there it is
+ * the handler itself; this module is part of its bundle, which can import no Node builtin.
+ * @param {Receiver} receiver
+ * @returns {Receiver}
+ */
+function boundToCaller(receiver) {
+  const hooks = globalThis.process?.getBuiltinModule?.("node:async_hooks");
+  return hooks ? hooks.AsyncResource.bind(receiver) : receiver;
+}
+
 /** The handler registered now, else the next one; none when none comes. @param {Channel} channel */
 function receiverOf(channel) {
   if (channel.receiver) {
@@ -30,7 +40,8 @@ function receiverOf(channel) {
       channel.waiting.delete(take);
       resolve(undefined);
     }, HANDLER_WAIT_MILLISECONDS);
-    timer.unref();
+    // A web worker's timer is a number
+    timer.unref?.();
     /** @param {Receiver} receiver */
     function take(receiver) {
       clearTimeout(timer);
@@ -134,7 +145,7 @@ function openRequest({ definition, context, fetchAs }) {
       generation: 0
     }) ?? ((...args) => globalThis.fetch(...args));
   // Bound, so a handler runs as the code of the generation that registers it, whoever sent the request
-  const receiver = AsyncResource.bind(
+  const receiver = boundToCaller(
     receiverFor({
       definition,
       context

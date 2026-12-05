@@ -1,7 +1,3 @@
-import { randomBytes } from "node:crypto";
-import { existsSync } from "node:fs";
-import path from "node:path";
-
 import type { Event, Uri, Webview, WebviewOptions } from "vscode";
 import * as z from "zod/mini";
 
@@ -131,12 +127,14 @@ export function pageHtml({ webview, extensionUri, page, preview }: Page) {
   }
 
   const { cspSource } = webview;
-  const nonce = randomBytes(NONCE_BYTES).toString("base64");
+  const nonce = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(NONCE_BYTES))));
   const script = webviewUri(`${page}.js`);
   const styles = `${page}.css`;
-  const stylesheet = existsSync(path.join(extensionUri.fsPath, PAGES_OUT_FOLDER, styles))
-    ? [`<link rel="stylesheet" href="${webviewUri(styles)}">`]
-    : [];
+  const isStyled = hasPagesFile({
+    extensionUri,
+    file: styles
+  });
+  const stylesheet = isStyled ? [`<link rel="stylesheet" href="${webviewUri(styles)}">`] : [];
   const head = [publicBaseMeta(`${webviewUri("")}/`), ...stylesheet];
   return shellHtml({
     policy: [
@@ -228,7 +226,18 @@ interface PagesPlace {
 
 /** The built pages' folder in the extension, or a file in it. */
 function pagesUri({ extensionUri, file = "" }: PagesPlace) {
-  return extensionUri.with({ path: path.posix.join(extensionUri.path, PAGES_OUT_FOLDER, file) });
+  const below = [PAGES_OUT_FOLDER, file].filter(Boolean).join("/");
+  return extensionUri.with({ path: `${extensionUri.path}/${below}`.replaceAll(/\/{2,}/gu, "/") });
+}
+
+/**
+ * Whether the build wrote this file. A web extension host cannot tell synchronously, so there the answer is yes: a
+ * link to a stylesheet that is not there changes nothing on the page.
+ */
+function hasPagesFile({ extensionUri, file }: Required<PagesPlace>) {
+  // No Node builtin may be imported by what a web bundle holds
+  const nodeFiles = globalThis.process?.getBuiltinModule?.("node:fs");
+  return nodeFiles?.existsSync(`${extensionUri.fsPath}/${PAGES_OUT_FOLDER}/${file}`) ?? true;
 }
 
 /** The preview lies over the page, so the page lays itself out underneath as it will show. */
