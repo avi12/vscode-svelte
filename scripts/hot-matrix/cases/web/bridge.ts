@@ -1,0 +1,73 @@
+// Calls and subscriptions a page holds on its host, over edits of the host and of the page
+import type { Case, Context } from "#matrix/cases/context.ts";
+import { element } from "#matrix/cases/reads.ts";
+import { FIXTURE } from "#matrix/fixtures/ids.ts";
+
+async function shown(context: Context) {
+  await context.ask(`await vscode.commands.executeCommand("${FIXTURE.PAGE_VIEW}.focus")`);
+  await context.webview({
+    code: element("setting"),
+    expected: ""
+  });
+}
+
+/** Changes the setting and the stored value, and waits for the page to show both through its subscriptions. */
+async function heard({ context, value }: { context: Context; value: string }) {
+  await context.ask(
+    `await vscode.workspace.getConfiguration("hot").update("greeting", "${value}", true);
+    await vscode.commands.executeCommand("hot.web.store", "${value}")`
+  );
+  await context.webview({
+    code: element("setting"),
+    expected: value
+  });
+  await context.webview({
+    code: element("stored"),
+    expected: value
+  });
+}
+
+export const bridgeCases: Case[] = [
+  {
+    change: "page-bridge calls and subscriptions over a host edit",
+    async run(context) {
+      await shown(context);
+      await heard({
+        context,
+        value: "heard-before"
+      });
+      await context.fixture.edit({
+        name: "entrypoints/page/index.ts",
+        from: "bridge-v1",
+        to: "bridge-v2"
+      });
+      await context.workbench({
+        code: `[...document.querySelectorAll(".part.sidebar .pane-header")].map(found => found.textContent).join()`,
+        expected: "bridge-v2"
+      });
+      await heard({
+        context,
+        value: "heard-after-host"
+      });
+    }
+  },
+  {
+    change: "page code that subscribes through the page bridge",
+    async run(context) {
+      await shown(context);
+      await context.fixture.edit({
+        name: "entrypoints/page/App.svelte",
+        from: "bridged-v1",
+        to: "bridged-v2"
+      });
+      await context.webview({
+        code: element("bridged"),
+        expected: "bridged-v2"
+      });
+      await heard({
+        context,
+        value: "heard-after-page"
+      });
+    }
+  }
+];
