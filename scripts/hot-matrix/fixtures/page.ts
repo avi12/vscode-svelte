@@ -22,7 +22,19 @@ export default defineWebviewViewProvider({
       resolveWebviewView(view) {
         view.description = "provider-v1 bridge-v1";
         const { extensionUri } = context;
-        const allow = { methods: ["env.uiKind" as const], configuration: ["hot.greeting"] };
+        const allow = {
+          methods: [
+            "env.uiKind" as const,
+            "env.language" as const,
+            "env.appName" as const,
+            "window.activeColorTheme" as const,
+            "window.showWorkspaceFolderPick" as const
+          ],
+          configuration: ["hot.greeting"],
+          writableConfiguration: ["hot.probe"],
+          files: ["bridge"],
+          writableFiles: ["bridge"]
+        };
         const shown = showPage({ webview: view.webview, extensionUri, page: "page", allow });
         const bridge = web.serveWebview({ webview: view.webview, allow: { storageKeys: ["hotKey"] } });
         view.onDidDispose(() => {
@@ -47,7 +59,7 @@ if (target) {
   "entrypoints/page/App.svelte": `<script lang="ts">
   import { publicUrl } from "vscode-svelte/page";
   import { connectWeb } from "vscode-svelte/web/page";
-  import { env, workspace } from "vscode-svelte/window";
+  import { ConfigurationTarget, env, window, workspace } from "vscode-svelte/window";
 
   import icon from "@/assets/page.svg";
 
@@ -64,6 +76,30 @@ if (target) {
     uiKind = "asking";
     uiKind = \`\${await env.uiKind().catch(String)}#\${uiKindCalls}\`;
   }
+  let probe = $state("");
+  let picked = $state("");
+  async function runProbe() {
+    probe = "asking";
+    probe = await probed().catch(error => \`failed: \${error}\`);
+  }
+  async function probed() {
+    const heard: string[] = [];
+    const watching = workspace.createFileSystemWatcher("bridge", change => heard.push(\`\${change.type}:\${change.path}\`));
+    await watching.ready;
+    await workspace.fs.writeFile("bridge/probe.txt", "probe-written");
+    const stat = await workspace.fs.stat("bridge/probe.txt");
+    await workspace.getConfiguration("hot").update("probe", "probe-set", ConfigurationTarget.Global);
+    const deadline = Date.now() + 5000;
+    while (heard.length === 0 && Date.now() < deadline) await new Promise(done => setTimeout(done, 100));
+    watching.dispose();
+    const theme = await window.activeColorTheme();
+    const refused = await workspace.fs.writeFile("elsewhere.txt", "x").then(() => "written", () => "refused");
+    return [await env.language(), await env.appName(), typeof theme.kind, stat.size, heard.length > 0, refused].join("|");
+  }
+  async function pickFolder() {
+    picked = "asking";
+    picked = (await window.showWorkspaceFolderPick())?.name ?? "none";
+  }
   void workspace.onDidChangeConfiguration(["hot.greeting"], async () => {
     setting = String(await workspace.getConfiguration("hot").get("greeting"));
   });
@@ -76,6 +112,8 @@ if (target) {
 <p id="setting">{setting}</p>
 <p id="stored">{stored}</p>
 <button id="ui-kind" onclick={askUiKind}>{uiKind}</button>
+<button id="probe" onclick={runProbe}>{probe}</button>
+<button id="pick" onclick={pickFolder}>{picked}</button>
 <img id="asset" src={icon} alt="" />
 <img id="public" src={publicUrl("public.svg")} alt="" />
 <button id="count" onclick={() => (count += 1)}>{count}</button>

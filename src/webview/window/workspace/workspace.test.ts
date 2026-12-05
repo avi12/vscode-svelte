@@ -207,12 +207,15 @@ test("covered files are stat, written and watched, and no further", async () => 
     mtime: 2
   });
   await workspace.fs.writeFile("docs/new.md", "new");
+  // A missing folder is created, as by VS Code's own writeFile
+  await workspace.fs.writeFile("docs/made/deep.md", "deep");
   await workspace.getConfiguration("editor").update("fontSize", 14);
   await assert.rejects(workspace.getConfiguration("editor").update("tabSize", 2), /may not write/);
   await assert.rejects(workspace.fs.writeFile("docs/link/x", "x"), /symbolic link/);
   await assert.rejects(workspace.fs.writeFile("docs", "x"), /not a file/);
   assert.deepEqual(Object.fromEntries(written), {
     "/root/docs/new.md": "new",
+    "/root/docs/made/deep.md": "deep",
     "editor.fontSize": 14
   });
   const heard: unknown[] = [];

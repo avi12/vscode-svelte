@@ -34,6 +34,11 @@ const contributes = {
         type: "string",
         default: "default-v1",
         description: "%greeting.description%"
+      },
+      "hot.probe": {
+        type: "string",
+        default: "",
+        description: "What the page bridge probe writes"
       }
     }
   },

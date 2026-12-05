@@ -43,7 +43,43 @@ async function askedUiKind({ context, calls }: { context: Context; calls: number
   });
 }
 
+/** Clicks a page button once and returns its text once it no longer reads "asking". */
+function clicked(id: string) {
+  return `(() => {
+    const button = page.getElementById("${id}");
+    if (!button) return undefined;
+    if (button.textContent === "") button.click();
+    return button.textContent;
+  })()`;
+}
+
 export const bridgeCases: Case[] = [
+  {
+    change: "page-bridge env, theme, file write, stat, watch and setting update in real VS Code",
+    async run(context) {
+      await shown(context);
+      await context.webview({
+        code: clicked("probe"),
+        expected: "de|Visual Studio Code|number|13|true|refused"
+      });
+      await context.host({
+        code: `return vscode.workspace.getConfiguration("hot").get("probe")`,
+        expected: "probe-set"
+      });
+    }
+  },
+  {
+    change: "page-bridge workspace folder pick answered in VS Code",
+    async run(context) {
+      await shown(context);
+      await context.tools.webviews(clicked("pick"));
+      await context.ask(`await vscode.commands.executeCommand("workbench.action.acceptSelectedQuickOpenItem")`);
+      await context.webview({
+        code: clicked("pick"),
+        expected: "fixture"
+      });
+    }
+  },
   {
     change: "a page-bridge call of env.uiKind before and after a host swap",
     async run(context) {

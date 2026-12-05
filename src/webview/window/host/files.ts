@@ -141,16 +141,31 @@ export async function writeTextFile({ content, ...target }: FileTarget & { conte
     throw new Error(`"${target.path}" would be larger than ${MAX_FILE_BYTES} bytes`);
   }
 
-  const parent = await locate({
-    ...target,
-    path: names.join("/")
-  });
-  if (parent.stat !== undefined && parent.stat.type !== FileType.Directory) {
-    throw new Error(`"${names.join("/")}" is not a folder`);
+  // The folders that are there are checked for links; VS Code creates the rest, as its own `writeFile` does
+  let folder = folderUri(target.folder);
+  let depth = 0;
+  for (const part of names) {
+    const next = vscode.Uri.joinPath(folder, part);
+    const found = await existing(next);
+    if (found === undefined) {
+      break;
+    }
+
+    if ((found.type & FileType.SymbolicLink) !== 0) {
+      throw new Error(`"${target.path}" goes through a symbolic link`);
+    }
+
+    if (found.type !== FileType.Directory) {
+      throw new Error(`"${names.join("/")}" is not a folder`);
+    }
+
+    folder = next;
+    depth += 1;
   }
 
-  const uri = vscode.Uri.joinPath(parent.uri, name);
-  const stat = await existing(uri);
+  const missing = names.slice(depth);
+  const uri = vscode.Uri.joinPath(folder, ...missing, name);
+  const stat = missing.length > 0 ? undefined : await existing(uri);
   if (stat !== undefined && stat.type !== FileType.File) {
     throw new Error(`"${target.path}" is not a file`);
   }

@@ -73,7 +73,8 @@ function extendFakeVscode() {
     }),
     fs: {
       async stat({ path }: { path: string }) {
-        if (path.endsWith("new.md")) {
+        const isMissing = path.endsWith("new.md") || path.includes("/made");
+        if (isMissing) {
           throw new Error("ENOENT");
         }
 
@@ -113,7 +114,9 @@ function extendFakeVscode() {
     uiKind: 1
   });
   const fakeWindow: object = fakeWindowValue;
-  Object.assign(fakeUri, { joinPath: (base: { path: string }, name: string) => uriOf(`${base.path}/${name}`) });
+  Object.assign(fakeUri, {
+    joinPath: (base: { path: string }, ...names: string[]) => uriOf([base.path, ...names].join("/"))
+  });
   Object.assign(fakeWindow, {
     onDidChangeActiveTextEditor: editorChanged.event,
     onDidChangeActiveColorTheme: themeChanged.event,
