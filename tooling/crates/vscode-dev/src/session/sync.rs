@@ -6,6 +6,8 @@ use std::fs;
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use serde::Serialize;
+
 use crate::check::manifest;
 use crate::command::Options;
 use crate::install::{install, Install, Installed, LoaderChange};
@@ -19,8 +21,22 @@ pub(super) struct Sync {
     pub(super) is_restart_needed: bool,
 }
 
-/// Hands the running loader its options, which it takes with a fresh module runner.
-fn signal(installed: &Installed, loader: &Loader, settings: &Settings, name: &str) -> Result<()> {
+/// What a signal says of a change of the runtime, besides the options.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Change<'a> {
+    modules: &'a [String],
+    is_restart_needed: bool,
+}
+
+/// Hands the running loader its options, and what changed of its runtime.
+fn signal(
+    installed: &Installed,
+    loader: &Loader,
+    settings: &Settings,
+    name: &str,
+    change: Option<&Change<'_>>,
+) -> Result<()> {
     let Some(folder) = installed.entry.parent() else {
         return Ok(());
     };
@@ -29,7 +45,11 @@ fn signal(installed: &Installed, loader: &Loader, settings: &Settings, name: &st
         .map_or(0, |since| since.as_millis());
     let options = serde_json::to_string(&loader.options).map_err(Error::Encode)?;
     let file = folder.join(&settings.signal_file);
-    let text = format!("{name} {millis}\n{options}");
+    let mut text = format!("{name} {millis}\n{options}");
+    if let Some(found) = change {
+        text.push('\n');
+        text.push_str(&serde_json::to_string(found).map_err(Error::Encode)?);
+    }
     fs::write(&file, text).map_err(Error::on("cannot write", &file))
 }
 
@@ -52,6 +72,9 @@ fn report(installed: &Installed, root: &Path, settings: &Settings) -> Result<()>
     }
     if installed.loader == LoaderChange::NotRunning {
         println!("Pending until you reload the window: the changed loader");
+    }
+    if installed.is_bootstrap_changed() {
+        println!("Pending until you reload the window: the changed loader bootstrap");
     }
     Ok(())
 }
@@ -76,7 +99,11 @@ fn try_sync(options: &Options, answer: &Answer, sync: Sync) -> Result<bool> {
             .then_some(&settings.reconfigure_signal),
     };
     if let Some(name) = name {
-        signal(&installed, loader, settings, name)?;
+        let change = (installed.loader == LoaderChange::Replaced).then_some(Change {
+            modules: &installed.changed_modules,
+            is_restart_needed: sync.is_restart_needed,
+        });
+        signal(&installed, loader, settings, name, change.as_ref())?;
     }
     report(&installed, &options.root, &answer.settings)?;
     Ok(true)

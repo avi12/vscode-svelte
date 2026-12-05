@@ -106,6 +106,7 @@ fn copies_the_runtime_beside_the_entry_which_starts_the_loader(
         is_manifest_changed: false,
         is_rename_pending: false,
         loader: LoaderChange::NotRunning,
+        changed_modules: installed.changed_modules.clone(),
     };
     assert_eq!(installed, expected);
     let source = framework::folder().join(RUNTIME_SOURCE);
@@ -270,12 +271,16 @@ fn a_percent_sign_of_the_manifests_own_text_names_no_translation(
 }
 
 #[test]
-fn the_running_loader_takes_new_options_and_runner_or_starts_anew(
+fn the_running_loader_takes_new_options_and_names_the_changed_modules(
 ) -> Result<(), Box<dyn std::error::Error>> {
     let fixture = fixture(&sample())?;
     let changes = |port| {
         let found = fixture.install_with(&loader(port)?)?;
-        Ok::<_, Box<dyn std::error::Error>>(found.loader)
+        Ok::<_, Box<dyn std::error::Error>>((
+            found.loader,
+            found.is_bootstrap_changed(),
+            found.changed_modules,
+        ))
     };
     let edit = |name: &str| {
         fs::write(
@@ -283,15 +288,19 @@ fn the_running_loader_takes_new_options_and_runner_or_starts_anew(
             "// as an older install left it",
         )
     };
-    let live = LoaderChange::Reconfigured;
     changes(5173)?;
-    assert_eq!(changes(5000)?, live);
-    edit("native/protocol.cjs")?;
-    assert_eq!(changes(5000)?, live);
-    edit("entrypoints/lifecycle.cjs")?;
-    assert_eq!(changes(5000)?, live);
+    assert_eq!(
+        changes(5000)?,
+        (LoaderChange::Reconfigured, false, Vec::new())
+    );
+    edit("live/views.cjs")?;
+    let replaced = |name: &str| (LoaderChange::Replaced, false, vec![name.to_owned()]);
+    assert_eq!(changes(5000)?, replaced("live/views.cjs"));
     edit("loader.cjs")?;
-    assert_eq!(changes(5000)?, LoaderChange::Replaced);
+    assert_eq!(
+        changes(5000)?,
+        (LoaderChange::Same, true, vec!["loader.cjs".to_owned()])
+    );
     Ok(())
 }
 

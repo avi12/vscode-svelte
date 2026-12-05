@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
@@ -7,7 +7,7 @@ import { setTimeout } from "node:timers/promises";
 
 import type * as loaderModule from "#runtime/loader.cjs";
 import { ensureServerBinary } from "#shared/native/native-binary.ts";
-import { ENTRYPOINTS_FOLDER, PAGE_ENTRY, RUNTIME_FOLDER } from "#shared/protocol.ts";
+import { ENTRYPOINTS_FOLDER, PAGE_ENTRY, RUNTIME_FOLDER, SIGNAL_FILE } from "#shared/protocol.ts";
 import { HOST_VITE_FOLDER } from "#shared/vite/own-vite.ts";
 import {
   countingModule,
@@ -88,6 +88,24 @@ function defineLoaderTests() {
     });
     writeFileSync(fixture.source(name), content);
     lastEditedAt.set(name, performance.now());
+  }
+  /** Edits the installed runtime's `modules` and signals the change, as `dev` does. */
+  async function replaceRuntime({ modules, signal }: { modules: string[]; signal: number }) {
+    for (const name of modules) {
+      appendFileSync(
+        path.join(fixture.folder, RUNTIME_FOLDER, name),
+        `\nglobalThis["replaced ${name}"] = ${signal};\n`
+      );
+    }
+    const change = {
+      modules,
+      isRestartNeeded: false
+    };
+    writeFileSync(path.join(fixture.folder, SIGNAL_FILE), `replace ${signal}\n{}\n${JSON.stringify(change)}`);
+    await waitFor({
+      condition: () => modules.every(name => globals[`replaced ${name}`] === signal),
+      description: "the changed modules"
+    });
   }
   /** Events and output lines since the previous step. */
   function sinceLastStep() {
@@ -282,9 +300,38 @@ function defineLoaderTests() {
     assert.equal(context.subscriptions.length, 0);
   });
 
+  it("takes over changed runtime modules with the entrypoints left running", async () => {
+    await replaceRuntime({
+      modules: ["host/swapper.cjs", "relay/relay.cjs"],
+      signal: 1
+    });
+    assert.deepEqual(sinceLastStep().events, []);
+    await edit({
+      name: "leaf.ts",
+      content: leafSource({ version: 7 })
+    });
+    await waitFor({
+      condition: () => state.events.includes("activate 7"),
+      description: "generation 7"
+    });
+    assert.deepEqual(sinceLastStep().events, ["deactivate 5", "dispose 5", "activate 7"]);
+  });
+
+  it("starts the entrypoints anew when what they hold changes", async () => {
+    await replaceRuntime({
+      modules: ["live/views.cjs"],
+      signal: 2
+    });
+    await waitFor({
+      condition: () => state.events.length === eventMark + 3,
+      description: "the restart"
+    });
+    assert.deepEqual(sinceLastStep().events, ["deactivate 7", "dispose 7", "activate 7"]);
+  });
+
   it("stops the running generation and clears the origin on deactivate", async () => {
     await extension.deactivate();
-    assert.deepEqual(sinceLastStep().events, ["deactivate 5", "dispose 5"]);
+    assert.deepEqual(sinceLastStep().events, ["deactivate 7", "dispose 7"]);
     assert.equal(globals[ORIGIN_GLOBAL], undefined);
   });
 }

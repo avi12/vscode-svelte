@@ -1,0 +1,253 @@
+// @ts-check
+// One run of the runtime's code over the core that outlives it: serves the host modules through `vscode-hot`, and on
+// every edit re-evaluates only the edited modules and their importers, then switches the running generation in place
+"use strict";
+const { stripVTControlCharacters } = require("node:util");
+const { followCompanions } = require("../companions/follow.cjs");
+const { VSCODE_SPECIFIER } = require("../native/options.cjs");
+const { createRelay } = require("../relay/relay.cjs");
+const { hookRequire } = require("../require-hook.cjs");
+const { createCore } = require("./core.cjs");
+const { createGenerations } = require("./generations.cjs");
+const { describeError, logDisposeErrors } = require("./log.cjs");
+const { createOwnerLookup } = require("./module-graph.cjs");
+const { listenForSignals } = require("./signals.cjs");
+const { createSwapper } = require("./swapper.cjs");
+const { staleUnits } = require("./units.cjs");
+
+/** @typedef {import("./core.cjs").Core} Core */
+/**
+ * @typedef {object} Change What a signal says of a change of the runtime
+ * @property {string[]} modules The changed ones, from the runtime's folder
+ * @property {boolean} isRestartNeeded Whether the host modules must start anew as well
+ */
+/**
+ * @typedef {object} Startup
+ * @property {import("../native/options.cjs").LoaderOptions} options  As the installed entry or the last signal gave them
+ * @property {import("./generations.cjs").ExtensionContext} context  The one VS Code activated the extension with
+ * @property {Record<string, unknown>} exports  The extension's `exports`, which VS Code holds for its whole life
+ * @property {(change: Change) => void} replace  Hands over to the session of the modules as they are on disk now
+ * @property {Core | undefined} [handed]  What the previous session left running
+ */
+/**
+ * @typedef {object} Session
+ * @property {(message: string) => void} log  Writes to the output channel
+ * @property {(change: Change) => Promise<Core | undefined>} release  Ends this session's code, leaving running what the
+ *   change does not touch, which it returns
+ * @property {() => Promise<void>} stop  Ends everything
+ */
+
+/**
+ * Starts the entrypoints, or takes over those the previous session left running.
+ * @param {Startup} startup
+ * @returns {Promise<Session>}
+ */
+async function start({ options, context, exports, replace, handed }) {
+  // Required from here, not from the host modules: VS Code answers by the requiring file's path, and this one
+  // is inside the extension
+  const vscode = require("vscode");
+  const core =
+    handed ??
+    createCore({
+      vscode,
+      context: /** @type {import("vscode").ExtensionContext} */ (context),
+      options
+    });
+  const { output, ports, l10n, live, clock } = core;
+  /** @param {string} message */
+  function log(message) {
+    output.appendLine(stripVTControlCharacters(message));
+  }
+  ports.log = log;
+  function discover() {
+    // Required here, so it is the version on disk after a change
+    const { discoverEntrypoints } = require("../entrypoints/discover.cjs");
+    return discoverEntrypoints({
+      root: options.root,
+      folder: options.entrypointsFolder,
+      pageEntry: options.pageEntry
+    }).hosts;
+  }
+  const unhookRequire = hookRequire({
+    root: options.root,
+    specifier: VSCODE_SPECIFIER,
+    api: live.api
+  });
+  // Outside the module runner, so it and the requests it holds outlive every swap and every new runner
+  core.relay ??= createRelay({
+    binary: () => options.relayBinary,
+    packageFolder: options.packageFolder,
+    log: message => ports.log(message),
+    clock,
+    currentScope: live.currentScope
+  });
+  /** @type {((views: string[]) => void) | undefined} */
+  let refresh;
+  const companions = followCompanions({
+    vscode,
+    context: /** @type {import("vscode").ExtensionContext} */ (context),
+    visibleViews: live.visibleViews,
+    log,
+    onAdded: views => refresh?.(views)
+  });
+  const generations = createGenerations({
+    context,
+    live,
+    exports,
+    log,
+    clock,
+    // Asked of the core each time, as a later session may have another relay
+    fetchAs:
+      tag =>
+      (...args) =>
+        Object(core.relay).fetchAs(tag)(...args),
+    state: core.generations
+  });
+
+  async function closeRelay() {
+    await core.relay?.close();
+    core.relay = undefined;
+  }
+
+  /** Ends everything but the output channel, which says why. */
+  async function end() {
+    await generations.stopAll();
+    logDisposeErrors({
+      errors: live.dispose(),
+      log
+    });
+    await core.host?.runner.close();
+    await core.host?.server.close();
+    await closeRelay();
+    unhookRequire();
+  }
+
+  try {
+    function createRunner() {
+      const { createNativeRunner } = require("../native/native-runner.cjs");
+      return createNativeRunner({
+        options,
+        api: live.api,
+        fetch: (...args) => Object(core.relay).fetch(...args),
+        log: message => ports.log(message),
+        async onEdited(ids) {
+          await ports.recordEdits(ids);
+        },
+        onReconfigured: () => ports.reconfigure()
+      });
+    }
+    core.host ??= await createRunner();
+    ports.ownerOf = () =>
+      createOwnerLookup({
+        evaluatedModules: Object(core.host).runner.evaluatedModules,
+        discover
+      })();
+    async function replaceRunner() {
+      const next = await createRunner();
+      const previous = core.host;
+      core.host = next;
+      await previous?.runner.close();
+      await previous?.server.close();
+    }
+    const swapper = createSwapper({
+      runner: () => Object(core.host).runner,
+      replaceRunner,
+      generations,
+      clock,
+      runInScope: live.runInScope,
+      log,
+      root: options.root,
+      discover,
+      beforeStart: companions.reconcile,
+      state: core.swapper
+    });
+    ports.recordEdits = swapper.record;
+    ports.reconfigure = swapper.reconfigure;
+
+    if (!handed) {
+      await swapper.start();
+      await live.closeOrphanPanels();
+    }
+
+    refresh = views => {
+      swapper.restart(() => live.forgetViews(views));
+    };
+    const stopListening = listenForSignals({
+      seen: core.seenSignal,
+      onReconfigure(next) {
+        Object.assign(options, next);
+        swapper.reconfigure();
+      },
+      onReplace(next, change) {
+        const before = JSON.stringify(options);
+        Object.assign(options, next);
+        replace({
+          modules: change?.modules ?? [],
+          isRestartNeeded: Boolean(change?.isRestartNeeded) || JSON.stringify(options) !== before
+        });
+      },
+      log
+    });
+    const stopFollowing = companions.watch(companions.reconcile);
+    const stopBundles = companions.watchBundles(swapper.recordUsers);
+    // Strings are already on screen, so a changed translation starts every entrypoint anew
+    const stopTranslations = l10n?.watch(() => swapper.restart(() => discover().map(({ name }) => name)));
+    if (handed) {
+      // What was added meanwhile
+      await companions.reconcile();
+
+      if (core.swapper.isReconfigureNeeded) {
+        swapper.reconfigure();
+      } else {
+        await swapper.record([]);
+      }
+
+      log("Took over the changed loader runtime");
+    }
+
+    /** Takes no more of what changes, and resolves once what runs of it is done. */
+    async function detach() {
+      core.seenSignal = stopListening();
+      stopFollowing();
+      stopBundles();
+      stopTranslations?.();
+      await swapper.close();
+    }
+
+    async function stop() {
+      await detach();
+      await end();
+      output.dispose();
+    }
+
+    /** @param {Change} change */
+    async function release({ modules, isRestartNeeded }) {
+      const stale = staleUnits(modules);
+      if (stale.isEverything) {
+        await stop();
+        return undefined;
+      }
+
+      await detach();
+      core.swapper.isReconfigureNeeded ||= isRestartNeeded || stale.isRunner;
+
+      if (stale.isRelay) {
+        await closeRelay();
+      }
+
+      unhookRequire();
+      return core;
+    }
+    return {
+      log,
+      release,
+      stop
+    };
+  } catch (error) {
+    await end();
+    log(`Could not start the extension\n${describeError(error)}`);
+    throw error;
+  }
+}
+
+module.exports = { start };

@@ -32,9 +32,6 @@ pub(crate) use outputs::{announce, place};
 const LOADER_FILE: &str = "loader.cjs";
 /// The loader module's export that takes the loader's options and returns the extension's exports.
 const LOADER_EXPORT: &str = "createLoader";
-/// The runtime's folders whose modules the running loader requires anew with a new module runner:
-/// they hold no state that outlasts the entrypoints' restart. Must match the loader.
-const SWAPPABLE_FOLDERS: [&str; 2] = ["entrypoints", "native"];
 /// VS Code's list of the installed extensions, whose change time dates its cache of manifests.
 const EXTENSIONS_LIST_FILE: &str = "extensions.json";
 /// The loader runtime this package ships, from its folder.
@@ -67,6 +64,16 @@ pub(crate) struct Installed {
     pub(crate) is_rename_pending: bool,
     /// What of the loader differs.
     pub(crate) loader: LoaderChange,
+    /// The changed runtime modules, from the runtime's folder with `/`.
+    pub(crate) changed_modules: Vec<String>,
+}
+
+impl Installed {
+    /// Whether the running loader's own module differs, which only a window reload runs.
+    pub(crate) fn is_bootstrap_changed(&self) -> bool {
+        self.loader != LoaderChange::NotRunning
+            && self.changed_modules.iter().any(|name| name == LOADER_FILE)
+    }
 }
 
 /// How the running extension takes the installed loader.
@@ -76,10 +83,9 @@ pub(crate) enum LoaderChange {
     NotRunning,
     /// It is as it was.
     Same,
-    /// Its options or its swappable modules differ, which the running loader takes with a new
-    /// module runner.
+    /// Only its options differ, which the running loader takes with a new module runner.
     Reconfigured,
-    /// Modules that hold what runs differ, which the running loader takes by starting anew.
+    /// Runtime modules differ, which the running loader takes by loading them anew.
     Replaced,
 }
 
@@ -226,16 +232,15 @@ pub(crate) fn install(request: &Install<'_>) -> Result<Installed> {
     }
     // An entry that was not this loader, such as a packaged build's, is not running it
     let is_already_loader = before.starts_with(&prefix);
-    let is_swappable = |name: &PathBuf| {
-        SWAPPABLE_FOLDERS
-            .iter()
-            .any(|folder| name.starts_with(folder))
-    };
+    let changed_modules: Vec<String> = changed_modules
+        .iter()
+        .map(|name| name.to_string_lossy().replace('\\', "/"))
+        .collect();
     let loader = if !is_already_loader {
         LoaderChange::NotRunning
-    } else if !changed_modules.iter().all(is_swappable) {
+    } else if changed_modules.iter().any(|name| name != LOADER_FILE) {
         LoaderChange::Replaced
-    } else if before != next || !changed_modules.is_empty() {
+    } else if before != next {
         LoaderChange::Reconfigured
     } else {
         LoaderChange::Same
@@ -247,6 +252,7 @@ pub(crate) fn install(request: &Install<'_>) -> Result<Installed> {
         is_manifest_changed,
         is_rename_pending,
         loader,
+        changed_modules,
     })
 }
 
