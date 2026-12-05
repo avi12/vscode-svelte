@@ -22,14 +22,17 @@ const ACTIVATION_EVENTS: &str = "activationEvents";
 const STARTUP: &str = "onStartupFinished";
 /// The key of what VS Code adds to an installed manifest.
 const METADATA_KEY: &str = "__metadata";
+/// What `build` and `dev` record of the contributions they wrote from the entrypoints.
+const DECLARED_KEY: &str = "vscodeSvelte";
 /// The keys that need no reload: only the package manager reads them, or the running extension
 /// takes them from its companions, being active already.
-const LIVE_KEYS: [&str; 5] = [
+const LIVE_KEYS: [&str; 6] = [
     "dependencies",
     "devDependencies",
     "peerDependencies",
     "scripts",
     ACTIVATION_EVENTS,
+    DECLARED_KEY,
 ];
 
 /// What names the installed folder.

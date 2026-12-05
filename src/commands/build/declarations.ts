@@ -1,6 +1,7 @@
 // Reads what the host entrypoints declare of the manifest. They are bundled as the build bundles them and evaluated in
 // Node, where `vscode` is a stand-in: a definition is plain data, whatever its module touches while it loads
 import { createRequire } from "node:module";
+import path from "node:path";
 import { compileFunction } from "node:vm";
 
 import * as z from "zod";
@@ -12,6 +13,7 @@ import type { ConfiguredExtension } from "#shared/config.ts";
 import { entrypointsOf } from "#shared/entrypoints.ts";
 import { writeDeclarations } from "#shared/manifest/declared.ts";
 import type { Declarations } from "#shared/manifest/declared.ts";
+import { MANIFEST_FILE } from "#shared/manifest/manifest.ts";
 import { importHostVite } from "#shared/vite/own-vite.ts";
 
 import { ModuleFormat } from "./format.ts";
@@ -23,6 +25,11 @@ const RESOLVED_ID = `\0${ENTRY_ID}`;
 function standIn() {
   const proxy: object = new Proxy(function () {}, {
     get(target, key) {
+      // A promise of nothing: awaiting the stand-in goes on
+      if (key === "then") {
+        return undefined;
+      }
+
       if (key === Symbol.toPrimitive) {
         return () => "";
       }
@@ -42,6 +49,11 @@ const keybindingSchema = z.object({
   win: z.string().optional(),
   when: z.string().optional()
 });
+/** Tells a definition's kind, before its fields are checked. */
+const kindSchema = z.object({ kind: z.string() });
+/** How long a module may take to load before the manifest is left as it is. */
+const LOAD_TIMEOUT_MS = 10_000;
+const MS_PER_SECOND = 1000;
 const commandSchema = z.object({
   kind: z.literal(EntrypointKind.COMMAND),
   command: z.string(),
@@ -69,15 +81,15 @@ function settingSchema({ name, schema }: { name: string; schema: z.ZodType }) {
 
 /** A command's palette entry and shortcut, where it declares them. */
 function commandDeclarations(definition: unknown) {
-  const parsed = commandSchema.safeParse(definition);
-  if (!parsed.success) {
+  if (kindSchema.safeParse(definition).data?.kind !== EntrypointKind.COMMAND) {
     return {
       commands: [],
       keybindings: []
     };
   }
 
-  const { command, title, category, keybinding } = parsed.data;
+  // A mistyped command stops the build rather than losing its palette entry
+  const { command, title, category, keybinding } = commandSchema.parse(definition);
   const entry = title === undefined ? undefined : {
     command,
     title,
@@ -96,12 +108,11 @@ function commandDeclarations(definition: unknown) {
 
 /** The settings a definition declares, by full name. */
 function settingDeclarations(definition: unknown) {
-  const parsed = settingsSchema.safeParse(definition);
-  if (!parsed.success) {
+  if (kindSchema.safeParse(definition).data?.kind !== EntrypointKind.SETTINGS) {
     return [];
   }
 
-  const { section, shape } = parsed.data;
+  const { section, shape } = settingsSchema.parse(definition);
   return Object.entries(shape).map(([name, schema]) => {
     const key = `${section}.${name}`;
     return [
@@ -114,18 +125,39 @@ function settingDeclarations(definition: unknown) {
   });
 }
 
+function assertUnique({ what, names }: { what: string; names: readonly string[] }) {
+  const repeated = names.find((name, index) => names.indexOf(name) !== index);
+  if (repeated !== undefined) {
+    throw new Error(`Two entrypoints declare the ${what} ${repeated}`);
+  }
+}
+
 /** The declarations among the entrypoints' default exports. */
 function declarationsOf(definitions: readonly unknown[]) {
-  const commands = definitions.map(commandDeclarations);
+  const declared = definitions.map(commandDeclarations);
+  const commands = declared.flatMap(entry => entry.commands);
+  const settings = definitions.flatMap(settingDeclarations);
+  assertUnique({
+    what: "command",
+    names: commands.map(({ command }) => command)
+  });
+  assertUnique({
+    what: "setting",
+    names: settings.map(([name]) => name)
+  });
   return {
-    commands: commands.flatMap(declared => declared.commands),
-    keybindings: commands.flatMap(declared => declared.keybindings),
-    settings: Object.fromEntries(definitions.flatMap(settingDeclarations))
+    commands,
+    keybindings: declared.flatMap(entry => entry.keybindings),
+    settings: Object.fromEntries(settings)
   } satisfies Declarations;
 }
 
 async function loadDefinitions({ root, config }: ConfiguredExtension) {
   const { hosts } = entrypointsOf(root);
+  if (hosts.length === 0) {
+    return [];
+  }
+
   const loaders = hosts.map(({ file }) => `() => import(${JSON.stringify(file.replaceAll("\\", "/"))})`);
   const vite = await importHostVite();
   const built = await vite.build({
@@ -169,7 +201,7 @@ async function loadDefinitions({ root, config }: ConfiguredExtension) {
   const [{ output }] = z
     .tuple([z.looseObject({ output: z.tuple([z.looseObject({ code: z.string() })], z.unknown()) })])
     .parse([built].flat());
-  const require = createRequire(import.meta.url);
+  const require = createRequire(path.join(root, MANIFEST_FILE));
   const bundle = {
      exports: {} 
   };
@@ -179,7 +211,21 @@ async function loadDefinitions({ root, config }: ConfiguredExtension) {
     bundle.exports
   );
   const { entrypoints } = z.object({ entrypoints: z.array(z.custom<() => Promise<unknown>>()) }).parse(bundle.exports);
-  return Promise.allSettled(entrypoints.map(load => load()));
+  return Promise.allSettled(entrypoints.map(withinTimeout));
+}
+
+/** What `load` answers, or a failure once it takes too long, as a top-level `await` that never settles does. */
+async function withinTimeout(load: () => Promise<unknown>) {
+  const { promise, reject } = Promise.withResolvers<never>();
+  const timer = setTimeout(
+    () => reject(new Error(`it did not load within ${LOAD_TIMEOUT_MS / MS_PER_SECOND} seconds`)),
+    LOAD_TIMEOUT_MS
+  );
+  try {
+    return await Promise.race([load(), promise]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /**
@@ -187,10 +233,7 @@ async function loadDefinitions({ root, config }: ConfiguredExtension) {
  * that throws while loading would otherwise lose what it declares.
  */
 export async function syncDeclarations(extension: ConfiguredExtension) {
-  if (entrypointsOf(extension.root).hosts.length === 0) {
-    return undefined;
-  }
-
+  // Without host entrypoints, what was declared before still has to leave
   const loaded = await loadDefinitions(extension);
   const failed = loaded.find(outcome => outcome.status === "rejected");
   if (failed !== undefined) {

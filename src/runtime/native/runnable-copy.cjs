@@ -6,7 +6,25 @@ const { copyFileSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, st
 const { tmpdir } = require("node:os");
 const path = require("node:path");
 
-const FOLDER = path.join(tmpdir(), "vscode-svelte-servers");
+// Windows gives each user a temporary folder of their own; elsewhere it is shared, so the folder is named after the user
+const USER = process.getuid?.();
+const FOLDER = path.join(tmpdir(), USER === undefined ? "vscode-svelte-servers" : `vscode-svelte-servers-${USER}`);
+const OWNER_ONLY = 0o700;
+
+/**
+ * Makes `folder` for this user alone, refusing one another user owns, whose binaries would run as this user.
+ * @param {string} folder
+ */
+function ensureOwnFolder(folder) {
+  mkdirSync(folder, {
+    recursive: true,
+    mode: OWNER_ONLY
+  });
+  const owner = statSync(folder).uid;
+  if (USER !== undefined && owner !== USER) {
+    throw new Error(`${folder} belongs to another user; remove it`);
+  }
+}
 
 /** @param {string} file */
 function removeUnlessRunning(file) {
@@ -25,11 +43,12 @@ function runnableCopy({ binary, folder = FOLDER }) {
   const { size, mtimeMs } = statSync(binary);
   const { name, ext } = path.parse(binary);
   const copy = path.join(folder, `${name}-${Math.trunc(mtimeMs)}-${size}${ext}`);
+  ensureOwnFolder(folder);
+
   if (existsSync(copy)) {
     return copy;
   }
 
-  mkdirSync(folder, { recursive: true });
   for (const other of readdirSync(folder)) {
     if (other.startsWith(`${name}-`)) {
       removeUnlessRunning(path.join(folder, other));

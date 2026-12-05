@@ -75,7 +75,7 @@
       "hostOnly.nextTodo"
     ],
     "keybindings": [
-      "hostOnly.nextTodo"
+      "hostOnly.nextTodo | ctrl+alt+n"
     ],
     "settings": [
       "hostOnly.isStatusShown"

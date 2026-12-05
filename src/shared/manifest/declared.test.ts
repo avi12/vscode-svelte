@@ -90,3 +90,73 @@ test("a manifest nothing was declared for is left alone", () => {
     null
   );
 });
+
+test("hand-written fields and other shortcuts of a declared command stay", () => {
+  const source = {
+    contributes: {
+      commands: [
+        {
+          command: "sample.greet",
+          title: "Old",
+          icon: "$(add)"
+        }
+      ],
+      keybindings: [
+        {
+          command: "sample.greet",
+          key: "f5"
+        }
+      ]
+    }
+  };
+  const declared = withDeclarations({
+    source,
+    declared: {
+      commands: [
+        {
+          command: "sample.greet",
+          title: "Greet"
+        }
+      ],
+      keybindings: [
+        {
+          command: "sample.greet",
+          key: "ctrl+alt+g"
+        }
+      ],
+      settings: {}
+    }
+  });
+  assert.deepEqual(declared?.["contributes"], {
+    commands: [
+      {
+        command: "sample.greet",
+        title: "Greet",
+        icon: "$(add)"
+      }
+    ],
+    keybindings: [
+      {
+        command: "sample.greet",
+        key: "f5"
+      },
+      {
+        command: "sample.greet",
+        key: "ctrl+alt+g"
+      }
+    ],
+    configuration: undefined
+  });
+  const removed = withDeclarations({
+    source: declared,
+    declared: nothing
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(removed?.["contributes"])), {
+    keybindings: [
+      {
+        command: "sample.greet",
+        key: "f5"
+      }
+    ]
+  });
+});

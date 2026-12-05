@@ -1,6 +1,6 @@
 // What entrypoints declare of the manifest, written into `package.json` beside the hand-written contributions. The
 // manifest records what was written, so a declaration that is gone takes its contribution with it
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import * as z from "zod";
@@ -46,18 +46,53 @@ export interface Declarations {
   settings: Record<string, unknown>;
 }
 
-/** Replaces what was written before with `declared`, after what is hand-written. */
-function merged<Entry extends { command: string }>({
+/** What tells one shortcut of a command from another, which may be hand-written. */
+function keybindingIdentity(entry: object) {
+  const { command, key, mac, when } = Object(entry);
+  return [command, key, mac, when].filter(value => value !== undefined).join(" | ");
+}
+
+/**
+ * The commands with `declared` in place of what was written before. A command keeps its hand-written fields, such as
+ * `icon` and `enablement`; one that is no longer declared leaves.
+ */
+function mergedCommands({
   current,
   written,
   declared
 }: {
-  current: readonly Entry[];
+  current: readonly z.infer<typeof namedSchema>[];
   written: readonly string[];
-  declared: readonly Entry[];
+  declared: Declarations["commands"];
 }) {
+  const entries = declared.map(entry => {
+    const previous: Record<string, unknown> = { ...current.find(({ command }) => command === entry.command) };
+    if (written.includes(entry.command)) {
+      delete previous["title"];
+      delete previous["category"];
+    }
+
+    return {
+      ...previous,
+      ...entry
+    };
+  });
   const taken = new Set([...written, ...declared.map(({ command }) => command)]);
-  return [...current.filter(({ command }) => !taken.has(command)), ...declared];
+  return [...current.filter(({ command }) => !taken.has(command)), ...entries];
+}
+
+/** The shortcuts with `declared` in place of what was written before, beside every other hand-written one. */
+function mergedKeybindings({
+  current,
+  written,
+  declared
+}: {
+  current: readonly object[];
+  written: readonly string[];
+  declared: Declarations["keybindings"];
+}) {
+  const taken = new Set([...written, ...declared.map(keybindingIdentity)]);
+  return [...current.filter(entry => !taken.has(keybindingIdentity(entry))), ...declared];
 }
 
 /** The manifest with `declared` in place of what was written before; `null` when there is and was nothing. */
@@ -66,7 +101,7 @@ export function withDeclarations({ source, declared }: { source: unknown; declar
   const written = manifest[RECORD_KEY];
   const record = {
     commands: declared.commands.map(({ command }) => command),
-    keybindings: declared.keybindings.map(({ command }) => command),
+    keybindings: declared.keybindings.map(keybindingIdentity),
     settings: Object.keys(declared.settings)
   };
   const isUnused = [...Object.values(record), written.commands, written.keybindings, written.settings].every(
@@ -77,14 +112,18 @@ export function withDeclarations({ source, declared }: { source: unknown; declar
   }
 
   const contributes: Record<string, unknown> = { ...manifest.contributes };
-  for (const key of ["commands", "keybindings"] as const) {
-    const entries = merged<{ command: string }>({
-      current: manifest.contributes?.[key] ?? [],
-      written: written[key],
-      declared: declared[key]
-    });
-    contributes[key] = entries.length > 0 ? entries : undefined;
-  }
+  const commands = mergedCommands({
+    current: manifest.contributes?.commands ?? [],
+    written: written.commands,
+    declared: declared.commands
+  });
+  const keybindings = mergedKeybindings({
+    current: manifest.contributes?.keybindings ?? [],
+    written: written.keybindings,
+    declared: declared.keybindings
+  });
+  contributes["commands"] = commands.length > 0 ? commands : undefined;
+  contributes["keybindings"] = keybindings.length > 0 ? keybindings : undefined;
 
   const current = manifest.contributes?.configuration;
   const blocks = [current ?? []].flat();
@@ -121,7 +160,17 @@ export function withDeclarations({ source, declared }: { source: unknown; declar
   };
 }
 
-/** Writes `declared` into the manifest in `root`, only when that changes it. */
+/** `manifest` as text, indented and ended as `text` is. */
+function asWrittenLike({ manifest, text }: { manifest: unknown; text: string }) {
+  const [, indent = "  "] = /\n([ \t]+)"/u.exec(text) ?? [];
+  const next = `${JSON.stringify(manifest, null, indent)}\n`;
+  return text.includes("\r\n") ? next.replaceAll("\n", "\r\n") : next;
+}
+
+/**
+ * Writes `declared` into the manifest in `root`, only when that changes it. The file is swapped in whole, and left
+ * for the next change when someone else wrote it meanwhile.
+ */
 export function writeDeclarations({ root, declared }: { root: string; declared: Declarations }) {
   const file = path.join(root, MANIFEST_FILE);
   const text = readFileSync(file, "utf8");
@@ -133,8 +182,20 @@ export function writeDeclarations({ root, declared }: { root: string; declared: 
     return;
   }
 
-  const next = `${JSON.stringify(manifest, null, 2)}\n`;
-  if (next !== text.replaceAll("\r\n", "\n")) {
-    writeFileSync(file, next);
+  const next = asWrittenLike({
+    manifest,
+    text
+  });
+  if (next === text) {
+    return;
+  }
+
+  const partial = `${file}.${process.pid}`;
+  writeFileSync(partial, next);
+
+  if (readFileSync(file, "utf8") === text) {
+    renameSync(partial, file);
+  } else {
+    rmSync(partial);
   }
 }

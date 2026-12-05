@@ -148,3 +148,5 @@ try {
   report(error);
   process.exitCode = 1;
 }
+// An entrypoint evaluated for its declarations may have left a timer or a socket running
+process.exit();
