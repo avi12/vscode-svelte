@@ -14,6 +14,7 @@ const INSTALL: &str = "install";
 const CHECK: &str = "check";
 const EXTENSIONS_DIR: &str = "--extensions-dir";
 const ENTRYPOINTS: &str = "--entrypoints";
+const WEB: &str = "--web";
 const EXAMPLES: &str = "examples";
 const SETUP_SCRIPT: &str = "scripts/start.ts";
 const HOME_VARIABLE: &str = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
@@ -40,6 +41,8 @@ pub(crate) struct Options {
     pub(crate) extensions_dir: PathBuf,
     /// The entrypoints folder a check looks into.
     pub(crate) entrypoints: Option<PathBuf>,
+    /// Whether to develop for a web extension host, which installs nothing.
+    pub(crate) is_web: bool,
 }
 
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -49,6 +52,7 @@ struct Given {
     target: Option<OsString>,
     extensions_dir: Option<OsString>,
     entrypoints: Option<OsString>,
+    is_web: bool,
 }
 
 fn given(arguments: impl IntoIterator<Item = OsString>) -> Result<Given> {
@@ -65,6 +69,11 @@ fn given(arguments: impl IntoIterator<Item = OsString>) -> Result<Given> {
     while let Some(argument) = arguments.next() {
         if argument == EXTENSIONS_DIR {
             given.extensions_dir = Some(arguments.next().ok_or(Error::Usage)?);
+            continue;
+        }
+        let is_develop = given.mode == Mode::Develop;
+        if is_develop && argument == WEB {
+            given.is_web = true;
             continue;
         }
         let is_check = matches!(given.mode, Mode::Check(_));
@@ -141,8 +150,11 @@ pub(crate) fn parse(arguments: impl IntoIterator<Item = OsString>) -> Result<Opt
         root,
         extensions_dir,
         entrypoints,
+        is_web: given.is_web,
     };
-    if given.target.is_some() {
+    // The setup installs into VS Code, which a web extension host takes nothing from
+    let is_set_up_wanted = given.target.is_some() && !options.is_web;
+    if is_set_up_wanted {
         set_up(&options)?;
     }
     if !options.root.join(MANIFEST_FILE).is_file() {
@@ -170,8 +182,14 @@ mod tests {
             target: Some("ui-kit".into()),
             extensions_dir: Some("x".into()),
             entrypoints: None,
+            is_web: false,
         };
         assert_eq!(found, Some(expected));
+        let web = Given {
+            is_web: true,
+            ..Given::default()
+        };
+        assert_eq!(parsed(&["--web"]), Some(web));
         assert_eq!(parsed(&[]), Some(Given::default()));
         let install = Given {
             mode: Mode::Install,

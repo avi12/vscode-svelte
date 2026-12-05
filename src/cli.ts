@@ -10,6 +10,7 @@ import { HostTarget } from "./commands/build/host-bundle.ts";
 import { DEFAULT_TESTS_FILE, runIntegrationTests } from "./commands/integration-test/command.ts";
 import { loadConfig } from "./commands/load-config.ts";
 import { packageExtension, publishExtension } from "./commands/publish/command.ts";
+import { serveWebBridge } from "./commands/web-dev/run.ts";
 import { runnableCopy } from "./runtime/native/runnable-copy.cjs";
 import { MANIFEST_FILE } from "./shared/manifest/manifest.ts";
 import { Binary, ensureServerBinary } from "./shared/native/native-binary.ts";
@@ -18,6 +19,7 @@ import { SideKind } from "./shared/side-entries.ts";
 
 const USAGE = [
   "Usage: vscode-svelte <build|dev|install> [--extensions-dir <folder>]",
+  "       vscode-svelte dev --web",
   `       vscode-svelte test [--tests <file, default ${DEFAULT_TESTS_FILE}>] [--vscode-version <version>]`,
   "       vscode-svelte package [-- <vsce package arguments>]",
   "       vscode-svelte publish [-- <vsce publish arguments>]"
@@ -29,7 +31,8 @@ const BYTES_PER_KIB = 1024;
 const OPTION = {
   EXTENSIONS_DIR: "extensions-dir",
   TESTS: "tests",
-  VSCODE_VERSION: "vscode-version"
+  VSCODE_VERSION: "vscode-version",
+  WEB: "web"
 } as const;
 type Option = (typeof OPTION)[keyof typeof OPTION];
 
@@ -41,6 +44,8 @@ interface CommandOptions {
   tests: string;
   /** The VS Code version the tests run in. */
   vscodeVersion: string | undefined;
+  /** Whether `dev` serves a web extension host. */
+  isWeb: boolean;
   /** The arguments after the command, for a command that passes them on. */
   rest: string[];
 }
@@ -62,7 +67,12 @@ const COMMANDS = {
   },
   dev: {
     run: dev,
-    options: [OPTION.EXTENSIONS_DIR]
+    options: [OPTION.EXTENSIONS_DIR, OPTION.WEB]
+  },
+  // What `dev --web` keeps running; not for the command line
+  "web-bridge": {
+    run: serveWebBridge,
+    options: []
   },
   install: {
     run: install,
@@ -138,8 +148,8 @@ function handOver(args: string[]) {
 }
 
 /** The dev loop. A package script can name `vscode-dev` itself, which keeps no Node process alive. */
-function dev({ extensionsDir }: CommandOptions) {
-  handOver(["--extensions-dir", extensionsDir]);
+function dev({ extensionsDir, isWeb }: CommandOptions) {
+  handOver(["--extensions-dir", extensionsDir, ...(isWeb ? ["--web"] : [])]);
 }
 
 /** Points the installed copy at the sources once, which `vscode-dev` does in Rust. */
@@ -192,6 +202,9 @@ function parseArguments() {
         },
         [OPTION.VSCODE_VERSION]: {
           type: "string"
+        },
+        [OPTION.WEB]: {
+          type: "boolean"
         }
       }
     });
@@ -229,6 +242,7 @@ function parseCommand() {
       extensionsDir: path.resolve(values[OPTION.EXTENSIONS_DIR] ?? path.join(homedir(), ".vscode", "extensions")),
       tests: values[OPTION.TESTS] ?? DEFAULT_TESTS_FILE,
       vscodeVersion: values[OPTION.VSCODE_VERSION],
+      isWeb: values[OPTION.WEB] ?? false,
       rest
     }
   };

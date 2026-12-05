@@ -2,7 +2,8 @@
 //! keeps the installed copy up to date and the pages served, and never reloads a window or restarts
 //! the extension host. What needs `JavaScript` runs in a Node process that ends with its answer.
 //!
-//! `vscode-dev [--extensions-dir <folder>]` develops the extension in the current folder;
+//! `vscode-dev [--extensions-dir <folder>]` develops the extension in the current folder, and
+//! `vscode-dev --web` serves it to a web extension host;
 //! `vscode-dev start <example or folder>` first does what a fresh clone needs;
 //! `vscode-dev install` points the installed copy at the sources once;
 //! `vscode-dev check <manifest|i18n>` prints what is wrong with the extension, and

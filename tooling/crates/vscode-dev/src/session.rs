@@ -25,6 +25,7 @@ mod inputs;
 mod side;
 mod successor;
 mod sync;
+mod web;
 
 use batch::{Batch, Message};
 use declared::DeclarationsGate;
@@ -33,6 +34,7 @@ use gate::{entrypoints, SyncGate};
 use inputs::{dependencies, fingerprint, lockfile_folder, Fingerprint};
 use side::SideBuilds;
 use sync::Sync;
+use web::WebBridge;
 
 /// vscode-svelte's sources that the dev tasks run, so their edits apply with the next task.
 const TASK_SOURCES: [&str; 3] = ["src/cli.ts", "src/commands", "src/shared"];
@@ -68,6 +70,7 @@ struct Session {
     follow: Follow,
     side: SideBuilds,
     pages: PagesServers,
+    web: WebBridge,
     outside: Folders<Message>,
     /// The new build of this program that takes over, once there is one.
     successor: Option<PathBuf>,
@@ -133,6 +136,23 @@ impl Session {
             .update(&self.options, &self.settings, changed, is_forced);
     }
 
+    /// Brings what runs the extension up to date: the installed copy, or the web bridge.
+    fn apply_sync(&mut self, answer: &Answer, wanted: Sync) -> bool {
+        if !self.options.is_web {
+            return sync::sync(&self.options, answer, wanted);
+        }
+        // The task said why it has none
+        let Some(loader) = &answer.loader else {
+            return false;
+        };
+        let sent = self.web.send(
+            &self.options.root,
+            &loader.options,
+            wanted.is_restart_needed,
+        );
+        sent.inspect_err(|error| eprintln!("{error}")).is_ok()
+    }
+
     /// Runs the task and takes its answer.
     fn run(&mut self, ask: Ask) -> Result<()> {
         let kept = (!ask.is_config_read).then_some(&self.config);
@@ -146,7 +166,7 @@ impl Session {
     fn take(&mut self, answer: Answer, ask: Ask) -> Result<()> {
         let is_synced = ask
             .sync
-            .is_none_or(|wanted| sync::sync(&self.options, &answer, wanted));
+            .is_none_or(|wanted| self.apply_sync(&answer, wanted));
         if !is_synced {
             self.gate.force();
         }
@@ -383,6 +403,7 @@ pub(crate) fn develop(options: Options) -> Result<()> {
         follow: Follow::new(&options.root, &settings),
         side: SideBuilds::default(),
         pages: PagesServers::default(),
+        web: WebBridge::default(),
         outside: Folders::new(sender, Message::Source),
         successor: None,
         settings,
