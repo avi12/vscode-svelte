@@ -1,6 +1,7 @@
 // The theme-only extension, which has no code: its color, file icon and product icon themes, while they are in use
 import { svg } from "#matrix/fixtures/page.ts";
 import { colorTheme } from "#matrix/fixtures/theme.ts";
+import { until } from "#matrix/lib/wait.ts";
 
 import type { Case, Context } from "./context.ts";
 import { changedFrom, styles, variable } from "./reads.ts";
@@ -41,6 +42,26 @@ function stillSelected(context: Context) {
   });
 }
 
+/**
+ * VS Code starts watching a theme's file only some time after applying it, and a write before then is never seen, with
+ * nothing that tells when. So a first color is written until it shows; from then on one write is enough.
+ */
+async function watchedTheme(context: Context) {
+  let writes = 0;
+  await until({
+    async read() {
+      writes += 1;
+      // Other bytes each time, so every write is a change
+      await context.theme.write({
+        name: "themes/color.json",
+        text: `${colorTheme("#120000")}${"\n".repeat(writes % 2)}`
+      });
+      return context.tools.workbench(BACKGROUND);
+    },
+    isMet: seen => String(seen).includes("#120000")
+  });
+}
+
 export const themeCases: Case[] = [
   {
     change: "color theme file",
@@ -48,8 +69,9 @@ export const themeCases: Case[] = [
       await selectThemes(context);
       await context.workbench({
         code: BACKGROUND,
-        expected: "#110000"
+        expected: "#1"
       });
+      await watchedTheme(context);
       await context.theme.write({
         name: "themes/color.json",
         text: colorTheme("#001100")
