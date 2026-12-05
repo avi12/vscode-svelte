@@ -23,6 +23,7 @@ import { createShipment } from "./externals/shipment.ts";
 import type { Shipment, Shipped } from "./externals/shipment.ts";
 import { ModuleFormat } from "./format.ts";
 import { HOST_ENTRY_ID, hostEntryPlugin } from "./host-entry.ts";
+import { nodeBuiltinsPlugin } from "./node-builtins.ts";
 import { pageStylesPlugin } from "./page-styles.ts";
 import { bundleSideEntries } from "./side/bundle.ts";
 
@@ -316,7 +317,7 @@ async function bundleHost({ vite, root, config, entrypoints, shipment, target, f
               collect: shipment.collectorFor(path.dirname(file))
             })
           ]
-        : [])
+        : [nodeBuiltinsPlugin(root)])
     ],
     // A worker has no `process`: a dependency's check of the environment is settled while building
     ...(isNode
@@ -332,8 +333,18 @@ async function bundleHost({ vite, root, config, entrypoints, shipment, target, f
       noExternal: true
     },
     build: {
-      // A web bundle is a client build, which resolves for the browser and leaves Node's builtins unresolved
-      ...(isNode ? { ssr: true } : { target: "es2022" }),
+      // A web bundle is a client build, which resolves for the browser
+      ...(isNode
+        ? { ssr: true }
+        : {
+            target: "es2022",
+            // As a library, `import()` stays itself: an application's gets Vite's preload helper, which reads
+            // `import.meta` and `window`
+            lib: {
+              entry: HOST_ENTRY_ID,
+              formats: [ModuleFormat.CJS]
+            }
+          }),
       outDir: path.dirname(file),
       // The folder of the entry may hold anything; the bundle overwrites only its own files
       emptyOutDir: false,

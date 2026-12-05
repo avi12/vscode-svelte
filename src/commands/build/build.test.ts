@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { compileFunction } from "node:vm";
+import { compileFunction, runInNewContext } from "node:vm";
 
 import { PAGES_OUT_FOLDER } from "#shared/protocol.ts";
 
@@ -224,4 +224,89 @@ test("build writes a bundle for the web extension host when the manifest names a
   assert.ok(typeof exports["activate"] === "function");
   assert.deepEqual(required, ["vscode"]);
   assert.doesNotMatch(web, /process\.env/);
+});
+
+test("build stops a web bundle at a Node builtin, naming the module that imports it", context => {
+  const root = mkdtempSync(path.join(tmpdir(), "vscode-svelte-builtin-"));
+  context.after(() =>
+    rmSync(root, {
+      recursive: true,
+      force: true
+    })
+  );
+  const files = {
+    "package.json": JSON.stringify({
+      name: "fixture",
+      publisher: "test",
+      version: "0.0.1",
+      type: "module",
+      browser: "dist/web/extension.js"
+    }),
+    "entrypoints/hello.ts": 'import "../utils/read.ts";\nexport default { kind: "extension", activate() {} };\n',
+    "utils/read.ts": 'import { readFileSync } from "node:fs";\nconsole.log(readFileSync);\n'
+  };
+  for (const [file, content] of Object.entries(files)) {
+    mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+    writeFileSync(path.join(root, file), content);
+  }
+  mkdirSync(path.join(root, "node_modules"));
+  symlinkSync(VITE, path.join(root, "node_modules/vite"), "junction");
+
+  const { status, stderr } = spawnSync(process.execPath, ["--no-warnings", CLI, "build"], {
+    cwd: root,
+    encoding: "utf8"
+  });
+  assert.notEqual(status, 0);
+  assert.match(stderr, /utils\/read\.ts imports the Node builtin "node:fs"/);
+});
+
+test("a web bundle registers a request entrypoint where there is no Node", async context => {
+  const root = mkdtempSync(path.join(tmpdir(), "vscode-svelte-web-request-"));
+  context.after(() =>
+    rmSync(root, {
+      recursive: true,
+      force: true
+    })
+  );
+  const files = {
+    "package.json": JSON.stringify({
+      name: "fixture",
+      publisher: "test",
+      version: "0.0.1",
+      type: "module",
+      browser: "dist/web/extension.js"
+    }),
+    "entrypoints/download.ts":
+      'export default { kind: "request", id: "download", connect() { console.log("connected"); }, onResponse() {} };'
+  };
+  for (const [file, content] of Object.entries(files)) {
+    mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+    writeFileSync(path.join(root, file), content);
+  }
+  mkdirSync(path.join(root, "node_modules"));
+  symlinkSync(VITE, path.join(root, "node_modules/vite"), "junction");
+  const { status, stderr } = spawnSync(process.execPath, ["--no-warnings", CLI, "build"], {
+    cwd: root,
+    encoding: "utf8"
+  });
+  assert.equal(status, 0, stderr);
+
+  // A realm of its own, which has no `process` and no Node builtins, as a web worker has none
+  const logged: unknown[] = [];
+  const module: { exports: Record<string, unknown> } = {
+    exports: {}
+  };
+  runInNewContext(readFileSync(path.join(root, "dist/web/extension.js"), "utf8"), {
+    module,
+    exports: module.exports,
+    require: () => ({}),
+    console: {
+      log: (message: unknown) => logged.push(message),
+      error: (...parts: unknown[]) => logged.push(...parts)
+    }
+  });
+  const activate = module.exports["activate"];
+  assert.ok(typeof activate === "function");
+  await activate({ subscriptions: [] });
+  assert.deepEqual(logged, ["connected"]);
 });
