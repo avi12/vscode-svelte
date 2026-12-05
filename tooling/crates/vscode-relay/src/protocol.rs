@@ -1,0 +1,169 @@
+//! The messages on the pipe, one JSON object per line, tagged by their kind:
+//! `{"request":{...}}`.
+
+use serde::{Deserialize, Serialize};
+
+pub(crate) use self::values::{Base64Body, Header, HttpMethod, HttpUrl, RequestId};
+
+mod values;
+
+/// What the loader asks.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) enum Command {
+    /// Send a request, or take over the response of one an earlier generation sent.
+    Request(Box<Request>),
+    /// Stop reading a response.
+    Abort(Abort),
+    /// The running code consumed a response, which is not kept any further.
+    Delivered(Delivered),
+    /// The reader consumed bytes, so that many more may be sent.
+    Pull(Pull),
+}
+
+/// One request of the host modules. It has no `Debug`, which could print a secret.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Request {
+    pub(crate) id: RequestId,
+    /// The generation of the code that asks; a later one has a greater number.
+    pub(crate) generation: u64,
+    /// The entrypoint the code serves; requests of different ones are never shared.
+    pub(crate) scope: Option<String>,
+    pub(crate) method: HttpMethod,
+    pub(crate) url: HttpUrl,
+    pub(crate) headers: Vec<Header>,
+    pub(crate) body: Option<Base64Body>,
+    pub(crate) identity: Option<IdentityOverride>,
+}
+
+/// What a caller says identifies a request, where its parts do not.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct IdentityOverride {
+    /// Stands for the path, the query, the headers and the body.
+    pub(crate) key: Option<String>,
+    /// Stands for the credentials: who asks.
+    pub(crate) principal: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Abort {
+    pub(crate) id: RequestId,
+    pub(crate) upstream: OnAbort,
+}
+
+/// What becomes of the request an abort stops reading.
+#[derive(Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) enum OnAbort {
+    /// It ends, unless another reads it too.
+    Cancel,
+    /// It goes on for a later generation to take over.
+    Keep,
+}
+
+/// Why a request got no whole response.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub(crate) enum Failure {
+    /// What the connection reported, without the URL.
+    #[error("{0}")]
+    Upstream(String),
+    #[error(
+        "the response is over the relay's limit and the newer code that asked for it reads it"
+    )]
+    TakenOver,
+    #[error("the response was left unread too long")]
+    Stalled,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Delivered {
+    pub(crate) id: RequestId,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Pull {
+    pub(crate) id: RequestId,
+    pub(crate) bytes: u32,
+}
+
+/// The status line and headers of a response.
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct Head {
+    pub(crate) status: u16,
+    pub(crate) status_text: String,
+    /// Where the redirects ended.
+    pub(crate) url: String,
+    pub(crate) redirected: bool,
+    /// Each value's bytes as Latin-1, as `fetch` reads them.
+    pub(crate) headers: Vec<(String, String)>,
+}
+
+/// What the relay answers.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) enum Event {
+    Head {
+        id: RequestId,
+        #[serde(flatten)]
+        head: Head,
+    },
+    Chunk {
+        id: RequestId,
+        /// Base64.
+        data: String,
+    },
+    End {
+        id: RequestId,
+    },
+    Error {
+        id: RequestId,
+        message: String,
+    },
+}
+
+/// A line that is no command: the request it names, if it names one, and the field at fault.
+pub(crate) struct Refused {
+    pub(crate) id: Option<RequestId>,
+    pub(crate) message: String,
+}
+
+/// The id of a command that did not parse.
+fn id_of(line: &str) -> Option<RequestId> {
+    let value: serde_json::Value = serde_json::from_str(line).ok()?;
+    let id = value.as_object()?.values().next()?.get("id")?;
+    RequestId::deserialize(id).ok()
+}
+
+/// The command a line holds.
+pub(crate) fn parse(line: &str) -> Result<Command, Refused> {
+    let mut deserializer = serde_json::Deserializer::from_str(line);
+    serde_path_to_error::deserialize(&mut deserializer).map_err(|error| Refused {
+        id: id_of(line),
+        message: format!("at {}: {}", error.path(), error.inner()),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::protocol::{parse, RequestId};
+
+    #[test]
+    fn names_the_field_at_fault_and_the_request() {
+        let line =
+            r#"{"request":{"id":7,"generation":1,"method":"GET","url":"file:///a","headers":[]}}"#;
+        let refused = parse(line).err().unwrap();
+        assert_eq!(refused.id, Some(RequestId(7)));
+        assert!(
+            refused.message.starts_with("at request.url:"),
+            "{}",
+            refused.message
+        );
+        assert!(!refused.message.contains("file:///a"));
+    }
+}

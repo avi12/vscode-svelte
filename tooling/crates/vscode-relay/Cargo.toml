@@ -1,0 +1,23 @@
+[package]
+name = "vscode-relay"
+description = "Owns the host modules' outgoing web requests in dev, so a hot swap neither cancels nor resends them"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+base64.workspace = true
+bytes.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde_path_to_error.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+
+# avi12-lint:begin rust-config (generated from lint-config rust-config; edit avi12-rust.local.toml)
+[lints]
+workspace = true
+# avi12-lint:end
