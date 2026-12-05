@@ -2,7 +2,7 @@ import { Disposable, ViewColumn, window } from "vscode";
 import type { Memento, Uri, WebviewPanel } from "vscode";
 import { createGuard } from "vscode-svelte/guard";
 import { showPage } from "vscode-svelte/webview";
-import * as zod from "zod/mini";
+import * as z from "zod/mini";
 
 import { isPageMessage } from "@/utils/protocol.ts";
 
@@ -14,7 +14,7 @@ import { paletteState } from "./palette-document.ts";
 const COLUMN_KEY = "previewColumn";
 
 /** Guards the kept column: an earlier run stored it, so it is untyped data. */
-const isViewColumn = createGuard(zod.enum(ViewColumn));
+const isViewColumn = createGuard(z.enum(ViewColumn));
 
 /** The open preview, and what listens on its behalf. */
 interface Shown {
@@ -29,8 +29,8 @@ interface PreviewParts {
 }
 
 /**
- * The preview, a webview panel (an editor tab). A host swap closes the panels the extension opened, so it remembers
- * that it was open, and the new code opens it again as soon as it is created.
+ * The preview, a webview panel (an editor tab). A host swap keeps it open, and the new code gets it again by creating
+ * it; it remembers that it was open, so a window reload opens it again too.
  */
 export function createPreviewPanel({ extensionUri, state, active }: PreviewParts) {
   let shown: Shown | undefined;

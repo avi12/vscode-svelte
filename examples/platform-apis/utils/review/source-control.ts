@@ -1,7 +1,7 @@
 import { commands, Disposable, EventEmitter, scm, Uri, workspace } from "vscode";
 import type { Memento } from "vscode";
 import { createGuard } from "vscode-svelte/guard";
-import * as zod from "zod/mini";
+import * as z from "zod/mini";
 
 import { isCheckFile } from "@/utils/checks/check-files.ts";
 import { COMMAND, SNAPSHOT_SCHEME, SOURCE_CONTROL } from "@/utils/ids.ts";
@@ -10,7 +10,7 @@ import { COMMAND, SNAPSHOT_SCHEME, SOURCE_CONTROL } from "@/utils/ids.ts";
 const SNAPSHOTS_KEY = "snapshots";
 
 /** Guards what the workspace state holds: an earlier run stored it, so it is untyped data. */
-const isSnapshots = createGuard(zod.record(zod.string(), zod.string()));
+const isSnapshots = createGuard(z.record(z.string(), z.string()));
 
 /** The URI that stands for the snapshot of `uri`; it keeps the path, so a diff highlights it alike. */
 function snapshotUriOf(uri: Uri) {

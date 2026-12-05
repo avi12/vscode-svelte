@@ -11,8 +11,8 @@ function todoRangesOf({ document }: TextEditor) {
 }
 
 /**
- * Highlights the TODOs of every visible editor. It draws them right away: a host swap disposes the previous
- * decoration type with its highlights, and the new code redraws them at once instead of on the next edit.
+ * Highlights the TODOs of every visible editor. It draws them right away: a host swap keeps a decoration type whose
+ * options did not change and replaces a changed one, and either way the new code draws at once, not on the next edit.
  */
 export function createTodoDecorations() {
   const color = new ThemeColor(COLOR.TODO_FOREGROUND);

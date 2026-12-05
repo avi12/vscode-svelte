@@ -1,5 +1,7 @@
 import { Disposable, StatusBarAlignment, window, workspace } from "vscode";
 
+import settings from "@/entrypoints/settings.ts";
+
 import { COMMAND, TODO_COUNT_ITEM } from "./ids.ts";
 import { findTodos } from "./todos.ts";
 
@@ -12,7 +14,8 @@ export function createTodoStatus() {
 
   function update() {
     const editor = window.activeTextEditor;
-    if (editor === undefined) {
+    const { isStatusShown } = settings.read(workspace.getConfiguration(settings.section));
+    if (editor === undefined || !isStatusShown) {
       item.hide();
       return;
     }
@@ -26,6 +29,7 @@ export function createTodoStatus() {
   return Disposable.from(
     item,
     window.onDidChangeActiveTextEditor(update),
+    workspace.onDidChangeConfiguration(update),
     workspace.onDidChangeTextDocument(({ document }) => {
       if (document !== window.activeTextEditor?.document) {
         return;

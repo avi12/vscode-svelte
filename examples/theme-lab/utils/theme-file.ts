@@ -1,12 +1,12 @@
 import { Range, Uri, window, workspace } from "vscode";
 import type { Extension } from "vscode";
-import * as zod from "zod/mini";
+import * as z from "zod/mini";
 
-const themeSchema = zod.object({ path: zod.string() });
+const themeSchema = z.object({ path: z.string() });
 
 /** The manifest's contributed themes; this extension contributes at least one. */
-const manifestSchema = zod.object({
-  contributes: zod.object({ themes: zod.tuple([themeSchema], themeSchema) })
+const manifestSchema = z.object({
+  contributes: z.object({ themes: z.tuple([themeSchema], themeSchema) })
 });
 
 /** The file of the first theme the extension contributes, read from its manifest. */

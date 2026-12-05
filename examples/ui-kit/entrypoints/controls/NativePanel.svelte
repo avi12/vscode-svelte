@@ -52,7 +52,24 @@
   const actions = [
     {
       label: "Quick pick",
-      call: () => window.showQuickPick(["Apple", "Banana", "Cherry"], { placeHolder: "Pick a fruit" })
+      call: () =>
+        window.showQuickPick(
+          [
+            {
+              label: "Apple",
+              iconId: "circle-filled" 
+            },
+            {
+              label: "Banana",
+              iconId: "circle-outline" 
+            },
+            {
+              label: "Cherry",
+              iconId: "symbol-color" 
+            }
+          ],
+          { placeHolder: "Pick a fruit" }
+        )
     },
     {
       label: "Greet",

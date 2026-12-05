@@ -14,7 +14,7 @@
   "main": "./out/extension.cjs",
   "scripts": {
     "build": "node ./node_modules/vscode-svelte/src/cli.ts build",
-    "dev": "node ./node_modules/vscode-svelte/src/cli.ts dev",
+    "dev": "cargo build --release --manifest-path ../../tooling/Cargo.toml --target-dir ../../tooling/target && ../../tooling/target/release/vscode-dev",
     "install:dev": "node ./node_modules/vscode-svelte/src/cli.ts install",
     "check": "tsc -p tsconfig.json",
     "package": "node ./node_modules/vscode-svelte/src/cli.ts build && bunx @vscode/vsce package --no-dependencies --skip-license --allow-missing-repository"
@@ -24,7 +24,8 @@
     "@types/vscode": "^1.105.0",
     "typescript": "^5.9.0",
     "vite": "^8.4.0",
-    "vscode-svelte": "workspace:*"
+    "vscode-svelte": "workspace:*",
+    "zod": "4.6.7"
   },
   "contributes": {
     "commands": [
@@ -34,6 +35,22 @@
         "category": "Host Only"
       }
     ],
+    "keybindings": [
+      {
+        "command": "hostOnly.nextTodo",
+        "key": "ctrl+alt+n"
+      }
+    ],
+    "configuration": {
+      "properties": {
+        "hostOnly.isStatusShown": {
+          "default": true,
+          "description": "Show the number of TODOs in the status bar",
+          "type": "boolean"
+        }
+      },
+      "title": "Host Only"
+    },
     "colors": [
       {
         "id": "hostOnly.todoForeground",
@@ -52,5 +69,16 @@
   ],
   "engines": {
     "vscode": "^1.105.0"
+  },
+  "vscodeSvelte": {
+    "commands": [
+      "hostOnly.nextTodo"
+    ],
+    "keybindings": [
+      "hostOnly.nextTodo"
+    ],
+    "settings": [
+      "hostOnly.isStatusShown"
+    ]
   }
 }

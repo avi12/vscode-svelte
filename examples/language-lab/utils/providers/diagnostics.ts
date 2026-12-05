@@ -60,8 +60,8 @@ function problemsOf(document: TextDocument) {
 }
 
 /**
- * Reports the problems of every open flags document. It checks the open ones right away: a host swap disposes the
- * previous collection with its problems, and the new code reports them again at once.
+ * Reports the problems of every open flags document. It checks the open ones right away: a host swap keeps the
+ * collection with its problems, and the new code's rules apply to them at once.
  */
 export function createDiagnostics() {
   const collection = languages.createDiagnosticCollection(LANGUAGE);

@@ -1,7 +1,7 @@
 # Examples
 
 Small VS Code extensions that use vscode-svelte the way an extension does (`vscode-svelte`, `vscode-svelte/entrypoint`, `vscode-svelte/webview`,
-`vscode-svelte/page`, `vscode-svelte/window`, `vscode-svelte/components`, `vscode-svelte/guard`)
+`vscode-svelte/page`, `vscode-svelte/window`, `vscode-svelte/native`, `vscode-svelte/components`, `vscode-svelte/guard`)
 They live in the repository only, as workspaces of its `package.json`
 
 ## Run one
@@ -16,7 +16,7 @@ Then, in the example's folder:
 2. Install the `.vsix` once: `code --install-extension <name>-0.0.1.vsix`
 3. `bun run install:dev`: `vscode-svelte install` points the installed copy at these sources
 4. Reload the window once
-5. `bun run dev`: `vscode-svelte dev` serves the webviews with hot module replacement and applies manifest,
+5. `bun run dev`: `vscode-dev` (what `vscode-svelte dev` runs) serves the webviews with hot module replacement and applies manifest,
    dependency and configuration changes
 
 From then on, an edit to a host module swaps that module in the running extension, an edit to a Svelte component
@@ -34,7 +34,7 @@ updates it in its page, and an edit to a contributed theme reloads the theme
 | `bookmark-tree` | No webviews: line bookmarks in a tree view with a badge and item actions, shaped by settings that apply live                                                                    |
 | `language-lab`  | No webviews: a contributed language with completions, hovers, diagnostics, quick fixes and CodeLens                                                                             |
 | `platform-apis` | No webviews: tasks, a terminal, tests, source control, comments, a chat participant, a language model tool and secrets                                                          |
-| `ui-kit`        | The components of `vscode-svelte/components` and the native UI a page calls through `vscode-svelte/window`                                                                      |
+| `ui-kit`        | The components of `vscode-svelte/components` and the native UI a page calls through `vscode-svelte/window` and the host makes with `vscode-svelte/native`                       |
 
 ## Shared by the examples
 

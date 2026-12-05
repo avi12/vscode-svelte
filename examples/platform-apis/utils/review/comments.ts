@@ -1,7 +1,7 @@
 import { commands, CommentMode, comments, Disposable, Range, Uri } from "vscode";
 import type { CommentReply, CommentThread, Memento, TextDocument } from "vscode";
 import { createGuard } from "vscode-svelte/guard";
-import * as zod from "zod/mini";
+import * as z from "zod/mini";
 
 import { isCheckFile } from "@/utils/checks/check-files.ts";
 import { COMMAND, COMMENT_CONTROLLER } from "@/utils/ids.ts";
@@ -9,16 +9,16 @@ import { COMMAND, COMMENT_CONTROLLER } from "@/utils/ids.ts";
 /** Where the note threads are kept, so a host swap and a window reload bring them back. */
 const THREADS_KEY = "noteThreads";
 
-const storedThreadSchema = zod.object({
-  uri: zod.string(),
-  line: zod.int(),
-  notes: zod.array(zod.string())
+const storedThreadSchema = z.object({
+  uri: z.string(),
+  line: z.int(),
+  notes: z.array(z.string())
 });
 
-type StoredThread = zod.infer<typeof storedThreadSchema>;
+type StoredThread = z.infer<typeof storedThreadSchema>;
 
 /** Guards what the workspace state holds: an earlier run stored it, so it is untyped data. */
-const isStoredThreadList = createGuard(zod.array(storedThreadSchema));
+const isStoredThreadList = createGuard(z.array(storedThreadSchema));
 
 function noteOf(body: string) {
   return {

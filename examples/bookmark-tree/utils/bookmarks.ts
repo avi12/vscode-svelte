@@ -1,27 +1,27 @@
 import { EventEmitter } from "vscode";
 import type { Event, Memento } from "vscode";
 import { createGuard } from "vscode-svelte/guard";
-import * as zod from "zod/mini";
+import * as z from "zod/mini";
 
 /** Where the bookmarks are kept: the workspace state outlives a host swap and a window reload alike. */
 const BOOKMARKS_KEY = "bookmarks";
 
-const bookmarkSchema = zod.readonly(
-  zod.object({
+const bookmarkSchema = z.readonly(
+  z.object({
     /** The document's URI, as a string. */
-    uri: zod.string(),
+    uri: z.string(),
     /** Zero-based. */
-    line: zod.int(),
+    line: z.int(),
     /** The line's text when it was bookmarked. */
-    text: zod.string()
+    text: z.string()
   })
 );
 
 /** A bookmarked line. */
-export type Bookmark = zod.infer<typeof bookmarkSchema>;
+export type Bookmark = z.infer<typeof bookmarkSchema>;
 
 /** Guards what the workspace state holds: an earlier run stored it, so it is untyped data. */
-const isBookmarkList = createGuard(zod.array(bookmarkSchema));
+const isBookmarkList = createGuard(z.array(bookmarkSchema));
 
 /** The bookmarks of the workspace, oldest first. */
 export interface Bookmarks {

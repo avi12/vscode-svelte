@@ -45,7 +45,7 @@ function createCheckShell() {
   } satisfies Pseudoterminal;
 }
 
-/** The command that opens a check terminal. A host swap closes the terminals this code opened. */
+/** The command that opens a check terminal. A host swap keeps it open. */
 export function registerCheckTerminal() {
   return commands.registerCommand(COMMAND.OPEN_TERMINAL, () => {
     window

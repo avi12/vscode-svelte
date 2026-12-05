@@ -13,7 +13,7 @@
   "sideEffects": false,
   "main": "./out/extension.cjs",
   "scripts": {
-    "dev": "node ./node_modules/vscode-svelte/src/cli.ts dev",
+    "dev": "cargo build --release --manifest-path ../../tooling/Cargo.toml --target-dir ../../tooling/target && ../../tooling/target/release/vscode-dev",
     "build": "node ./node_modules/vscode-svelte/src/cli.ts build",
     "install:dev": "node ./node_modules/vscode-svelte/src/cli.ts install",
     "check": "tsc -p tsconfig.json && svelte-check --tsconfig entrypoints/tsconfig.json --fail-on-warnings",
