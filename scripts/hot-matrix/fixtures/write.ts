@@ -11,7 +11,7 @@ import { themeManifest } from "./theme.ts";
 
 const REPOSITORY = path.resolve(import.meta.dirname, "..", "..", "..");
 /** The packages the fixture links: this framework, and what the examples depend on to build their pages. */
-const LINKED = ["vite", "svelte", "@sveltejs/vite-plugin-svelte"];
+const LINKED = ["vite", "svelte", "@sveltejs/vite-plugin-svelte", "zod"];
 
 function devConfig(port: number) {
   return `import { defineConfig } from "vscode-svelte";

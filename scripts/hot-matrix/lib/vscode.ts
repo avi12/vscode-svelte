@@ -8,6 +8,7 @@ import { pathToFileURL } from "node:url";
 
 import { downloadAndUnzipVSCode } from "@vscode/test-electron";
 
+import { DISPLAY_LANGUAGE, prepareLanguage } from "./language.ts";
 import { PROBE } from "./probe.ts";
 
 const PROBE_FOLDER = path.resolve(import.meta.dirname, "..", "probe");
@@ -44,6 +45,7 @@ export async function prepare({ userData, extensions, workspace }: Sandbox) {
   const user = path.join(userData, "User");
   await mkdir(user, { recursive: true });
   await mkdir(workspace, { recursive: true });
+  await prepareLanguage(userData);
   await writeFile(path.join(user, "settings.json"), JSON.stringify(SETTINGS));
   await cp(PROBE_FOLDER, path.join(extensions, PROBE_ID), { recursive: true });
 }
@@ -66,6 +68,7 @@ export async function launch({ sandbox, token }: { sandbox: Sandbox; token: stri
       "--skip-welcome",
       "--skip-release-notes",
       "--disable-workspace-trust",
+      `--locale=${DISPLAY_LANGUAGE}`,
       "--new-window",
       `--folder-uri=${pathToFileURL(workspace).href}`,
       // A window on a desktop nobody sees must still run and paint

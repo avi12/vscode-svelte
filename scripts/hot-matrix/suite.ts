@@ -12,6 +12,10 @@ import { platformCases } from "#matrix/cases/contributions/platform.ts";
 import { surfaceCases } from "#matrix/cases/contributions/surfaces.ts";
 import { languageDefineCases } from "#matrix/cases/defines/language.ts";
 import { platformDefineCases } from "#matrix/cases/defines/platform.ts";
+import { boxCases } from "#matrix/cases/features/boxes.ts";
+import { declarationCases } from "#matrix/cases/features/declarations.ts";
+import { l10nCases } from "#matrix/cases/features/l10n.ts";
+import { terminalCases } from "#matrix/cases/features/terminal.ts";
 import { frameworkCases } from "#matrix/cases/framework.ts";
 import { fileCases } from "#matrix/cases/host/files.ts";
 import { kindCases } from "#matrix/cases/host/kinds.ts";
@@ -151,6 +155,10 @@ async function run({ running, base }: { running: Context; base: string }) {
     ...platformCases,
     ...languageDefineCases,
     ...platformDefineCases,
+    ...terminalCases,
+    ...boxCases,
+    ...l10nCases,
+    ...declarationCases,
     ...webHostCases,
     ...relayCases,
     ...bridgeCases,
