@@ -43,7 +43,7 @@ function listAt(parts: { manifest: object; path: Path }) {
 }
 
 /** The files of one extension under development. */
-function folder(root: string) {
+export function folder(root: string) {
   function file(name: string) {
     return path.join(root, name);
   }

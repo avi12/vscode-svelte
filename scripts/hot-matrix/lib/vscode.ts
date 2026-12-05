@@ -51,7 +51,7 @@ export async function prepare({ userData, extensions, workspace }: Sandbox) {
 }
 
 /** Starts VS Code on the workspace; it inherits this process's desktop. */
-export async function launch({ sandbox, token }: { sandbox: Sandbox; token: string }) {
+export async function launch({ sandbox, token, extra = [] }: { sandbox: Sandbox; token: string; extra?: string[] }) {
   const executable = await downloadAndUnzipVSCode({ cachePath: CACHE });
   const { base, userData, extensions, workspace } = sandbox;
   const portFile = path.join(base, "probe.port");
@@ -75,7 +75,8 @@ export async function launch({ sandbox, token }: { sandbox: Sandbox; token: stri
       "--disable-features=CalculateNativeWinOcclusion",
       "--disable-renderer-backgrounding",
       "--disable-background-timer-throttling",
-      "--disable-backgrounding-occluded-windows"
+      "--disable-backgrounding-occluded-windows",
+      ...extra
     ],
     {
       stdio: "ignore",

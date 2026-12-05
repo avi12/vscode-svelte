@@ -42,7 +42,7 @@ export function tsconfigOf(alias: string) {
 }
 
 /** Writes each file of `files`, by its path from `root`. */
-async function writeAll({ root, files }: { root: string; files: Record<string, string> }) {
+export async function writeAll({ root, files }: { root: string; files: Record<string, string> }) {
   await Promise.all(
     Object.entries(files).map(async ([file, text]) => {
       const target = path.join(root, file);
@@ -85,6 +85,20 @@ export async function writeFixture({ base, extensions, port }: { base: string; e
       ...assetFiles
     }
   });
+  await linkModules(root);
+  const installed = await installOnce({
+    extensions,
+    name: FIXTURE.NAME,
+    manifest: fixtureManifest
+  });
+  return {
+    root,
+    installed
+  };
+}
+
+/** Links vscode-svelte and the packages a fixture builds with into its `node_modules`. */
+export async function linkModules(root: string) {
   const modules = path.join(root, "node_modules");
   await link({
     from: REPOSITORY,
@@ -98,15 +112,6 @@ export async function writeFixture({ base, extensions, port }: { base: string; e
       })
     )
   );
-  const installed = await installOnce({
-    extensions,
-    name: FIXTURE.NAME,
-    manifest: fixtureManifest
-  });
-  return {
-    root,
-    installed
-  };
 }
 
 /** The theme extension in `base`, whose product icons use the font of the VS Code in `fontFolder`. */

@@ -1,0 +1,196 @@
+// Changes while the extension runs in a real web worker extension host, with `vscode-dev --web`
+import { rm } from "node:fs/promises";
+import path from "node:path";
+
+import { element } from "#matrix/cases/reads.ts";
+import type { DevTools } from "#matrix/lib/cdp.ts";
+import { until } from "#matrix/lib/wait.ts";
+
+import { folder } from "./context.ts";
+
+const STATUS_BAR = `[...document.querySelectorAll(".statusbar-item")].map(item => item.textContent).join("|")`;
+const WORKER = /worker:(\w+)/u;
+const PAGE_MARK = `page.getElementById("title") ? page.defaultView.matrixMark : undefined`;
+
+/** What the web cases work with. */
+export interface WebContext {
+  extension: ReturnType<typeof folder>;
+  tools: DevTools;
+  /** What the loader wrote to its output channel. */
+  log: () => Promise<string>;
+}
+
+export interface WebCase {
+  change: string;
+  run(web: WebContext): Promise<void>;
+}
+
+export function webContext({ root, tools, log }: { root: string } & Pick<WebContext, "tools" | "log">) {
+  return {
+    extension: folder(root),
+    tools,
+    log
+  } satisfies WebContext;
+}
+
+function status({ tools, expected, isShown = true }: { tools: DevTools; expected: string; isShown?: boolean }) {
+  return until({
+    read: () => tools.workbench(STATUS_BAR),
+    isMet: seen => String(seen).includes(expected) === isShown
+  });
+}
+
+/** What no change may disturb: the web worker, and the window. */
+export async function webSurvivors({ tools }: WebContext) {
+  await tools.workbench("window.matrixMark ??= Math.random()");
+  const mark = await tools.workbench("window.matrixMark");
+  const shown = await status({
+    tools,
+    expected: "worker:"
+  });
+  return `worker ${WORKER.exec(String(shown))?.[1]}, window ${mark}`;
+}
+
+/** Waits until the extension shows its first version, in the status bar and the page. */
+export async function webStarted({ tools }: WebContext) {
+  await status({
+    tools,
+    expected: "entry-v1 label-v1"
+  });
+  await until({
+    read: () => tools.webviews(element("title")),
+    isMet: seen => JSON.stringify(seen).includes("page-v1")
+  });
+}
+
+export const webExtensionCases: WebCase[] = [
+  {
+    change: "web: a module two files away from the entrypoint",
+    async run({ extension, tools }) {
+      await extension.edit({
+        name: "utils/label.ts",
+        from: "label-v1",
+        to: "label-v2"
+      });
+      await status({
+        tools,
+        expected: "entry-v1 label-v2"
+      });
+    }
+  },
+  {
+    change: "web: a host entrypoint, its command registered again",
+    async run({ extension, tools, log }) {
+      await extension.edit({
+        name: "entrypoints/status.ts",
+        from: "entry-v1",
+        to: "entry-v2"
+      });
+      await status({
+        tools,
+        expected: "entry-v2 label-v2"
+      });
+      const said = await log();
+      if (said.includes("already exists")) {
+        throw new Error("the command was registered twice");
+      }
+    }
+  },
+  {
+    change: "web: a broken edit keeps the running version, and the fix applies",
+    async run({ extension, tools, log }) {
+      await extension.edit({
+        name: "utils/label.ts",
+        from: `parse("label-v2")`,
+        to: `parse(`
+      });
+      await until({
+        read: log,
+        isMet: said => said.includes("Kept the running version of status")
+      });
+      await status({
+        tools,
+        expected: "label-v2"
+      });
+      await extension.edit({
+        name: "utils/label.ts",
+        from: `parse(`,
+        to: `parse("label-v3")`
+      });
+      await status({
+        tools,
+        expected: "label-v3"
+      });
+    }
+  },
+  {
+    change: "web: a Node builtin is refused by name",
+    async run({ extension, tools, log }) {
+      const before = await extension.read("utils/label.ts");
+      await extension.write({
+        name: "utils/label.ts",
+        text: `export { sep as label } from "node:path";\n`
+      });
+      await until({
+        read: log,
+        isMet: said => said.includes("node:path, which the web extension host")
+      });
+      await extension.write({
+        name: "utils/label.ts",
+        text: before.replace("label-v3", "label-v4")
+      });
+      await status({
+        tools,
+        expected: "label-v4"
+      });
+    }
+  },
+  {
+    change: "web: an entrypoint added and removed",
+    async run({ extension, tools }) {
+      await extension.write({
+        name: "entrypoints/added.ts",
+        text: `import * as vscode from "vscode";
+export default {
+  kind: "extension",
+  activate(context: vscode.ExtensionContext) {
+    const item = vscode.window.createStatusBarItem();
+    item.text = "added-v1";
+    item.show();
+    context.subscriptions.push(item);
+  }
+};
+`
+      });
+      await status({
+        tools,
+        expected: "added-v1"
+      });
+      await rm(path.join(extension.root, "entrypoints", "added.ts"));
+      await status({
+        tools,
+        expected: "added-v1",
+        isShown: false
+      });
+    }
+  },
+  {
+    change: "web: a webview page, which is not loaded again",
+    async run({ extension, tools }) {
+      await tools.webviews(`page.getElementById("title") ? (page.defaultView.matrixMark = "kept") : undefined`);
+      await extension.edit({
+        name: "entrypoints/view/App.svelte",
+        from: "page-v1",
+        to: "page-v2"
+      });
+      await until({
+        read: () => tools.webviews(element("title")),
+        isMet: seen => JSON.stringify(seen).includes("page-v2")
+      });
+      const mark = await tools.webviews(PAGE_MARK);
+      if (!JSON.stringify(mark).includes("kept")) {
+        throw new Error("the page was loaded again");
+      }
+    }
+  }
+];

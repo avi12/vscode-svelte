@@ -25,6 +25,7 @@ import { kindCases } from "#matrix/cases/host/kinds.ts";
 import { requestServer } from "#matrix/cases/server.ts";
 import { themeCases } from "#matrix/cases/theme.ts";
 import { viteConfigCases } from "#matrix/cases/vite-config.ts";
+import { webExtensionCases } from "#matrix/cases/web-extension.ts";
 import { bridgeCases } from "#matrix/cases/web/bridge.ts";
 import { deviceCases } from "#matrix/cases/web/device.ts";
 import { webHostCases } from "#matrix/cases/web/host.ts";
@@ -41,6 +42,7 @@ import { assertInvisible, watchInvisibility } from "./lib/invisibility.ts";
 import { probe } from "./lib/probe.ts";
 import { launch, prepare } from "./lib/vscode.ts";
 import { until } from "./lib/wait.ts";
+import { runWebCases } from "./lib/web-host.ts";
 
 const BASE_PORT = 5300;
 const PORT_SPAN = 600;
@@ -147,9 +149,12 @@ async function sandboxed() {
   };
 }
 
+function isWanted({ change }: { change: string }) {
+  return values.only === undefined || new RegExp(values.only, "u").test(change);
+}
+
 async function run({ running, base }: { running: Context; base: string }) {
   const before = await survivors(running);
-  const only = values.only === undefined ? undefined : new RegExp(values.only, "u");
   const cases = [
     ...kindCases,
     ...fileCases,
@@ -173,7 +178,7 @@ async function run({ running, base }: { running: Context; base: string }) {
     ...deviceCases,
     ...themeCases,
     ...frameworkCases
-  ].filter(({ change }) => only?.test(change) ?? true);
+  ].filter(isWanted);
   const results: {
     change: string;
     failure: string;
@@ -190,6 +195,20 @@ async function run({ running, base }: { running: Context; base: string }) {
     });
     console.log(failure ? `FAIL  ${made.change}: ${failure}` : `pass  ${made.change}`);
     await writeFile(path.join(base, "dev.log"), running.said());
+  }
+
+  const wanted = webExtensionCases.filter(isWanted);
+  if (wanted.length > 0) {
+    results.push(
+      ...(await runWebCases({
+        base,
+        // Beyond the fixture's pages' ports
+        port: BASE_PORT + PORT_SPAN + Math.floor(Math.random() * PORT_SPAN),
+        cases: wanted,
+        loaderLog,
+        patience: START_PATIENCE
+      }))
+    );
   }
 
   const passed = results.filter(({ failure }) => !failure).length;
