@@ -1,0 +1,108 @@
+//! What the task answers.
+
+use std::path::{Path, PathBuf};
+
+use serde::Deserialize;
+use serde_json::Value;
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct Answer {
+    /// The configuration the task worked with.
+    pub(crate) config: Value,
+    pub(crate) settings: Settings,
+    /// Absent when not asked for, or when the settings could not be read.
+    pub(crate) pages: Option<Pages>,
+    /// Absent when not asked for, or when it cannot be worked out, which the task reported.
+    pub(crate) loader: Option<Loader>,
+}
+
+/// The manifest's `main`: VS Code loads a `.cjs` entry as `CommonJS` whatever the package's type.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(try_from = "String")]
+pub(crate) struct CommonJsEntry(String);
+
+impl TryFrom<String> for CommonJsEntry {
+    type Error = &'static str;
+
+    fn try_from(path: String) -> Result<Self, Self::Error> {
+        let is_common_js = Path::new(&path)
+            .extension()
+            .is_some_and(|found| found == "cjs");
+        is_common_js
+            .then_some(Self(path))
+            .ok_or("`main` in package.json must name a .cjs file")
+    }
+}
+
+impl CommonJsEntry {
+    /// The path as the manifest names it.
+    pub(crate) fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl AsRef<Path> for CommonJsEntry {
+    fn as_ref(&self) -> &Path {
+        Path::new(&self.0)
+    }
+}
+
+/// The loader the installed entry starts.
+#[derive(Debug, Deserialize)]
+pub(crate) struct Loader {
+    /// The manifest's `main`, the entry's path in the installed folder.
+    pub(crate) main: CommonJsEntry,
+    /// What the entry starts the loader with, and the signal hands a running one.
+    pub(crate) options: Value,
+}
+
+/// The names and places to watch by, as the `TypeScript` side defines them.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct Settings {
+    pub(crate) config_file: PathBuf,
+    pub(crate) pages_config_file: PathBuf,
+    pub(crate) host_config_file: Option<PathBuf>,
+    pub(crate) entrypoints_folder: PathBuf,
+    pub(crate) page_entry: String,
+    pub(crate) public_folder: PathBuf,
+    pub(crate) servers: Servers,
+    /// The folder beside the installed entry that holds the copied runtime.
+    pub(crate) runtime_folder: String,
+    /// The file beside the installed entry the running loader takes signals from.
+    pub(crate) signal_file: String,
+    /// The signal that hands the running loader new options.
+    pub(crate) reconfigure_signal: String,
+    pub(crate) replace_signal: String,
+}
+
+/// The programs of the host modules and pages built from Rust.
+#[derive(Debug, Clone, Deserialize)]
+pub(crate) struct Servers {
+    pub(crate) host: Server,
+    pub(crate) pages: Server,
+    pub(crate) relay: Server,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub(crate) struct Server {
+    /// Its cargo package.
+    pub(crate) name: String,
+    /// Where its binary is built.
+    pub(crate) file: PathBuf,
+}
+
+#[derive(Debug, Deserialize)]
+pub(crate) struct Pages {
+    /// `None` for an extension without a page.
+    pub(crate) command: Option<PagesCommand>,
+}
+
+/// How to start the pages' server.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub(crate) struct PagesCommand {
+    pub(crate) program: PathBuf,
+    pub(crate) arguments: Vec<String>,
+    pub(crate) port: u16,
+}

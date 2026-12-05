@@ -1,0 +1,101 @@
+//! The files a part names, which the companion that holds it reads from its own folder.
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use serde_json::{Map, Value};
+use vscode_sources::{normalize, read_jsonc};
+
+use crate::install::contributed::strings_in;
+use crate::support::contributions::ThemeContribution;
+use crate::support::entries::EntryKind;
+
+/// Whether a change of the file makes another companion, or reaches the one there is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Reach {
+    /// VS Code reads it once, by its URL: a change takes a companion of another folder.
+    NewFolder,
+    /// VS Code, or the dev loop's side bundles, take a change where it is.
+    InPlace,
+}
+
+/// The files a part names, relative to the extension folder.
+pub(super) type Assets = BTreeMap<PathBuf, Reach>;
+
+/// `text` as a file of `root`, relative to it, when it names one inside.
+fn file_in(root: &Path, base: &Path, text: &str) -> Option<PathBuf> {
+    let file = normalize(&base.join(text));
+    let relative = file.strip_prefix(root).ok()?;
+    file.is_file().then(|| relative.to_path_buf())
+}
+
+/// The files an icon or product icon theme file names, from the folder it is in.
+fn theme_files(root: &Path, theme: &Path) -> Vec<PathBuf> {
+    let document: Value = read_jsonc(theme);
+    let mut strings = Vec::new();
+    strings_in(&document, &mut strings);
+    let folder = theme.parent().unwrap_or(root);
+    strings
+        .into_iter()
+        .filter_map(|text| file_in(root, folder, text))
+        .collect()
+}
+
+/// The files in the folder of `bundle`, which it imports and is told of its versions by.
+fn beside(root: &Path, bundle: &Path) -> impl Iterator<Item = PathBuf> {
+    let folder = bundle.parent().unwrap_or(bundle).to_path_buf();
+    fs::read_dir(root.join(&folder))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|entry| entry.path().is_file())
+        .map(move |entry| folder.join(entry.file_name()))
+}
+
+/// The theme files of `contributes` that are copied beside their assets, relative to the extension
+/// folder. A color theme is none: it stays where it is, where VS Code watches it.
+pub(super) fn copied_themes(root: &Path, contributes: &Map<String, Value>) -> Vec<PathBuf> {
+    [
+        ThemeContribution::IconThemes,
+        ThemeContribution::ProductIconThemes,
+    ]
+    .into_iter()
+    .filter_map(|kind| contributes.get(kind.key()).and_then(Value::as_array))
+    .flatten()
+    .filter_map(|theme| theme.get("path").and_then(Value::as_str))
+    .filter_map(|path| file_in(root, root, path))
+    .collect()
+}
+
+/// What the part `contributes` of the extension in `root` names.
+pub(super) fn assets(root: &Path, contributes: &Map<String, Value>) -> Assets {
+    let mut named = Assets::new();
+    for theme in copied_themes(root, contributes) {
+        for file in theme_files(root, &root.join(&theme)) {
+            named.insert(file, Reach::NewFolder);
+        }
+        named.insert(theme, Reach::InPlace);
+    }
+    for (key, value) in contributes {
+        if ThemeContribution::named(key).is_some() {
+            continue;
+        }
+        let mut strings = Vec::new();
+        strings_in(value, &mut strings);
+        for file in strings
+            .into_iter()
+            .filter_map(|text| file_in(root, root, text))
+        {
+            let is_side_bundle = file
+                .to_str()
+                .is_some_and(|name| EntryKind::of_output(name).is_some());
+            if is_side_bundle {
+                named.extend(beside(root, &file).map(|file| (file, Reach::InPlace)));
+                continue;
+            }
+            named.insert(file, Reach::NewFolder);
+        }
+    }
+    named
+}

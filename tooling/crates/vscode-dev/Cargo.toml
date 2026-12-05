@@ -1,0 +1,26 @@
+[package]
+name = "vscode-dev"
+description = "The dev loop of vscode-svelte: watches an extension, keeps its installed copy up to date and its pages served"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+notify.workspace = true
+rayon.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde_path_to_error.workspace = true
+thiserror.workspace = true
+xxhash-rust.workspace = true
+vscode-sources.workspace = true
+vscode-hot = { path = "../vscode-hot", version = "=0.0.1" }
+
+[dev-dependencies]
+tempfile.workspace = true
+
+# avi12-lint:begin rust-config (generated from lint-config rust-config; edit avi12-rust.local.toml)
+[lints]
+workspace = true
+# avi12-lint:end

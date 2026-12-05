@@ -1,0 +1,40 @@
+//! The `vscode-dev` binary, the long running part of `vscode-svelte dev`. It watches the extension,
+//! keeps the installed copy up to date and the pages served, and never reloads a window or restarts
+//! the extension host. What needs `JavaScript` runs in a Node process that ends with its answer.
+//!
+//! `vscode-dev [--extensions-dir <folder>]` develops the extension in the current folder;
+//! `vscode-dev start <example or folder>` first does what a fresh clone needs;
+//! `vscode-dev install` points the installed copy at the sources once;
+//! `vscode-dev check <manifest|i18n>` prints what is wrong with the extension, and
+//! `vscode-dev check entries --entrypoints <folder>` its entrypoints beside the host modules.
+
+use std::process::ExitCode;
+
+use crate::command::Mode;
+use crate::support::error::Result;
+
+mod check;
+mod command;
+mod install;
+mod servers;
+mod session;
+mod support;
+mod tasks;
+mod watching;
+
+fn run() -> Result<()> {
+    let options = command::parse(std::env::args_os().skip(1))?;
+    match options.mode {
+        Mode::Develop => session::develop(options),
+        Mode::Install => install::install_once(&options),
+        Mode::Check(kind) => check::print(kind, &options.root, options.entrypoints.as_deref()),
+    }
+}
+
+fn main() -> ExitCode {
+    let Err(error) = run() else {
+        return ExitCode::SUCCESS;
+    };
+    eprintln!("{error}");
+    ExitCode::FAILURE
+}

@@ -1,0 +1,209 @@
+//! The command line.
+
+use std::ffi::{OsStr, OsString};
+use std::path::{Path, PathBuf};
+
+use vscode_sources::MANIFEST_FILE;
+
+use crate::check::Kind;
+use crate::support::error::{Error, Result};
+use crate::support::framework;
+
+const START: &str = "start";
+const INSTALL: &str = "install";
+const CHECK: &str = "check";
+const EXTENSIONS_DIR: &str = "--extensions-dir";
+const ENTRYPOINTS: &str = "--entrypoints";
+const EXAMPLES: &str = "examples";
+const SETUP_SCRIPT: &str = "scripts/start.ts";
+const HOME_VARIABLE: &str = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
+const INSTALLED_EXTENSIONS: [&str; 2] = [".vscode", "extensions"];
+
+/// What the program does.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Mode {
+    /// Develops the extension until the process ends.
+    #[default]
+    Develop,
+    /// Points the installed copy at the sources once, and ends.
+    Install,
+    /// Prints what is wrong with the extension, and ends.
+    Check(Kind),
+}
+
+/// What the dev loop works on.
+pub(crate) struct Options {
+    pub(crate) mode: Mode,
+    /// The extension folder.
+    pub(crate) root: PathBuf,
+    /// The folder of the installed extensions.
+    pub(crate) extensions_dir: PathBuf,
+    /// The entrypoints folder a check looks into.
+    pub(crate) entrypoints: Option<PathBuf>,
+}
+
+#[derive(Debug, Default, PartialEq, Eq)]
+struct Given {
+    mode: Mode,
+    /// The example or folder `start` names.
+    target: Option<OsString>,
+    extensions_dir: Option<OsString>,
+    entrypoints: Option<OsString>,
+}
+
+fn given(arguments: impl IntoIterator<Item = OsString>) -> Result<Given> {
+    let mut given = Given::default();
+    let mut arguments = arguments.into_iter().peekable();
+    let is_start = arguments.next_if(|first| first == START).is_some();
+    if !is_start && arguments.next_if(|first| first == INSTALL).is_some() {
+        given.mode = Mode::Install;
+    } else if !is_start && arguments.next_if(|first| first == CHECK).is_some() {
+        let name = arguments.next().ok_or(Error::Usage)?;
+        let kind = name.to_str().and_then(Kind::named).ok_or(Error::Usage)?;
+        given.mode = Mode::Check(kind);
+    }
+    while let Some(argument) = arguments.next() {
+        if argument == EXTENSIONS_DIR {
+            given.extensions_dir = Some(arguments.next().ok_or(Error::Usage)?);
+            continue;
+        }
+        let is_check = matches!(given.mode, Mode::Check(_));
+        if is_check && argument == ENTRYPOINTS {
+            given.entrypoints = Some(arguments.next().ok_or(Error::Usage)?);
+            continue;
+        }
+        let is_option = argument.to_str().is_some_and(|text| text.starts_with('-'));
+        let is_expected = is_start && !is_option && given.target.is_none();
+        if !is_expected {
+            return Err(Error::Usage);
+        }
+        given.target = Some(argument);
+    }
+    let is_missing_target = is_start && given.target.is_none();
+    if is_missing_target {
+        return Err(Error::Usage);
+    }
+    Ok(given)
+}
+
+fn absolute(path: &Path) -> Result<PathBuf> {
+    std::path::absolute(path).map_err(Error::context("cannot make a path absolute"))
+}
+
+/// An example's folder when `target` names one, else the folder it names.
+fn extension_folder(target: &OsStr) -> Result<PathBuf> {
+    let example = framework::folder().join(EXAMPLES).join(target);
+    if example.join(MANIFEST_FILE).is_file() {
+        return Ok(example);
+    }
+    absolute(Path::new(target))
+}
+
+fn default_extensions_dir() -> Result<PathBuf> {
+    let home = std::env::var_os(HOME_VARIABLE).ok_or(Error::Usage)?;
+    let mut folder = PathBuf::from(home);
+    folder.extend(INSTALLED_EXTENSIONS);
+    Ok(folder)
+}
+
+/// Installs the dependencies and the extension, which `start` does once before serving.
+fn set_up(options: &Options) -> Result<()> {
+    let status = framework::node()
+        .arg(framework::folder().join(SETUP_SCRIPT))
+        .arg(&options.root)
+        .arg(EXTENSIONS_DIR)
+        .arg(&options.extensions_dir)
+        .current_dir(framework::folder())
+        .status()
+        .map_err(Error::context("cannot start node"))?;
+    status
+        .success()
+        .then_some(())
+        .ok_or(Error::Failed("the setup"))
+}
+
+/// What the arguments ask for, with `start`'s setup done.
+pub(crate) fn parse(arguments: impl IntoIterator<Item = OsString>) -> Result<Options> {
+    let given = given(arguments)?;
+    let extensions_dir = match given.extensions_dir {
+        Some(folder) => absolute(Path::new(&folder))?,
+        None => default_extensions_dir()?,
+    };
+    let root = match &given.target {
+        Some(target) => extension_folder(target)?,
+        None => {
+            std::env::current_dir().map_err(Error::context("cannot read the current folder"))?
+        }
+    };
+    let entrypoints = given.entrypoints.map(|folder| root.join(folder));
+    let options = Options {
+        mode: given.mode,
+        root,
+        extensions_dir,
+        entrypoints,
+    };
+    if given.target.is_some() {
+        set_up(&options)?;
+    }
+    if !options.root.join(MANIFEST_FILE).is_file() {
+        return Err(Error::NoManifest(options.root));
+    }
+    Ok(options)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::ffi::OsString;
+
+    use crate::check::Kind;
+    use crate::command::{given, Given, Mode};
+
+    fn parsed(arguments: &[&str]) -> Option<Given> {
+        given(arguments.iter().map(OsString::from)).ok()
+    }
+
+    #[test]
+    fn start_takes_one_target_and_anything_unknown_is_refused() {
+        let found = parsed(&["start", "ui-kit", "--extensions-dir", "x"]);
+        let expected = Given {
+            mode: Mode::Develop,
+            target: Some("ui-kit".into()),
+            extensions_dir: Some("x".into()),
+            entrypoints: None,
+        };
+        assert_eq!(found, Some(expected));
+        assert_eq!(parsed(&[]), Some(Given::default()));
+        let install = Given {
+            mode: Mode::Install,
+            ..Given::default()
+        };
+        assert_eq!(parsed(&["install"]), Some(install));
+        let check = Given {
+            mode: Mode::Check(Kind::I18n),
+            ..Given::default()
+        };
+        assert_eq!(parsed(&["check", "i18n"]), Some(check));
+        let entries = Given {
+            mode: Mode::Check(Kind::Entries),
+            entrypoints: Some("e".into()),
+            ..Given::default()
+        };
+        assert_eq!(
+            parsed(&["check", "entries", "--entrypoints", "e"]),
+            Some(entries)
+        );
+        let refused: [&[&str]; 8] = [
+            &["check"],
+            &["check", "all"],
+            &["install", "ui-kit"],
+            &["deploy"],
+            &["--unknown"],
+            &["start"],
+            &["start", "a", "b"],
+            &["--extensions-dir"],
+        ];
+        assert!(refused
+            .into_iter()
+            .all(|arguments| parsed(arguments).is_none()));
+    }
+}
