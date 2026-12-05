@@ -655,6 +655,7 @@ locale. A webview's layout and motion are plain browser CSS (`transition`, `anim
 | Command                 | Options                                                                   | Does                                               |
 | ----------------------- | ------------------------------------------------------------------------- | -------------------------------------------------- |
 | `vscode-svelte test`    | `--tests <file>` (default `test/index.cjs`), `--vscode-version <version>` | Builds, then runs the tests in an isolated VS Code |
+| `vscode-svelte package` | `-- <vsce package arguments>`                                             | Builds, then runs `vsce package --no-dependencies` |
 | `vscode-svelte publish` | `-- <vsce publish arguments>`                                             | Builds, then runs `vsce publish --no-dependencies` |
 
 ## File-name entrypoints
@@ -663,6 +664,29 @@ locale. A webview's layout and motion are plain browser CSS (`transition`, `anim
 - `*.preview.ts`: a script of the Markdown preview. Optional `export function dispose(): void`, called by `dev` before a
   new version runs
 - `*.server.ts`, `*.worker.ts`: plain Node programs; no exports needed
+- `*.tsplugin.ts`: a TypeScript server plugin, below
+
+## TypeScript server plugins (`vscode-svelte/typescript-plugin`)
+
+`entrypoints/<name>.tsplugin.ts` default-exports `defineTypeScriptPlugin`; `<name>` is the plugin's name, which tsserver
+shares with every extension, so make it specific
+
+```ts
+export default defineTypeScriptPlugin({
+  languages: ["svelte"], // optional, with `enableForWorkspaceTypeScriptVersions` and `configNamespace`
+  create: ({ info, typescript }) => ({
+    getQuickInfoAtPosition: (...parameters) => info.languageService.getQuickInfoAtPosition(...parameters)
+  })
+});
+```
+
+- A `TypeScriptPlugin`'s `create` takes a `TypeScriptPluginContext` and returns the methods of the language service it
+  replaces; also `getExternalFiles` and `onConfigurationChanged`
+- Import `typescript` for types only; use the one `create` is given
+- `build` writes `node_modules/<name>/` and `contributes.typescriptServerPlugins`
+- Package with `vscode-svelte package` (or `publish`): `vsce` alone leaves `node_modules` out, so these add the plugin
+- `dev` swaps an edit into the running tsserver. A change of the declared options restarts tsserver; what `create`
+  changes on `info.languageServiceHost` stays as first made
 
 ## The manifest
 
@@ -677,7 +701,7 @@ locale. A webview's layout and motion are plain browser CSS (`transition`, `anim
 - `"browser": "./out/web.js"` makes `build` write a bundle for the web extension host; `dev` does not serve it
 - `dev` swaps every contribution, and the files it names, without a reload: they live in companion extensions without
   code, which VS Code adds and removes while it runs (README, "Contributions"). The installed copy itself holds no
-  `contributes`; `context.extension.packageJSON.contributes` is the source's, `extensions.getExtension(ownId)` is not
+  `contributes`; `context.extension.packageJSON.contributes` is the source's (without `typescriptServerPlugins`), `extensions.getExtension(ownId)` is not
 
 ## Accessibility
 

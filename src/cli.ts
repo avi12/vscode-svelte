@@ -8,15 +8,17 @@ import { parseArgs } from "node:util";
 import { buildExtension, HostTarget } from "./commands/build/build.ts";
 import { DEFAULT_TESTS_FILE, runIntegrationTests } from "./commands/integration-test/command.ts";
 import { loadConfig } from "./commands/load-config.ts";
-import { publishExtension } from "./commands/publish/command.ts";
+import { packageExtension, publishExtension } from "./commands/publish/command.ts";
 import { runnableCopy } from "./runtime/native/runnable-copy.cjs";
 import { MANIFEST_FILE } from "./shared/manifest/manifest.ts";
 import { Binary, ensureServerBinary } from "./shared/native/native-binary.ts";
 import { NODE_ENV } from "./shared/protocol.ts";
+import { SideKind } from "./shared/side-entries.ts";
 
 const USAGE = [
   "Usage: vscode-svelte <build|dev|install> [--extensions-dir <folder>]",
   `       vscode-svelte test [--tests <file, default ${DEFAULT_TESTS_FILE}>] [--vscode-version <version>]`,
+  "       vscode-svelte package [-- <vsce package arguments>]",
   "       vscode-svelte publish [-- <vsce publish arguments>]"
 ].join("\n");
 const ROOT = process.cwd();
@@ -69,6 +71,11 @@ const COMMANDS = {
     run: runTestCommand,
     options: [OPTION.TESTS, OPTION.VSCODE_VERSION]
   },
+  package: {
+    run: packageCommand,
+    options: [],
+    takesArguments: true
+  },
   publish: {
     run: publish,
     options: [],
@@ -104,6 +111,9 @@ async function build() {
   if (pages !== undefined) {
     console.log(`Pages: ${pages.pages.join(", ")} in ${path.relative(ROOT, pages.folder)}`);
   }
+
+  // The plugins, which only `package` and `publish` put into a VSIX
+  return side.filter(({ kind }) => kind === SideKind.TYPESCRIPT_PLUGIN).map(({ file }) => file);
 }
 
 /** Hands over to `vscode-dev`, which runs `args` in the extension folder, and waits for it. */
@@ -142,6 +152,15 @@ async function runTestCommand({ tests, vscodeVersion }: CommandOptions) {
     root: ROOT,
     tests,
     version: vscodeVersion,
+    build
+  });
+}
+
+/** Builds, then packages with `vsce`. */
+async function packageCommand({ rest }: CommandOptions) {
+  process.exitCode = await packageExtension({
+    root: ROOT,
+    vsceArguments: rest,
     build
   });
 }

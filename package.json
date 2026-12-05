@@ -61,11 +61,15 @@
     "es-module-lexer": "3.0.5",
     "pade-ide-bridge": "file:../pade/packages/ide-bridge-client",
     "vite": "^8.4.0",
+    "yauzl": "3.4.0",
+    "yazl": "2.5.1",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@types/node": "^24",
     "@types/vscode": "^1.105.0",
+    "@types/yauzl": "^3.4.0",
+    "@types/yazl": "^3.3.1",
     "eslint": "^10.15.0",
     "eslint-plugin-svelte": "3.24.1",
     "fallow": "2.103.0",
