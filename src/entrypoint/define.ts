@@ -1,14 +1,30 @@
-import type { commands, ExtensionContext, window } from "vscode";
+import type {
+  commands,
+  CustomReadonlyEditorProvider,
+  CustomTextEditorProvider,
+  ExtensionContext,
+  WebviewPanelOptions,
+  window
+} from "vscode";
 
+import { EntrypointKind } from "./kinds.ts";
+import type { defineWorkspaceSymbolProvider, LanguageFeatureEntrypoint } from "./language-features.ts";
+import type { ListenerEntrypoint } from "./listener-registrations.ts";
+import type { PlatformEntrypoint } from "./platform-registrations.ts";
+import type { RegistrationEntrypoint } from "./registrations.ts";
+import type { defineRequest } from "./requests.ts";
+import type { SettingsEntrypoint } from "./settings.ts";
+import type { UiEntrypoint } from "./ui-registrations.ts";
+
+export { EntrypointKind } from "./kinds.ts";
+export * from "./language-features.ts";
+export * from "./listener-registrations.ts";
+export * from "./platform-registrations.ts";
+export * from "./registrations.ts";
+export * from "./requests.ts";
+export * from "./settings.ts";
 export { swapMemory } from "./swap-memory.ts";
-
-/** The entrypoint kinds, each named after what VS Code's API registers. */
-export const EntrypointKind = {
-  EXTENSION: "extension",
-  COMMAND: "command",
-  WEBVIEW_VIEW_PROVIDER: "webviewViewProvider",
-  CUSTOM_EDITOR_PROVIDER: "customEditorProvider"
-} as const;
+export * from "./ui-registrations.ts";
 
 /** VS Code's extension entry contract. */
 export interface Extension {
@@ -27,6 +43,21 @@ export interface Command {
   command: string;
   callback: Parameters<typeof commands.registerCommand>[1];
   thisArg?: unknown;
+  /** The name in the Command Palette; `build` and `dev` write it into `contributes.commands`. */
+  title?: string;
+  /** What the Command Palette puts before the title. */
+  category?: string;
+  /** A shortcut, written into `contributes.keybindings`: a key, such as `ctrl+alt+g`, or each platform's and when. */
+  keybinding?: string | Keybinding;
+}
+
+/** One shortcut, as `contributes.keybindings` takes it. */
+export interface Keybinding {
+  key: string;
+  mac?: string | undefined;
+  linux?: string | undefined;
+  win?: string | undefined;
+  when?: string | undefined;
 }
 
 /** The arguments of `window.registerWebviewViewProvider`. */
@@ -79,7 +110,51 @@ export function defineCustomEditorProvider(registration: CustomEditorRegistratio
   } as const;
 }
 
+/** The arguments of `window.registerCustomEditorProvider` for an editor over a text document the editor owns. */
+export interface CustomTextEditorRegistration {
+  /** The editor's `viewType` in `contributes.customEditors`. */
+  viewType: string;
+  createProvider(context: ExtensionContext): CustomTextEditorProvider;
+  options?: {
+    readonly webviewOptions?: WebviewPanelOptions;
+    readonly supportsMultipleEditorsPerDocument?: boolean;
+  };
+}
+
+/** The arguments of `window.registerCustomEditorProvider` for a viewer of a file that is never edited. */
+export interface CustomReadonlyEditorRegistration {
+  /** The editor's `viewType` in `contributes.customEditors`. */
+  viewType: string;
+  createProvider(context: ExtensionContext): CustomReadonlyEditorProvider;
+  options?: {
+    readonly webviewOptions?: WebviewPanelOptions;
+    readonly supportsMultipleEditorsPerDocument?: boolean;
+  };
+}
+
+/** An entrypoint for an editor over VS Code's own text document: it saves, undoes and reverts by itself. */
+export function defineCustomTextEditorProvider(registration: CustomTextEditorRegistration) {
+  return defineCustomEditorProvider(registration);
+}
+
+/** An entrypoint for a viewer of binary or generated files, which has no edits to save. */
+export function defineCustomReadonlyEditorProvider(registration: CustomReadonlyEditorRegistration) {
+  return defineCustomEditorProvider(registration);
+}
+
 /** What an entrypoint file exports by default. */
-export type Entrypoint = ReturnType<
-  typeof defineExtension | typeof defineCommand | typeof defineWebviewViewProvider | typeof defineCustomEditorProvider
->;
+export type Entrypoint =
+  | ReturnType<
+      | typeof defineExtension
+      | typeof defineCommand
+      | typeof defineWebviewViewProvider
+      | typeof defineCustomEditorProvider
+    >
+  | RegistrationEntrypoint
+  | PlatformEntrypoint
+  | UiEntrypoint
+  | ListenerEntrypoint
+  | LanguageFeatureEntrypoint
+  | ReturnType<typeof defineWorkspaceSymbolProvider>
+  | ReturnType<typeof defineRequest>
+  | SettingsEntrypoint;
