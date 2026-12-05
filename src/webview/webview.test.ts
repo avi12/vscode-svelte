@@ -144,11 +144,12 @@ test("a built page loads its script with a fresh nonce under a strict policy", c
     policy,
     [
       "default-src 'none'",
-      `script-src 'nonce-${nonce[1]}' ${CSP_SOURCE}`,
+      `script-src 'nonce-${nonce[1]}' ${CSP_SOURCE} 'wasm-unsafe-eval'`,
       `style-src ${CSP_SOURCE} 'unsafe-inline'`,
-      `img-src ${CSP_SOURCE} data:`,
+      `img-src ${CSP_SOURCE} data: blob:`,
       `font-src ${CSP_SOURCE} data:`,
       `media-src ${CSP_SOURCE} data: blob:`,
+      `worker-src ${CSP_SOURCE} blob:`,
       `connect-src ${CSP_SOURCE}`
     ].join("; ")
   );

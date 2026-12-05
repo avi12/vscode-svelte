@@ -140,6 +140,24 @@ asks for at the same place stays as it is, and a remounted page gets back what w
 A swapped host module starts over. `swapMemory(name)` of `vscode-svelte/entrypoint` keeps plain data for the next
 version: `keep` it in a disposable or `deactivate`, `take` it in `activate`, and check what comes back
 
+## Graphics across hot swaps
+
+A page draws with whatever the webview offers, and VS Code's webviews offer it all: Canvas 2D, an `OffscreenCanvas`
+drawn from a worker, WebGL, WebGL 2 and WebGPU (`navigator.gpu` gives a hardware adapter and device, with no flag and
+no setting). A swap evaluates the edited module and its importers anew, so what a scene must keep goes through
+`vscode-svelte/page`:
+
+- `keepCanvas(key)` and `placeCanvas(canvas)` (`{@attach placeCanvas(canvas)}`): one canvas, and so one context,
+  however often the component that shows it remounts
+- `keep({ key, create, deps?, dispose? })`: a context, GPU device, buffer, texture, worker or scene state, made once;
+  a change of `deps` (a shader's `?raw` text) disposes it and makes it anew
+- `renderLoop({ key, frame })`: one loop per key; a swap hands it the new `frame`, so it never draws twice
+- `startWorker(url)`: a module worker from `new URL("./x.worker.js", import.meta.url)`, which a webview cannot start
+  from another origin directly
+
+Shaders come in with `?raw`, textures and models with `?url`, and WebAssembly compiles under the page's policy.
+`examples/graphics` spins a WebGL cube and draws a chart that both keep running while you edit them.
+
 ## Web requests across hot swaps
 
 In `dev`, the bare `fetch` of a host module goes through `vscode-relay`, a Rust process the loader starts with the

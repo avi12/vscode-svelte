@@ -5,6 +5,9 @@ import { HOST_SWAP_MESSAGE, PUBLIC_BASE_META } from "#shared/protocol.ts";
 import { PREVIEW_ATTRIBUTE } from "#shared/vite/preview.ts";
 import { publicHref } from "#shared/vite/public-url.ts";
 
+export { keep, keepCanvas, placeCanvas, release, renderLoop, startWorker } from "./keep.ts";
+export type { Keeping, Looping } from "./keep.ts";
+
 const isHostSwap = createGuard(z.object({ [HOST_SWAP_MESSAGE]: z.literal(true) }));
 
 /** VS Code's webview API: the way to the host, and the state VS Code keeps for the page. */

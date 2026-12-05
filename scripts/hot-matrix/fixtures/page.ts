@@ -52,6 +52,7 @@ if (target) {
   import icon from "@/assets/page.svg";
 
   import { LOGIC } from "./logic.ts";
+  import Scene from "./Scene.svelte";
 
   let count = $state(0);
   let setting = $state("");
@@ -70,12 +71,99 @@ if (target) {
 <img id="asset" src={icon} alt="" />
 <img id="public" src={publicUrl("public.svg")} alt="" />
 <button id="count" onclick={() => (count += 1)}>{count}</button>
+<Scene />
 
 <style>
   #component {
     color: rgb(255 0 0);
   }
 </style>
+`,
+  "entrypoints/page/Scene.svelte": `<script lang="ts">
+  import { keep, keepCanvas, placeCanvas, renderLoop, startWorker } from "vscode-svelte/page";
+
+  import { COLOR, WORKER_COLOR } from "./draw.ts";
+  import shader from "./shade.frag?raw";
+
+  /** A module of one function, \`answer\`, that returns 42: compiling it needs the policy's 'wasm-unsafe-eval'. */
+  const WASM = [0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 127, 3, 2, 1, 0, 7, 10, 1, 6, 97, 110, 115, 119, 101, 114, 0, 0, 10, 6, 1, 4, 0, 65, 42, 11];
+
+  const canvas = keepCanvas("scene");
+  canvas.id = "scene";
+  canvas.width = 8;
+  canvas.height = 8;
+  const context = keep({ key: "scene-2d", create: () => canvas.getContext("2d") });
+  const state = keep({ key: "scene-state", create: () => ({ frames: 0, last: -1, doubled: false, programs: 0 }) });
+
+  const offscreen = keepCanvas("offscreen");
+  offscreen.id = "offscreen";
+  const worker = keep({
+    key: "scene-worker",
+    create: () => {
+      const started = startWorker(new URL("./spin.worker.js", import.meta.url));
+      const control = offscreen.transferControlToOffscreen();
+      started.postMessage({ canvas: control }, [control]);
+      return started;
+    },
+    dispose: running => running.terminate()
+  });
+  worker.postMessage({ color: WORKER_COLOR });
+  const program = keep({
+    key: "scene-program",
+    deps: [shader],
+    create: () => ({ source: shader.trim(), made: (state.programs += 1) })
+  });
+  const wasm = WebAssembly.instantiate(new Uint8Array(WASM)).then(
+    ({ instance }) => String(instance.exports["answer"] instanceof Function ? instance.exports["answer"]() : "none"),
+    String
+  );
+  Object.assign(window, { sceneWorker: worker, sceneState: state, sceneProgram: program, sceneWasm: wasm });
+
+  $effect(() =>
+    renderLoop({
+      key: "scene",
+      frame: time => {
+        state.doubled ||= time === state.last;
+        state.last = time;
+        state.frames += 1;
+        if (context) {
+          context.fillStyle = COLOR;
+          context.fillRect(0, 0, 8, 8);
+        }
+      }
+    })
+  );
+</script>
+
+<div {@attach placeCanvas(canvas)}></div>
+<div {@attach placeCanvas(offscreen)}></div>
+`,
+  "entrypoints/page/draw.ts": `export const COLOR = "rgb(255 0 0)";
+export const WORKER_COLOR = "rgb(255 0 0)";
+`,
+  "entrypoints/page/shade.frag": "shader-v1\n",
+  "entrypoints/page/spin.worker.js": `let context;
+let color = "";
+let frames = 0;
+function loop() {
+  frames += 1;
+  context.fillStyle = color;
+  context.fillRect(0, 0, 8, 8);
+  requestAnimationFrame(loop);
+}
+self.addEventListener("message", ({ data }) => {
+  if (data.canvas) {
+    context = data.canvas.getContext("2d");
+    requestAnimationFrame(loop);
+  }
+  if (data.color) {
+    color = data.color;
+  }
+  if (data.ask && context) {
+    const [red, green] = context.getImageData(0, 0, 1, 1).data;
+    self.postMessage({ frames, color: \`\${red}-\${green}\` });
+  }
+});
 `,
   "entrypoints/page/logic.ts": `export const LOGIC = "logic-v1";\n`,
   "assets/page.svg": svg("red"),

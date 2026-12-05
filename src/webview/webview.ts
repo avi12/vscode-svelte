@@ -142,13 +142,16 @@ export function pageHtml({ webview, extensionUri, page, preview }: Page) {
     policy: [
       "default-src 'none'",
       // The entry's own imports carry no nonce; they load from the extension's resources
-      `script-src 'nonce-${nonce}' ${cspSource}`,
+      // A graphics library may compile WebAssembly, which runs no script text
+      `script-src 'nonce-${nonce}' ${cspSource} 'wasm-unsafe-eval'`,
       // Svelte writes static `style` attributes through its templates and adds a `<style>` per running transition
       `style-src ${cspSource} 'unsafe-inline'`,
-      `img-src ${cspSource} data:`,
+      `img-src ${cspSource} data: blob:`,
       `font-src ${cspSource} data:`,
       // Audio a page makes itself plays from a `blob:` URL, as under the development server
       `media-src ${cspSource} data: blob:`,
+      // A worker starts from a blob: URL that imports its module, the page's resources being another origin
+      `worker-src ${cspSource} blob:`,
       // A page may `fetch` its public files
       `connect-src ${cspSource}`
     ].join("; "),
@@ -202,8 +205,8 @@ export function devPageHtml({ origin, page, cspSource, preview }: DevPage) {
       "default-src 'none'",
       // VS Code injects its theme variables and default styles inline, and the dev server each component's styles
       `style-src ${cspSource} ${origin} 'unsafe-inline'`,
-      `script-src ${cspSource} ${origin} blob:`,
-      `img-src ${cspSource} ${origin} data:`,
+      `script-src ${cspSource} ${origin} blob: 'wasm-unsafe-eval'`,
+      `img-src ${cspSource} ${origin} data: blob:`,
       `font-src ${cspSource} ${origin}`,
       `media-src ${cspSource} ${origin} data: blob:`,
       `worker-src ${origin} blob:`,

@@ -35,6 +35,7 @@ updates it in its page, and an edit to a contributed theme reloads the theme
 | `language-lab`  | No webviews: a contributed language with completions, hovers, diagnostics, quick fixes and CodeLens                                                                             |
 | `platform-apis` | No webviews: tasks, a terminal, tests, source control, comments, a chat participant, a language model tool and secrets                                                          |
 | `ui-kit`        | The components of `vscode-svelte/components` and the native UI a page calls through `vscode-svelte/window` and the host makes with `vscode-svelte/native`                       |
+| `graphics`      | A WebGL cube (shaders as `?raw`, a texture as `?url`) and a 2D canvas chart that keep running while their drawing code, data and shaders are edited                             |
 
 ## Shared by the examples
 

@@ -11,7 +11,7 @@ const COUNT = element("count");
 const CLICKS = "3";
 
 /** Shows the page and gives it state to keep. */
-async function openPage(context: Context) {
+export async function openPage(context: Context) {
   await context.ask(`await vscode.commands.executeCommand("${FIXTURE.PAGE_VIEW}.focus")`);
   await context.webview({
     code: element("component"),

@@ -375,6 +375,62 @@ Also: `getWebviewApi()`, `onHostMessage`, `onHostSwap`, `publicUrl("/logo.svg")`
 Types: `WebviewApi` (`postMessage`, `getState`, `setState`), `HostLink<Outgoing, Incoming>` (`post`, `onMessage`,
 `onHostSwap`; the last two return their stop function), `HostMessages<Message>` (`isMessage`, `onMessage`)
 
+### Graphics (`vscode-svelte/page`)
+
+Canvas 2D, `OffscreenCanvas` in a worker, WebGL, WebGL 2 and WebGPU all work in a page (the matrix probes them in a
+real VS Code). What a scene keeps across a hot swap:
+
+```svelte
+<script lang="ts">
+  import { keep, keepCanvas, placeCanvas, renderLoop } from "vscode-svelte/page";
+
+  import fragment from "./cube.frag?raw";
+
+  const canvas = keepCanvas("cube");
+  const gl = keep({ key: "cube:gl", create: () => canvas.getContext("webgl2") });
+  const spin = keep({ key: "cube:spin", create: () => ({ angle: 0 }) });
+
+  $effect(() => {
+    if (!gl) return undefined;
+    return renderLoop({
+      key: "cube",
+      frame: () => {
+        const program = keep({
+          key: "cube:program",
+          deps: [fragment],
+          create: () => link(gl, fragment),
+          dispose: old => gl.deleteProgram(old)
+        });
+        spin.angle += 0.01;
+        draw(gl, program, spin.angle);
+      }
+    });
+  });
+</script>
+
+<div {@attach placeCanvas(canvas)}></div>
+```
+
+| Function                                 | Does                                                                                                    |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `keep({ key, create, deps?, dispose? })` | The value under `key`, made once; changed `deps` dispose it and make it anew. The latest `dispose` runs |
+| `release(key)`                           | Disposes and forgets the value under `key`                                                              |
+| `keepCanvas(key)`                        | A kept `<canvas>`, so its context (2D, WebGL, WebGPU) outlives remounts                                 |
+| `placeCanvas(canvas)`                    | Attachment that puts the canvas into an element and takes it out on cleanup                             |
+| `renderLoop({ key, frame })`             | One `requestAnimationFrame` loop per key; a swap replaces `frame`. Returns stop, for `$effect`          |
+| `startWorker(url)`                       | A module worker started through a `blob:` URL (a webview starts no worker of another origin)            |
+
+Types: `Keeping<T>` (what `keep` takes), `Looping` (what `renderLoop` takes)
+
+- Keep a WebGPU `GPUDevice` the same way: `keep({ key, create: () => adapter.requestDevice(), dispose: d => d.then(x => x.destroy()) })`
+- A worker given an `OffscreenCanvas` must be kept: a canvas transfers its control once
+- A worker is a plain `.js` module beside the page (`new URL("./x.worker.js", import.meta.url)`); the dev server does
+  not compile it or follow its imports, and an edit of it takes effect when the worker is made again (`release`)
+- Shaders: `import source from "./a.frag?raw"`; textures, models and `.wasm`: `?url`. The page policy allows
+  `'wasm-unsafe-eval'`, `blob:` workers and `blob:` images
+- npm graphics libraries (three and the like) are ordinary page dependencies, pre-bundled by the dev server and
+  bundled by `build`
+
 ## Other modules
 
 | Import                     | Holds                                                                                        |
