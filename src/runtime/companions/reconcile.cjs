@@ -1,0 +1,200 @@
+// @ts-check
+// Makes VS Code hold the companions the plan lists, which `vscode-dev` writes: removes those of earlier contents,
+// then adds the new ones, each step verified by what VS Code then lists. No window reloads, and the running
+// extension is not touched.
+"use strict";
+const { utimes } = require("node:fs/promises");
+const { setTimeout: delay } = require("node:timers/promises");
+const { changeList, listFile, readList } = require("./extensions-list.cjs");
+const { Route, RouteError } = require("./route-failure.cjs");
+
+/** How long VS Code may take to follow its list, and how often it is asked. */
+const TIMEOUT_MILLISECONDS = 15_000;
+const POLL_MILLISECONDS = 50;
+/** How many polls apart the list is written again, should the change be missing from it. */
+const REWRITE_POLLS = 20;
+/** The setting the restyle companion gives a default to, and the key in it. */
+const COLOR_SECTION = "workbench";
+const COLOR_SETTING = "colorCustomizations";
+const RESTYLE_SCOPE = "[vscode-svelte-restyle]";
+
+/**
+ * @typedef {object} Companion
+ * @property {string} id  The companion's extension id, new for each content
+ * @property {string} version  As the list names it
+ * @property {string} location  Its folder
+ * @property {string[]} views  The views it contributes
+ * @property {string[]} touch  Theme files VS Code reads again once touched
+ * @property {boolean} isAfterOthers  Added once the others took effect
+ */
+/**
+ * @typedef {object} Plan
+ * @property {string} prefix  What every companion's id begins with
+ * @property {string[]} overlapping  What the ids of the companions added before their old ones are removed begin with
+ * @property {Record<string, unknown>} contributes  The source manifest's contributions
+ * @property {Companion[]} extensions  The companions wanted
+ */
+
+/**
+ * @param {object} parts
+ * @param {typeof import("vscode")} parts.vscode
+ * @param {{ extensionPath: string, globalStorageUri: { fsPath: string } }} parts.context
+ * @param {() => string[]} parts.visibleViews  The ids of the contributed views on screen
+ * @param {number} [parts.timeout]
+ */
+function createReconciler({ vscode, context, visibleViews, timeout = TIMEOUT_MILLISECONDS }) {
+  const file = listFile({
+    extensionPath: context.extensionPath,
+    globalStoragePath: context.globalStorageUri.fsPath
+  });
+
+  /**
+   * Waits for VS Code to do what is expected, doing `again` meanwhile, which VS Code's own writes may have undone.
+   * @param {object} parts
+   * @param {import("./route-failure.cjs").RouteName} parts.route
+   * @param {string} parts.expected
+   * @param {() => boolean} parts.isDone
+   * @param {() => Promise<void>} [parts.again]
+   */
+  async function verify({ route, expected, isDone, again }) {
+    const deadline = Date.now() + timeout;
+    let polls = 0;
+    while (!isDone()) {
+      polls += 1;
+
+      if (polls % REWRITE_POLLS === 0) {
+        await again?.();
+      }
+
+      if (Date.now() > deadline) {
+        throw new RouteError(route, `VS Code did not ${expected}`);
+      }
+
+      await delay(POLL_MILLISECONDS);
+    }
+  }
+
+  /** @param {string} id */
+  function isListed(id) {
+    return vscode.extensions.getExtension(id) !== undefined;
+  }
+
+  /** @param {Companion[]} companions */
+  async function add(companions) {
+    if (companions.length === 0) {
+      return;
+    }
+
+    const entries = companions.map(({ id, version, location }) => ({
+      identifier: {
+        id
+      },
+      version,
+      location: vscode.Uri.file(location).toJSON()
+    }));
+    const ids = new Set(companions.map(({ id }) => id));
+    function write() {
+      return changeList({
+        file,
+        change(list) {
+          const held = new Set(list.map(entry => entry.identifier.id));
+          return [...list, ...entries.filter(entry => !held.has(entry.identifier.id))];
+        }
+      });
+    }
+    await write();
+    await verify({
+      again: write,
+      route: Route.CONTRIBUTIONS,
+      expected: `add ${[...ids].join(", ")}`,
+      isDone: () => [...ids].every(isListed)
+    });
+
+    if (companions.some(({ isAfterOthers }) => isAfterOthers)) {
+      await verify({
+        route: Route.COLORS,
+        expected: "take the default that has it apply the theme again",
+        isDone: () =>
+          Object(vscode.workspace.getConfiguration(COLOR_SECTION).inspect(COLOR_SETTING)?.defaultValue)[
+            RESTYLE_SCOPE
+          ] !== undefined
+      });
+    }
+  }
+
+  /** @param {string[]} ids */
+  async function remove(ids) {
+    if (ids.length === 0) {
+      return;
+    }
+
+    const removed = new Set(ids);
+    function write() {
+      return changeList({
+        file,
+        change: list => list.filter(entry => !removed.has(entry.identifier.id))
+      });
+    }
+    await write();
+    await verify({
+      again: write,
+      route: Route.CONTRIBUTIONS,
+      expected: `remove ${ids.join(", ")}`,
+      isDone: () => !ids.some(isListed)
+    });
+  }
+
+  /** @param {string[]} views */
+  async function showAgain(views) {
+    for (const view of views) {
+      try {
+        await vscode.commands.executeCommand(`${view}.focus`, { preserveFocus: true });
+      } catch (error) {
+        throw new RouteError(Route.VIEWS, `${view}: ${Object(error).message}`);
+      }
+    }
+  }
+
+  /**
+   * Brings what VS Code holds to the plan.
+   * @param {Plan} plan
+   * @returns {Promise<{ added: Companion[], removed: string[] }>}
+   * @throws {RouteError} When VS Code does not follow.
+   */
+  async function reconcile(plan) {
+    const held = (await readList(file)).map(entry => entry.identifier.id).filter(id => id.startsWith(plan.prefix));
+    const wanted = new Set(plan.extensions.map(({ id }) => id));
+    const removed = held.filter(id => !wanted.has(id));
+    const added = plan.extensions.filter(({ id }) => !held.includes(id));
+    const isUnchanged = removed.length === 0 && added.length === 0;
+    if (isUnchanged) {
+      return {
+        added,
+        removed
+      };
+    }
+
+    // Asked before the removal hides them
+    const shown = visibleViews();
+    /** @param {string} id */
+    function isOverlapping(id) {
+      return plan.overlapping.some(start => id.startsWith(start));
+    }
+    await add(added.filter(({ id }) => isOverlapping(id)));
+    await remove(removed);
+    await add(added.filter(({ id, isAfterOthers }) => !isOverlapping(id) && !isAfterOthers));
+    await add(added.filter(({ isAfterOthers }) => isAfterOthers));
+    // A product icon theme added anew may keep the one before it applied until its file is read again
+    const now = new Date();
+    await Promise.all(added.flatMap(({ touch }) => touch.map(target => utimes(target, now, now))));
+    await showAgain(added.flatMap(({ views }) => views).filter(view => shown.includes(view)));
+    return {
+      added,
+      removed
+    };
+  }
+
+  return { reconcile };
+}
+
+module.exports = { createReconciler };

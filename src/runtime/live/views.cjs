@@ -45,6 +45,11 @@ function createViewRegistrar({ window, surfaces }) {
   }
 
   return {
+    /** The ids of the registered views on screen. */
+    visibleViews: () =>
+      [...viewTypes].flatMap(([viewType, { surfaces: open }]) =>
+        [...open].some(surface => surface.isShown()) ? [viewType] : []
+      ),
     /**
      * Registers a view type with VS Code once for the loader's lifetime; each generation only rebinds the provider the
      * registration forwards to. The options are the first registration's: changing them takes a window reload.

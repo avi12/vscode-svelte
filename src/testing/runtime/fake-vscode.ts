@@ -3,6 +3,15 @@ import assert from "node:assert/strict";
 
 import type * as vscode from "vscode";
 
+import { isEditableEditor, isReadonlyEditor, isTextDocument, isTextEditor } from "#testing/runtime/fake-guards.ts";
+import {
+  fakeDecorationType,
+  fakeDiagnosticCollection,
+  fakeLanguageStatus,
+  fakeQuickInput,
+  fakeTerminal
+} from "#testing/runtime/live/fakes/fake-resources.ts";
+
 export const FAILING_ITEM = "failing";
 export const DISPOSE_FAILURE = new Error("dispose failed");
 
@@ -180,28 +189,14 @@ export function createPanel() {
   return new FakeWebviewPanel();
 }
 
+/** Whether `value` is what `isPanel` names. */
 function isPanel(value: unknown): value is vscode.WebviewPanel {
   return value instanceof FakeWebviewPanel;
 }
 
+/** Whether `value` is what `isUri` names. */
 function isUri(value: unknown): value is vscode.Uri {
   return value instanceof FakeUri;
-}
-
-function isTextDocument(value: unknown): value is vscode.TextDocument {
-  return typeof value === "object";
-}
-
-function isTextEditor(value: unknown): value is vscode.CustomTextEditorProvider {
-  return typeof value === "object" && value !== null && "resolveCustomTextEditor" in value;
-}
-
-function isReadonlyEditor(value: unknown): value is vscode.CustomReadonlyEditorProvider {
-  return typeof value === "object" && value !== null && "openCustomDocument" in value;
-}
-
-function isEditableEditor(value: unknown): value is vscode.CustomEditorProvider {
-  return isReadonlyEditor(value) && "saveCustomDocument" in value;
 }
 
 /** A file's URI, as VS Code hands it to a provider. */
@@ -269,6 +264,14 @@ export function createFakeVscode() {
     return provider;
   }
   const channels: FakeOutputChannel[] = [];
+  const terminals: ReturnType<typeof fakeTerminal>[] = [];
+  const collections: ReturnType<typeof fakeDiagnosticCollection>[] = [];
+  const boxes: ReturnType<typeof fakeQuickInput>[] = [];
+  function opened(box: ReturnType<typeof fakeQuickInput>) {
+    boxes.push(box);
+    return box;
+  }
+  const languageStatus = fakeLanguageStatus();
   const token = {
     isCancellationRequested: false,
     onCancellationRequested: () => new Disposable(() => {})
@@ -279,7 +282,22 @@ export function createFakeVscode() {
       onDidChangeTabs: tabsChanged.event,
       all: []
     }),
+    createQuickPick: () => opened(fakeQuickInput()),
+    createInputBox: () => opened(fakeQuickInput()),
+    createTextEditorDecorationType: (options: vscode.DecorationRenderOptions) =>
+      fakeDecorationType({
+        options,
+        disposals
+      }),
     createStatusBarItem: (id: string) => ({
+      show() {},
+      hide() {},
+      dispose() {
+        disposals.push(id);
+      }
+    }),
+    /** A disposable the live API keeps no longer than its generation. */
+    createThing: (id: string) => ({
       dispose() {
         disposals.push(id);
 
@@ -288,6 +306,11 @@ export function createFakeVscode() {
         }
       }
     }),
+    createTerminal(nameOrOptions?: string | Partial<vscode.TerminalOptions & vscode.ExtensionTerminalOptions>) {
+      const terminal = fakeTerminal(typeof nameOrOptions === "string" ? { name: nameOrOptions } : nameOrOptions);
+      terminals.push(terminal);
+      return terminal;
+    },
     createOutputChannel(name: string) {
       const channel = new FakeOutputChannel(name);
       channels.push(channel);
@@ -313,6 +336,14 @@ export function createFakeVscode() {
   const module = Object.freeze({
     version: "1.105.0",
     window,
+    languages: Object.freeze({
+      createLanguageStatusItem: languageStatus.create,
+      createDiagnosticCollection(name?: string) {
+        const collection = fakeDiagnosticCollection(name);
+        collections.push(collection);
+        return collection;
+      }
+    }),
     commands: Object.freeze(new FakeCommands()),
     Disposable,
     EventEmitter,
@@ -346,6 +377,10 @@ export function createFakeVscode() {
     tabsChanged,
     disposals,
     channels,
+    terminals,
+    collections,
+    boxes,
+    languageStatusItems: languageStatus.items,
     /** VS Code showing a view: resolves it with the provider registered for its type. */
     async showView(viewType: string) {
       const view = new FakeWebviewView(viewType);

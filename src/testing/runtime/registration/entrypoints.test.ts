@@ -6,11 +6,11 @@ import { after, before, describe, it } from "node:test";
 import { setTimeout } from "node:timers/promises";
 
 import type * as loaderModule from "#runtime/loader.cjs";
-import { HOST_VITE_FOLDER } from "#shared/own-vite.ts";
+import { ensureServerBinary } from "#shared/native/native-binary.ts";
 import { ENTRYPOINTS_FOLDER, PAGE_ENTRY, RUNTIME_FOLDER } from "#shared/protocol.ts";
-
-import { createFixture, ORIGIN_GLOBAL, STATE_GLOBAL } from "./loader-fixture.ts";
-import type { FixtureState } from "./loader-fixture.ts";
+import { HOST_VITE_FOLDER } from "#shared/vite/own-vite.ts";
+import { createFixture, ORIGIN_GLOBAL, STATE_GLOBAL } from "#testing/runtime/loader-fixture.ts";
+import type { FixtureState } from "#testing/runtime/loader-fixture.ts";
 
 const globals: Record<string, unknown> = globalThis;
 const POLL_MILLISECONDS = 25;
@@ -76,15 +76,14 @@ describe("entrypoints", () => {
   );
   const extension = createLoader({
     root: fixture.folder,
-    viteFolder: HOST_VITE_FOLDER,
+    packageFolder: HOST_VITE_FOLDER,
     rootAlias: true,
     entrypointsFolder: ENTRYPOINTS_FOLDER,
     pageEntry: PAGE_ENTRY,
-    configFile: false,
     swapMessage: "Swapped",
-    reloadMarker: "<!--reload ",
     originGlobal: ORIGIN_GLOBAL,
-    origin: "http://localhost:5173"
+    origin: "http://localhost:5173",
+    serverBinary: ensureServerBinary()
   });
   let exported: Record<string, unknown> = {};
   let eventMark = 0;

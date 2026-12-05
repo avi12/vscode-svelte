@@ -23,19 +23,22 @@ const { NEVER_CANCELLED } = require("./surfaces.cjs");
  */
 
 /** The provider shapes, which VS Code tells apart at registration and treats differently from then on. */
-const EDITOR_KIND = Object.freeze({
-  text: "text",
-  readonly: "readonly",
-  editable: "editable"
-});
+const EditorKind = Object.freeze(
+  /** @type {const} */ ({
+    TEXT: "text",
+    READONLY: "readonly",
+    EDITABLE: "editable"
+  })
+);
+/** @typedef {(typeof EditorKind)[keyof typeof EditorKind]} EditorKind */
 
 /** @param {Provider} provider */
 function kindOf(provider) {
   if ("resolveCustomTextEditor" in provider) {
-    return EDITOR_KIND.text;
+    return EditorKind.TEXT;
   }
 
-  return "onDidChangeCustomDocument" in provider ? EDITOR_KIND.editable : EDITOR_KIND.readonly;
+  return "onDidChangeCustomDocument" in provider ? EditorKind.EDITABLE : EditorKind.READONLY;
 }
 
 /**
@@ -51,17 +54,17 @@ function createCustomEditorRegistrar({ vscode, generation, surfaces }) {
   /** @type {unknown[]} */
   let errors = [];
   const documents = createCustomDocuments({ onError: error => errors.push(error) });
-  /** @type {Map<string, { kind: string, kept: KeptType<any>, changes: ChangeEmitter | undefined }>} */
+  /** @type {Map<string, { kind: EditorKind, kept: KeptType<any>, changes: ChangeEmitter | undefined }>} */
   const viewTypes = new Map();
 
   /**
-   * @param {{ viewType: string, kind: string, options: EditorOptions }} parts
+   * @param {{ viewType: string, kind: EditorKind, options: EditorOptions }} parts
    */
   function keepViewType({ viewType, kind, options }) {
-    const changes = kind === EDITOR_KIND.editable ? new vscode.EventEmitter() : undefined;
+    const changes = kind === EditorKind.EDITABLE ? new vscode.EventEmitter() : undefined;
     const kept = surfaces.keep(type => {
       const standIn =
-        kind === EDITOR_KIND.text
+        kind === EditorKind.TEXT
           ? textStandIn({
               kept: type,
               surfaces

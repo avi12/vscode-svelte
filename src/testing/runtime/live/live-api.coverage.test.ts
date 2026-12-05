@@ -7,8 +7,7 @@ import { test } from "node:test";
 import typescript from "typescript";
 
 import { createLiveApi } from "#runtime/live-api.cjs";
-
-import { createFakeVscode } from "./fake-vscode.ts";
+import { createFakeVscode } from "#testing/runtime/fake-vscode.ts";
 
 /** What a function answers, as far as the live API cares. */
 const ANSWER = Object.freeze({
@@ -152,13 +151,27 @@ test("every namespace function is forwarded, and what it hands out ends with the
       ...fake.module,
       ...namespaces
     },
-    swapMessage: "liveSwap",
-    reloadMarker: "<!--reload "
+    swapMessage: "liveSwap"
   });
   const wrapped = new Map(Object.entries(api));
-  /** Kept across generations: the extension gets a binding, or the same channel, rather than the real result. */
+  /** Kept across generations: the extension gets a binding, or the same object, rather than one that ends with it. */
   const kept = new Set([
+    "languages.createDiagnosticCollection",
+    "languages.createLanguageStatusItem",
+    "comments.createCommentController",
+    "notebooks.createNotebookController",
+    "scm.createSourceControl",
+    "tests.createTestController",
+    "window.createTreeView",
+    "window.createWebviewPanel",
+    "window.registerTreeDataProvider",
+    "window.setStatusBarMessage",
+    "window.createInputBox",
+    "window.createQuickPick",
+    "window.createStatusBarItem",
+    "window.createTextEditorDecorationType",
     "window.createOutputChannel",
+    "window.createTerminal",
     "window.registerCustomEditorProvider",
     "window.registerWebviewViewProvider"
   ]);
@@ -187,5 +200,9 @@ test("every namespace function is forwarded, and what it hands out ends with the
     []
   );
   assert.deepEqual(dispose(), []);
-  assert.deepEqual([...live], []);
+  // Terminals, open boxes and timed messages stay: they are the user's to close
+  assert.deepEqual(
+    [...live],
+    ["window.createQuickPick", "window.createInputBox", "window.setStatusBarMessage", "window.createTerminal"]
+  );
 });

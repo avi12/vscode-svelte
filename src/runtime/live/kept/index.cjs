@@ -1,0 +1,309 @@
+// @ts-check
+// The `window` and `languages` functions whose results outlive generations, and what ends them.
+"use strict";
+const { disposeAll } = require("../disposables.cjs");
+const { createControllers } = require("./controllers.cjs");
+const { createItemStates } = require("./item-state.cjs");
+const { terminalKey } = require("./keys.cjs");
+const { createOutputChannels } = require("./output-channels.cjs");
+const { createPtyRelay } = require("./pty-relay.cjs");
+const { createCommandRuns } = require("./opened/command-runs.cjs");
+const { createQuickInputs } = require("./opened/quick-inputs.cjs");
+const { createKeptResources } = require("./resources.cjs");
+const { createPanels } = require("./views/panels.cjs");
+const { createTreeViews } = require("./views/tree-views.cjs");
+
+/** @typedef {import("../disposables.cjs").Disposable} Disposable */
+/** @typedef {Disposable & { exitStatus?: unknown, selector?: unknown }} Resource */
+/** @typedef {(...args: any[]) => Resource} Create */
+
+/** What the user sees of each kind of status item. */
+const STATUS_BAR_FIELDS = /** @type {const} */ ([
+  "name",
+  "text",
+  "tooltip",
+  "command",
+  "color",
+  "backgroundColor",
+  "accessibilityInformation"
+]);
+const LANGUAGE_STATUS_FIELDS = /** @type {const} */ ([
+  "name",
+  "text",
+  "detail",
+  "severity",
+  "command",
+  "busy",
+  "accessibilityInformation"
+]);
+/**
+ * @typedef {object} KeptWindow
+ * @property {Parameters<typeof createOutputChannels>[0]["window"]["createOutputChannel"]} createOutputChannel  VS Code's `createOutputChannel`
+ * @property {Create} [createTerminal]  VS Code's `createTerminal`
+ * @property {Create} [createStatusBarItem]  VS Code's `createStatusBarItem`
+ * @property {Create} [createTextEditorDecorationType]  VS Code's `createTextEditorDecorationType`
+ * @property {Create} [createQuickPick]  VS Code's `createQuickPick`
+ * @property {Create} [createInputBox]  VS Code's `createInputBox`
+ */
+/**
+ * @typedef {object} KeptLanguages
+ * @property {Create} [createDiagnosticCollection]  VS Code's `createDiagnosticCollection`
+ * @property {Create} [createLanguageStatusItem]  VS Code's `createLanguageStatusItem`
+ */
+
+/**
+ * @param {object} parts
+ * @param {Record<string, any> & { window: KeptWindow }} parts.vscode  The real module
+ * @param {import("../generation.cjs").Generation} parts.generation
+ * @param {import("../surfaces.cjs").Surfaces} parts.surfaces
+ * @param {Parameters<typeof createPanels>[0]["createPanel"]} parts.createPanel
+ * @param {(viewType: string, serializer: any) => unknown} parts.registerSerializer
+ */
+function createKept({ vscode, generation, surfaces, createPanel, registerSerializer }) {
+  const { window, languages = {}, commands, EventEmitter: emitterClass } = vscode;
+  const scopeOf = generation.currentScope;
+  const channels = createOutputChannels({
+    window,
+    generation
+  });
+  const commandRuns = createCommandRuns({
+    commands,
+    generation
+  });
+  const boxes = createQuickInputs({
+    commandRuns,
+    generation
+  });
+  const panels = createPanels({
+    createPanel,
+    surfaces,
+    generation,
+    commandRuns
+  });
+  const controllers = createControllers({
+    vscode,
+    generation
+  });
+  const items = createItemStates();
+  const treeViews = createTreeViews({
+    window,
+    emitterClass,
+    generation,
+    items
+  });
+  /** The pseudoterminal each terminal runs. @type {WeakMap<Resource, ReturnType<typeof createPtyRelay>>} */
+  const relays = new WeakMap();
+  /** Never disposed for the extension: the user may be using them. */
+  const terminals = createKeptResources({
+    scopeOf,
+    isGone: (/** @type {Resource} */ terminal) => terminal.exitStatus !== undefined
+  });
+  /** Disposed once a swap is over and the new generation did not ask for them. */
+  const redrawn = {
+    collections: createKeptResources({ scopeOf }),
+    statusBarItems: createKeptResources({ scopeOf }),
+    languageStatusItems: createKeptResources({ scopeOf }),
+    decorationTypes: createKeptResources({ scopeOf })
+  };
+
+  /** @param {unknown[]} parts */
+  function keyOf(...parts) {
+    return JSON.stringify(parts);
+  }
+
+  /**
+   * The real function, run on its own namespace.
+   * @template {object} N
+   * @param {{ namespace: N, name: keyof N }} parts
+   * @returns {Create}
+   */
+  function required({ namespace, name }) {
+    const create = namespace[name];
+    if (typeof create !== "function") {
+      throw new TypeError(`This VS Code does not offer ${String(name)}`);
+    }
+
+    return create.bind(namespace);
+  }
+
+  /**
+   * `window.createTerminal`, with a pseudoterminal behind a relay.
+   * @param {any[]} args
+   */
+  function createTerminal(args) {
+    const pty = /** @type {import("vscode").Pseudoterminal | undefined} */ (args[0]?.pty);
+    return terminals.claim({
+      key: terminalKey(args),
+      create() {
+        if (!pty) {
+          return required({
+            namespace: window,
+            name: "createTerminal"
+          })(...args);
+        }
+
+        const relay = createPtyRelay({
+          pty,
+          emitterClass
+        });
+        const terminal = required({
+          namespace: window,
+          name: "createTerminal"
+        })({
+          ...args[0],
+          pty: relay.pty
+        });
+        relays.set(terminal, relay);
+        return terminal;
+      },
+      adopt(terminal) {
+        if (pty) {
+          relays.get(terminal)?.swap(pty);
+        }
+      }
+    });
+  }
+
+  /** What replaces VS Code's own functions, by namespace. */
+  const namespaces = {
+    ...controllers.factories,
+    commands: {
+      registerCommand: commandRuns.registerCommand
+    },
+    window: {
+      createWebviewPanel: panels.create,
+      /**
+       * @param {string} viewType
+       * @param {any} serializer
+       */
+      registerWebviewPanelSerializer(viewType, serializer) {
+        panels.remember({
+          viewType,
+          serializer
+        });
+        return generation.adopt(registerSerializer(viewType, serializer));
+      },
+      createTreeView: treeViews.createTreeView,
+      registerTreeDataProvider: treeViews.registerTreeDataProvider,
+      /** @param {...any} args  A message that hides itself keeps its time; one that does not ends with its code */
+      setStatusBarMessage(...args) {
+        const message = /** @type {any} */ (window).setStatusBarMessage(...args);
+        return args.length > 1 ? message : generation.adopt(message);
+      },
+      createOutputChannel: channels.createOutputChannel,
+      /** @param {...any} args */
+      createTerminal: (...args) => createTerminal(args),
+      /** @param {...any} args */
+      createStatusBarItem: (...args) =>
+        redrawn.statusBarItems.claim({
+          // Its id, alignment and priority, none of which can change later
+          key: keyOf(args[0], args[1], args[2]),
+          create: () =>
+            items.track({
+              item: required({
+                namespace: window,
+                name: "createStatusBarItem"
+              })(...args),
+              fields: STATUS_BAR_FIELDS
+            }),
+          adopt: items.adopt
+        }),
+      /** @param {any} options */
+      createTextEditorDecorationType: options =>
+        redrawn.decorationTypes.claim({
+          key: keyOf(options),
+          create: () =>
+            required({
+              namespace: window,
+              name: "createTextEditorDecorationType"
+            })(options)
+        }),
+      createQuickPick: () =>
+        boxes.open(
+          required({
+            namespace: window,
+            name: "createQuickPick"
+          })()
+        ),
+      createInputBox: () =>
+        boxes.open(
+          required({
+            namespace: window,
+            name: "createInputBox"
+          })()
+        )
+    },
+    languages: {
+      /** @param {string} [name] */
+      createDiagnosticCollection: name =>
+        redrawn.collections.claim({
+          key: keyOf(name),
+          create: () =>
+            required({
+              namespace: languages,
+              name: "createDiagnosticCollection"
+            })(name)
+        }),
+      /**
+       * @param {string} id
+       * @param {unknown} selector
+       */
+      createLanguageStatusItem: (id, selector) =>
+        redrawn.languageStatusItems.claim({
+          key: id,
+          create: () =>
+            items.track({
+              item: required({
+                namespace: languages,
+                name: "createLanguageStatusItem"
+              })(id, selector),
+              fields: LANGUAGE_STATUS_FIELDS
+            }),
+          adopt(item) {
+            items.adopt(item);
+            Object.assign(item, {
+              selector
+            });
+          }
+        })
+    }
+  };
+
+  /** @param {string} [scope]  The entrypoint whose generation ended, or every one */
+  function release(scope) {
+    for (const kind of [terminals, commandRuns, boxes, panels, treeViews, controllers, ...Object.values(redrawn)]) {
+      kind.release(scope);
+    }
+    items.beginSwap();
+  }
+
+  /**
+   * Once the new generations are set up.
+   * @returns {unknown[]} What disposing what they did not ask for again, or bringing back what was open, threw
+   */
+  function endSwap() {
+    const dropped = [controllers, treeViews, ...Object.values(redrawn)].flatMap(kind => kind.dropUnclaimed());
+    const errors = [...dropped, ...panels.restore(), ...boxes.reopen()];
+    // Last, so that what a panel or box brought back is set up too
+    items.endSwap();
+    return errors;
+  }
+
+  /** @returns {unknown[]} What disposing everything but the terminals threw */
+  function dispose() {
+    return [
+      ...disposeAll(channels.release()),
+      ...[panels, controllers, treeViews, ...Object.values(redrawn)].flatMap(kind => kind.dropAll())
+    ];
+  }
+
+  return {
+    forgetViews: treeViews.forget,
+    namespaces,
+    release,
+    endSwap,
+    dispose
+  };
+}
+
+module.exports = { createKept };

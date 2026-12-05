@@ -17,14 +17,25 @@ function read(file) {
   }
 }
 
+/** The options a signal carries, none when it was only partly written or carries none. @param {string | undefined} json */
+function readOptions(json) {
+  try {
+    return json === undefined ? undefined : Object(JSON.parse(json));
+  } catch {
+    return undefined;
+  }
+}
+
 /**
- * Starts the host modules anew for each new signal, such as `reconfigure 1700000000000`; returns what stops listening.
+ * Obeys each new signal, such as `reconfigure 1700000000000`, whose next line may hold the loader options as they are
+ * now: `reconfigure` starts the host modules anew, `replace` the loader's own runtime. Returns what stops listening.
  * @param {object} parts
- * @param {() => void} parts.onReconfigure
+ * @param {(options?: object) => void} parts.onReconfigure
+ * @param {(options?: object) => void} parts.onReplace
  * @param {(message: string) => void} parts.log
  * @param {string} [parts.file]
  */
-function listenForSignals({ onReconfigure, log, file = SIGNAL_FILE }) {
+function listenForSignals({ onReconfigure, onReplace, log, file = SIGNAL_FILE }) {
   // A signal from before this activation was already obeyed by starting
   let last = read(file);
   function check() {
@@ -34,10 +45,16 @@ function listenForSignals({ onReconfigure, log, file = SIGNAL_FILE }) {
     }
 
     last = signal;
-    const [name = ""] = signal.split(" ");
+    const [head = "", options] = signal.split("\n");
+    const [name = ""] = head.split(" ");
     if (name === "reconfigure") {
       log("Starting the host modules anew");
-      onReconfigure();
+      onReconfigure(readOptions(options));
+    }
+
+    if (name === "replace") {
+      log("Starting the changed loader");
+      onReplace(readOptions(options));
     }
   }
   watchFile(file, { interval: POLL_MILLISECONDS }, check);

@@ -3,8 +3,19 @@
 "use strict";
 const path = require("node:path");
 
-/** @typedef {import("vite/module-runner").EvaluatedModules} EvaluatedModules */
-/** @typedef {import("vite/module-runner").EvaluatedModuleNode} EvaluatedModuleNode */
+/**
+ * What either engine tells of a module it evaluated.
+ * @typedef {object} HostModule
+ * @property {string} id Names it within its engine.
+ * @property {string} file The file it was read from.
+ * @property {Set<string>} importers The ids of the modules that import it.
+ * @property {string} [stackName] How stack frames name it, when not by its file.
+ */
+/**
+ * @typedef {object} HostModules
+ * @property {Map<string, HostModule>} idToModuleMap Every module known, by id.
+ * @property {(id: string) => HostModule | undefined} getModuleById One of them.
+ */
 /** @typedef {import("../entrypoints/discover.cjs").HostEntrypoint} HostEntrypoint */
 
 /** How many frames of a stack are searched for a module of the extension. */
@@ -13,11 +24,11 @@ const STACK_FRAMES = 40;
 /**
  * The modules named by `ids` that the runner evaluated, plus everything that imports them, transitively: the only
  * modules whose instances go stale. Everything else keeps its instance and its state.
- * @param {{ evaluatedModules: EvaluatedModules, ids: string[] }} parts
- * @returns {Set<EvaluatedModuleNode>}
+ * @param {{ evaluatedModules: HostModules, ids: string[] }} parts
+ * @returns {Set<HostModule>}
  */
 function collectStaleModules({ evaluatedModules, ids }) {
-  /** @type {Set<EvaluatedModuleNode>} */
+  /** @type {Set<HostModule>} */
   const staleModules = new Set();
   const pending = [...ids];
   for (let id = pending.pop(); id !== undefined; id = pending.pop()) {
@@ -35,14 +46,14 @@ function collectStaleModules({ evaluatedModules, ids }) {
 /**
  * Tells which entrypoint the running code serves, for a registration made outside any entrypoint's async context,
  * such as from a provider method VS Code calls: the nearest module on the stack that only one entrypoint imports.
- * @param {{ evaluatedModules: EvaluatedModules, discover: () => HostEntrypoint[] }} parts
+ * @param {{ evaluatedModules: HostModules, discover: () => HostEntrypoint[] }} parts
  * @returns {() => string | undefined}
  */
 function createOwnerLookup({ evaluatedModules, discover }) {
   return () => {
     const modules = [...evaluatedModules.idToModuleMap.values()];
     for (const frame of stackFrames()) {
-      const module = modules.find(({ file }) => frame.includes(`${file}:`));
+      const module = modules.find(({ file, stackName = file }) => frame.includes(`${stackName}:`));
       if (!module) {
         continue;
       }

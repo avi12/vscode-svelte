@@ -16,6 +16,7 @@ const { disposeAll } = require("./disposables.cjs");
  * @property {P | undefined} resolvedBy  The provider that last resolved it
  * @property {(provider: P) => unknown} again  Resolves it with another provider
  * @property {Disposable} subscription  Forgets the surface once VS Code disposes it
+ * @property {() => boolean} isShown  Whether it is a view on screen
  */
 /**
  * The one real registration of a view type, for the loader's lifetime.
@@ -33,6 +34,9 @@ const { disposeAll } = require("./disposables.cjs");
  * @typedef {(parts: { provider: P, wrapped: H }) => any} Resolve
  */
 
+/** A page's script nonces, new at each rendering of the same page. */
+const NONCES = /nonce(?:="|-)[^"' ]*/gu;
+
 /** Re-resolving a webview that is already showing is never cancelled. @type {import("vscode").CancellationToken} */
 const NEVER_CANCELLED = Object.freeze({
   isCancellationRequested: false,
@@ -45,9 +49,8 @@ const NEVER_CANCELLED = Object.freeze({
  * @param {Generation} parts.generation
  * @param {string} parts.swapMessage  Keys the message posted to a kept webview's page once the new generation has
  *   adopted it
- * @param {string} parts.reloadMarker  Starts what a page's reload appends to its webview's HTML
  */
-function createSurfaces({ vscode, generation, swapMessage, reloadMarker }) {
+function createSurfaces({ vscode, generation, swapMessage }) {
   /** @type {Set<KeptType<any>>} */
   const types = new Set();
   /** The webviews being resolved again. @type {WeakSet<object>} */
@@ -88,25 +91,53 @@ function createSurfaces({ vscode, generation, swapMessage, reloadMarker }) {
     );
   }
 
+  /** The page each webview was first shown by its code, without nonces. @type {WeakMap<import("vscode").Webview, string>} */
+  const resolved = new WeakMap();
+
   /**
-   * A page that reloaded itself shows its HTML with a mark appended: a new provider setting the same HTML again must
-   * not load the page once more, which would lose its state.
+   * A provider adopting a webview must not replace the page it shows, which would lose its state.
    * @param {import("vscode").Webview} webview
    */
-  function keepingReloadedPage(webview) {
+  function keepingShownPage(webview) {
     return {
       get html() {
         return webview.html;
       },
       set html(html) {
-        const [shown] = webview.html.split(reloadMarker);
-        const isPending = adopting.has(webview) && shown !== "";
-        const isNewPage = shown !== html && !isPending;
+        const isAdopting = adopting.has(webview) && webview.html !== "";
+        const page = html.replace(NONCES, "");
+        // The page the code first showed there: a new version that shows the same one keeps it, with its state
+        const isSamePage = isAdopting && resolved.get(webview) === page;
+        const isRemembered = !isAdopting && resolved.has(webview);
+        if (!isRemembered) {
+          resolved.set(webview, page);
+        }
+
+        const isNewPage = webview.html !== html && !isSamePage;
         if (isNewPage) {
           webview.html = html;
         }
       }
     };
+  }
+
+  /**
+   * What a generation gets of a webview that outlives it: its listeners end with the generation, and setting the page
+   * it already shows keeps that page.
+   * @template {Host} H
+   * @param {H} real
+   * @returns {H}
+   */
+  function wrapHost(real) {
+    return generation.wrap({
+      real,
+      overrides: real.webview && {
+        webview: generation.wrap({
+          real: real.webview,
+          overrides: keepingShownPage(real.webview)
+        })
+      }
+    });
   }
 
   /**
@@ -121,18 +152,11 @@ function createSurfaces({ vscode, generation, swapMessage, reloadMarker }) {
    * @param {Resolve<P, H>} parts.again
    */
   function open({ kept, real, first, again }) {
-    const wrapped = generation.wrap({
-      real,
-      overrides: {
-        webview: generation.wrap({
-          real: real.webview,
-          overrides: keepingReloadedPage(real.webview)
-        })
-      }
-    });
+    const wrapped = wrapHost(real);
     /** @type {Surface<P>} */
     const surface = {
       webview: real.webview,
+      isShown: () => Object(real).visible === true,
       resolvedBy: kept.provider,
       again: provider =>
         generation.run({
@@ -229,6 +253,7 @@ function createSurfaces({ vscode, generation, swapMessage, reloadMarker }) {
     keep,
     bind,
     open,
+    wrapHost,
     adopt,
     retire,
     dispose

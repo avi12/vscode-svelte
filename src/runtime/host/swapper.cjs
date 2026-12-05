@@ -1,13 +1,19 @@
 // @ts-check
 // Turns edits into new generations of the entrypoints they made stale, re-evaluating only those modules
 "use strict";
+const { readFileSync } = require("node:fs");
 const path = require("node:path");
 const { performance } = require("node:perf_hooks");
 const { describeError } = require("./log.cjs");
 const { collectStaleModules } = require("./module-graph.cjs");
 
-/** @typedef {import("vite/module-runner").ModuleRunner} ModuleRunner */
-/** @typedef {import("vite/module-runner").EvaluatedModuleNode} EvaluatedModuleNode */
+/** @typedef {import("./module-graph.cjs").HostModule} HostModule */
+/**
+ * What the swapper uses of either engine's runner.
+ * @typedef {object} ModuleRunner
+ * @property {import("./module-graph.cjs").HostModules & { invalidateModule(module: any): void }} evaluatedModules What it evaluated, to question and invalidate.
+ * @property {(file: string) => Promise<unknown>} import Evaluates a module, or answers its instance.
+ */
 /** @typedef {import("./generations.cjs").Generations} Generations */
 /** @typedef {import("../entrypoints/discover.cjs").HostEntrypoint} HostEntrypoint */
 /** @typedef {import("./log.cjs").Log} Log */
@@ -17,10 +23,12 @@ const { collectStaleModules } = require("./module-graph.cjs");
  * @property {() => ModuleRunner} runner The one that evaluates the host modules now.
  * @property {() => Promise<void>} replaceRunner Starts a runner with the configuration as it is now.
  * @property {Generations} generations What runs the entrypoints.
+ * @property {import("../relay/generation-clock.cjs").GenerationClock} clock Tells the generations apart.
  * @property {<T>(parts: { scope: string, task: () => T }) => T} runInScope Attributes what a task registers to an entrypoint.
  * @property {Log} log Writes to the output channel.
  * @property {string} root The extension folder.
  * @property {() => HostEntrypoint[]} discover The entrypoints on disk now.
+ * @property {() => Promise<unknown>} [beforeStart] Awaited before entrypoints start: their contributions must be there.
  */
 
 /**
@@ -28,7 +36,7 @@ const { collectStaleModules } = require("./module-graph.cjs");
  * nothing is invalidated while an import runs.
  * @param {SwapperParts} parts
  */
-function createSwapper({ runner, replaceRunner, generations, runInScope, log, root, discover }) {
+function createSwapper({ runner, replaceRunner, generations, clock, runInScope, log, root, discover, beforeStart }) {
   /** @type {Set<string>} */
   const editedIds = new Set();
   /** What failed to load or activate, retried with the next edit. @type {Set<string>} */
@@ -45,18 +53,21 @@ function createSwapper({ runner, replaceRunner, generations, runInScope, log, ro
     return queue;
   }
 
-  /** @param {string[]} ids Empty when only the set of entrypoint files changed. */
+  /**
+   * Takes edits in; resolves once they are applied.
+   * @param {string[]} ids Empty when only the set of entrypoint files changed.
+   */
   function record(ids) {
     for (const id of ids) {
       editedIds.add(id);
     }
 
     if (isFlushQueued || isClosed) {
-      return;
+      return queue;
     }
 
     isFlushQueued = true;
-    enqueue(() => {
+    return enqueue(() => {
       isFlushQueued = false;
       return flush();
     });
@@ -122,6 +133,8 @@ function createSwapper({ runner, replaceRunner, generations, runInScope, log, ro
    * @returns {Promise<boolean>} whether every one of them now runs its latest version
    */
   async function startAll(entrypoints) {
+    // What they register must be contributed first
+    await beforeStart?.();
     let isEveryOneRunning = true;
     for (const entrypoint of entrypoints) {
       if (await start(entrypoint)) {
@@ -139,10 +152,19 @@ function createSwapper({ runner, replaceRunner, generations, runInScope, log, ro
   async function start(entrypoint) {
     const { name, file } = entrypoint;
     let exported;
+    // What the module asks while it loads is already the next generation's
+    const generation = clock.next();
     try {
       exported = await runInScope({
         scope: name,
-        task: () => runner().import(file)
+        task: () =>
+          clock.run({
+            tag: {
+              scope: name,
+              generation
+            },
+            task: () => runner().import(file)
+          })
       });
     } catch (error) {
       log(`Kept the running version of ${name}: the edit failed to load\n${describeError(error)}`);
@@ -151,7 +173,8 @@ function createSwapper({ runner, replaceRunner, generations, runInScope, log, ro
 
     return generations.switchTo({
       entrypoint,
-      exported
+      exported,
+      generation
     });
   }
 
@@ -172,9 +195,46 @@ function createSwapper({ runner, replaceRunner, generations, runInScope, log, ro
     });
   }
 
+  /**
+   * After contributions were added: runs again what registers into them, and what failed without them.
+   * @param {() => string[]} owners  The entrypoints whose registrations are to be made anew
+   */
+  function restart(owners) {
+    return enqueue(async () => {
+      const names = new Set([...owners(), ...failedNames]);
+      if (names.size > 0) {
+        await startAll(discover().filter(({ name }) => names.has(name)));
+        await generations.adoptViews();
+      }
+    });
+  }
+
+  /**
+   * New bundles the host modules run, such as a language server: only what names one restarts. When nothing names
+   * one, such as a path put together from parts, every entrypoint does.
+   * @param {string[]} files  Paths from the extension folder
+   */
+  function recordUsers(files) {
+    const names = files.map(file => path.basename(file));
+    const ids = [...runner().evaluatedModules.idToModuleMap.values()]
+      .filter(({ file }) => {
+        const source = readSource(file);
+        return names.some(name => source.includes(name));
+      })
+      .map(({ id }) => id);
+    if (ids.length === 0) {
+      reconfigure();
+      return;
+    }
+
+    void record(ids);
+  }
+
   return {
     record,
+    recordUsers,
     reconfigure,
+    restart,
     start() {
       return enqueue(async () => {
         const startedAt = performance.now();
@@ -192,9 +252,18 @@ function createSwapper({ runner, replaceRunner, generations, runInScope, log, ro
   };
 }
 
+/** What `file` holds; nothing for a module of no file. @param {string} file */
+function readSource(file) {
+  try {
+    return readFileSync(file, "utf8");
+  } catch {
+    return "";
+  }
+}
+
 /**
  * E.g. `2 modules (lib/a.ts, lib/b.ts)`.
- * @param {{ root: string, modules: Set<EvaluatedModuleNode> }} parts
+ * @param {{ root: string, modules: Set<HostModule> }} parts
  */
 function describeModules({ root, modules }) {
   const files = [...modules].map(module => path.relative(root, module.file).split(path.sep).join("/")).sort();

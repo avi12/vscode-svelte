@@ -6,9 +6,9 @@ import { after, before, describe, it } from "node:test";
 import { setTimeout } from "node:timers/promises";
 
 import type * as loaderModule from "#runtime/loader.cjs";
-import { HOST_VITE_FOLDER } from "#shared/own-vite.ts";
+import { ensureServerBinary } from "#shared/native/native-binary.ts";
 import { ENTRYPOINTS_FOLDER, PAGE_ENTRY, RUNTIME_FOLDER } from "#shared/protocol.ts";
-
+import { HOST_VITE_FOLDER } from "#shared/vite/own-vite.ts";
 import {
   countingModule,
   createFixture,
@@ -16,8 +16,8 @@ import {
   ORIGIN_GLOBAL,
   OUTPUT_CHANNEL_NAME,
   STATE_GLOBAL
-} from "./loader-fixture.ts";
-import type { FixtureState } from "./loader-fixture.ts";
+} from "#testing/runtime/loader-fixture.ts";
+import type { FixtureState } from "#testing/runtime/loader-fixture.ts";
 
 type Loader = ReturnType<typeof loaderModule.createLoader>;
 
@@ -26,8 +26,7 @@ const globals: Record<string, unknown> = globalThis;
 const POLL_MILLISECONDS = 25;
 const WAIT_MILLISECONDS = 15_000;
 /**
- * Between two edits of one file. Vite watches through chokidar, which drops a second change to a file within 50 ms
- * of the first; this test edits faster than any person, so it leaves that window, with room for the event latency.
+ * Between two edits of one file. A watcher may take two quick changes of a file for one; this test edits faster than any person, so it leaves that window, with room for the event latency.
  */
 const SAME_FILE_EDIT_GAP_MILLISECONDS = 200;
 const SWAPPED_LEAF = /^Swapped 3 modules \(entrypoints\/main\.ts, lib\/extension\.ts, lib\/leaf\.ts\) in \d+ ms$/;
@@ -44,7 +43,9 @@ async function waitFor({ condition, description }: { condition: () => boolean; d
   }
 }
 
-describe("loader", () => {
+describe("loader", defineLoaderTests);
+
+function defineLoaderTests() {
   const fixture = createFixture();
   const state: FixtureState = {
     events: [],
@@ -103,15 +104,14 @@ describe("loader", () => {
     globals[STATE_GLOBAL] = state;
     extension = createLoader({
       root: fixture.folder,
-      viteFolder: HOST_VITE_FOLDER,
+      packageFolder: HOST_VITE_FOLDER,
       rootAlias: true,
       entrypointsFolder: ENTRYPOINTS_FOLDER,
       pageEntry: PAGE_ENTRY,
-      configFile: false,
       swapMessage: "Swapped",
-      reloadMarker: "<!--reload ",
       originGlobal: ORIGIN_GLOBAL,
-      origin: "http://localhost:5173"
+      origin: "http://localhost:5173",
+      serverBinary: ensureServerBinary()
     });
     await extension.activate(context);
   });
@@ -287,4 +287,4 @@ describe("loader", () => {
     assert.deepEqual(sinceLastStep().events, ["deactivate 5", "dispose 5"]);
     assert.equal(globals[ORIGIN_GLOBAL], undefined);
   });
-});
+}

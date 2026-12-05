@@ -1,7 +1,7 @@
 // @ts-check
 // The running generation of each host entrypoint: activating, stopping and replacing it
 "use strict";
-const { activateEntrypoint, deactivateEntrypoint, definitionOf, exportsOf } = require("../entrypoints/lifecycle.cjs");
+const { createGenerationClock } = require("../relay/generation-clock.cjs");
 const { describeError, logDisposeErrors } = require("./log.cjs");
 
 /**
@@ -9,6 +9,13 @@ const { describeError, logDisposeErrors } = require("./log.cjs");
  * @typedef {Pick<import("vscode").ExtensionContext, "subscriptions"> & { workspaceState?: import("vscode").Memento }} ExtensionContext
  */
 /** @typedef {import("../../entrypoint/define.ts").Entrypoint} Entrypoint */
+// Required at each use, so what runs after a signal is the version on disk
+function contributions() {
+  return /** @type {typeof import("../entrypoints/contributions.cjs")} */ (require("../entrypoints/contributions.cjs"));
+}
+function lifecycle() {
+  return /** @type {typeof import("../entrypoints/lifecycle.cjs")} */ (require("../entrypoints/lifecycle.cjs"));
+}
 /** @typedef {import("./log.cjs").Log} Log */
 /** @typedef {import("../entrypoints/discover.cjs").HostEntrypoint} HostEntrypoint */
 /**
@@ -35,13 +42,49 @@ const { describeError, logDisposeErrors } = require("./log.cjs");
 
 /**
  * Runs one generation of each entrypoint against the extension's context, in VS Code's order.
- * @param {{ context: ExtensionContext, live: LiveGenerations, log: Log }} parts
+ * @param {object} parts
+ * @param {ExtensionContext} parts.context
+ * @param {LiveGenerations} parts.live
+ * @param {Log} parts.log
+ * @param {import("../relay/generation-clock.cjs").GenerationClock} [parts.clock]
+ * @param {(tag: import("../relay/generation-clock.cjs").Tag) => typeof fetch} [parts.fetchAs] The relay's `fetch`.
+ * @param {Record<string, unknown>} [parts.exports] The extension's `exports`: one object for its whole life, as VS Code
+ *   holds it.
  */
-function createGenerations({ context, live, log }) {
+function createGenerations({
+  context,
+  live,
+  log,
+  clock = createGenerationClock(),
+  fetchAs,
+  exports: extensionExports = {}
+}) {
   /** @type {Map<string, Running>} */
   const running = new Map();
-  /** The extension's `exports`: one object for its whole life, as VS Code holds it. @type {Record<string, unknown>} */
-  const extensionExports = {};
+
+  /** What was said about the manifest already, so an unchanged problem is said once. @type {Set<string>} */
+  const reported = new Set();
+
+  /** Says what the running entrypoints need that the installed manifest does not hold. */
+  function reportManifestProblems() {
+    const manifest = Object(context).extension?.packageJSON;
+    if (manifest === undefined) {
+      return;
+    }
+
+    const definitions = [...running.values()].flatMap(({ definition }) =>
+      definition === undefined ? [] : [definition]
+    );
+    for (const problem of contributions().checkContributions({
+      manifest,
+      definitions
+    })) {
+      if (!reported.has(problem)) {
+        reported.add(problem);
+        log(`Manifest: ${problem}`);
+      }
+    }
+  }
 
   /**
    * Stops an entrypoint: `deactivate`, then its subscriptions newest first, then what it registered.
@@ -57,7 +100,7 @@ function createGenerations({ context, live, log }) {
     try {
       await live.runInScope({
         scope: name,
-        task: () => deactivateEntrypoint(stopping.definition)
+        task: () => lifecycle().deactivateEntrypoint(stopping.definition)
       });
     } catch (error) {
       log(`deactivate() of ${name} threw; cleaning up anyway\n${describeError(error)}`);
@@ -92,9 +135,10 @@ function createGenerations({ context, live, log }) {
    * @param {HostEntrypoint} parts.entrypoint
    * @param {unknown} parts.exported
    * @param {string} parts.failure What to log if it throws.
+   * @param {number} parts.generation Tags what its code asks of the web.
    * @returns {Promise<boolean>} whether it activated; a partial activation is cleaned up
    */
-  async function activate({ entrypoint: { name, file }, exported, failure }) {
+  async function activate({ entrypoint: { name, file }, exported, failure, generation }) {
     /** @type {Running} */
     const next = {
       file,
@@ -105,56 +149,92 @@ function createGenerations({ context, live, log }) {
     };
     running.set(name, next);
     try {
-      const definition = definitionOf({
+      const definition = lifecycle().definitionOf({
         name,
         exported
       });
       next.definition = definition;
+      function register() {
+        return lifecycle().activateEntrypoint({
+          vscode: live.api,
+          definition,
+          fetchAs,
+          context: /** @type {import("vscode").ExtensionContext} */ (
+            live.wrapContext({
+              context,
+              subscriptions: next.subscriptions
+            })
+          )
+        });
+      }
       const returned = await live.runInScope({
         scope: name,
         task: () =>
-          activateEntrypoint({
-            vscode: live.api,
-            definition,
-            context: /** @type {import("vscode").ExtensionContext} */ (
-              live.wrapContext({
-                context,
-                subscriptions: next.subscriptions
-              })
-            )
+          clock.run({
+            tag: {
+              scope: name,
+              generation
+            },
+            task: register
           })
       });
-      const added = exportsOf(returned);
+      const added = lifecycle().exportsOf(returned);
       next.exportedKeys = Object.keys(added);
       Object.assign(extensionExports, added);
+      reportManifestProblems();
       return true;
     } catch (error) {
       log(`${failure}\n${describeError(error)}`);
+      retire({ name });
       await stop(name);
       return false;
     }
   }
 
   /**
+   * Swaps out an entrypoint's code: what it aborts from now on is left for the next generation to take over.
+   * @param {object} parts
+   * @param {string} parts.name
+   * @param {number} [parts.generation] The one that comes next.
+   */
+  function retire({ name, generation = clock.next() }) {
+    clock.retire({
+      scope: name,
+      generation
+    });
+  }
+
+  /**
    * Replaces an entrypoint's running generation; if the next one fails to activate, the previous one comes back.
-   * @param {{ entrypoint: HostEntrypoint, exported: unknown }} parts
+   * @param {{ entrypoint: HostEntrypoint, exported: unknown, generation?: number }} parts
    * @returns {Promise<boolean>} whether the next one runs now
    */
-  async function switchTo({ entrypoint, exported }) {
+  async function switchTo({ entrypoint, exported, generation = clock.next() }) {
     const { name } = entrypoint;
     const previous = running.get(name);
     if (previous) {
       live.beginSwap?.();
     }
 
+    retire({
+      name,
+      generation
+    });
     await stop(name);
     const isActivated = await activate({
       entrypoint,
       exported,
+      generation,
       failure: `activate() of ${name} threw; keeping the previous version`
     });
     if (!isActivated && previous) {
+      const again = clock.next();
+      retire({
+        name,
+        generation: again
+      });
       await activate({
+        generation: again,
         entrypoint: {
           name,
           file: previous.file

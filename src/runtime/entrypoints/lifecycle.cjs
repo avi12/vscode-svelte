@@ -1,19 +1,15 @@
 // @ts-check
 // How an entrypoint starts and stops, the same in the development loader and in the built extension.
 "use strict";
+const { register, REGISTRATIONS } = require("./registrations.cjs");
 
 /** @typedef {import("../../entrypoint/define.ts").Entrypoint} Entrypoint */
 /** @typedef {import("vscode").ExtensionContext} ExtensionContext */
 /** @typedef {typeof import("vscode")} Vscode */
 /** @typedef {typeof import("../../entrypoint/define.ts").EntrypointKind} Kinds */
 
-/** @satisfies {Kinds} */
-const KIND = /** @type {const} */ ({
-  EXTENSION: "extension",
-  COMMAND: "command",
-  WEBVIEW_VIEW_PROVIDER: "webviewViewProvider",
-  CUSTOM_EDITOR_PROVIDER: "customEditorProvider"
-});
+/** The one kind that registers nothing itself. @satisfies {Kinds["EXTENSION"]} */
+const EXTENSION = "extension";
 
 /**
  * The definition an entrypoint module exports by default.
@@ -23,7 +19,7 @@ const KIND = /** @type {const} */ ({
 function definitionOf({ name, exported }) {
   const definition = Object(exported).default;
   /** @type {Set<unknown>} */
-  const kinds = new Set(Object.values(KIND));
+  const kinds = new Set([EXTENSION, ...Object.keys(REGISTRATIONS)]);
   if (!kinds.has(Object(definition).kind)) {
     throw new Error(`The entrypoint ${name} must export by default what a define function of vscode-svelte returns`);
   }
@@ -33,42 +29,32 @@ function definitionOf({ name, exported }) {
 
 /**
  * Activates an entrypoint.
- * @param {{ vscode: Vscode, definition: Entrypoint, context: ExtensionContext }} parts
+ * @param {object} parts
+ * @param {Vscode} parts.vscode
+ * @param {Entrypoint} parts.definition
+ * @param {ExtensionContext} parts.context
+ * @param {import("./registrations.cjs").FetchAs} [parts.fetchAs] The relay's `fetch`, in `dev`.
  * @returns {Promise<unknown>} What its `activate` returned
  */
-async function activateEntrypoint({ vscode, definition, context }) {
-  switch (definition.kind) {
-    case KIND.EXTENSION:
-      return definition.activate(context);
-    case KIND.COMMAND:
-      context.subscriptions.push(
-        vscode.commands.registerCommand(definition.command, definition.callback, definition.thisArg)
-      );
-      return undefined;
-    case KIND.WEBVIEW_VIEW_PROVIDER:
-      context.subscriptions.push(
-        vscode.window.registerWebviewViewProvider(
-          definition.viewId,
-          definition.createProvider(context),
-          definition.options
-        )
-      );
-      return undefined;
-    case KIND.CUSTOM_EDITOR_PROVIDER:
-      context.subscriptions.push(
-        vscode.window.registerCustomEditorProvider(
-          definition.viewType,
-          definition.createProvider(context),
-          definition.options
-        )
-      );
-      return undefined;
+async function activateEntrypoint({ vscode, definition, context, fetchAs }) {
+  if (definition.kind === EXTENSION) {
+    return definition.activate(context);
   }
+
+  context.subscriptions.push(
+    register({
+      vscode,
+      definition,
+      context,
+      fetchAs
+    })
+  );
+  return undefined;
 }
 
 /** @param {Entrypoint | undefined} definition */
 async function deactivateEntrypoint(definition) {
-  if (definition?.kind === KIND.EXTENSION) {
+  if (definition?.kind === EXTENSION) {
     await definition.deactivate?.();
   }
 }

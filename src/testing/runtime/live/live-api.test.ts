@@ -4,8 +4,7 @@ import { test } from "node:test";
 import type * as vscode from "vscode";
 
 import { createLiveApi } from "#runtime/live-api.cjs";
-
-import { createEventEmitter, createFakeVscode, DISPOSE_FAILURE, FAILING_ITEM } from "./fake-vscode.ts";
+import { createEventEmitter, createFakeVscode, DISPOSE_FAILURE, FAILING_ITEM } from "#testing/runtime/fake-vscode.ts";
 
 const SWAP_MESSAGE = "liveSwap";
 const PAGE_SHELL = "<!doctype html><div id=app></div>";
@@ -16,8 +15,7 @@ function setUp() {
   const fake = createFakeVscode();
   const live = createLiveApi({
     vscode: fake.module,
-    swapMessage: SWAP_MESSAGE,
-    reloadMarker: "<!--reload "
+    swapMessage: SWAP_MESSAGE
   });
   return {
     fake,
@@ -41,9 +39,9 @@ function pageProvider(received: unknown[] = []) {
 
 test("disposes what a generation created, newest first, freeing it for the next", async () => {
   const { fake, live, api } = setUp();
-  api.window.createStatusBarItem("first");
+  api.window.createThing("first");
   api.commands.registerCommand("sample.run", () => "first run");
-  api.window.createStatusBarItem("second");
+  api.window.createThing("second");
   api.window.tabGroups.onDidChangeTabs(() => {});
 
   assert.deepEqual(live.disposeGeneration(), []);
@@ -55,9 +53,9 @@ test("disposes what a generation created, newest first, freeing it for the next"
 
 test("a throwing dispose does not stop the rest and is returned", () => {
   const { fake, live, api } = setUp();
-  api.window.createStatusBarItem("first");
-  api.window.createStatusBarItem(FAILING_ITEM);
-  api.window.createStatusBarItem("third");
+  api.window.createThing("first");
+  api.window.createThing(FAILING_ITEM);
+  api.window.createThing("third");
 
   const errors = live.disposeGeneration();
   assert.equal(errors.length, 1);
@@ -93,21 +91,6 @@ test("a kept view is re-resolved by the new provider without reloading its page"
 
   live.dispose();
   assert.equal(fake.providers.size, 0);
-});
-
-test("a new provider setting the same HTML leaves a page that reloaded itself as it is", async () => {
-  const { fake, live, api } = setUp();
-  api.window.registerWebviewViewProvider(VIEW_TYPE, pageProvider());
-  const view = await fake.showView(VIEW_TYPE);
-  const reloaded = `${PAGE_SHELL}<!--reload 1-->`;
-  view.webview.html = reloaded;
-
-  live.disposeGeneration();
-  const second = pageProvider();
-  api.window.registerWebviewViewProvider(VIEW_TYPE, second);
-  assert.deepEqual(await live.adoptViews(), []);
-  assert.equal(second.resolutions, 1);
-  assert.equal(view.webview.html, reloaded);
 });
 
 test("a view resolved while no provider is registered waits for adoptViews", async () => {

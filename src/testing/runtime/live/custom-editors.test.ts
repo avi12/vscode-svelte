@@ -4,8 +4,13 @@ import { test } from "node:test";
 import type * as vscode from "vscode";
 
 import { createLiveApi } from "#runtime/live-api.cjs";
-
-import { createEventEmitter, createFakeVscode, createPanel, fakeTextDocument, fakeUri } from "./fake-vscode.ts";
+import {
+  createEventEmitter,
+  createFakeVscode,
+  createPanel,
+  fakeTextDocument,
+  fakeUri
+} from "#testing/runtime/fake-vscode.ts";
 
 const SWAP_MESSAGE = "liveSwap";
 const VIEW_TYPE = "sample.editor";
@@ -15,8 +20,7 @@ function setUp() {
   const fake = createFakeVscode();
   const live = createLiveApi({
     vscode: fake.module,
-    swapMessage: SWAP_MESSAGE,
-    reloadMarker: "<!--reload "
+    swapMessage: SWAP_MESSAGE
   });
   return {
     fake,

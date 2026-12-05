@@ -1,7 +1,7 @@
 // @ts-check
 "use strict";
 
-/** @typedef {import("./disposables.cjs").Disposable} Disposable */
+/** @typedef {import("../disposables.cjs").Disposable} Disposable */
 
 /** Stands in for a kept output channel's `dispose`: its logs outlive every generation. */
 function ignoreDispose() {}
@@ -10,7 +10,7 @@ function ignoreDispose() {}
  * The live `window.createOutputChannel`.
  * @param {object} parts
  * @param {{ createOutputChannel(name: string, ...rest: unknown[]): Disposable }} parts.window
- * @param {import("./generation.cjs").Generation} parts.generation
+ * @param {import("../generation.cjs").Generation} parts.generation
  */
 function createOutputChannels({ window, generation }) {
   /** Output channels by name and options. @type {Map<string, { real: Disposable, wrapped: Disposable }>} */

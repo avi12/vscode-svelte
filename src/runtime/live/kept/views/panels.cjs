@@ -1,0 +1,127 @@
+// @ts-check
+// Webview panels, which stay open across generations with their pages. The new code gets the open one when it creates a
+// panel of that view type; one it does not create is handed to it by the command that opened it, or its serializer.
+"use strict";
+const { createKeptResources } = require("../resources.cjs");
+
+/** @typedef {import("vscode").WebviewPanel} Panel */
+/** @typedef {import("../opened/command-runs.cjs").Run} Run */
+/** @typedef {{ scope: string | undefined, serializer: import("vscode").WebviewPanelSerializer }} Serializer */
+
+/**
+ * @param {object} parts
+ * @param {(viewType: string, ...rest: any[]) => unknown} parts.createPanel  Opens a real panel
+ * @param {import("../../surfaces.cjs").Surfaces} parts.surfaces
+ * @param {import("../../generation.cjs").Generation} parts.generation
+ * @param {import("../opened/command-runs.cjs").CommandRuns} parts.commandRuns
+ */
+function createPanels({ createPanel, surfaces, generation, commandRuns }) {
+  /** @type {WeakSet<Panel>} */
+  const closed = new WeakSet();
+  const kept = createKeptResources({
+    scopeOf: generation.currentScope,
+    isGone: (/** @type {Panel} */ panel) => closed.has(panel)
+  });
+  /** @type {WeakMap<Panel, { viewType: string, origin: Run | undefined }>} */
+  const openings = new WeakMap();
+  /** By view type. @type {Map<string, Serializer>} */
+  const serializers = new Map();
+
+  /** @param {any[]} args  `window.createWebviewPanel`'s */
+  function create(...args) {
+    const [viewType, title, , options] = args;
+    const panel = kept.claim({
+      key: viewType,
+      create() {
+        const real = /** @type {Panel} */ (createPanel(.../** @type {[string]} */ (args)));
+        openings.set(real, {
+          viewType,
+          origin: commandRuns.current()
+        });
+        real.onDidDispose?.(() => closed.add(real));
+        return real;
+      },
+      adopt(real) {
+        real.title = title;
+
+        if (options) {
+          real.webview.options = options;
+        }
+      }
+    });
+    return surfaces.wrapHost(panel);
+  }
+
+  /** @param {{ viewType: string, serializer: Serializer["serializer"] }} parts */
+  function remember({ viewType, serializer }) {
+    serializers.set(viewType, {
+      scope: generation.currentScope(),
+      serializer
+    });
+  }
+
+  /** @param {Panel} panel  One the new code did not create */
+  function handOver(panel) {
+    const opening = openings.get(panel);
+    const isGone = !opening || closed.has(panel);
+    if (isGone) {
+      return;
+    }
+
+    const { viewType, origin } = opening;
+    const isRerun =
+      origin !== undefined &&
+      commandRuns.rerun({
+        origin
+      }) !== undefined;
+    const registered = serializers.get(viewType);
+    const isLeft = isRerun || !registered;
+    if (isLeft) {
+      return;
+    }
+
+    kept.hold(panel);
+    generation.run({
+      scope: registered.scope,
+      task: () => registered.serializer.deserializeWebviewPanel(surfaces.wrapHost(panel), undefined)
+    });
+  }
+
+  /**
+   * Hands each panel the new code did not create to it.
+   * @returns {unknown[]} The errors thrown right away
+   */
+  function restore() {
+    /** @type {unknown[]} */
+    const errors = [];
+    for (const panel of kept.unclaimed()) {
+      try {
+        handOver(panel);
+      } catch (error) {
+        errors.push(error);
+      }
+    }
+    return errors;
+  }
+
+  /** @param {string} [scope]  The entrypoint whose generation ended, or every one */
+  function release(scope) {
+    kept.release(scope);
+    for (const [viewType, registered] of serializers) {
+      const isEnded = scope === undefined || registered.scope === scope;
+      if (isEnded) {
+        serializers.delete(viewType);
+      }
+    }
+  }
+
+  return {
+    create,
+    remember,
+    restore,
+    release,
+    dropAll: kept.dropAll
+  };
+}
+
+module.exports = { createPanels };

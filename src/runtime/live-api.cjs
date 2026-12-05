@@ -1,17 +1,15 @@
 // @ts-check
-// The `vscode` module as a live-developed extension's host modules see it. Every edit re-runs the extension's
-// an entrypoint's `activate` as a new generation, so this records each disposable that creates and disposes them when
-// its next generation takes over. What a window reload would lose is kept instead: webview views and custom editors stay
-// registered once and are resolved again by the new generation's provider (their pages keep their state), and output
-// channels keep their logs.
+// The `vscode` module as a live-developed extension's host modules see it. Every edit re-runs an entrypoint's
+// `activate` as a new generation, so this records each disposable that creates and disposes them when its next
+// generation takes over. What is on screen is kept instead: webview views and custom editors stay registered once and
+// are resolved again by the new generation's provider (their pages keep their state), and `live/kept/` keeps the rest.
 "use strict";
 const { createCustomEditorRegistrar } = require("./live/custom-editors.cjs");
-const { disposeAll } = require("./live/disposables.cjs");
 const { forward, isNamespace } = require("./live/forward.cjs");
 const { createGeneration } = require("./live/generation.cjs");
 const { createInsetKeeper } = require("./live/insets.cjs");
+const { createKept } = require("./live/kept/index.cjs");
 const { createOrphanPanels } = require("./live/orphan-panels.cjs");
-const { createOutputChannels } = require("./live/output-channels.cjs");
 const { createSurfaces } = require("./live/surfaces.cjs");
 const { createViewRegistrar } = require("./live/views.cjs");
 
@@ -23,30 +21,28 @@ const { createViewRegistrar } = require("./live/views.cjs");
  * @property {new () => import("vscode").EventEmitter<any>} EventEmitter  VS Code's event emitter class
  * @property {{
  *   registerWebviewViewProvider: import("./live/views.cjs").Register,
- *   registerCustomEditorProvider: import("./live/custom-editors.cjs").Register,
- *   createOutputChannel(name: string, ...rest: unknown[]): Disposable
- * } & Partial<import("./live/orphan-panels.cjs").PanelWindow>} window  The namespace whose views, editors and output channels outlive generations
+ *   registerCustomEditorProvider: import("./live/custom-editors.cjs").Register
+ * } & import("./live/kept/index.cjs").KeptWindow & Partial<import("./live/orphan-panels.cjs").PanelWindow>} window  The
+ *   namespace whose views, editors and kept resources outlive generations
  */
 
 /**
  * Wraps the `vscode` module so each generation of a live-developed extension can be disposed as a whole, while its
- * webview views, custom editors and output channels live on into the next one.
+ * webview views, custom editors and on-screen resources live on into the next one.
  * @template {VscodeModule} M
  * @param {object} parts
  * @param {M} parts.vscode  The real module
  * @param {string} parts.swapMessage  Keys the message posted to a kept webview's page once the new generation has
  *   adopted it
- * @param {string} parts.reloadMarker  Starts what a page's reload appends to its webview's HTML
  * @param {Parameters<typeof createOrphanPanels>[0]["state"]} [parts.panelState]  Remembers the opened panels
  * @param {() => string | undefined} [parts.ownerOf]  The entrypoint the running code serves, outside its async context
  */
-function createLiveApi({ vscode, swapMessage, reloadMarker, ownerOf, panelState }) {
+function createLiveApi({ vscode, swapMessage, ownerOf, panelState }) {
   const generation = createGeneration(ownerOf);
   const surfaces = createSurfaces({
     vscode,
     generation,
-    swapMessage,
-    reloadMarker
+    swapMessage
   });
   const views = createViewRegistrar({
     window: vscode.window,
@@ -57,16 +53,19 @@ function createLiveApi({ vscode, swapMessage, reloadMarker, ownerOf, panelState 
     generation,
     surfaces
   });
-  const channels = createOutputChannels({
-    window: vscode.window,
-    generation
-  });
-
   const insets = createInsetKeeper({ window: vscode.window });
 
   const panels = createOrphanPanels({
     window: vscode.window,
     state: panelState
+  });
+
+  const kept = createKept({
+    vscode,
+    generation,
+    surfaces,
+    createPanel: panels.overrides.createWebviewPanel,
+    registerSerializer: panels.overrides.registerWebviewPanelSerializer
   });
 
   // Wrapped first, so the cached `window` wrapper is the one carrying the overrides. They take VS Code's own
@@ -76,26 +75,25 @@ function createLiveApi({ vscode, swapMessage, reloadMarker, ownerOf, panelState 
     overrides: {
       registerWebviewViewProvider: views.registerWebviewViewProvider,
       registerCustomEditorProvider: customEditors.register,
-      createOutputChannel: channels.createOutputChannel,
+      ...kept.namespaces.window,
       /**
        * @param {any} editor
        * @param {...any} rest
        */
-      createWebviewTextEditorInset: (editor, ...rest) => generation.adopt(insets.create(editor, ...rest)),
-      /**
-       * @param {string} viewType
-       * @param {...any} rest
-       */
-      createWebviewPanel: (viewType, ...rest) =>
-        generation.adopt(panels.overrides.createWebviewPanel(viewType, ...rest)),
-      /**
-       * @param {string} viewType
-       * @param {any} serializer
-       */
-      registerWebviewPanelSerializer: (viewType, serializer) =>
-        generation.adopt(panels.overrides.registerWebviewPanelSerializer(viewType, serializer))
+      createWebviewTextEditorInset: (editor, ...rest) => generation.adopt(insets.create(editor, ...rest))
     }
   });
+
+  const modules = /** @type {Record<string, object | undefined>} */ (/** @type {unknown} */ (vscode));
+  for (const [name, overrides] of Object.entries(kept.namespaces)) {
+    const real = modules[name];
+    if (real && name !== "window") {
+      generation.wrap({
+        real,
+        overrides
+      });
+    }
+  }
 
   /** @type {M & { readonly default: M }} */
   const api = forward({
@@ -131,31 +129,48 @@ function createLiveApi({ vscode, swapMessage, reloadMarker, ownerOf, panelState 
   }
 
   /**
+   * Disposes what an entrypoint's generation created, or everything with no `scope`, keeping what outlives it.
+   * @param {string} [scope]
+   * @returns {unknown[]} The errors the disposes threw
+   */
+  function disposeGeneration(scope) {
+    const errors = generation.dispose(scope);
+    // After, so that the disposes of this generation, its own included, are the ones withdrawn
+    kept.release(scope);
+    return errors;
+  }
+
+  /**
    * After a new generation's `activate`: resolves every open kept view and custom editor with the provider now
-   * registered for its type, then tells its page the swap happened.
+   * registered for its type, then tells its page the swap happened. What it did not ask for again is disposed, except
+   * terminals, panels and comment threads; boxes it disposed come back.
    * @returns {Promise<unknown[]>} What failed to move to the new generation
    */
   async function adoptViews() {
     const errors = await surfaces.adopt();
     insets.endSwap();
-    return [...errors, ...customEditors.takeErrors()];
+    return [...errors, ...customEditors.takeErrors(), ...kept.endSwap()];
   }
 
   /**
-   * Loader shutdown: disposes the running generation, then the kept registrations and output channels.
+   * Loader shutdown: disposes the running generation, then the kept registrations and resources.
+   * Terminals stay open.
    * @returns {unknown[]} The errors the disposes threw
    */
   function dispose() {
     insets.dispose();
-    return [...generation.dispose(), ...surfaces.dispose(), ...disposeAll(channels.release())];
+    return [...disposeGeneration(), ...surfaces.dispose(), ...kept.dispose()];
   }
 
   return {
     api,
     wrapContext,
     runInScope: generation.run,
-    disposeGeneration: generation.dispose,
+    currentScope: generation.currentScope,
+    disposeGeneration,
     beginSwap: insets.beginSwap,
+    visibleViews: views.visibleViews,
+    forgetViews: kept.forgetViews,
     adoptViews,
     closeOrphanPanels: panels.close,
     dispose
