@@ -4,7 +4,8 @@
 //!
 //! To the core's command line it adds a `--watch` for each source folder outside the extension,
 //! and takes `--settings-changed <line>`: the line it prints on stderr once the extension's
-//! settings differ, at which the loader starts a fresh server.
+//! settings differ, at which the loader starts a fresh server; and `--compile-scripts`, with which
+//! the loader compiles every script, as it must when the host Vite config has plugins.
 
 use std::process::ExitCode;
 
@@ -12,11 +13,17 @@ mod settings;
 
 /// The core's flag that names vscode-svelte's own sources, watched when they are linked.
 const FRAMEWORK: &str = "--framework";
+const COMPILE_SCRIPTS: &str = "--compile-scripts";
 
 fn main() -> ExitCode {
     let mut arguments: Vec<_> = std::env::args_os().skip(1).collect();
     // Alive as long as the server, which is what keeps it watching
     let _settings = settings::take(&mut arguments);
+    let mut profile = vscode_hot::extension_host();
+    if let Some(position) = arguments.iter().position(|found| found == COMPILE_SCRIPTS) {
+        arguments.remove(position);
+        profile = vscode_hot::compiling_scripts(profile);
+    }
     let arguments = vscode_sources::watching_sources(arguments, Some(FRAMEWORK));
-    hot_core::run("vscode-hot", vscode_hot::extension_host(), arguments)
+    hot_core::run("vscode-hot", profile, arguments)
 }
