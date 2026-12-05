@@ -94,7 +94,7 @@ test("a terminal stays open, and the command shows it again", async () => {
 });
 
 for (const kind of ["quickPick", "inputBox"] as const) {
-  test(`an open ${kind} comes back with what was typed, under the new code`, async () => {
+  test(`an open ${kind} stays, with what was typed, under the new code`, async () => {
     const { fake, generation, endSwap } = setUp();
     function register(title: string) {
       function setTitle(box: { title: string }) {
@@ -119,10 +119,8 @@ for (const kind of ["quickPick", "inputBox"] as const) {
     await generation(register("new"));
     await endSwap();
 
-    const again = fake.boxes[1];
-    assert.ok(again);
-    assert.equal(box.isDisposed, true);
-    assert.deepEqual([again.title, again.value, again.isOpen], ["new", "typed", true]);
+    assert.deepEqual([fake.boxes.length, box.isDisposed], [1, false]);
+    assert.deepEqual([box.title, box.value, box.isOpen], ["new", "typed", true]);
   });
 }
 

@@ -30,38 +30,46 @@ test("a swap keeps a terminal and its shell open, and the command shows that one
   assert.deepEqual(sent, ["old", "new"]);
 });
 
-test("a swap opens an open quick pick again with its value and rows, under the new code", async () => {
+test("a swap keeps an open quick pick, with its value and rows, set up by the new code", async () => {
   const { boxes, commands, swapTo } = setUpSwaps();
+  const accepted: string[] = [];
   const [before, after] = versions(version => ({
     kind: EntrypointKind.QUICK_PICK,
     command: "a.pick",
-    onQuickPick(quickPick: { title: string; items: object[] }) {
+    onQuickPick(quickPick: { title: string; items: object[]; onDidAccept(listener: () => void): unknown }) {
       quickPick.title = version;
       quickPick.items = [{ label: "one" }, { label: "two" }];
+      quickPick.onDidAccept(() => accepted.push(version));
     }
   }));
   await swapTo(before);
   commands.get("a.pick")?.();
-  const [first] = boxes;
-  assert.ok(first);
-  first.value = "tw";
-  first.activeItems = first.items.slice(1);
+  const [box] = boxes;
+  assert.ok(box);
+  box.value = "tw";
+  box.activeItems = box.items.slice(1);
   await swapTo(after);
-  const second = boxes[1];
-  assert.ok(second);
-  assert.equal(first.isDisposed, true);
-  assert.deepEqual(
-    [second.title, second.value, second.activeItems, second.isShown],
-    ["new", "tw", [{ label: "two" }], true]
-  );
+  box.accept();
+  assert.deepEqual([boxes.length, box.isDisposed], [1, false]);
+  assert.deepEqual([box.title, box.value, box.activeItems], ["new", "tw", [{ label: "two" }]]);
+  assert.deepEqual(accepted, ["new"]);
 });
 
-test("a swap opens an open input box again with what was typed, and no box that was closed", async () => {
+test("a kept input box takes no default over what was typed, and nothing from the old code", async () => {
   const { boxes, commands, swapTo } = setUpSwaps();
+  const late: (() => void)[] = [];
   const [before, after] = versions(version => ({
     kind: EntrypointKind.INPUT_BOX,
     command: "a.input",
-    onInputBox(inputBox: { title: string; value: string }) {
+    onInputBox(inputBox: { title: string; value: string; prompt?: string; hide(): void }) {
+      if (version === "old") {
+        inputBox.prompt = "only old";
+        late.push(() => {
+          inputBox.title = "late";
+          inputBox.hide();
+        });
+      }
+
       inputBox.title = version;
       inputBox.value = "default";
     }
@@ -69,14 +77,48 @@ test("a swap opens an open input box again with what was typed, and no box that 
   await swapTo(before);
   assert.equal(boxes.length, 0);
   commands.get("a.input")?.();
+  const [box] = boxes;
+  assert.ok(box);
+  box.value = "typed";
+  await swapTo(after);
+  late[0]?.();
+  assert.deepEqual([boxes.length, box.title, box.value, box.isDisposed], [1, "new", "typed", false]);
+  box.hide();
+  assert.equal(box.isDisposed, true);
+});
+
+test("a box whose kind changed is opened anew with what was typed", async () => {
+  const { boxes, commands, swapTo } = setUpSwaps();
+  await swapTo({
+    kind: EntrypointKind.INPUT_BOX,
+    command: "a.ask",
+    onInputBox() {}
+  });
+  commands.get("a.ask")?.();
   const [first] = boxes;
   assert.ok(first);
   first.value = "typed";
-  await swapTo(after);
+  await swapTo({
+    kind: EntrypointKind.QUICK_PICK,
+    command: "a.ask",
+    onQuickPick() {}
+  });
   const second = boxes[1];
   assert.ok(second);
-  assert.deepEqual([second.title, second.value, second.isShown], ["new", "typed", true]);
-  second.dispose();
+  assert.deepEqual([first.isDisposed, second.value, second.isShown], [true, "typed", true]);
+});
+
+test("a swap closes a box whose command is gone", async () => {
+  const { boxes, commands, swapTo } = setUpSwaps();
+  const [before, after] = versions(version => ({
+    kind: EntrypointKind.INPUT_BOX,
+    command: `a.${version}`,
+    onInputBox() {}
+  }));
+  await swapTo(before);
+  commands.get("a.old")?.();
+  await swapTo(after);
+  assert.deepEqual([boxes.length, boxes[0]?.isDisposed], [1, true]);
 });
 
 test("a swap keeps an output channel and its lines", async () => {

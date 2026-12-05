@@ -2,6 +2,7 @@
 // How the entrypoints of the window's own UI register: text editor commands, terminals, quick picks, input boxes, output
 // channels and language status items
 "use strict";
+const { openDefinedBox } = require("../live/kept/opened/defined-box.cjs");
 
 /** @typedef {import("../../entrypoint/ui-registrations.ts").UiEntrypoint["kind"]} UiKind */
 /**
@@ -17,26 +18,26 @@ function assignDefined({ target, values }) {
   Object.assign(target, Object.fromEntries(Object.entries(values).filter(([, value]) => value !== undefined)));
 }
 
-/** @typedef {import("vscode").QuickInput} QuickInput */
-
 /**
  * A command that opens a new box each run: set up first, then shown, and disposed once hidden. Disposing the
- * registration closes the boxes still open, which the live API opens again after a hot swap.
- * @template {QuickInput} Box
+ * registration closes the boxes still open, except while developing: a hot swap keeps them open and sets them up again.
  * @param {object} parts
  * @param {typeof import("vscode")} parts.vscode
  * @param {string} parts.command
- * @param {() => Box} parts.create
- * @param {(box: Box, args: unknown[]) => unknown} parts.setUp
+ * @param {import("../live/kept/opened/defined-box.cjs").BoxKind} parts.kind
+ * @param {(box: any, args: unknown[]) => unknown} parts.setUp
  */
-function boxCommand({ vscode, command, create, setUp }) {
-  /** @type {Set<Box>} */
+function boxCommand({ vscode, command, kind, setUp }) {
+  /** @type {Set<() => void>} */
   const open = new Set();
   const registration = vscode.commands.registerCommand(command, (/** @type {unknown[]} */ ...args) => {
-    const box = create();
-    open.add(box);
+    const { box, withdraw } = openDefinedBox({
+      vscode,
+      kind
+    });
+    open.add(withdraw);
     box.onDidHide(() => {
-      open.delete(box);
+      open.delete(withdraw);
       box.dispose();
     });
     try {
@@ -44,7 +45,7 @@ function boxCommand({ vscode, command, create, setUp }) {
       box.show();
       return result;
     } catch (error) {
-      open.delete(box);
+      open.delete(withdraw);
       box.dispose();
       throw error;
     }
@@ -52,8 +53,8 @@ function boxCommand({ vscode, command, create, setUp }) {
   return {
     dispose() {
       registration.dispose();
-      for (const box of open) {
-        box.dispose();
+      for (const withdraw of open) {
+        withdraw();
       }
       open.clear();
     }
@@ -90,14 +91,14 @@ const UI_REGISTRATIONS = {
     boxCommand({
       vscode,
       command,
-      create: () => vscode.window.createQuickPick(),
+      kind: "createQuickPick",
       setUp: (quickPick, args) => onQuickPick(quickPick, context, ...args)
     }),
   inputBox: ({ vscode, definition: { command, onInputBox }, context }) =>
     boxCommand({
       vscode,
       command,
-      create: () => vscode.window.createInputBox(),
+      kind: "createInputBox",
       setUp: (inputBox, args) => onInputBox(inputBox, context, ...args)
     }),
   outputChannel({ vscode, definition: { name, languageId, onChannel }, context }) {

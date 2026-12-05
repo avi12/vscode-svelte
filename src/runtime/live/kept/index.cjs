@@ -8,6 +8,7 @@ const { terminalKey } = require("./keys.cjs");
 const { createOutputChannels } = require("./output-channels.cjs");
 const { createPtyRelay } = require("./pty-relay.cjs");
 const { createCommandRuns } = require("./opened/command-runs.cjs");
+const { DEFINED_BOX } = require("./opened/defined-box.cjs");
 const { createQuickInputs } = require("./opened/quick-inputs.cjs");
 const { createKeptResources } = require("./resources.cjs");
 const { createPanels } = require("./views/panels.cjs");
@@ -218,6 +219,16 @@ function createKept({ vscode, generation, surfaces, createPanel, registerSeriali
               name: "createTextEditorDecorationType"
             })(options)
         }),
+      /** @param {import("./opened/defined-box.cjs").BoxKind} kind */
+      [DEFINED_BOX]: kind =>
+        boxes.openDefined({
+          kind,
+          create: () =>
+            required({
+              namespace: window,
+              name: kind
+            })()
+        }),
       createQuickPick: () =>
         boxes.open(
           required({
@@ -293,7 +304,7 @@ function createKept({ vscode, generation, surfaces, createPanel, registerSeriali
   function dispose() {
     return [
       ...disposeAll(channels.release()),
-      ...[panels, controllers, treeViews, ...Object.values(redrawn)].flatMap(kind => kind.dropAll())
+      ...[boxes, panels, controllers, treeViews, ...Object.values(redrawn)].flatMap(kind => kind.dropAll())
     ];
   }
 

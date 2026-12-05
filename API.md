@@ -171,7 +171,9 @@ Window, workspace and listener kinds
 | `defineRendererMessaging`    | `{ rendererId, onDidReceiveMessage?(event, messaging, context), onMessaging? }`                  |
 
 Quick picks, input boxes and terminals open only when their command runs. A box is set up, then shown, and disposed once
-hidden. A terminal is reused until it is closed. What a hot swap keeps of each is in the README's "Host swaps"
+hidden. A box open during a hot swap stays open: the old version's listeners are removed, its properties start over, and
+the new version's command sets the same box up, keeping what you typed and the rows you were on. The `box` you get while
+developing is a stand-in for VS Code's, so code of the old version still running changes nothing in it. A terminal is reused until it is closed. What a hot swap keeps of each is in the README's "Host swaps"
 
 A hot swap closes a kept terminal's old `pty` and opens the new one, unless both are a `HandoffPseudoterminal`
 (`{ handoffVersion, handoff(), adopt(state, dimensions) }` on top of `Pseudoterminal`) of one version: then the running

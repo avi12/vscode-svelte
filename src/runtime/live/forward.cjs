@@ -135,6 +135,7 @@ function isEventSource(value) {
 }
 
 module.exports = {
+  EVENT_NAME,
   forward,
   isNamespace,
   isEventSource

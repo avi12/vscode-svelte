@@ -1,69 +1,36 @@
 // @ts-check
 // Quick picks and input boxes. An open one the code does not dispose stays open, with the handlers it has, until it is
-// hidden. One the code disposes during a swap, as `define*` boxes are, is remembered, and the new code opens it again:
-// by running the command that opened it, or, for one opened by `activate`, as the new `activate` shows its own.
+// hidden. A `define*` one stays open too, and the command that opened it runs again to set the same box up with the new
+// code. One the code disposes during a swap is remembered, and the new code opens it again: by running the command that
+// opened it, or, for one opened by `activate`, as the new `activate` shows its own.
 "use strict";
+const { disposeAll } = require("../../disposables.cjs");
+const { createBoxView, initialStateOf, resetState } = require("./defined-box.cjs");
+const { restoreRows, shownIn } = require("./shown.cjs");
 
-/**
- * What is read and restored of a quick pick or an input box.
- * @typedef {import("../../disposables.cjs").Disposable & {
- *   value?: string,
- *   items?: readonly import("vscode").QuickPickItem[],
- *   canSelectMany?: boolean,
- *   activeItems?: readonly import("vscode").QuickPickItem[],
- *   selectedItems?: readonly import("vscode").QuickPickItem[],
- *   show?(): void,
- *   onDidHide?(listener: () => void): unknown
- * }} Box
- */
-/**
- * What the user saw in an open box.
- * @typedef {{ value: string | undefined, active: string[], selected: string[] }} Shown
- */
+/** @typedef {import("./shown.cjs").Box} Box */
+/** @typedef {import("./shown.cjs").Shown} Shown */
 /** @typedef {import("./command-runs.cjs").Run} Run */
+/** @typedef {import("./defined-box.cjs").BoxKind} BoxKind */
 /**
- * A box that was open when it was disposed.
+ * A `define*` box, and what it takes to set it up again.
+ * @typedef {{ kind: BoxKind, box: Box, initial: Record<string, unknown> }} Held
+ */
+/**
+ * What a rerun puts back: into the box that is still open, if the new code asks for one of its kind.
+ * @typedef {{ shown: Shown, held: Held | undefined }} Restoring
+ */
+/** @typedef {{ run: Run | undefined, scope: string | undefined, isOpen: boolean, close: () => void }} Opened */
+/**
+ * A box that was open when its code ended it.
  * @typedef {object} Interrupted
  * @property {Run | undefined} run  The command run that opened it
  * @property {Shown} shown  What the user saw in it
  * @property {string | undefined} scope  The entrypoint that opened it
+ * @property {Held | undefined} held  The box itself, if it stayed open
  * @property {NodeJS.Immediate | undefined} forgetting  Withdrawn by the end of its generation, so that only a swap's
  *   disposes are remembered
  */
-/**
- * What names a row across versions, whose item objects differ.
- * @param {import("vscode").QuickPickItem} item
- */
-function rowOf({ label, description, detail }) {
-  return JSON.stringify([label, description, detail]);
-}
-
-/**
- * Puts the user back on the rows they were on, among the items the box has now.
- * @param {{ box: Box, shown: Shown }} parts
- */
-function restoreRows({ box, shown }) {
-  const { items } = box;
-  if (items === undefined) {
-    return;
-  }
-
-  /** @param {string[]} rows */
-  function itemsOf(rows) {
-    return (items ?? []).filter(item => rows.includes(rowOf(item)));
-  }
-
-  // Only a multi-select has a selection to keep: selecting in any other quick pick is picking
-  if (box.canSelectMany === true) {
-    box.selectedItems = itemsOf(shown.selected);
-  }
-
-  const active = itemsOf(shown.active);
-  if (active.length > 0) {
-    box.activeItems = active;
-  }
-}
-
 /**
  * @param {object} parts
  * @param {import("./command-runs.cjs").CommandRuns} parts.commandRuns
@@ -74,15 +41,8 @@ function createQuickInputs({ commandRuns, generation }) {
   const interrupted = new Map();
   /** The open boxes no command opened. @type {Map<Box, { scope: string | undefined, isStale: boolean }>} */
   const standing = new Map();
-
-  /** @param {Box} box */
-  function shownIn(box) {
-    return {
-      value: box.value,
-      active: (box.activeItems ?? []).map(rowOf),
-      selected: (box.selectedItems ?? []).map(rowOf)
-    };
-  }
+  /** @type {WeakMap<Box, Opened>} */
+  const records = new WeakMap();
 
   /** @param {{ run: Run | undefined, scope: string | undefined }} parts */
   function keyOf({ run, scope }) {
@@ -100,7 +60,7 @@ function createQuickInputs({ commandRuns, generation }) {
       }
 
       run.restored = box;
-      return /** @type {Shown | undefined} */ (run.restoring);
+      return /** @type {Restoring | undefined} */ (run.restoring)?.shown;
     }
 
     const key = keyOf({
@@ -124,25 +84,72 @@ function createQuickInputs({ commandRuns, generation }) {
     return left.shown;
   }
 
+  /** @param {string} key  An interrupted box that no code is going to take */
+  function drop(key) {
+    const left = interrupted.get(key);
+    if (!left) {
+      return;
+    }
+
+    interrupted.delete(key);
+    clearImmediate(left.forgetting);
+
+    if (left.held) {
+      records.get(left.held.box)?.close();
+    }
+  }
+
+  /**
+   * Remembers an open box its code ends, until the end of this turn unless a swap releases it.
+   * @param {{ box: Box, held?: Held }} parts
+   */
+  function interrupt({ box, held }) {
+    const record = records.get(box);
+    if (!record) {
+      return;
+    }
+
+    standing.delete(box);
+    const key = keyOf(record);
+    drop(key);
+    interrupted.set(key, {
+      run: record.run,
+      scope: record.scope,
+      shown: shownIn(box),
+      held,
+      forgetting: setImmediate(() => drop(key))
+    });
+  }
+
   /**
    * @template {Box} T
    * @param {T} box  A new one
    * @returns {T}
    */
   function open(box) {
-    const run = commandRuns.current();
-    const scope = generation.currentScope();
     const show = box.show?.bind(box);
     const dispose = box.dispose.bind(box);
-    let isOpen = false;
+    /** @type {Opened} */
+    const record = {
+      run: commandRuns.current(),
+      scope: generation.currentScope(),
+      isOpen: false,
+      close() {
+        record.isOpen = false;
+        standing.delete(box);
+        dispose();
+      }
+    };
+    records.set(box, record);
     box.onDidHide?.(() => {
-      isOpen = false;
+      record.isOpen = false;
       standing.delete(box);
     });
     Object.defineProperties(box, {
       show: {
         configurable: true,
         value() {
+          const { run, scope } = record;
           const shown = claimShown({
             box,
             run,
@@ -159,7 +166,7 @@ function createQuickInputs({ commandRuns, generation }) {
             });
           }
 
-          isOpen = true;
+          record.isOpen = true;
 
           if (!run) {
             standing.set(box, {
@@ -174,26 +181,83 @@ function createQuickInputs({ commandRuns, generation }) {
       dispose: {
         configurable: true,
         value() {
-          if (isOpen) {
-            isOpen = false;
-            standing.delete(box);
-            const key = keyOf({
-              run,
-              scope
-            });
-            interrupted.set(key, {
-              run,
-              scope,
-              shown: shownIn(box),
-              forgetting: setImmediate(() => interrupted.delete(key))
-            });
+          if (record.isOpen) {
+            interrupt({ box });
           }
 
-          dispose();
+          record.close();
         }
       }
     });
     return box;
+  }
+
+  /**
+   * The box that stayed open for this run, as the new set-up starts on it.
+   * @param {{ kind: BoxKind, run: Run | undefined }} parts
+   */
+  function adopt({ kind, run }) {
+    const restoring = /** @type {Restoring | undefined} */ (run?.restoring);
+    const held = restoring?.held;
+    const record = held && records.get(held.box);
+    const isAdoptable = restoring && record && held.kind === kind;
+    if (!isAdoptable) {
+      return undefined;
+    }
+
+    // Read now, since the user may have moved since the swap began. The value is in the box already
+    restoring.shown = {
+      ...shownIn(held.box),
+      value: undefined
+    };
+    restoring.held = undefined;
+    record.run = run;
+    record.scope = generation.currentScope();
+    resetState(held);
+    return held;
+  }
+
+  /**
+   * A box for a `define*` command: the one still open from before a swap, or a new one.
+   * @param {{ kind: BoxKind, create: () => Box }} parts
+   * @returns {import("./defined-box.cjs").DefinedBox<Box>}
+   */
+  function openDefined({ kind, create }) {
+    const run = commandRuns.current();
+    const adopted = adopt({
+      kind,
+      run
+    });
+    const box = adopted?.box ?? open(create());
+    const held = adopted ?? {
+      kind,
+      box,
+      initial: initialStateOf(box)
+    };
+    const { view, revoke } = createBoxView({
+      box,
+      isKept: adopted !== undefined
+    });
+    return {
+      box: view,
+      withdraw() {
+        const isKeepable = run !== undefined && records.get(box)?.isOpen === true;
+        if (!isKeepable) {
+          box.dispose();
+          return;
+        }
+
+        const errors = revoke();
+        interrupt({
+          box,
+          held
+        });
+
+        if (errors.length > 0) {
+          throw new AggregateError(errors, "Removing the listeners of an open box failed");
+        }
+      }
+    };
   }
 
   /**
@@ -217,48 +281,77 @@ function createQuickInputs({ commandRuns, generation }) {
   }
 
   /**
-   * Runs the command of each interrupted box again, with what the user had in it. Not awaited: a command may wait for
-   * the user.
+   * Runs the command of an interrupted box again. Not awaited: a command may wait for the user.
+   * @param {{ origin: Run, restoring: Restoring }} parts
+   */
+  function runAgain({ origin, restoring }) {
+    const again = commandRuns.rerun({
+      origin,
+      restoring
+    });
+    // Items that arrive later get the user's rows once the command's promise settles
+    Promise.resolve(again?.result).then(
+      () => {
+        if (again?.run.restored) {
+          restoreRows({
+            box: /** @type {Box} */ (again.run.restored),
+            shown: restoring.shown
+          });
+        }
+      },
+      error => console.error(`Reopening ${origin.command} failed`, error)
+    );
+  }
+
+  /**
+   * Runs the command of each interrupted box again: on the box itself if it stayed open, else with what the user had in
+   * it. A box the user closed meanwhile stays closed.
    * @returns {unknown[]} The errors the commands threw right away
    */
   function reopen() {
     /** @type {unknown[]} */
     const errors = [];
-    const left = [...interrupted.values()].filter(({ forgetting }) => forgetting === undefined);
-    interrupted.clear();
-    for (const { run: origin, shown } of left) {
-      if (!origin) {
-        continue;
-      }
-
+    const left = [...interrupted].filter(([, { forgetting }]) => forgetting === undefined);
+    for (const [key, { run: origin, shown, held }] of left) {
+      interrupted.delete(key);
+      const record = held && records.get(held.box);
+      const isDismissed = record?.isOpen === false;
+      /** @type {Restoring} */
+      const restoring = {
+        shown,
+        held: isDismissed ? undefined : held
+      };
       try {
-        const again = commandRuns.rerun({
-          origin,
-          restoring: shown
-        });
-        // Items that arrive later get the user's rows once the command's promise settles
-        Promise.resolve(again?.result).then(
-          () => {
-            if (again?.run.restored) {
-              restoreRows({
-                box: /** @type {Box} */ (again.run.restored),
-                shown
-              });
-            }
-          },
-          error => console.error(`Reopening ${origin.command} failed`, error)
-        );
+        if (origin && !isDismissed) {
+          runAgain({
+            origin,
+            restoring
+          });
+        }
       } catch (error) {
         errors.push(error);
+      } finally {
+        // Still there if the new code did not take it
+        if (isDismissed || restoring.held) {
+          record?.close();
+        }
       }
     }
     return errors;
   }
 
+  /** @returns {unknown[]} What closing the boxes held for a swap threw */
+  function dropAll() {
+    const held = [...interrupted.keys()].map(key => ({ dispose: () => drop(key) }));
+    return disposeAll(held);
+  }
+
   return {
     open,
+    openDefined,
     release,
-    reopen
+    reopen,
+    dropAll
   };
 }
 

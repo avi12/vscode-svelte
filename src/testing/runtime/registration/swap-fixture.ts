@@ -42,6 +42,7 @@ interface Row {
 /** VS Code shows one quick input at a time, so showing one hides the one before. */
 function fakeBox(visible: Set<() => void>) {
   const hidden = fakeEvent();
+  const accepted = fakeEvent();
   function hide() {
     visible.delete(hide);
     hidden.fire();
@@ -59,9 +60,14 @@ function fakeBox(visible: Set<() => void>) {
     isShown: false,
     isDisposed: false,
     onDidHide: hidden.event,
+    onDidAccept: accepted.event,
+    accept: accepted.fire,
+    hide,
     show() {
       for (const hideOther of visible) {
-        hideOther();
+        if (hideOther !== hide) {
+          hideOther();
+        }
       }
 
       visible.add(hide);

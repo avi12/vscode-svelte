@@ -598,7 +598,7 @@ if (result?.status === PadeSendStatus.FAILED) window.showWarningMessage(result.m
 | Diagnostic collections                                | Kept with their problems                                                            |
 | Status bar and language status items                  | Kept; what changed while running stays unless the new code sets it differently      |
 | Test, comment, source control, notebook controllers   | Kept, with test items and runs, threads, commit message and resource groups         |
-| Open quick picks and input boxes                      | Stay open with their handlers; `define*` ones are opened again with what you typed  |
+| Open quick picks and input boxes                      | Stay open; `define*` ones are set up by the new code, others keep their handlers    |
 | Other registrations: commands, providers              | Disposed and registered again                                                       |
 | Event listeners, the context's events included        | Disposed and subscribed again, also on objects without `dispose`, such as messaging |
 
@@ -608,8 +608,10 @@ if (result?.status === PadeSendStatus.FAILED) window.showWarningMessage(result.m
   `adopt(state, dimensions)` takes it. Either happens when the new code creates the terminal again
 - What the new code does not create again in `activate` is disposed, except terminals. Your own `dispose()` on a kept
   resource applies a moment later
-- An open box, a pending `showQuickPick` and a test run in progress finish with the old code. A reopened `define*` box
-  runs its command again, so a multi-step flow restarts
+- A box opened without `define*`, a pending `showQuickPick` or `showInputBox` and a test run in progress finish with the
+  old code. An open `define*` box stays: the new command sets that same box up, so a multi-step flow restarts. What you
+  typed and the rows you were on stay, and `onDidChangeValue` does not fire for them. If the new command makes the other
+  kind of box, a new one opens with what you typed
 - A webview panel handed to a serializer gets no state; one with neither a command nor a serializer stays unanswered
   until code creates that view type
 - The options of a kept view or editor registration are the first one's; changing them takes a window reload
