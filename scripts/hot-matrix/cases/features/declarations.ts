@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 
 import type { Case, Context } from "#matrix/cases/context.ts";
-import { textOf } from "#matrix/cases/reads.ts";
+import { SIDEBAR, textOf } from "#matrix/cases/reads.ts";
 import { FIXTURE } from "#matrix/fixtures/ids.ts";
 import { until } from "#matrix/lib/wait.ts";
 
@@ -12,6 +12,14 @@ const COMMAND_FILE = "entrypoints/declared.ts";
 const SETTINGS_FILE = "entrypoints/declaredsettings.ts";
 const COMMAND_ID = "hot.declared";
 const SECTION = "hotDeclared";
+const VIEW_FILE = "entrypoints/declaredview.ts";
+const MENU_FILE = "entrypoints/declaredmenu.ts";
+const VIEW_ID = "hot.declaredView";
+const MENU_TITLE = "DeclaredMenu-title";
+/** What the first case writes into `package.json`. */
+const COMMAND_WORDS = ["Declared-v1", "Declared-v2", "ctrl+alt+j", "ctrl+alt+k", "setting-v1", "setting-v2"];
+/** What the second case writes. */
+const VIEW_WORDS = ["DeclaredView-v1", "DeclaredView-v2", MENU_TITLE, `view == ${VIEW_ID}`];
 
 const COMMAND_SOURCE = `import { defineCommand } from "vscode-svelte/entrypoint";
 
@@ -31,6 +39,27 @@ export default defineSettings({
 });
 `;
 
+const VIEW_SOURCE = `import { TreeItem } from "vscode";
+import { defineTreeDataProvider } from "vscode-svelte/entrypoint";
+
+export default defineTreeDataProvider({
+  viewId: "${VIEW_ID}",
+  view: { name: "DeclaredView-v1", container: "${FIXTURE.CONTAINER}" },
+  createProvider: () => ({ getChildren: () => ["declared-row"], getTreeItem: (label: string) => new TreeItem(label) })
+});
+`;
+const MENU_SOURCE = `import { defineCommand } from "vscode-svelte/entrypoint";
+
+export default defineCommand({
+  command: "hot.declaredMenu",
+  title: "${MENU_TITLE}",
+  icon: "$(zap)",
+  callback: () => {}
+});
+`;
+/** The labels of the sidebar's title-bar actions. */
+const SIDEBAR_ACTIONS = `[...document.querySelectorAll(".part.sidebar .action-label")].map(found => found.ariaLabel).join("|")`;
+
 /** Which of the declared contributions VS Code holds, and the setting's default as the configuration answers it. */
 const HELD = `const held = vscode.extensions.all.filter(found => found.id.startsWith("${FIXTURE.ID}"))
   .map(found => found.packageJSON.contributes ?? {});
@@ -41,13 +70,20 @@ const HELD = `const held = vscode.extensions.all.filter(found => found.id.starts
   const value = vscode.workspace.getConfiguration("${SECTION}").get("name");
   return \`titles \${titles}; keys \${shortcuts}; setting \${value}\``;
 
-async function written({ context, expected }: { context: Context; expected: string[] }) {
+/** Waits until of `words`, `package.json` holds just `expected`. */
+async function written({
+  context,
+  words = COMMAND_WORDS,
+  expected
+}: {
+  context: Context;
+  words?: string[];
+  expected: string[];
+}) {
   await until({
     async read() {
       const text = await readFile(path.join(context.fixture.root, "package.json"), "utf8");
-      return ["Declared-v1", "Declared-v2", "ctrl+alt+j", "ctrl+alt+k", "setting-v1", "setting-v2"].filter(found =>
-        text.includes(found)
-      );
+      return words.filter(found => text.includes(found));
     },
     isMet: seen => seen.join() === expected.join()
   });
@@ -121,6 +157,62 @@ export const declarationCases: Case[] = [
       await context.host({
         code: HELD,
         expected: "titles ; keys ; setting undefined"
+      });
+    }
+  },
+  {
+    change: "entrypoint declarations: view and menu",
+    async run(context) {
+      await context.fixture.write({
+        name: VIEW_FILE,
+        text: VIEW_SOURCE
+      });
+      await context.fixture.write({
+        name: MENU_FILE,
+        text: MENU_SOURCE
+      });
+      await written({
+        context,
+        words: VIEW_WORDS,
+        expected: ["DeclaredView-v1", MENU_TITLE]
+      });
+      await context.host({
+        code: `await vscode.commands.executeCommand("${VIEW_ID}.focus"); return "focused"`,
+        expected: "focused"
+      });
+      await context.workbench({
+        code: SIDEBAR,
+        expected: "DeclaredView-v1"
+      });
+      await context.fixture.edit({
+        name: VIEW_FILE,
+        from: "DeclaredView-v1",
+        to: "DeclaredView-v2"
+      });
+      await context.fixture.edit({
+        name: MENU_FILE,
+        from: `icon: "$(zap)",`,
+        to: `icon: "$(zap)",\n  menus: { "view/title": { when: "view == ${VIEW_ID}", group: "navigation" } },`
+      });
+      await written({
+        context,
+        words: VIEW_WORDS,
+        expected: ["DeclaredView-v2", MENU_TITLE, `view == ${VIEW_ID}`]
+      });
+      await context.workbench({
+        code: SIDEBAR,
+        expected: "DeclaredView-v2"
+      });
+      await context.workbench({
+        code: SIDEBAR_ACTIONS,
+        expected: MENU_TITLE
+      });
+      await context.fixture.remove(VIEW_FILE);
+      await context.fixture.remove(MENU_FILE);
+      await written({
+        context,
+        words: VIEW_WORDS,
+        expected: []
       });
     }
   }
