@@ -225,6 +225,18 @@ fn copies_the_translations_of_the_manifest_and_the_l10n_bundles(
 }
 
 #[test]
+fn a_percent_sign_of_the_manifests_own_text_names_no_translation(
+) -> Result<(), Box<dyn std::error::Error>> {
+    let mut manifest = sample();
+    manifest["description"] = "100% hot".into();
+    let fixture = fixture(&manifest)?;
+    assert!(!fixture.install()?.is_manifest_changed);
+    fs::write(fixture.root.join("package.nls.he.json"), "{}")?;
+    assert!(!fixture.install()?.is_manifest_changed);
+    Ok(())
+}
+
+#[test]
 fn the_running_loader_takes_new_options_and_runner_or_starts_anew(
 ) -> Result<(), Box<dyn std::error::Error>> {
     let fixture = fixture(&sample())?;

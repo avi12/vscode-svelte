@@ -45,6 +45,15 @@ pub(super) fn strings_in<'a>(value: &'a Value, strings: &mut Vec<&'a str>) {
     }
 }
 
+/// Whether `value` holds a `%key%`, which VS Code translates only as a whole string.
+fn names_translation(value: &Value) -> bool {
+    let mut strings = Vec::new();
+    strings_in(value, &mut strings);
+    strings
+        .iter()
+        .any(|text| text.len() > 2 && text.starts_with('%') && text.ends_with('%'))
+}
+
 fn is_manifest_translation(name: &str) -> bool {
     let middle = name
         .strip_prefix(TRANSLATION_PREFIX)
@@ -119,7 +128,8 @@ pub(super) fn sync(folder: &Path, root: &Path, source: &Manifest) -> Result<bool
     let translated = translations(root, l10n.as_deref());
     let is_own_translated = source
         .iter()
-        .any(|(key, value)| key != "contributes" && value.to_string().contains('%'));
+        .filter(|(key, _)| *key != "contributes")
+        .any(|(_, value)| names_translation(value));
     let (own, others): (Vec<PathBuf>, Vec<PathBuf>) = translated.into_iter().partition(|file| {
         is_own_translated || file.parent().is_some_and(|found| found != Path::new(""))
     });
