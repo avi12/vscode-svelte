@@ -3,11 +3,33 @@
   "extends": ["./node_modules/lint-config/packages/fallow-config/fallow.json"],
   "entry": [
     "src/runtime/**/*.cjs",
-    "src/webview/dev/reload.ts",
+    "src/commands/tasks/dev-task.ts",
+    "src/commands/build/side/task.ts",
+    "src/shared/hot/*.ts",
+    "scripts/start.ts",
+    "scripts/parity/generate.ts",
+    "scripts/hot-matrix/main.ts",
+    "scripts/hot-matrix/suite.ts",
+    "scripts/hot-matrix/probe/extension.cjs",
     "examples/*/vscode-svelte.config.ts",
     "examples/*/entrypoints/*.ts",
     "examples/*/entrypoints/*/index.ts",
     "examples/*/entrypoints/*/main.ts"
+  ],
+  // Members extensions and pages call through the web's own interfaces, which this package never does itself
+  "usedClassMembers": [
+    {
+      "implements": "WebStorage",
+      "members": ["length", "key", "getItem", "setItem", "removeItem", "clear"]
+    },
+    {
+      "implements": "ChromeEventListening",
+      "members": ["addListener", "removeListener", "hasListener", "hasListeners"]
+    },
+    {
+      "implements": "ChromeStorageArea",
+      "members": ["get", "getKeys", "getBytesInUse", "set", "remove", "clear"]
+    }
   ],
   "ignorePatterns": ["examples/*/out/**"],
   "ignoreDependencies": ["postcss-html", "vscode-svelte"]

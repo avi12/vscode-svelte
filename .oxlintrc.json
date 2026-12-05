@@ -5,6 +5,10 @@
     "./node_modules/lint-config/packages/oxlint-plugin-naming/preset.json"
   ],
   "rules": {
+    "id-length": [
+      "error",
+      { "min": 3, "exceptions": ["_", "i", "j", "x", "y", "z", "id", "to", "on", "ok", "T"], "properties": "never" }
+    ],
     "naming/convention": [
       "error",
       {
@@ -26,7 +30,7 @@
       }
     },
     {
-      "files": ["src/runtime/**/*.cjs"],
+      "files": ["src/runtime/**/*.cjs", "scripts/hot-matrix/probe/*.cjs"],
       "rules": {
         "typescript/no-require-imports": "off"
       }
@@ -44,7 +48,19 @@
       }
     },
     {
-      "files": ["src/cli.ts"],
+      "files": ["src/i18n/messages.ts"],
+      "rules": {
+        "house/positional-parameters": "off"
+      }
+    },
+    {
+      "files": [
+        "src/cli.ts",
+        "scripts/start.ts",
+        "scripts/hot-matrix/main.ts",
+        "scripts/hot-matrix/suite.ts",
+        "src/commands/tasks/dev-task.ts"
+      ],
       "rules": {
         "house/tree-shaking": "off"
       }

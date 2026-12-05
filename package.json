@@ -13,9 +13,14 @@
   "type": "module",
   "sideEffects": [
     "./src/cli.ts",
+    "./scripts/start.ts",
+    "./src/commands/tasks/dev-task.ts",
+    "./scripts/hot-matrix/main.ts",
+    "./scripts/hot-matrix/suite.ts",
     "**/*.css"
   ],
   "imports": {
+    "#matrix/*": "./scripts/hot-matrix/*",
     "#*": "./src/*"
   },
   "exports": {
@@ -25,8 +30,15 @@
     "./inset": "./src/webview/inset.ts",
     "./page": "./src/webview/page.ts",
     "./guard": "./src/lib/zod-guard.ts",
+    "./i18n": "./src/i18n/i18n.ts",
+    "./i18n/host": "./src/i18n/host.ts",
+    "./i18n/page": "./src/i18n/page.ts",
+    "./i18n/catalog": "./src/i18n/catalog.ts",
     "./pade": "./src/pade/pade.ts",
     "./window": "./src/webview/window/window.ts",
+    "./native": "./src/native/native.ts",
+    "./web": "./src/web/web.ts",
+    "./web/page": "./src/web/page/page.ts",
     "./components": {
       "types": "./src/components/index.ts",
       "svelte": "./src/components/index.ts",
@@ -34,13 +46,18 @@
     }
   },
   "scripts": {
+    "dev": "cargo build --release --manifest-path tooling/Cargo.toml --target-dir tooling/target && ./tooling/target/release/vscode-dev start",
     "check": "tsc && svelte-check --tsconfig src/components/tsconfig.json --fail-on-warnings",
     "test": "node --test \"src/**/*.test.ts\"",
     "lint": "avi12-lint",
     "lint:fix": "avi12-lint --fix",
-    "fallow": "fallow audit"
+    "fallow": "fallow audit",
+    "matrix": "node scripts/hot-matrix/main.ts"
   },
   "dependencies": {
+    "@vscode/test-electron": "3.1.0",
+    "@vscode/vsce": "4.1.1",
+    "es-module-lexer": "3.0.5",
     "pade-ide-bridge": "file:../pade/packages/ide-bridge-client",
     "vite": "^8.4.0",
     "zod": "4.6.7"
