@@ -3,15 +3,17 @@
 //! that never activated while it runs, so the loader swaps the parts that differ by editing the
 //! list of installed extensions: no reload, and the extension itself is not touched.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 
 use rayon::prelude::*;
 use serde::Serialize;
 use serde_json::{json, Map, Value};
 use xxhash_rust::xxh3::Xxh3;
 
-use crate::install::files::copy_if_different;
+use crate::install::files::{copy_if_different, write_if_different};
 use crate::install::manifest::{Identity, Manifest};
 use crate::install::paths::uri_relative;
 use crate::support::contributions::{ContributionKind, ThemeContribution};
@@ -91,6 +93,8 @@ struct Source<'a> {
     hot: PathBuf,
     identity: &'a Identity,
     manifest: &'a Manifest,
+    /// The manifest's translation files, read once for every part that names one.
+    translations: OnceLock<Vec<PathBuf>>,
 }
 
 /// Letters, digits and dashes, as an extension's name takes them.
@@ -123,18 +127,49 @@ fn translations(root: &Path) -> Vec<PathBuf> {
     found
 }
 
-/// A hash of what only another folder brings to VS Code.
-fn fingerprint(root: &Path, contributes: &Map<String, Value>, named: &Assets) -> Result<u64> {
+/// A hash of what only another folder brings to VS Code, with the bytes it read to make it, so
+/// the copy reads none of them again.
+fn fingerprint<'a>(
+    root: &Path,
+    contributes: &Map<String, Value>,
+    named: &'a Assets,
+) -> Result<(u64, BTreeMap<&'a Path, Vec<u8>>)> {
     let mut hasher = Xxh3::new();
     hasher.update(&serde_json::to_vec(contributes).map_err(Error::Encode)?);
+    let mut read = BTreeMap::new();
     for (file, reach) in named {
         if *reach == Reach::NewFolder {
             let path = root.join(file);
+            let bytes = fs::read(&path).map_err(Error::on("cannot read", &path))?;
             hasher.update(file.as_os_str().as_encoded_bytes());
-            hasher.update(&fs::read(&path).map_err(Error::on("cannot read", &path))?);
+            hasher.update(&bytes);
+            read.insert(file.as_path(), bytes);
         }
     }
-    Ok(hasher.digest())
+    Ok((hasher.digest(), read))
+}
+
+/// Whether any key or string in `contributes` holds a `%`, as a `%key%` to translate does.
+fn mentions_translation(contributes: &Map<String, Value>) -> bool {
+    let mut pending: Vec<&Value> = Vec::new();
+    let mut entries = Some(contributes);
+    loop {
+        if let Some(map) = entries.take() {
+            if map.keys().any(|key| key.contains('%')) {
+                return true;
+            }
+            pending.extend(map.values());
+        }
+        let Some(next) = pending.pop() else {
+            return false;
+        };
+        match next {
+            Value::String(text) if text.contains('%') => return true,
+            Value::Array(items) => pending.extend(items),
+            Value::Object(map) => entries = Some(map),
+            _ => {}
+        }
+    }
 }
 
 /// Points each color theme at its source file and flags every theme watched; returns the theme
@@ -199,21 +234,24 @@ impl Source<'_> {
     }
 
     /// Writes the companion of `part` where it differs, and returns how the plan names it.
-    fn write(&self, part: Part, salt: u64) -> Result<Companion> {
+    fn write(&self, part: Part) -> Result<Companion> {
         let Part {
             name: part,
             mut contributes,
         } = part;
         let mut named = assets(self.root, &contributes);
-        let is_translated = Value::Object(contributes.clone()).to_string().contains('%');
-        if is_translated {
-            let files = translations(self.root).into_iter();
-            named.extend(files.map(|file| (file, Reach::NewFolder)));
+        if mentions_translation(&contributes) {
+            let files = self.translations.get_or_init(|| translations(self.root));
+            named.extend(files.iter().map(|file| (file.clone(), Reach::NewFolder)));
         }
-        let hash = fingerprint(self.root, &contributes, &named)? ^ salt;
+        let (hash, read) = fingerprint(self.root, &contributes, &named)?;
         let folder = self.hot.join(format!("{}-{hash:016x}", slug(&part)));
         for file in named.keys() {
-            copy_if_different(&self.root.join(file), &folder.join(file))?;
+            let target = folder.join(file);
+            match read.get(file.as_path()) {
+                Some(bytes) => write_if_different(&target, bytes)?,
+                None => copy_if_different(&self.root.join(file), &target)?,
+            };
         }
         let views = view_ids(&contributes);
         let touch = watch_themes(&mut contributes, self.root, &folder);
@@ -221,7 +259,7 @@ impl Source<'_> {
         let mut text = serde_json::to_string_pretty(&self.manifest_of(&name, &part, &contributes))
             .map_err(Error::Encode)?;
         text.push('\n');
-        write_if_different(&folder.join(vscode_sources::MANIFEST_FILE), &text)?;
+        write_if_different(&folder.join(vscode_sources::MANIFEST_FILE), text.as_bytes())?;
         Ok(Companion {
             id: format!("{}.{name}", self.identity.publisher),
             version: COMPANION_VERSION,
@@ -244,23 +282,12 @@ impl Source<'_> {
             name: RESTYLE_PART.to_owned(),
             contributes,
         };
-        let companion = self.write(part, 0)?;
+        let companion = self.write(part)?;
         Ok(Companion {
             is_after_others: true,
             ..companion
         })
     }
-}
-
-fn write_if_different(file: &Path, text: &str) -> Result<bool> {
-    if fs::read_to_string(file).is_ok_and(|found| found == text) {
-        return Ok(false);
-    }
-    if let Some(parent) = file.parent() {
-        fs::create_dir_all(parent).map_err(Error::on("cannot create", parent))?;
-    }
-    fs::write(file, text).map_err(Error::on("cannot write", file))?;
-    Ok(true)
 }
 
 /// Brings the companions of the extension in `root`, installed in `folder`, up to date with the
@@ -282,11 +309,12 @@ pub(crate) fn sync(
         hot: folder.join(HOT_FOLDER),
         identity,
         manifest,
+        translations: OnceLock::new(),
     };
     includes::touch_changed(root, &source.hot, contributes)?;
     let mut extensions = split(contributes)
         .into_par_iter()
-        .map(|part| source.write(part, 0))
+        .map(|part| source.write(part))
         .collect::<Result<Vec<_>>>()?;
     let colors = ContributionKind::Colors.key();
     if contributes.contains_key(colors) {
@@ -317,7 +345,7 @@ pub(crate) fn sync(
     };
     let mut text = serde_json::to_string_pretty(&plan).map_err(Error::Encode)?;
     text.push('\n');
-    write_if_different(&source.hot.join(PLAN_FILE), &text)
+    write_if_different(&source.hot.join(PLAN_FILE), text.as_bytes())
 }
 
 /// The companions' folders in `folder` that hold `file`, which a new version of it reaches too.

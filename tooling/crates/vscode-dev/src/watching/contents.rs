@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 use std::fs::File;
-use std::io::Read;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 use rayon::prelude::*;
@@ -19,22 +19,27 @@ pub(crate) fn is_ignored(relative: &Path) -> bool {
         .any(|part| IGNORED_FOLDERS.iter().any(|name| part.as_os_str() == *name))
 }
 
-/// How much of a file is held at once while it is hashed.
-const CHUNK: usize = 64 * 1024;
+/// A hasher the bytes of a file are copied into, through the standard library's own buffer, so
+/// hashing a file allocates nothing and a large file is never held whole.
+struct Hashing(Xxh3);
 
-/// The hash of a file's bytes, read in chunks so a large file is never held whole; `None` for
-/// what is no readable file.
+impl Write for Hashing {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        self.0.update(bytes);
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+/// The hash of a file's bytes; `None` for what is no readable file.
 pub(crate) fn hash(file: &Path) -> Option<u64> {
     let mut reader = File::open(file).ok()?;
-    let mut hasher = Xxh3::new();
-    let mut chunk = vec![0; CHUNK];
-    loop {
-        let read = reader.read(&mut chunk).ok()?;
-        let Some(bytes) = chunk.get(..read).filter(|bytes| !bytes.is_empty()) else {
-            return Some(hasher.digest());
-        };
-        hasher.update(bytes);
-    }
+    let mut hashing = Hashing(Xxh3::new());
+    io::copy(&mut reader, &mut hashing).ok()?;
+    Some(hashing.0.digest())
 }
 
 /// The hashes of the readable ones of `files`, each hashed in parallel.
@@ -123,7 +128,11 @@ impl Contents {
     }
 
     fn take(&mut self, file: PathBuf, found: u64) -> Option<PathBuf> {
-        (self.0.insert(file.clone(), found) != Some(found)).then_some(file)
+        if self.0.get(&file) == Some(&found) {
+            return None;
+        }
+        self.0.insert(file.clone(), found);
+        Some(file)
     }
 
     /// Looks at the paths events named; returns the files whose contents differ from what was seen.

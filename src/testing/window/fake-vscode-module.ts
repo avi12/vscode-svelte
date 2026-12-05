@@ -18,13 +18,8 @@ export const fakeEditor = {
 
 /** A function of the fake API: records its arguments and gives the test's answer. */
 function recorded(method: string) {
-  return async (...args: never[]) => {
-    fakeEditor.calls.push({
-      method,
-      args
-    });
-    return fakeEditor.answers.get(method)?.(...args);
-  };
+  const answer = synchronous(method);
+  return async (...args: never[]) => answer(...args);
 }
 
 class CancellationTokenSource {

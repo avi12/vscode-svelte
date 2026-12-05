@@ -16,12 +16,17 @@ fn holds(target: &Path, bytes: &[u8]) -> bool {
 /// Copies `source` to `target` where they differ; returns whether it did.
 pub(super) fn copy_if_different(source: &Path, target: &Path) -> Result<bool> {
     let bytes = fs::read(source).map_err(Error::on("cannot read", source))?;
-    if holds(target, &bytes) {
+    write_if_different(target, &bytes)
+}
+
+/// Writes `bytes` to `target` where it holds others, creating its folder; returns whether it did.
+pub(super) fn write_if_different(target: &Path, bytes: &[u8]) -> Result<bool> {
+    if holds(target, bytes) {
         return Ok(false);
     }
     if let Some(parent) = target.parent() {
         fs::create_dir_all(parent).map_err(Error::on("cannot create", parent))?;
     }
-    fs::write(target, &bytes).map_err(Error::on("cannot write", target))?;
+    fs::write(target, bytes).map_err(Error::on("cannot write", target))?;
     Ok(true)
 }

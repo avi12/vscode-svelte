@@ -56,6 +56,27 @@ async function evaluateIn({ url, expression }: { url: string; expression: string
   }
 }
 
+/** What `expression` answers in each of the `found` targets; those that fail or answer nothing are left out. */
+async function answersIn({
+  found,
+  expression
+}: {
+  found: { webSocketDebuggerUrl?: string | undefined }[];
+  expression: string;
+}) {
+  const answers = await Promise.all(
+    found.map(({ webSocketDebuggerUrl: url }) =>
+      url === undefined
+        ? undefined
+        : evaluateIn({
+            url,
+            expression
+          }).catch(() => undefined)
+    )
+  );
+  return answers.filter(answer => answer !== undefined && answer !== null);
+}
+
 /** The DevTools of the VS Code whose user data is in `userData`. */
 export function devTools(userData: string) {
   async function targets() {
@@ -81,17 +102,10 @@ export function devTools(userData: string) {
     /** What `expression` answers in each device page open in the integrated browser. */
     async browsers(expression: string) {
       const found = (await targets()).filter(({ url }) => DEVICE_PAGE.test(url));
-      const answers = await Promise.all(
-        found.map(({ webSocketDebuggerUrl: url }) =>
-          url === undefined
-            ? undefined
-            : evaluateIn({
-                url,
-                expression
-              }).catch(() => undefined)
-        )
-      );
-      return answers.filter(answer => answer !== undefined && answer !== null);
+      return answersIn({
+        found,
+        expression
+      });
     },
     /**
      * What `expression`, with `page` the shown document, answers in each webview; those that answer nothing are left
@@ -104,17 +118,10 @@ export function devTools(userData: string) {
         return page ? (${expression}) : undefined;
       })()`;
       const found = (await targets()).filter(({ url }) => url.startsWith("vscode-webview:"));
-      const answers = await Promise.all(
-        found.map(({ webSocketDebuggerUrl: url }) =>
-          url === undefined
-            ? undefined
-            : evaluateIn({
-                url,
-                expression: inFrame
-              }).catch(() => undefined)
-        )
-      );
-      return answers.filter(answer => answer !== undefined && answer !== null);
+      return answersIn({
+        found,
+        expression: inFrame
+      });
     }
   };
 }
