@@ -1,0 +1,26 @@
+// @ts-check
+// What the loader and the plugin sidecar say to each other over their IPC channel
+"use strict";
+
+/**
+ * @typedef {object} Compile One module for the plugins.
+ * @property {number} requestId Repeated by the answer.
+ * @property {string} id The module as the server names it.
+ * @property {string} source Its file's text.
+ */
+/**
+ * @typedef {object} Compiled What the plugins made of a module.
+ * @property {string | null} code ESM JavaScript, or none for a file no plugin touched that is no script.
+ * @property {string[]} inputs The other files it was made from, as absolute paths.
+ * @property {string} [error] Why there is no code.
+ */
+/** @typedef {(Compiled & { requestId: number }) | { isConfigChanged: true }} SidecarMessage */
+/**
+ * @typedef {object} SidecarParts What the sidecar is started with.
+ * @property {string} root The extension folder.
+ * @property {string} packageFolder vscode-svelte's folder, whose Vite and lexer run.
+ * @property {string} configFile The host Vite config.
+ * @property {string} stubFolder Where the modules that are no file get one.
+ */
+
+module.exports = {};
