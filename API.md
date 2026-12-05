@@ -1,0 +1,670 @@
+# vscode-svelte for coding agents
+
+How to write an extension on this framework. [`README.md`](README.md) explains behavior in full, and every folder
+under [`examples/`](examples/README.md) is a working extension
+
+## Commands
+
+| Where               | Command                                                          | What it does                                                   |
+| ------------------- | ---------------------------------------------------------------- | -------------------------------------------------------------- |
+| Repository root     | `bun run dev <example or folder>`                                | Builds, installs once if needed, then serves; stop with Ctrl+C |
+| An extension folder | `bun run package`, then `install:dev`                            | Packages the `.vsix`; points the installed copy at the sources |
+| An extension folder | `bun run dev`                                                    | Builds the Rust programs, then runs `vscode-dev`               |
+| An extension folder | `bun run build`                                                  | Writes `out/` for packaging                                    |
+| An example folder   | `bun run check`                                                  | `tsc`, and `svelte-check` where there are pages                |
+| Repository root     | `bun run check`, `test`, `lint`                                  | The framework's gates; also `bun run fallow`                   |
+| `tooling/`          | `cargo clippy --all-targets -- -D warnings`, `cargo fmt --check` | The native server's gates                                      |
+
+`--extensions-dir <folder>` targets another set of installed extensions. `build`, `dev` and `install` all need Rust:
+see [The native programs](#the-native-programs)
+
+## Layout
+
+```text
+my-extension/
+  package.json              manifest; "main": "./out/extension.cjs"
+  tsconfig.json             "paths": { "@/*": ["./*"] }
+  entrypoints/
+    <name>.ts               host entrypoint
+    <name>/index.ts         host entrypoint, as a folder
+    <name>/main.ts          webview page <name>, mounts into #app
+    <name>/App.svelte
+  components/  utils/       shared code
+  assets/                   imported files and manifest icons
+  public/                   served and built as they are
+  vite.config.ts            pages only: plugins: [svelte()]
+  vscode-svelte.config.ts   optional
+```
+
+A file with a further dot (`x.test.ts`) is no entrypoint. Two entrypoints may not share a name
+
+## Configuration
+
+```ts
+import { defineConfig } from "vscode-svelte";
+
+export const config = defineConfig({
+  port: 5174
+});
+```
+
+Keys, all optional: `port` (5173, up to 65535), `pagesConfigFile`, `hostConfigFile`, `rootAlias` (`true`); an unknown key
+is an error. The export is the named `config`
+
+Also, for tooling: `devConfigSchema` (the Zod schema), the type `DevConfig`, `CONFIG_FILE` (the file's name),
+`ConfiguredExtension` (`{ root, config }`), and from it `pagesConfigFile` and `hostConfigFile` (absolute path or `false`)
+and `pagesOrigin(config)`
+
+## Host entrypoints (`vscode-svelte/entrypoint`)
+
+Each entrypoint file has one default export made by one of these
+
+```ts
+import { window } from "vscode";
+import { defineCommand } from "vscode-svelte/entrypoint";
+
+export default defineCommand({
+  command: "myExtension.greet",
+  callback: () => window.showInformationMessage("Hello")
+});
+```
+
+| Function                            | Argument                                            |
+| ----------------------------------- | --------------------------------------------------- |
+| `defineExtension`                   | `{ activate(context), deactivate?() }`              |
+| `defineCommand`                     | `{ command, callback, thisArg?, title?, … }`        |
+| `defineWebviewViewProvider`         | `{ viewId, createProvider(context), options? }`     |
+| `defineCustomEditorProvider`        | `{ viewType, createProvider(context), options? }`   |
+| `defineTreeDataProvider`            | `{ viewId, createProvider, options?, onTreeView? }` |
+| `defineWebviewPanelSerializer`      | `{ viewType, createSerializer }`                    |
+| `defineUriHandler`                  | `{ createHandler }`                                 |
+| `defineTextDocumentContentProvider` | `{ scheme, createProvider }`                        |
+| `defineFileSystemProvider`          | `{ scheme, createProvider, options? }`              |
+| `defineNotebookSerializer`          | `{ notebookType, createSerializer, options? }`      |
+| `defineTaskProvider`                | `{ type, createProvider }`                          |
+| `defineTerminalProfileProvider`     | `{ id, createProvider }`                            |
+| `defineAuthenticationProvider`      | `{ id, label, createProvider, options? }`           |
+| `defineLanguageModelTool`           | `{ name, createTool }`                              |
+| `defineChatParticipant`             | `{ id, createHandler, onParticipant? }`             |
+
+Each `create…` function gets the `context` and answers what the VS Code function takes; the contribution it
+names is still hand-written in `package.json`, and `dev` says which one is missing (see [The manifest](#the-manifest))
+
+### Shortcuts and settings
+
+These are the exception: declare them in code, and `build` and `dev` write them into `package.json`.
+
+```ts
+// entrypoints/greet.ts
+export default defineCommand({
+  command: "sample.greet",
+  title: "Greet",
+  category: "Sample",
+  keybinding: "ctrl+alt+g",
+  callback: () => {}
+});
+
+// entrypoints/settings.ts
+export default defineSettings({
+  section: "sample",
+  shape: {
+    name: z.string().default("you").describe("Who to greet")
+  }
+});
+```
+
+- `title` writes `contributes.commands`; `keybinding` (a key, or `{ key, mac?, linux?, win?, when? }`, the type
+  `Keybinding`) writes `contributes.keybindings`
+- `defineSettings({ section, shape })` writes `contributes.configuration`; each Zod schema needs a default. Read with
+  `settings.read(workspace.getConfiguration(settings.section))`: a refused value reads as the default
+- Types: `SettingsEntrypoint`, `SettingsShape`, `ConfigurationReader`
+- Hand-written contributions stay; the key `vscodeSvelte` records what was written, so a removed declaration leaves.
+  An entrypoint that throws while loading keeps `package.json` as it was
+
+More kinds, each the VS Code function it is named after (arguments as in the README's second table):
+
+| Functions                                                                                                          | Argument                                                                                   |
+| ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
+| `defineHoverProvider`, `defineCompletionItemProvider`, `defineCodeActionsProvider`, … 31 `define<Feature>Provider` | `{ selector, createProvider(context), extra? }`                                            |
+| `defineWorkspaceSymbolProvider`                                                                                    | `{ createProvider }`                                                                       |
+| `defineTerminalLinkProvider`, `defineFileDecorationProvider`                                                       | `{ createProvider }`                                                                       |
+| `defineDecorationType`, `defineStatusBarItem`                                                                      | `{ options, onDecorationType }`, `{ id, name, text, …, onItem? }`                          |
+| `defineTestController`, `defineCommentController`, `defineSourceControl`                                           | `{ id, label, on<Controller>? }` (`rootUri?` for scm)                                      |
+| `defineNotebookController`, `defineNotebookCellStatusBarItemProvider`                                              | `{ id, notebookType, label, handler?, onController? }`, `{ notebookType, createProvider }` |
+| `defineDebugAdapterDescriptorFactory`, `defineDebugConfigurationProvider`, `defineDebugAdapterTrackerFactory`      | `{ debugType, createFactory \| createProvider, triggerKind? }`                             |
+| `defineLanguageClient`                                                                                             | `{ createClient(context) }`: anything with `start()` and `stop()`                          |
+| `defineMcpServerDefinitionProvider`, `defineLanguageModelChatProvider`                                             | `{ id \| vendor, createProvider }`                                                         |
+| `defineCustomTextEditorProvider`, `defineCustomReadonlyEditorProvider`                                             | `{ viewType, createProvider, options? }`                                                   |
+
+The 31 language features, each `define<name>`, for the `languages.register<name>` of the same name:
+
+`defineCompletionItemProvider`, `defineInlineCompletionItemProvider`, `defineCodeActionsProvider`,
+`defineCodeLensProvider`, `defineDefinitionProvider`, `defineDeclarationProvider`, `defineImplementationProvider`,
+`defineTypeDefinitionProvider`, `defineReferenceProvider`, `defineHoverProvider`,
+`defineEvaluatableExpressionProvider`, `defineInlineValuesProvider`, `defineDocumentHighlightProvider`,
+`defineDocumentSymbolProvider`, `defineRenameProvider`, `defineDocumentSemanticTokensProvider`,
+`defineDocumentRangeSemanticTokensProvider`, `defineDocumentFormattingEditProvider`,
+`defineDocumentRangeFormattingEditProvider`, `defineOnTypeFormattingEditProvider`, `defineSignatureHelpProvider`,
+`defineDocumentLinkProvider`, `defineColorProvider`, `defineInlayHintsProvider`, `defineFoldingRangeProvider`,
+`defineSelectionRangeProvider`, `defineCallHierarchyProvider`, `defineTypeHierarchyProvider`,
+`defineLinkedEditingRangeProvider`, `defineDocumentDropEditProvider`, `defineDocumentPasteEditProvider`
+
+`extra` holds what that function takes after the selector and provider. `LANGUAGE_FEATURES` lists the registrar names,
+`LanguageFeatureName` is one of them; `LanguageFeatureRegistration<Name>` and `WorkspaceSymbolRegistration` are the
+arguments, `LanguageFeatureEntrypoint` the result
+
+Window, workspace and listener kinds
+
+| Function                     | Argument                                                                                         |
+| ---------------------------- | ------------------------------------------------------------------------------------------------ |
+| `defineTextEditorCommand`    | `{ command, callback, thisArg? }`                                                                |
+| `defineQuickPick`            | `{ command, onQuickPick(quickPick, context, ...args) }`                                          |
+| `defineInputBox`             | `{ command, onInputBox(inputBox, context, ...args) }`                                            |
+| `defineTerminal`             | `{ command, createOptions?(context, ...args), onTerminal?(terminal, context, ...args) }`         |
+| `defineOutputChannel`        | `{ name, languageId?, onChannel(channel, context) }`                                             |
+| `defineLogOutputChannel`     | `{ name, onChannel(channel, context) }`                                                          |
+| `defineLanguageStatusItem`   | `{ id, selector, name?, text?, detail?, severity?, command?, busy?, onItem? }`                   |
+| `defineEventListener`        | `{ getEvent(context), listener(value, context) }`                                                |
+| `defineFileSystemWatcher`    | `{ globPattern, ignore<Create/Change/Delete>Events?, onDid<Create/Change/Delete>?, onWatcher? }` |
+| `defineDiagnosticCollection` | `{ name?, onCollection(collection, context) }`                                                   |
+| `defineTelemetryLogger`      | `{ createSender(context), options?, onLogger(logger, context) }`                                 |
+| `defineRendererMessaging`    | `{ rendererId, onDidReceiveMessage?(event, messaging, context), onMessaging? }`                  |
+
+Quick picks, input boxes and terminals open only when their command runs. A box is set up, then shown, and disposed once
+hidden. A terminal is reused until it is closed. What a hot swap keeps of each is in the README's "Host swaps"
+
+```ts
+import { workspace } from "vscode";
+import { defineEventListener } from "vscode-svelte/entrypoint";
+
+export default defineEventListener({
+  getEvent: () => workspace.onDidSaveTextDocument,
+  listener: document => console.log(document.uri.fsPath)
+});
+```
+
+Their argument types are `TextEditorCommandRegistration`, `QuickPickRegistration`, `InputBoxRegistration`,
+`TerminalRegistration`, `OutputChannelRegistration`, `LogOutputChannelRegistration`, `LanguageStatusItemRegistration`,
+`EventListenerRegistration`, `FileSystemWatcherRegistration`, `DiagnosticCollectionRegistration`,
+`TelemetryLoggerRegistration` and `RendererMessagingRegistration`; `UiEntrypoint` and `ListenerEntrypoint` are the
+results
+
+Argument types of the other functions in the two tables above:
+
+`TerminalLinkRegistration`, `FileDecorationRegistration`, `DebugAdapterDescriptorRegistration`,
+`DebugConfigurationRegistration`, `DebugAdapterTrackerRegistration`, `NotebookCellStatusBarRegistration`,
+`NotebookControllerRegistration`, `TestControllerRegistration`, `SourceControlRegistration`,
+`CommentControllerRegistration`, `StatusBarItemRegistration`, `DecorationTypeRegistration`,
+`LanguageClientRegistration`, `McpServerDefinitionRegistration`, `LanguageModelChatRegistration`,
+`TreeDataRegistration`, `WebviewPanelSerializerRegistration`, `UriHandlerRegistration`,
+`TextDocumentContentRegistration`, `FileSystemRegistration`, `NotebookSerializerRegistration`,
+`TaskProviderRegistration`, `TerminalProfileRegistration`, `AuthenticationRegistration`,
+`LanguageModelToolRegistration`, `ChatParticipantRegistration`
+
+`LanguageClientLike` is what `createClient` returns; `PlatformEntrypoint` and `RegistrationEntrypoint` are the results
+
+`swapMemory(name)` hands plain data from one hot swap to the next
+
+```ts
+import { defineExtension, swapMemory } from "vscode-svelte/entrypoint";
+
+const memory = swapMemory("myExtension.visits");
+let visits = 0;
+
+export default defineExtension({
+  activate({ subscriptions }) {
+    const kept = memory.take();
+    visits = typeof kept === "number" ? kept : 0;
+    subscriptions.push({ dispose: () => memory.keep(visits) });
+  }
+});
+```
+
+Types: `Extension`, `Command`, `WebviewViewRegistration`, `CustomEditorRegistration`, `CustomTextEditorRegistration`,
+`CustomReadonlyEditorRegistration` are the arguments above; `Entrypoint` is what a file may export by default;
+`EntrypointKind` names the kinds
+
+### Web requests
+
+In `dev`, a host module's bare `fetch` outlives hot swaps (README, "Web requests across hot swaps"). `defineRequest`
+makes an entrypoint whose handler gets each response, in the version that runs when it arrives:
+
+```ts
+// entrypoints/summary.ts
+import { defineRequest } from "vscode-svelte/entrypoint";
+
+export default defineRequest<{ title: string }>({
+  id: "summary",
+  async onResponse({ response, tag, context }) {
+    await context.workspaceState.update(tag?.title ?? "", await response.text());
+  }
+});
+```
+
+Another module imports it and calls `summary.send({ input, init?, tag? })`, with the arguments of `fetch`. A failed
+request and a handler that throws go to `onError({ error, tag, context })`, or are logged; `send` does not reject.
+
+`init.identity` (`{ key?, principal? }`) says what identifies a request in `dev`; a build's `fetch` ignores it.
+
+Types: `RequestRegistration`, `RequestSend`, `RequestHandover`, `RequestFailure`, `RequestIdentity`, `RequestChannel`
+
+## Showing a page (`vscode-svelte/webview`)
+
+```ts
+import type { Uri, WebviewViewProvider } from "vscode";
+import { showPage } from "vscode-svelte/webview";
+
+export function createProvider(extensionUri: Uri): WebviewViewProvider {
+  return {
+    resolveWebviewView(view) {
+      const shown = showPage({
+        webview: view.webview,
+        extensionUri,
+        page: "counter",
+        isMessage: (value): value is "ready" => value === "ready",
+        onMessage: () => void view.webview.postMessage({ count: 1 }),
+        allow: { methods: ["env.openExternal"] },
+        onDidDispose: view.onDidDispose
+      });
+      view.onDidDispose(() => shown.dispose());
+    }
+  };
+}
+```
+
+Also: `preview` (HTML until the page calls `removePreview`), `pageHtml`, `pageOptions`, `publicUrl`,
+`devPageHtml`, `devPagesOrigin`, and `createWindowBridge({ webview, allow })` for a shell of your own.
+`showPageInset` of `vscode-svelte/inset` returns `undefined` unless VS Code allows the `editorInsets` proposal
+
+| Type                 | Fields                                                                                               |
+| -------------------- | ---------------------------------------------------------------------------------------------------- |
+| `ShownPage<Message>` | `webview`, `extensionUri`, `page`, `preview?`, `isMessage?`, `onMessage?`, `allow?`, `onDidDispose?` |
+| `WindowAllowance`    | `methods?`, `commands?`, `externalSchemes?`; everything left out is refused                          |
+| `Page`               | `webview`, `extensionUri`, `page`, `preview?` (for `pageHtml`)                                       |
+| `DevPage`            | `origin`, `page`, `cspSource`, `preview?` (for `devPageHtml`)                                        |
+| `WebviewPublicFile`  | `webview`, `extensionUri`, `file` (for `publicUrl`)                                                  |
+| `InsetPage<Message>` | `ShownPage` without `webview` and `onDidDispose`, plus `editor`, `line`, `height`                    |
+| `PageInset`          | `editor`, `line`, `height`, `webview`, `onDidDispose`, `dispose()`                                   |
+
+`PAGES_OUT_FOLDER` (`out/pages`) is where `build` writes the pages
+
+## Pages (`vscode-svelte/page`)
+
+`entrypoints/<name>/main.ts`:
+
+```ts
+import { mount } from "svelte";
+import { linkToHost } from "vscode-svelte/page";
+
+import App from "./App.svelte";
+
+interface HostMessage {
+  count: number;
+}
+
+function isHostMessage(value: unknown): value is HostMessage {
+  return typeof value === "object" && value !== null && "count" in value && typeof value.count === "number";
+}
+
+const target = document.getElementById("app");
+if (target === null) {
+  throw new Error("The page shell has no #app element");
+}
+
+mount(App, {
+  target,
+  props: {
+    host: linkToHost<"ready", HostMessage>(isHostMessage)
+  }
+});
+```
+
+`App.svelte`:
+
+```svelte
+<script lang="ts">
+  import { Button } from "vscode-svelte/components";
+  import type { HostLink } from "vscode-svelte/page";
+
+  const { host }: { host: HostLink<"ready", { count: number }> } = $props();
+
+  let count = $state(0);
+
+  $effect(() => {
+    const stopReceiving = host.onMessage(message => (count = message.count));
+    const stopWatching = host.onHostSwap(() => host.post("ready"));
+    host.post("ready");
+    return () => {
+      stopReceiving();
+      stopWatching();
+    };
+  });
+</script>
+
+<Button onclick={() => host.post("ready")}>Count: {count}</Button>
+```
+
+Also: `getWebviewApi()`, `onHostMessage`, `onHostSwap`, `publicUrl("/logo.svg")`, `removePreview()`
+
+Types: `WebviewApi` (`postMessage`, `getState`, `setState`), `HostLink<Outgoing, Incoming>` (`post`, `onMessage`,
+`onHostSwap`; the last two return their stop function), `HostMessages<Message>` (`isMessage`, `onMessage`)
+
+## Other modules
+
+| Import                     | Holds                                                                                        |
+| -------------------------- | -------------------------------------------------------------------------------------------- |
+| `vscode-svelte/window`     | `window`, `env`, `commands` called from a page, within the host's `allow`                    |
+| `vscode-svelte/native`     | Host side helpers over VS Code's own UI; see below                                           |
+| `vscode-svelte/components` | Svelte controls; see [Components](#components)                                               |
+| `vscode-svelte/guard`      | `createGuard(schema)` for `zod` and `zod/mini` schemas                                       |
+| `vscode-svelte/pade`       | `findPadeSession(options?)`: the PADE agent session offering the open folder, or `undefined` |
+
+```ts
+import { createGuard } from "vscode-svelte/guard";
+import * as z from "zod/mini";
+
+export const isReady = createGuard(z.object({ type: z.literal("ready") }));
+```
+
+```ts
+import { env, window } from "vscode-svelte/window";
+
+const fruit = await window.showQuickPick(["Apple", "Banana"]);
+await env.clipboard.writeText(fruit ?? "");
+```
+
+### `vscode-svelte/window`
+
+`window` (quick pick, input box, messages, dialogs, progress, `activeTextEditor()`, `showTextDocument(path, options)`,
+`onDidChangeActiveTextEditor`, `onDidChangeActiveColorTheme`), `workspace` (`getConfiguration(section).get(key)`,
+`onDidChangeConfiguration(settings, listener)`, `fs.readFile(path)`, `fs.readDirectory(path)`), `env` (`clipboard`,
+`openExternal`, …) and `commands.executeCommand`. The types are VS Code's, cut to what a page may use: `MessageItem`,
+`MessageOptions`, `QuickPickItem` (`iconId` for the icon), `QuickPickItemKind`, `QuickPickOptions`, `InputBoxOptions`
+(no `validateInput`), `OpenDialogOptions` and `SaveDialogOptions` (URIs as strings), `ProgressOptions`,
+`ProgressLocation`, `Progress`, `CancellationToken`, `TextEditor` (a snapshot: `uri`, `languageId`, `selection`,
+`selectedText`), `Range`, `Position`, `ShowTextDocumentOptions`, `ColorTheme`, `ColorThemeKind`, `FileType`,
+`FolderOptions`, `ConfigurationChange` (`affected`), `Subscription` (`ready`, `dispose`)
+
+Everything is refused unless the host's `allow` names it:
+
+| `allow` key       | Allows                                                                          |
+| ----------------- | ------------------------------------------------------------------------------- |
+| `methods`         | calls by name, such as `window.activeTextEditor`                                |
+| `events`          | `window.onDidChangeActiveTextEditor`, `window.onDidChangeActiveColorTheme`      |
+| `commands`        | command ids for `commands.executeCommand`                                       |
+| `configuration`   | settings to read and watch; `editor` covers `editor.fontSize`                   |
+| `files`           | paths to read and list, and to open with `window.showTextDocument` in `methods` |
+| `externalSchemes` | URI schemes for `env.openExternal`                                              |
+
+Paths are relative to a workspace folder (`folder` names it; the first by default), `/` separated, without a trailing
+slash. `""` in `files` allows the whole folder. Paths through a symbolic link are refused, as are files over 2 MiB.
+Settings can hold secrets, and the editor snapshot carries the selected text of any file, outside the workspace too.
+Subscriptions outlive host swaps (changes made during one are not delivered); dispose them when the component goes. A
+call the swapped host can no longer answer rejects
+
+### `vscode-svelte/native`
+
+| Function                                          | Resolves with or returns                     | Types                                                    |
+| ------------------------------------------------- | -------------------------------------------- | -------------------------------------------------------- |
+| `pickValue(options)`                              | the value chosen, `undefined` when dismissed | `PickOptions`, `PickItem`, `PickSeparator`, `PickButton` |
+| `pickValues(options)`                             | the values accepted, or `undefined`          | `PickControls` (`setItems`, `hide`), given to `onButton` |
+| `askText(question)`                               | the text, or `undefined`                     | `TextQuestion`, `Validation`                             |
+| `notify({ severity, message, actions })`          | the pressed action's value, or `undefined`   | `Notification`, `NotificationAction`, `Severity`         |
+| `runWithProgress({ title, place, task })`         | the task's result                            | `ProgressTask`, `ProgressReport`, `Place`                |
+| `showStatus({ item, view })`                      | nothing; redraws the status bar item         | `StatusView`, `Standing`                                 |
+| `markdownTooltip({ markdown, commands })`         | a `MarkdownString` without raw HTML          | `MarkdownTooltip`                                        |
+| `createDataTree({ roots, childrenOf, describe })` | `{ provider, refresh, dispose }`             | `DataTree`, `NodeView`, `NodeChildren`                   |
+
+### `vscode-svelte/pade`
+
+`PadeSession` is `{ agent, send(text) }`; `send` resolves with a `PadeSendResult`, whose `status` is a
+`PadeSendStatus` (`failed` also has `message`). `PadeSessionOptions` is `{ projectRoot?, environment? }`. Look the
+session up again for each send
+
+## Components
+
+From `vscode-svelte/components`. Each also takes its element's own attributes, except `Tabs`
+
+| Component          | Own props (`?` optional)                                                                  |
+| ------------------ | ----------------------------------------------------------------------------------------- |
+| `Button`           | `appearance?`, `label?`, `description?`, `children`                                       |
+| `IconButton`       | `label`, `description?`, `children`                                                       |
+| `Checkbox`         | `checked?` (bind), `indeterminate?` (bind), `description?`, `children`                    |
+| `RadioGroup`       | `label`, `options`, `value?` (bind)                                                       |
+| `SegmentedControl` | `label`, `options` (`Segment[]`), `value?` (bind), `onselect?`                            |
+| `Select`           | `label`, `options` (`Option[]`), `value?` (bind), `description?`, `error?`                |
+| `TextField`        | `label`, `value?` (bind), `type?` (`TextFieldType`), `description?`, `error?`             |
+| `TextArea`         | `label`, `hideLabel?`, `value?` (bind), `element?`, `autoGrow?`, `description?`, `error?` |
+| `Badge`            | `children`                                                                                |
+| `ProgressBar`      | `label`, `value?` (omit while unknown), `max?` (100)                                      |
+| `ProgressRing`     | `label`                                                                                   |
+| `LiveRegion`       | `role?` (`LiveRegionRole`, `status`), `atomic?`, `children?`                              |
+| `Divider`          | none                                                                                      |
+| `Link`             | `href`, `label?`, `description?`, `children`                                              |
+| `Menu`             | `label`, `appearance?`, `direction?`, `align?`, `open?`, `trigger`, `children(close)`     |
+| `MenuItem`         | `checked?`, `keepOpen?`, `label?`, `description?`, `children`                             |
+| `Table`            | `columns` (`TableColumn[]`), `rows`, `caption?`, `hideCaption?`, `heading?`, `cell?`      |
+| `Tabs`             | `label`, `tabs` (`TabItem[]`), `selected?` (bind), `panel(id)`                            |
+
+Value sets: `ButtonAppearance`, `TextFieldType`, `MenuDirection`, `MenuAlign`, `LiveRegionRole`; shapes: `Option`,
+`Segment`, `TabItem`, `TableColumn`
+
+## Web APIs (`vscode-svelte/web`)
+
+What VS Code can do is under the web's own API: a web standard where one fits (`IdleDetector`, `navigator.setAppBadge`),
+else `chrome.*`. Everything else is VS Code's own, as `vscode`
+
+```ts
+import { defineExtension } from "vscode-svelte/entrypoint";
+import { createWeb } from "vscode-svelte/web";
+
+export default defineExtension({
+  activate(context) {
+    const { chrome, navigator } = createWeb({ context });
+    chrome.alarms.onAlarm.addListener(({ name }) => void navigator.clipboard.writeText(name));
+  }
+});
+```
+
+Options: `downloads.location` (`downloads` or `workspace`), `action`, `commands`, `sidePanel.viewId`,
+`identity.provider`. Listeners end with `context.subscriptions`; alarms, running downloads and session data survive hot
+swaps
+
+In pages (`vscode-svelte/web/page`): the host calls `serveWebview({ webview, allow })`, the page `connectWeb()`.
+`allow` takes `storageKeys`, `downloadOrigins`, `notifications`, `openFilePicker`, `saveFilePicker` and `open`; all are
+refused by default
+
+Types: `WebOptions`, `WebAllowance`, `DevicePageOptions` (`page`, `allow?`), `PageHost` (what `connectHost()` returns:
+`postMessage`, `onMessage`); downloads `DownloadItem`, `DownloadOptions`, `DownloadQuery`, `DownloadDelta`,
+`DownloadState`, `DownloadLocation`, `FilenameConflictAction`, `InterruptReason`; `Alarm`, `AlarmCreateInfo`,
+`NotificationOptions`, `InstalledDetails`, `OnInstalledReason`, `MessageSender`, `UserIdleState`; storage `StorageAreaName`,
+`StorageChange`, `StorageChanges`
+
+No counterpart, so absent: cookies, web request rules, scripting and content scripts, permissions, context menus made
+at runtime.
+
+### Device APIs
+
+Webviews are refused the camera, microphone, location and devices. VS Code's integrated browser grants them, so a page
+that needs one is a device page: the same `entrypoints/<page>/main.ts`, shown there
+
+```ts
+const web = createWeb({ context });
+const camera = await web.devicePage({ page: "camera", allow: [DeviceFeature.CAMERA] });
+camera.webview.onDidReceiveMessage(message => console.log(message));
+context.subscriptions.push(vscode.commands.registerCommand("my.camera", () => camera.show({ isBeside: true })));
+```
+
+In the page the standard APIs are the browser's own (`navigator.mediaDevices.getUserMedia`, `navigator.geolocation`,
+`navigator.usb`, `navigator.serial`, `navigator.hid`, `navigator.bluetooth`, `navigator.clipboard.readText`).
+`connectHost()` of `vscode-svelte/web/page` is the way to the host (`connectWeb()` works too, with
+`serveWebview({ webview: camera.webview, allow })`)
+
+- `allow` takes `DeviceFeature` values; a feature left out is refused to the page. For a camera or microphone left out,
+  VS Code may still ask, but the page is refused whatever the answer
+- VS Code asks the user for the camera, microphone, location and clipboard, remembered per page address, and shows its
+  chooser for each device. A question left unanswered for 30 seconds is refused
+- The page's address is a secret path on `127.0.0.1`, new after each start of the extension host, so VS Code asks again.
+  It survives hot swaps, and the open page keeps its streams. A changed `allow` applies when the page is next loaded
+- A `MediaStream` or device stays in the page: send the host what it needs as messages
+- No screen or window capture, MIDI or sensors. VS Code's theme variables are not set there
+- Needs the desktop app's integrated browser
+
+## Localization (`vscode-svelte/i18n`)
+
+chrome.i18n over `_locales/<locale>/messages.json` (`{ key: { message, description, placeholders } }`); the manifest names `"default_locale"`.
+
+| Import                       | Holds                                                                                                                                                                             |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `vscode-svelte/i18n`         | `defineI18n({ catalogs, defaultLocale, getLocale?, getAcceptLanguages?, extensionId? })` returns `{ getMessage, getUILanguage, getAcceptLanguages }`; `i18n.detectLanguage(text)` |
+| `vscode-svelte/i18n/host`    | `vscodeLocale()` (pass as `getLocale`), `shareUiLanguage(webview)`                                                                                                                |
+| `vscode-svelte/i18n/page`    | `pageLocale()` (pass as `getLocale` in a page), `onUiLanguage(callback)`                                                                                                          |
+| `vscode-svelte/i18n/catalog` | build side; see below                                                                                                                                                             |
+
+Types: `Catalog` (a locale's `messages.json`) and `MessageEntry`. `vscode-svelte/i18n/catalog` has `i18nProblems(root)`
+(`I18nProblem[]`: `locale`, `key`, `reason`), `syncManifestTranslations(root)` (returns the files written),
+`readCatalogs(root)`, `readDefaultLocale(manifest)`, `toNlsReferences(manifest)` and `LOCALES_FOLDER`. The first two run
+`vscode-dev`, so they need Rust
+
+The locale is VS Code's display language (`env.language`); a missing message falls back per message to the default
+locale. A webview's layout and motion are plain browser CSS (`transition`, `animation`, `@keyframes`, Svelte's
+`transition:` and `svelte/motion`), so nothing measures or animates in JS
+
+- `getMessage(name, substitutions?)`: string or string[]; `$name$`, `$1..$9`, `$$`; `""` for a missing key; fallback `xx_YY` -> `xx` -> default; predefined `@@ui_locale`, `@@bidi_dir`, `@@bidi_reversed_dir`, `@@bidi_start_edge`, `@@bidi_end_edge`, `@@extension_id`. Import the JSON files, so a key outside the default catalog fails `tsc`
+- Names are matched without case, a `$0` or a `$name` with no closing `$` stays as written, a placeholder the entry does not declare is empty, more than nine substitutions give `""`, and `getUILanguage()` and `getAcceptLanguages()` are BCP 47 tags (`en-US`) while `@@ui_locale` is `en_US`; `src/i18n/conformance/conformance.cases.ts` is the same file in `intellij-svelte` and `winui-svelte`, each run over its own `chrome.i18n`
+- Manifest strings: write `__MSG_key__` in `package.json`; `vscode-svelte build` writes `package.nls.json` and `package.nls.<locale>.json` from the keys it refers to and rewrites the reference as `%key%`, which VS Code resolves
+- `build` fails on a key a locale lacks or has beyond the default's, differing placeholders, a reference without a key, or a default key nothing uses (manifest references and `getMessage("key")` literals count)
+- Pages bundle their catalogs; the host tells the display language with `shareUiLanguage`, the page re-renders in `onUiLanguage`
+- `dev`: catalogs are imported modules, so a page edit applies by Vite; the generated `package.nls*.json` and the display language apply after "Reload window" (listed as pending)
+
+## Command line
+
+| Command                 | Options                                                                   | Does                                               |
+| ----------------------- | ------------------------------------------------------------------------- | -------------------------------------------------- |
+| `vscode-svelte test`    | `--tests <file>` (default `test/index.cjs`), `--vscode-version <version>` | Builds, then runs the tests in an isolated VS Code |
+| `vscode-svelte publish` | `-- <vsce publish arguments>`                                             | Builds, then runs `vsce publish --no-dependencies` |
+
+## File-name entrypoints
+
+- `*.renderer.ts`: exports `activate(context)`, as VS Code's notebook renderer API defines it
+- `*.preview.ts`: a script of the Markdown preview. Optional `export function dispose(): void`, called by `dev` before a
+  new version runs
+- `*.server.ts`, `*.worker.ts`: plain Node programs; no exports needed
+
+## The manifest
+
+`package.json` is hand-written; `build` and `dev` check what they can read from it
+
+- Files named by `snippets`, `grammars`, `themes`, `iconThemes`, `productIconThemes` and walkthrough media must exist
+  (an error stops `build`); `extensionKind` is `ui`, `workspace` or `web`; `enabledApiProposals` are names (the Marketplace
+  refuses such an extension); `capabilities.untrustedWorkspaces` needs a `description` unless it is `true`
+- While `dev` runs, the output channel says once what a registration lacks: its contribution, or an activation event
+  VS Code does not generate (`onUri`, `onFileSystem:<scheme>`, `onNotebook:<type>`, `onTerminalProfile:<id>`,
+  `onLanguageModelTool:<name>`, `onWebviewPanel:<viewType>`), and menus or keybindings that run an own command nobody provides
+- `"browser": "./out/web.js"` makes `build` write a bundle for the web extension host; `dev` does not serve it
+- `dev` swaps every contribution, and the files it names, without a reload: they live in companion extensions without
+  code, which VS Code adds and removes while it runs (README, "Contributions"). The installed copy itself holds no
+  `contributes`; `context.extension.packageJSON.contributes` is the source's, `extensions.getExtension(ownId)` is not
+
+## Accessibility
+
+The contract of `vscode-svelte/components` and of any page built on it (VS Code's webview guidelines ask for keyboard
+navigation, ARIA labels, contrast and themeable elements)
+
+- Every control is named: text, `label` (required by `IconButton`; also on `Button`, `Link`, `MenuItem`), or the `label` of the fields, groups, menus, tabs and progress controls. The name leaves out the role
+- `description` is extra words after the name; a field's `error` is an alert and `aria-invalid` is set
+- Status and chat text that changes goes in a `<LiveRegion role="status" | "log" | "alert">` mounted before its content
+- State is on the element: `aria-expanded` and `aria-controls` on a `Menu`'s button, `aria-selected` on the one tab
+  that controls the panel, `aria-checked` on a menu item choice
+- Focus is always visible (`:focus-visible`, `focusBorder`); a popup (`Menu`) takes focus in, closes on Escape and
+  Tab, and gives focus back to its button; do not add `tabindex` above 0
+- Colors come from `--vscode-*` variables, which VS Code's high contrast themes set; do not hard-code colors, and do
+  not carry meaning in color alone (give a status an icon or text)
+- Motion stops under `prefers-reduced-motion`; a page's own animation should too
+- A new component needs a sample in `src/testing/components/accessibility.test.ts`, or the test fails
+
+## Rules
+
+- Register everything in `activate` and push it to `context.subscriptions`: a swap disposes it and activates anew
+- Anything held only in a module is lost in a swap. Keep it with `swapMemory`, `workspaceState` or a custom document
+- Validate every message on the receiving side; both directions carry untyped data
+- A page calls `getWebviewApi()` or `linkToHost`, never `acquireVsCodeApi()`
+- After `onHostSwap`, a page asks the host for its state again
+- Keep page state that must survive a component edit in a `.svelte.ts` module
+- Entrypoints may not depend on each other's activation order
+- `activationEvents` and contributions are hand-written in `package.json`; `dev` swaps contributions live. The other
+  manifest keys take a window reload
+- Never add a window reload or an extension host restart: what cannot swap stays pending for the user
+- Do not write a build script or an extension entry module; `build` discovers the entrypoints
+- Use Bun (`bun.lock`). Type-check with the example's `check` script; Vite does not type-check
+
+## Pitfalls
+
+- An ES module dependency's `import` of `vscode` is not answered by the live API; `require` is
+- Two extensions developed at once need different `port` values
+- `import.meta.hot` is not available in host modules
+- Options of a kept view or editor registration are the first one's until the window reloads
+- A tree view whose contribution is swapped is created anew: a reference kept to the earlier `TreeView` is disposed
+- A new dependency applies only while `dev` runs
+
+## The native programs
+
+Built with `cargo` from `native/` when missing; `bun run dev` rebuilds them after source changes. A binary from before
+an update is not rebuilt by `build`: run `cargo build --release --manifest-path tooling/Cargo.toml --target-dir tooling/target`
+
+| Program        | What it does                                        | Variable naming another binary |
+| -------------- | --------------------------------------------------- | ------------------------------ |
+| `vscode-dev`   | The dev loop, installing the loader, and the checks | `VSCODE_SVELTE_DEV`            |
+| `vscode-hot`   | Serves the host modules, and watches their settings | `VSCODE_SVELTE_HOT`            |
+| `vscode-web`   | Serves the webview pages                            | `VSCODE_SVELTE_WEB_HOT`        |
+| `vscode-relay` | Owns the host modules' web requests in `dev`        | `VSCODE_SVELTE_RELAY`          |
+
+- `vscode-dev [--extensions-dir <folder>]` develops the extension in the current folder; `start <example or folder>` sets
+  it up first; `install` points the installed copy at the sources once
+- `vscode-dev check manifest` and `check i18n` print JSON: `[{ severity, message }]`, and
+  `{ problems: [{ locale, key, reason }], references: [key] }`. `build` runs both
+- `VSCODE_SVELTE_NODE` names the Node that `vscode-dev` runs its JavaScript tasks on (`node`)
+
+## The hot swap matrix
+
+`bun run matrix [--only <pattern>] [--out <file>]` (Windows; needs `../ext-dev-server`) is opt-in, not part of
+`bun run test`: one change of each kind in a real VS Code on a private desktop (`scripts/hot-matrix/`). It edits
+`src/runtime` and `tooling/crates/vscode-dev/src/main.rs` for its framework cases and puts their bytes back
+
+## The dev server
+
+`dev` serves the host modules with `vscode-hot` (`tooling/crates/vscode-hot`), which is `hot-core` of the
+`intellij-svelte` repository checked out beside this one. `install` and `dev` build it with `cargo` when it is missing
+(`bun run dev` at the root keeps it current); `VSCODE_SVELTE_HOT` names a binary built elsewhere. Webview pages are
+served by `vscode-web` (`web-hot` of the same repository, `tooling/PROTOCOL.md` there; `VSCODE_SVELTE_WEB_HOT`), which
+never reloads an open page. Vite only builds. What differs from the build:
+
+- A pages' Vite config may set `resolve.alias` (strings), `dedupe`, `tsconfigPaths`, `build` and the Svelte plugin;
+  anything else is an error. Options passed to the plugin itself are not read: put them in `svelte.config.js`
+- Pages import `?raw` and `?url`; other Vite queries, `import.meta.glob` aliases and a named import of a `CommonJS`
+  dependency do not work, nor does a dependency that ships `.svelte` sources unless it is linked
+- An edit of the pages' Vite or Svelte config starts the pages' server anew; open pages take it without a reload
+
+- `hostConfigFile` is refused: Vite plugins, aliases and `define` do not run
+- Imports are those of the server: TypeScript, JavaScript, JSON, `?raw` and `?url`; other files do not import
+- `vscode-svelte` must be linked, not copied into `node_modules`: Node loads dependencies as published, TypeScript
+  sources in `node_modules` included
+- Edits are watched in the extension folder, `vscode-svelte/src` and the linked sibling packages the extension's
+  `package.json` depends on; a dependency added while `dev` runs is watched after a lockfile or settings change
+- The tsconfig chain is followed through `extends` by path and by package (`@scope/pkg/tsconfig.json`, the package's
+  `tsconfig` field or its `tsconfig.json`, from the real folder of a linked package), and the folders `paths` lead to
+  are watched, a folder that holds the extension included (the server skips `node_modules`, `.git` and `target`)
+- A `tsconfig` `paths` target or alias that points outside the extension folder is watched; an edit there applies as
+  one inside does
+- The config files `pagesConfigFile` and `hostConfigFile` name are watched wherever they are, also when the configuration
+  names them after `dev` started; a change of `hostConfigFile` says `Pending until you build`
+- A public file that changes is fetched again by the open pages (elements' URL attributes, inline styles and style
+  elements); a script that already holds its bytes keeps them
+- After a change of `port`, the server of the old port stays until `dev` ends, so open pages keep taking updates
+- The Rust sources of the servers rebuild them, as do `.cargo/config.toml`, `.cargo/config`, `rust-toolchain` and
+  `rust-toolchain.toml` of each workspace and of the folders above it up to its repository's root
+- `import()` of a computed path bypasses the server
+- The host modules start anew when the contents of the extension folder's `tsconfig*.json` or `.env*` differ, or of a
+  file its `tsconfig.json` extends
+- Every replaced module version stays in memory until the extension host ends
+- Source maps are in the code, but stack traces are not rewritten to source positions

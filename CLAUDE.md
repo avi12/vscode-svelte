@@ -4,22 +4,34 @@
 - Gates after each change: `bun run check` (tsc), `bun run test` (`node --test`), `bun run lint` (`avi12-lint`: oxfmt,
   oxlint, ESLint for Svelte templates, stylelint; the shared setup is `avi12/lint-config` v0.13.1, so fix the code,
   never the rules), `bun run fallow` dead-code audit; `bun run lint:fix` applies the fixers
+- `tooling/crates/vscode-dev`: the dev loop. What of it needs JavaScript is `src/commands/tasks/dev-task.ts`, a Node
+  process that ends with its answer; names both sides need are defined in `src/` and sent in that answer
+- The installer and the manifest and i18n checks are Rust, in `vscode-dev` (`install`, `check manifest|i18n`); `src/`
+  only calls them. `tooling/crates/vscode-sources` is the one scan of the folders outside an extension, for both servers
+- `tooling/`: the Rust server `vscode-hot`, which takes `hot-core` by path from `../intellij-svelte/tooling`, never a
+  copy. After a change there: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`; after a change of the
+  core, `cargo test` in its workspace too
 - The examples: `bun run check` and `bun run build` in each folder under `examples/`
 - `src/` runs in Node without a bundler, so its imports stay relative (`./x.ts`); a `../` import is banned, and a test
   outside `src/` derives a path from its own URL instead
-- The host modules run and build on this package's own Vite with tsconfig `paths` resolved; the pages on the
-  extension's Vite. An example maps `@/*` to its own root in `tsconfig.json`, and its pages config sets
+- The host modules run on `vscode-hot` and build on this package's own Vite, with tsconfig `paths` resolved by both;
+  pages run on `vscode-web` and build on the extension's Vite. An example maps `@/*` to its own root in `tsconfig.json`, and its pages config sets
   `resolve.tsconfigPaths`
 
 Exemptions live in config with a reason, never as a disable comment:
 
 - `.oxlintrc.json`:
+  - `id-length` takes `winui-svelte`'s exceptions, which add `z`: zod is imported as `z` everywhere
   - `naming/convention` allows `_watch`: VS Code's undocumented flag on a contributed theme, spelled so
   - `src/runtime/**/*.cjs` may `require`: VS Code loads an extension's `main` as CommonJS, and the runtime is copied
     beside it and required from there
-  - `src/cli.ts` turns `house/tree-shaking` off: it is the bin entry, so importing it runs it (`sideEffects` lists it)
-  - `src/runtime/live/fake-vscode.ts` turns `house/positional-parameters` off: its fake `commands` namespace mirrors VS
+  - `src/cli.ts`, `scripts/start.ts` and `src/commands/tasks/dev-task.ts` turn `house/tree-shaking` off: the bin entry,
+    `bun run dev`'s setup and the task `vscode-dev` runs, so
+    importing one runs it (`sideEffects` lists them)
+  - `src/testing/runtime/fake-vscode.ts` turns `house/positional-parameters` off: its fake `commands` namespace mirrors VS
     Code's positional `registerCommand(id, callback)` and `executeCommand(id, ...args)`
+  - `src/i18n/messages.ts` turns `house/positional-parameters` off: `getMessage(name, substitutions)` mirrors
+    `chrome.i18n.getMessage`'s positional signature
 - `.stylelintrc.json` lets `custom-property-pattern` accept `--vscode-*`: VS Code names its theme variables in
   camelCase
 - `.fallowrc.json` names the entries the framework loads by convention (`vscode-svelte.config.ts`,
