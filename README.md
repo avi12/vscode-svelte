@@ -585,23 +585,27 @@ if (result?.status === PadeSendStatus.FAILED) window.showWarningMessage(result.m
 
 - On a restart an entrypoint's disposables are disposed and its new `activate` creates them again, except:
 
-| On a host swap                                        | What happens                                                                           |
-| ----------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| Webview views                                         | Kept: the new provider resolves each open one, and its page stays as it is             |
-| Custom text editors                                   | Kept: the new provider resolves each open one on the same document                     |
-| Custom editors with their own documents, never edited | Kept: the new provider opens the document again and resolves the open editor           |
-| Custom documents that were edited                     | Kept as they are, with their unsaved changes and undo history, until closed            |
-| Output channels                                       | Kept, with their logs; `dispose()` on one is ignored                                   |
-| Webview panels the extension opened                   | Kept with their pages and handed to the new code                                       |
-| Tree views                                            | Kept; the new data provider answers                                                    |
-| Terminals                                             | Kept open; a pseudoterminal's newest `pty` takes over (old one closed, new one opened) |
-| Diagnostic collections                                | Kept with their problems                                                               |
-| Status bar and language status items                  | Kept; what changed while running stays unless the new code sets it differently         |
-| Test, comment, source control, notebook controllers   | Kept, with test items and runs, threads, commit message and resource groups            |
-| Open quick picks and input boxes                      | Stay open with their handlers; `define*` ones are opened again with what you typed     |
-| Other registrations: commands, providers              | Disposed and registered again                                                          |
-| Event listeners, the context's events included        | Disposed and subscribed again, also on objects without `dispose`, such as messaging    |
+| On a host swap                                        | What happens                                                                        |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Webview views                                         | Kept: the new provider resolves each open one, and its page stays as it is          |
+| Custom text editors                                   | Kept: the new provider resolves each open one on the same document                  |
+| Custom editors with their own documents, never edited | Kept: the new provider opens the document again and resolves the open editor        |
+| Custom documents that were edited                     | Kept as they are, with their unsaved changes and undo history, until closed         |
+| Output channels                                       | Kept, with their logs; `dispose()` on one is ignored                                |
+| Webview panels the extension opened                   | Kept with their pages and handed to the new code                                    |
+| Tree views                                            | Kept; the new data provider answers                                                 |
+| Terminals                                             | Kept open; the newest `pty` takes over, and can adopt the old one's process (below) |
+| Diagnostic collections                                | Kept with their problems                                                            |
+| Status bar and language status items                  | Kept; what changed while running stays unless the new code sets it differently      |
+| Test, comment, source control, notebook controllers   | Kept, with test items and runs, threads, commit message and resource groups         |
+| Open quick picks and input boxes                      | Stay open with their handlers; `define*` ones are opened again with what you typed  |
+| Other registrations: commands, providers              | Disposed and registered again                                                       |
+| Event listeners, the context's events included        | Disposed and subscribed again, also on objects without `dispose`, such as messaging |
 
+- A kept terminal's old `pty` is closed and the new one opened, which ends what the old one ran. To keep it running,
+  make both a `HandoffPseudoterminal` from `vscode-svelte/entrypoint` with the same `handoffVersion`: the old one's
+  `handoff()` detaches its listeners and returns its state, such as the child process, and the new one's
+  `adopt(state, dimensions)` takes it. Either happens when the new code creates the terminal again
 - What the new code does not create again in `activate` is disposed, except terminals. Your own `dispose()` on a kept
   resource applies a moment later
 - An open box, a pending `showQuickPick` and a test run in progress finish with the old code. A reopened `define*` box

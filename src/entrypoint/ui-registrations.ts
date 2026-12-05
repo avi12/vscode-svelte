@@ -10,9 +10,11 @@ import type {
   LanguageStatusItem,
   LogOutputChannel,
   OutputChannel,
+  Pseudoterminal,
   QuickPick,
   QuickPickItem,
   Terminal,
+  TerminalDimensions,
   TerminalOptions
 } from "vscode";
 
@@ -24,6 +26,22 @@ export interface TextEditorCommandRegistration {
   command: string;
   callback: Parameters<typeof commands.registerTextEditorCommand>[1];
   thisArg?: unknown;
+}
+
+/**
+ * A pseudoterminal whose process outlives a hot swap. When the new code creates the same terminal again and both have
+ * the same `handoffVersion`, the old one's `handoff` and the new one's `adopt` run instead of `close` and `open`.
+ */
+export interface HandoffPseudoterminal<State = unknown> extends Pseudoterminal {
+  /** The shape of `State`; change it when the shape changes. */
+  handoffVersion: number;
+  /** Detaches every listener from what is running, and returns it without ending it. */
+  handoff(): State;
+  /**
+   * Takes over what `handoff` returned, in place of `open`. One that throws must leave nothing attached: the old
+   * pseudoterminal then gets the state back through its own `adopt` and is closed, and this one is opened.
+   */
+  adopt(state: State, dimensions: TerminalDimensions | undefined): void;
 }
 
 /** A command that shows one terminal, made with `window.createTerminal` and reused until it is closed; a hot swap leaves it open. */

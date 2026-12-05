@@ -173,6 +173,10 @@ Window, workspace and listener kinds
 Quick picks, input boxes and terminals open only when their command runs. A box is set up, then shown, and disposed once
 hidden. A terminal is reused until it is closed. What a hot swap keeps of each is in the README's "Host swaps"
 
+A hot swap closes a kept terminal's old `pty` and opens the new one, unless both are a `HandoffPseudoterminal`
+(`{ handoffVersion, handoff(), adopt(state, dimensions) }` on top of `Pseudoterminal`) of one version: then the running
+process moves to the new code
+
 ```ts
 import { workspace } from "vscode";
 import { defineEventListener } from "vscode-svelte/entrypoint";
