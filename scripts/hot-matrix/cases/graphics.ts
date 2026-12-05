@@ -76,7 +76,107 @@ async function readScene(context: Context) {
   return scene;
 }
 
+/** A Three.js scene on a kept canvas: one flat box filling the view, whose color `knot.ts` holds. */
+const KNOT = `<script lang="ts">
+  import { BoxGeometry, Mesh, MeshBasicMaterial, OrthographicCamera, Scene, WebGLRenderer } from "three";
+  import { keep, keepCanvas, placeCanvas, renderLoop } from "vscode-svelte/page";
+
+  import { KNOT_COLOR } from "./knot.ts";
+
+  const canvas = keepCanvas("knot");
+  canvas.id = "knot";
+  const world = keep({
+    key: "knot-world",
+    create: () => {
+      const renderer = new WebGLRenderer({ canvas, preserveDrawingBuffer: true });
+      renderer.setSize(8, 8, false);
+      const mesh = new Mesh(new BoxGeometry(4, 4, 1), new MeshBasicMaterial());
+      const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
+      camera.position.z = 5;
+      return { renderer, camera, scene: new Scene().add(mesh), mesh, frames: 0 };
+    },
+    dispose: ({ renderer }) => renderer.dispose()
+  });
+  (window as unknown as { knotWorld: typeof world }).knotWorld = world;
+
+  $effect(() =>
+    renderLoop({
+      key: "knot",
+      frame: () => {
+        world.frames += 1;
+        world.mesh.material.color.setHex(KNOT_COLOR);
+        world.renderer.render(world.scene, world.camera);
+      }
+    })
+  );
+</script>
+
+<div {@attach placeCanvas(canvas)}></div>
+`;
+
+/** The Three.js scene, as one line: its canvas's mark, its frames, and the color of its middle pixel. */
+const KNOT_READ = `(() => {
+  const world = page.defaultView.knotWorld;
+  const canvas = page.getElementById("knot");
+  if (!world || !canvas) return undefined;
+  const gl = world.renderer.getContext();
+  const pixel = new Uint8Array(4);
+  gl.readPixels(4, 4, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+  return (canvas.matrixMark ?? "new") + " " + world.frames + " k" + pixel[0] + "-" + pixel[1];
+})()`;
+
+async function knotFrames(context: Context) {
+  const [answer] = await context.tools.webviews(KNOT_READ);
+  return Number(String(answer).split(" ")[1]);
+}
+
 export const graphicsCases: Case[] = [
+  {
+    change: "a Three.js scene whose color is edited while it renders on a kept canvas",
+    async run(context) {
+      await context.fixture.write({
+        name: "entrypoints/page/knot.ts",
+        text: "export const KNOT_COLOR = 0xff0000;\n"
+      });
+      await context.fixture.write({
+        name: "entrypoints/page/Knot.svelte",
+        text: KNOT
+      });
+      await openPage(context);
+      await context.fixture.edit({
+        name: "entrypoints/page/App.svelte",
+        from: "<Scene />",
+        to: "<Scene />\n<Knot />"
+      });
+      await context.fixture.edit({
+        name: "entrypoints/page/App.svelte",
+        from: 'import Scene from "./Scene.svelte";',
+        to: 'import Knot from "./Knot.svelte";\n  import Scene from "./Scene.svelte";'
+      });
+      await context.webview({
+        code: KNOT_READ,
+        expected: "k255-0"
+      });
+      await context.tools.webviews(
+        `page.getElementById("knot") ? (page.getElementById("knot").matrixMark = "kept") : undefined`
+      );
+      const before = await knotFrames(context);
+      await context.fixture.write({
+        name: "entrypoints/page/knot.ts",
+        text: "export const KNOT_COLOR = 0x00ff00;\n"
+      });
+      await context.webview({
+        code: KNOT_READ,
+        expected: "k0-255"
+      });
+      const [answer] = await context.tools.webviews(KNOT_READ);
+      const after = String(answer);
+      const isKept = after.startsWith("kept ") && (await knotFrames(context)) > before;
+      if (!isKept) {
+        throw new Error(`the Three.js scene did not keep running: ${after}`);
+      }
+    }
+  },
   {
     change: "graphics APIs in a page (probe)",
     async run(context) {

@@ -10,8 +10,14 @@ import { assetFiles, themeFiles } from "./theme.ts";
 import { themeManifest } from "./theme.ts";
 
 const REPOSITORY = path.resolve(import.meta.dirname, "..", "..", "..");
-/** The packages the fixture links: this framework, and what the examples depend on to build their pages. */
-const LINKED = ["vite", "svelte", "@sveltejs/vite-plugin-svelte", "zod"];
+/** The packages the fixture links, each from the example that depends on it, to build its pages. */
+const LINKED = {
+  vite: "counter-view",
+  svelte: "counter-view",
+  "@sveltejs/vite-plugin-svelte": "counter-view",
+  zod: "counter-view",
+  three: "graphics"
+};
 
 function devConfig(port: number) {
   return `import { defineConfig } from "vscode-svelte";
@@ -85,9 +91,9 @@ export async function writeFixture({ base, extensions, port }: { base: string; e
     to: path.join(modules, "vscode-svelte")
   });
   await Promise.all(
-    LINKED.map(name =>
+    Object.entries(LINKED).map(([name, example]) =>
       link({
-        from: path.join(REPOSITORY, "examples", "counter-view", "node_modules", name),
+        from: path.join(REPOSITORY, "examples", example, "node_modules", name),
         to: path.join(modules, name)
       })
     )
