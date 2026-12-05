@@ -1,0 +1,27 @@
+//! What `vscode-hot` is, for the dev loop too: the profile of the extension host, and the
+//! fingerprint of a configuration, asked in the caller's own process.
+
+use std::ffi::OsString;
+use std::path::Path;
+
+mod profile;
+
+pub use profile::extension_host;
+
+/// The fingerprint of what the exported values of the configuration file `config`, in the extension
+/// folder `root`, are made from.
+///
+/// # Errors
+///
+/// When a source cannot be read or does not parse.
+pub fn config_fingerprint(root: &Path, config: &Path) -> hot_core::Result<u64> {
+    let arguments = [
+        OsString::from("--root"),
+        root.into(),
+        OsString::from("--entry"),
+        config.into(),
+        OsString::from("--input"),
+        config.into(),
+    ];
+    hot_core::fingerprint(extension_host(), arguments)
+}

@@ -1,0 +1,16 @@
+[package]
+name = "vscode-web"
+description = "The dev server of a VS Code extension's webview pages: web-hot under this package's name"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+vscode-sources.workspace = true
+web-hot.workspace = true
+
+# avi12-lint:begin rust-config (generated from lint-config rust-config; edit avi12-rust.local.toml)
+[lints]
+workspace = true
+# avi12-lint:end
