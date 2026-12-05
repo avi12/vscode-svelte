@@ -3,12 +3,12 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 
 import type { Event, Uri, Webview, WebviewOptions } from "vscode";
-import * as zod from "zod/mini";
+import * as z from "zod/mini";
 
 import { createGuard } from "#lib/zod-guard.ts";
-import { PREVIEW_ATTRIBUTE } from "#shared/preview.ts";
-import { DEV_RELOAD_PATH, PAGE_ENTRY, PAGES_OUT_FOLDER, PUBLIC_BASE_META } from "#shared/protocol.ts";
-import { publicHref } from "#shared/public-url.ts";
+import { PAGE_ENTRY, PAGES_OUT_FOLDER, PUBLIC_BASE_META } from "#shared/protocol.ts";
+import { PREVIEW_ATTRIBUTE } from "#shared/vite/preview.ts";
+import { publicHref } from "#shared/vite/public-url.ts";
 
 import type { WindowAllowance } from "./window/host/allowance.ts";
 import { createWindowBridge } from "./window/host/bridge.ts";
@@ -19,7 +19,7 @@ export type { WindowAllowance };
 /** The random bytes in each production shell's script nonce. */
 const NONCE_BYTES = 16;
 
-const isOrigin = createGuard(zod.string());
+const isOrigin = createGuard(z.string());
 
 /**
  * `DEV_ORIGIN_GLOBAL` of `protocol.ts` as an identifier, which the development loader's Vite replaces with this extension's
@@ -197,25 +197,19 @@ export function pageOptions(extensionUri: Uri) {
  * state; scripts are trusted by the development server's origin instead.
  */
 export function devPageHtml({ origin, page, cspSource, preview }: DevPage) {
-  const socket = origin.replace(/^http/, "ws");
   return shellHtml({
     policy: [
       "default-src 'none'",
-      // VS Code injects its theme variables and default styles inline, and Vite each component's styles
+      // VS Code injects its theme variables and default styles inline, and the dev server each component's styles
       `style-src ${cspSource} ${origin} 'unsafe-inline'`,
       `script-src ${cspSource} ${origin} blob:`,
       `img-src ${cspSource} ${origin} data:`,
       `font-src ${cspSource} ${origin}`,
       `media-src ${cspSource} ${origin} data: blob:`,
       `worker-src ${origin} blob:`,
-      `connect-src ${origin} ${socket}`
+      `connect-src ${origin}`
     ].join("; "),
-    head: [
-      publicBaseMeta(`${origin}/`),
-      `<script type="module" src="${origin}/@vite/client"></script>`,
-      // Before the page's own modules, so it is the first to ask for VS Code's API
-      `<script type="module" src="${origin}${DEV_RELOAD_PATH}"></script>`
-    ],
+    head: [publicBaseMeta(`${origin}/`)],
     preview,
     body: [`<script type="module" src="${origin}/${page}/${PAGE_ENTRY}"></script>`]
   });

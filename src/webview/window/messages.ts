@@ -1,10 +1,10 @@
 // `window.show*Message` of `vscode-svelte/window`
-import * as zod from "zod/mini";
+import * as z from "zod/mini";
 
 import { createGuard } from "#lib/zod-guard.ts";
 
 import { requestHost } from "./client.ts";
-import type { WINDOW_METHOD } from "./protocol.ts";
+import type { WINDOW_METHOD } from "./schema/names.ts";
 
 /** VS Code's `MessageOptions`. */
 export interface MessageOptions {
@@ -23,7 +23,7 @@ type MessageMethod =
   | typeof WINDOW_METHOD.SHOW_WARNING_MESSAGE
   | typeof WINDOW_METHOD.SHOW_ERROR_MESSAGE;
 
-const isIndex = createGuard(zod.optional(zod.int()));
+const isIndex = createGuard(z.optional(z.int()));
 
 function isItem(value: string | MessageItem | MessageOptions): value is string | MessageItem {
   return typeof value === "string" || "title" in value;

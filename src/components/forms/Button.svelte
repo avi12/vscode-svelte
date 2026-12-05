@@ -2,18 +2,33 @@
   import type { Snippet } from "svelte";
   import type { HTMLButtonAttributes } from "svelte/elements";
 
+  import { ariaDescription } from "#components/aria-description.ts";
   import "#components/base.css";
   import { ButtonAppearance } from "#components/options.ts";
 
-  interface Props extends HTMLButtonAttributes {
-    appearance?: ButtonAppearance;
+  interface BaseProps extends HTMLButtonAttributes {
     children: Snippet;
+    /** What assistive technology says after the name. */
+    description?: string;
   }
 
-  const { appearance = ButtonAppearance.PRIMARY, children, type = "button", ...rest }: Props = $props();
+  interface Props extends BaseProps {
+    appearance?: ButtonAppearance;
+    /** The accessible name when the content does not give one, or says less: "Close", not "Close button". */
+    label?: string;
+  }
+
+  const { appearance = ButtonAppearance.PRIMARY, children, type = "button", label, description, ...rest }: Props =
+    $props();
 </script>
 
-<button {...rest} class={["vscode-svelte-control", appearance, rest.class]} {type}>
+<button
+  {...rest}
+  class={["vscode-svelte-control", appearance, rest.class]}
+  {...ariaDescription(description)}
+  aria-label={label ?? rest["aria-label"]}
+  {type}
+>
   {@render children()}
 </button>
 

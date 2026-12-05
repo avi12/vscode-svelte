@@ -6,7 +6,6 @@ import { setImmediate } from "node:timers/promises";
 
 import type { Webview } from "vscode";
 
-import { PAGE_RELOAD_MARKER, PAGE_RELOAD_MESSAGE } from "#shared/protocol.ts";
 import { fakeEditor, useFakeVscode } from "#testing/window/fake-vscode-module.ts";
 import type { WindowAllowance } from "#webview/window/host/allowance.ts";
 
@@ -107,6 +106,19 @@ test("a quick pick answers with the page's own items", async () => {
   assert.equal(await pageWindow.showQuickPick(items), undefined);
 });
 
+test("a quick pick item shows a codicon the page names", async () => {
+  fakeEditor.answers.set("showQuickPick", (offered: { iconPath?: unknown }[]) => offered[0]);
+  await pageWindow.showQuickPick([
+    {
+      label: "main",
+      iconId: "git-branch"
+    }
+  ]);
+  const [sent] = fakeEditor.calls.at(-1)?.args ?? [];
+  const offered = Array.isArray(sent) ? sent[0] : undefined;
+  assert.deepEqual(offered?.iconPath?.args, ["git-branch"]);
+});
+
 test("a message answers with the chosen item and shows no links", async () => {
   fakeEditor.answers.set("showInformationMessage", (_message: string, _options: object, first: object) => first);
   const choice = await pageWindow.showInformationMessage("[run](command:x)", "Yes", "No");
@@ -185,21 +197,4 @@ test("the bridge takes window calls only, so an extension's own shell keeps its 
     }),
     true
   );
-});
-
-test("a development page's reload changes its HTML by a numbered mark, so VS Code loads it again", () => {
-  const webview = {
-    html: PAGE_HTML,
-    postMessage: async () => true
-  };
-  const reloading = createWindowBridge({
-    webview,
-    allow: {}
-  });
-  const request = { [PAGE_RELOAD_MESSAGE]: true };
-
-  assert.equal(reloading.receive(request), true);
-  assert.equal(webview.html, `${PAGE_HTML}${PAGE_RELOAD_MARKER}1-->`);
-  reloading.receive(request);
-  assert.equal(webview.html, `${PAGE_HTML}${PAGE_RELOAD_MARKER}2-->`);
 });

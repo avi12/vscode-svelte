@@ -7,7 +7,7 @@ import type { TestContext } from "node:test";
 
 import type { Uri, Webview, WebviewOptions } from "vscode";
 
-import { DEV_ORIGIN_GLOBAL, DEV_RELOAD_PATH, PAGES_OUT_FOLDER, PUBLIC_BASE_META } from "#shared/protocol.ts";
+import { DEV_ORIGIN_GLOBAL, PAGES_OUT_FOLDER, PUBLIC_BASE_META } from "#shared/protocol.ts";
 import { useFakeVscode } from "#testing/window/fake-vscode-module.ts";
 
 useFakeVscode();
@@ -110,9 +110,6 @@ function extensionFolder({ context, files = [] }: ExtensionFolder) {
 test("the page shell is identical for equal inputs, so a host swap keeps the page alive", () => {
   assert.equal(devPageHtml(PAGE), devPageHtml({ ...PAGE }));
   assert.doesNotMatch(devPageHtml(PAGE), /nonce/);
-  // VS Code's API is asked for by the reload module first, so it shares it with the page
-  const html = devPageHtml(PAGE);
-  assert.ok(html.indexOf(DEV_RELOAD_PATH) < html.indexOf(`/${PAGE.page}/`));
 });
 
 test("under the development loader, a page loads from the development server", context => {

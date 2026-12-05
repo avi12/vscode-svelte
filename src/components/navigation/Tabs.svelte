@@ -48,7 +48,7 @@
     <button
       id="{id}-tab-{tab.id}"
       class="vscode-svelte-control"
-      aria-controls="{id}-panel"
+      aria-controls={isSelected ? `${id}-panel` : undefined}
       aria-selected={isSelected}
       onclick={() => (selected = tab.id)}
       onkeydown={move}

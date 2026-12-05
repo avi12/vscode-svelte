@@ -1,7 +1,7 @@
 // `window.withProgress` of `vscode-svelte/window`: the task runs in the page while VS Code shows its progress
 import { startCall } from "./client.ts";
-import { WINDOW_METHOD } from "./protocol.ts";
-import type { ProgressLocation } from "./protocol.ts";
+import { WINDOW_METHOD } from "./schema/names.ts";
+import type { ProgressLocation } from "./schema/names.ts";
 
 /** VS Code's `ProgressOptions`. */
 export interface ProgressOptions {

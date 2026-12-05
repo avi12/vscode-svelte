@@ -1,19 +1,25 @@
 // `vscode-svelte/window`: VS Code's native UI, called from a webview page, under the names of VS Code's own
 // namespaces. The host answers for the pages `showPage` shows, and only what its `allow` names
-import * as zod from "zod/mini";
+import * as z from "zod/mini";
 
 import { createGuard } from "#lib/zod-guard.ts";
 
 import { requestHost } from "./client.ts";
 import { messageFunction } from "./messages.ts";
 import { withProgress } from "./progress.ts";
-import { WINDOW_METHOD } from "./protocol.ts";
 import { showQuickPick } from "./quick-pick.ts";
+import { WINDOW_METHOD } from "./schema/names.ts";
+import { editorWindow } from "./workspace/editor.ts";
 
 export type { MessageItem, MessageOptions } from "./messages.ts";
 export type { CancellationToken, Progress, ProgressOptions } from "./progress.ts";
-export { ProgressLocation, QuickPickItemKind } from "./protocol.ts";
 export type { QuickPickItem, QuickPickOptions } from "./quick-pick.ts";
+export { ColorThemeKind, FileType, ProgressLocation, QuickPickItemKind } from "./schema/names.ts";
+export type { ColorTheme, ConfigurationChange, Position, Range, TextEditor } from "./schema/workspace.ts";
+export type { ShowTextDocumentOptions } from "./workspace/editor.ts";
+export type { Subscription } from "./workspace/events.ts";
+export { workspace } from "./workspace/workspace.ts";
+export type { FolderOptions } from "./workspace/workspace.ts";
 
 /** VS Code's `InputBoxOptions`, without `validateInput`: check the answer and ask again instead. */
 export interface InputBoxOptions {
@@ -45,12 +51,12 @@ export interface OpenDialogOptions {
   title?: string;
 }
 
-const isText = createGuard(zod.string());
-const isOptionalText = createGuard(zod.optional(zod.string()));
-const isOptionalTexts = createGuard(zod.optional(zod.array(zod.string())));
-const isBoolean = createGuard(zod.boolean());
-const isNothing = createGuard(zod.undefined());
-const isAnything = createGuard(zod.unknown());
+const isText = createGuard(z.string());
+const isOptionalText = createGuard(z.optional(z.string()));
+const isOptionalTexts = createGuard(z.optional(z.array(z.string())));
+const isBoolean = createGuard(z.boolean());
+const isNothing = createGuard(z.undefined());
+const isAnything = createGuard(z.unknown());
 
 /** VS Code's `window` namespace, as far as a page may use it. */
 export const window = {
@@ -93,7 +99,8 @@ export const window = {
       isAnswer: isOptionalText
     });
   },
-  withProgress
+  withProgress,
+  ...editorWindow
 };
 
 /** VS Code's `env` namespace, as far as a page may use it. */

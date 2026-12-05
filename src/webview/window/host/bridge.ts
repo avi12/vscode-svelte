@@ -1,36 +1,22 @@
 // The host's end of `vscode-svelte/window`, one for each page `showPage` shows
-import { CancellationTokenSource, window } from "vscode";
-import type { CancellationToken, Progress, Webview } from "vscode";
-import * as zod from "zod/mini";
+import { CancellationTokenSource } from "vscode";
+import type { Webview } from "vscode";
 
-import { createGuard } from "#lib/zod-guard.ts";
-import { PAGE_RELOAD_MARKER, PAGE_RELOAD_MESSAGE } from "#shared/protocol.ts";
 import { HOST_KIND, isAddressedEnvelope, isPageEnvelope, isWindowEnvelope } from "#webview/window/protocol.ts";
-import { PAGE_KIND, WINDOW_MESSAGE, WINDOW_METHOD } from "#webview/window/protocol.ts";
-import type { WindowCall, WindowHostMessage, WindowPageMessage } from "#webview/window/protocol.ts";
+import { PAGE_KIND, WINDOW_MESSAGE } from "#webview/window/protocol.ts";
+import type { WindowHostMessage, WindowPageMessage } from "#webview/window/protocol.ts";
+import { WINDOW_METHOD } from "#webview/window/schema/names.ts";
 
-import { refusalOf } from "./allowance.ts";
+import { refusalOf, subscriptionRefusalOf } from "./allowance.ts";
 import type { WindowAllowance } from "./allowance.ts";
 import { perform } from "./perform.ts";
-import { plainText, withoutUndefined } from "./values.ts";
+import { showProgress } from "./progress.ts";
+import type { Running, ShownProgress } from "./progress.ts";
+import { createSubscriptions } from "./subscriptions.ts";
+import { plainText } from "./values.ts";
 
 /** Why a call the host can no longer answer fails in the page. */
 const INTERRUPTED = "The extension host stopped answering this call";
-
-/** A progress report as VS Code takes it. */
-interface ProgressValue {
-  message?: string;
-  increment?: number;
-}
-
-/** A call that still runs. */
-interface Running {
-  cancellation: CancellationTokenSource;
-  /** Set while a progress shows. */
-  progress?: Progress<ProgressValue>;
-  /** Ends a shown progress. */
-  end?: () => void;
-}
 
 /** Where a message is addressed. */
 interface Address {
@@ -38,20 +24,12 @@ interface Address {
   id: number;
 }
 
-type ProgressOptions = Extract<WindowCall, { method: typeof WINDOW_METHOD.WITH_PROGRESS }>["args"]["options"];
-
-const isReloadRequest = createGuard(zod.object({ [PAGE_RELOAD_MESSAGE]: zod.literal(true) }));
-
-/** Loads the page again: VS Code only reloads a webview whose HTML differs from what it shows. */
-function reloadPage(webview: Pick<Webview, "html">) {
-  const [html = "", previous] = webview.html.split(PAGE_RELOAD_MARKER);
-  const count = previous === undefined ? 0 : Number.parseInt(previous, 10);
-  webview.html = `${html}${PAGE_RELOAD_MARKER}${count + 1}-->`;
-}
+/** The messages that carry nothing but their address. */
+type Notice = typeof HOST_KIND.PROGRESS_STARTED | typeof HOST_KIND.PROGRESS_CANCELLED | typeof HOST_KIND.SUBSCRIBED;
 
 /** What the bridge answers a page through. */
 export interface BridgeParts {
-  webview: Pick<Webview, "html" | "postMessage">;
+  webview: Pick<Webview, "postMessage">;
   allow: WindowAllowance;
 }
 
@@ -60,12 +38,13 @@ function describe(error: unknown) {
 }
 
 /**
- * Answers a page's `vscode-svelte/window` calls: validates each, refuses what is not allowed and settles every call
- * it accepted. `showPage` makes one itself; an extension with its own page shell passes each message to `receive`,
+ * Answers a page's `vscode-svelte/window` calls and subscriptions: validates each, refuses what is not allowed and
+ * settles every call it accepted. `showPage` makes one itself; an extension with its own page shell passes each message to `receive`,
  * and calls `dispose` when the view or panel closes.
  */
 export function createWindowBridge({ webview, allow }: BridgeParts) {
   const running = new Map<number, Running>();
+  const subscriptions = createSubscriptions();
   /** The page load whose calls are running; a reload starts another. */
   let currentSession = "";
   let isDisposed = false;
@@ -76,6 +55,12 @@ export function createWindowBridge({ webview, allow }: BridgeParts) {
       await webview.postMessage({ [WINDOW_MESSAGE]: message });
     } catch (error) {
       console.warn("A webview did not take a window answer", error);
+
+      // The webview is gone without the bridge having been disposed
+      if (message.kind === HOST_KIND.EVENT) {
+        subscriptions.stop(message.id);
+        return;
+      }
 
       // Such as a command result that cannot be serialized: the page still gets an answer
       if (message.kind === HOST_KIND.RESULT) {
@@ -99,8 +84,12 @@ export function createWindowBridge({ webview, allow }: BridgeParts) {
     });
   }
 
-  /** Cancels what runs; `isAnnounced` also rejects the page's promises. */
+  /**
+   * Cancels what runs and stops listening; `isAnnounced` also rejects the page's promises. Subscriptions are not
+   * rejected: the page asks for them again once the next host has taken over.
+   */
   function abort({ isAnnounced }: { isAnnounced: boolean }) {
+    subscriptions.clear();
     for (const [id, { cancellation, end }] of running) {
       running.delete(id);
       cancellation.cancel();
@@ -117,45 +106,76 @@ export function createWindowBridge({ webview, allow }: BridgeParts) {
     }
   }
 
-  function showProgress({
-    session,
-    id,
-    options,
-    call
-  }: Address & {
-    options: ProgressOptions;
-    call: Running;
-  }) {
-    const { title, ...rest } = options;
-    return window.withProgress(
-      {
-        ...withoutUndefined(rest),
-        ...(title === undefined ? {} : { title: plainText(title) })
-      },
-      (progress: Progress<ProgressValue>, token: CancellationToken) =>
-        new Promise<void>(resolve => {
-          // Aborted before VS Code started it
-          if (running.get(id) !== call) {
-            resolve();
-            return;
-          }
+  /** Tells the page about one of its calls or subscriptions. */
+  function notify({ kind, session, id }: Address & { kind: Notice }) {
+    void send({
+      kind,
+      session,
+      id
+    });
+  }
 
-          call.progress = progress;
-          call.end = resolve;
-          token.onCancellationRequested(() =>
-            send({
-              kind: HOST_KIND.PROGRESS_CANCELLED,
-              session,
-              id
-            })
-          );
-          void send({
-            kind: HOST_KIND.PROGRESS_STARTED,
-            session,
-            id
-          });
+  function progressOf({ session, id, call, options }: Address & Pick<ShownProgress, "call" | "options">) {
+    return showProgress({
+      options,
+      call,
+      isRunning: () => running.get(id) === call,
+      onStarted: () =>
+        notify({
+          kind: HOST_KIND.PROGRESS_STARTED,
+          session,
+          id
+        }),
+      onCancelled: () =>
+        notify({
+          kind: HOST_KIND.PROGRESS_CANCELLED,
+          session,
+          id
         })
-    );
+    });
+  }
+
+  function subscribe({ session, id, subscription }: Extract<WindowPageMessage, { kind: typeof PAGE_KIND.SUBSCRIBE }>) {
+    const refusal = subscriptionRefusalOf({
+      allow,
+      subscription
+    });
+    if (refusal !== undefined) {
+      void fail({
+        session,
+        id,
+        error: refusal
+      });
+      return;
+    }
+
+    try {
+      const isNew = subscriptions.start({
+        id,
+        subscription,
+        emit(value) {
+          void send({
+            kind: HOST_KIND.EVENT,
+            session,
+            id,
+            value
+          });
+        }
+      });
+      if (isNew) {
+        notify({
+          kind: HOST_KIND.SUBSCRIBED,
+          session,
+          id
+        });
+      }
+    } catch (error) {
+      void fail({
+        session,
+        id,
+        error: describe(error)
+      });
+    }
   }
 
   async function run({ session, id, call }: Extract<WindowPageMessage, { kind: typeof PAGE_KIND.CALL }>) {
@@ -178,7 +198,7 @@ export function createWindowBridge({ webview, allow }: BridgeParts) {
     try {
       const value =
         call.method === WINDOW_METHOD.WITH_PROGRESS
-          ? await showProgress({
+          ? await progressOf({
               session,
               id,
               options: call.args.options,
@@ -255,22 +275,31 @@ export function createWindowBridge({ webview, allow }: BridgeParts) {
       case PAGE_KIND.PROGRESS_END:
         running.get(message.id)?.end?.();
         return;
+      case PAGE_KIND.SUBSCRIBE:
+        subscribe(message);
+        return;
+      case PAGE_KIND.UNSUBSCRIBE:
+        subscriptions.stop(message.id);
+        return;
+      case PAGE_KIND.CHECK:
+        // An answered call left `running` as its answer was posted, so the page hears that answer first
+        if (!running.has(message.id)) {
+          void fail({
+            session: message.session,
+            id: message.id,
+            error: INTERRUPTED
+          });
+        }
+
+        return;
     }
   }
 
   return {
     /**
-     * Takes a message from the page, a window call or a development page's reload; `false` leaves it to the extension.
+     * Takes a window call from the page; `false` leaves the message to the extension.
      */
     receive(message: unknown) {
-      if (isReloadRequest(message)) {
-        if (!isDisposed) {
-          reloadPage(webview);
-        }
-
-        return true;
-      }
-
       if (!isWindowEnvelope(message)) {
         return false;
       }
@@ -281,7 +310,7 @@ export function createWindowBridge({ webview, allow }: BridgeParts) {
 
       return true;
     },
-    /** Cancels every running call and rejects it in the page. */
+    /** Cancels every running call and rejects it in the page, and ends every subscription. */
     dispose() {
       if (isDisposed) {
         return;

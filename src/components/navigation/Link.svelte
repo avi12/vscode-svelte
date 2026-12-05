@@ -2,18 +2,29 @@
   import type { Snippet } from "svelte";
   import type { HTMLAnchorAttributes } from "svelte/elements";
 
+  import { ariaDescription } from "#components/aria-description.ts";
   import "#components/base.css";
 
   interface Props extends HTMLAnchorAttributes {
     /** VS Code opens a web link itself, after asking the user about an untrusted domain. */
     href: string;
     children: Snippet;
+    /** The accessible name, when the text alone does not say where the link goes ("here"). */
+    label?: string;
+    /** What assistive technology says after the name. */
+    description?: string;
   }
 
-  const { href, children, ...rest }: Props = $props();
+  const { href, children, label, description, ...rest }: Props = $props();
 </script>
 
-<a {...rest} class={["vscode-svelte-control", rest.class]} {href}>{@render children()}</a>
+<a
+  {...rest}
+  class={["vscode-svelte-control", rest.class]}
+  {...ariaDescription(description)}
+  aria-label={label ?? rest["aria-label"]}
+  {href}
+>{@render children()}</a>
 
 <style>
   /* A link reads in the size and line of the text it sits in */

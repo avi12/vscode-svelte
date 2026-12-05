@@ -1,18 +1,20 @@
 // `window.showQuickPick` of `vscode-svelte/window`
-import * as zod from "zod/mini";
+import * as z from "zod/mini";
 
 import { createGuard } from "#lib/zod-guard.ts";
 
 import { requestHost } from "./client.ts";
-import { WINDOW_METHOD } from "./protocol.ts";
-import type { QuickPickItemKind } from "./protocol.ts";
+import { WINDOW_METHOD } from "./schema/names.ts";
+import type { QuickPickItemKind } from "./schema/names.ts";
 
-/** VS Code's `QuickPickItem`, without icons and buttons. Further properties stay in the page. */
+/** VS Code's `QuickPickItem`, with a codicon's name for `iconPath` and without buttons. Further properties stay in the page. */
 export interface QuickPickItem {
   label: string;
   kind?: (typeof QuickPickItemKind)[keyof typeof QuickPickItemKind];
   description?: string;
   detail?: string;
+  /** A codicon's name, such as `git-branch`, shown before the label. */
+  iconId?: string;
   picked?: boolean;
   alwaysShow?: boolean;
 }
@@ -29,7 +31,7 @@ export interface QuickPickOptions {
 
 type Items<Item> = readonly Item[] | PromiseLike<readonly Item[]>;
 
-const isChoice = createGuard(zod.optional(zod.union([zod.int(), zod.array(zod.int())])));
+const isChoice = createGuard(z.optional(z.union([z.int(), z.array(z.int())])));
 
 /** What the host needs of an item; the item's other properties stay in the page. */
 function offeredItem(item: string | QuickPickItem) {
@@ -37,12 +39,13 @@ function offeredItem(item: string | QuickPickItem) {
     return { label: item };
   }
 
-  const { label, kind, description, detail, picked, alwaysShow } = item;
+  const { label, kind, description, detail, iconId, picked, alwaysShow } = item;
   return {
     label,
     kind,
     description,
     detail,
+    iconId,
     picked,
     alwaysShow
   };

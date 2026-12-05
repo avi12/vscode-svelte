@@ -1,8 +1,9 @@
-// The page's end of the window bridge: posts calls and settles each with the host's answer
+// The page's end of the window bridge: posts calls and subscriptions, and settles each with the host's answers
 import { linkToHost } from "#webview/page.ts";
 
 import { HOST_KIND, isHostEnvelope, PAGE_KIND, WINDOW_MESSAGE } from "./protocol.ts";
 import type { WindowCall, WindowHostMessage, WindowPageMessage } from "./protocol.ts";
+import type { WindowSubscription } from "./schema/workspace.ts";
 
 /** What a progress call hears besides its result. */
 export interface ProgressListeners {
@@ -14,6 +15,14 @@ interface Pending {
   resolve(value: unknown): void;
   reject(error: Error): void;
   progress: ProgressListeners | undefined;
+}
+
+/** A subscription that lasts until the page disposes it, across host swaps. */
+interface Subscribed {
+  subscription: WindowSubscription;
+  receive(value: unknown): void;
+  started(): void;
+  refused(error: Error): void;
 }
 
 type Envelope<Message> = Record<typeof WINDOW_MESSAGE, Message>;
@@ -28,9 +37,14 @@ type Sent =
       message?: string;
       increment?: number;
     }
-  | { kind: typeof PAGE_KIND.PROGRESS_END };
+  | { kind: typeof PAGE_KIND.PROGRESS_END | typeof PAGE_KIND.UNSUBSCRIBE | typeof PAGE_KIND.CHECK }
+  | {
+      kind: typeof PAGE_KIND.SUBSCRIBE;
+      subscription: WindowSubscription;
+    };
 
 const pending = new Map<number, Pending>();
+const subscribed = new Map<number, Subscribed>();
 let connection:
   | {
       session: string;
@@ -51,14 +65,68 @@ function connect() {
     session: crypto.randomUUID(),
     post: link.post
   };
+  // The next host knows nothing of this page's subscriptions, and may have missed a call sent while none listened.
+  // Messages arrive in order, so an answer already on its way settles its call before the check's failure does
+  link.onHostSwap(() => {
+    for (const id of pending.keys()) {
+      send({
+        kind: PAGE_KIND.CHECK,
+        id
+      });
+    }
+    for (const [id, { subscription }] of subscribed) {
+      send({
+        id,
+        kind: PAGE_KIND.SUBSCRIBE,
+        subscription
+      });
+    }
+  });
   return connection;
 }
 
+function send(message: Sent & { id: number }) {
+  const { session, post } = connect();
+  post({
+    [WINDOW_MESSAGE]: {
+      ...message,
+      session
+    }
+  });
+}
+
+function hear({ subscriber, message }: { subscriber: Subscribed; message: WindowHostMessage }) {
+  switch (message.kind) {
+    case HOST_KIND.SUBSCRIBED:
+      subscriber.started();
+      return;
+    case HOST_KIND.EVENT:
+      subscriber.receive(message.value ?? undefined);
+      return;
+    case HOST_KIND.FAILURE:
+      subscribed.delete(message.id);
+      subscriber.refused(new Error(message.error));
+      return;
+  }
+}
+
 function settle(message: WindowHostMessage) {
-  const call = pending.get(message.id);
   // An answer to an earlier load of this page carries that load's session
-  const isAwaited = call !== undefined && message.session === connection?.session;
-  if (!isAwaited) {
+  if (message.session !== connection?.session) {
+    return;
+  }
+
+  const subscriber = subscribed.get(message.id);
+  if (subscriber !== undefined) {
+    hear({
+      subscriber,
+      message
+    });
+    return;
+  }
+
+  const call = pending.get(message.id);
+  if (call === undefined) {
     return;
   }
 
@@ -83,18 +151,7 @@ function settle(message: WindowHostMessage) {
 
 /** Sends `call` to the host; `answer` rejects when the host refuses, fails or is swapped before answering. */
 export function startCall({ call, progress }: { call: WindowCall; progress?: ProgressListeners }) {
-  const { session, post } = connect();
   const id = ++lastId;
-
-  function send(message: Sent) {
-    post({
-      [WINDOW_MESSAGE]: {
-        ...message,
-        session,
-        id
-      }
-    });
-  }
 
   const answer = new Promise<unknown>((resolve, reject) => {
     pending.set(id, {
@@ -103,6 +160,7 @@ export function startCall({ call, progress }: { call: WindowCall; progress?: Pro
       progress
     });
     send({
+      id,
       kind: PAGE_KIND.CALL,
       call
     });
@@ -112,11 +170,15 @@ export function startCall({ call, progress }: { call: WindowCall; progress?: Pro
     report(value: { message?: string; increment?: number }) {
       send({
         ...value,
+        id,
         kind: PAGE_KIND.PROGRESS_REPORT
       });
     },
     end() {
-      send({ kind: PAGE_KIND.PROGRESS_END });
+      send({
+        kind: PAGE_KIND.PROGRESS_END,
+        id
+      });
     }
   };
 }
@@ -135,4 +197,26 @@ export async function requestHost<Answer>({
   }
 
   return value;
+}
+
+/** Subscribes until the returned `dispose`; `receive` hears each event's value, unchecked. */
+export function startSubscription(subscriber: Subscribed) {
+  const id = ++lastId;
+  subscribed.set(id, subscriber);
+  send({
+    id,
+    kind: PAGE_KIND.SUBSCRIBE,
+    subscription: subscriber.subscription
+  });
+  return {
+    dispose() {
+      if (subscribed.delete(id)) {
+        send({
+          kind: PAGE_KIND.UNSUBSCRIBE,
+          id
+        });
+        subscriber.started();
+      }
+    }
+  };
 }

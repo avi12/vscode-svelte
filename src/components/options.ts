@@ -68,3 +68,13 @@ export interface TableColumn<Row> {
   key: keyof Row & string;
   label: string;
 }
+
+/** What a `LiveRegion` is for, which sets how assistive technology announces what changes in it. */
+export const LiveRegionRole = {
+  STATUS: "status",
+  LOG: "log",
+  ALERT: "alert"
+} as const;
+
+/** One of {@link LiveRegionRole}'s values. */
+export type LiveRegionRole = (typeof LiveRegionRole)[keyof typeof LiveRegionRole];

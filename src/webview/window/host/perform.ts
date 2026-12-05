@@ -1,12 +1,15 @@
 // Runs one allowed, validated call on VS Code's API
-import { commands, env, Uri, window } from "vscode";
+import * as vscode from "vscode";
+import { commands, env, ThemeIcon, Uri, window } from "vscode";
 import type { CancellationToken } from "vscode";
 
-import { WINDOW_METHOD } from "#webview/window/protocol.ts";
 import type { WindowCall } from "#webview/window/protocol.ts";
+import { WINDOW_METHOD } from "#webview/window/schema/names.ts";
 
 import { isSchemeAllowed } from "./allowance.ts";
 import type { WindowAllowance } from "./allowance.ts";
+import { editorSnapshot, showTextDocument } from "./editor.ts";
+import { readDirectory, readTextFile } from "./files.ts";
 import { plainText, withoutUndefined } from "./values.ts";
 
 type CallOf<Method extends WindowCall["method"]> = Extract<WindowCall, { method: Method }>;
@@ -49,7 +52,11 @@ async function showQuickPick({
   options,
   token
 }: CallOf<typeof WINDOW_METHOD.SHOW_QUICK_PICK>["args"] & { token: CancellationToken }) {
-  const chosen = await window.showQuickPick(numbered(items), withoutUndefined(options), token);
+  const offered = items.map(({ iconId, ...item }) => ({
+    ...item,
+    ...(iconId === undefined ? {} : { iconPath: new ThemeIcon(iconId) })
+  }));
+  const chosen = await window.showQuickPick(numbered(offered), withoutUndefined(options), token);
   if (chosen === undefined) {
     return undefined;
   }
@@ -104,6 +111,16 @@ export async function perform({ call, allow, token }: Performance) {
       return uri?.toString();
     }
 
+    case WINDOW_METHOD.ACTIVE_TEXT_EDITOR:
+      return editorSnapshot(window.activeTextEditor);
+    case WINDOW_METHOD.SHOW_TEXT_DOCUMENT:
+      return showTextDocument(call.args);
+    case WINDOW_METHOD.GET_CONFIGURATION:
+      return vscode.workspace.getConfiguration().get(call.args.setting);
+    case WINDOW_METHOD.READ_FILE:
+      return readTextFile(call.args);
+    case WINDOW_METHOD.READ_DIRECTORY:
+      return readDirectory(call.args);
     case WINDOW_METHOD.READ_CLIPBOARD:
       return env.clipboard.readText();
     case WINDOW_METHOD.WRITE_CLIPBOARD:

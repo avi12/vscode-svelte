@@ -88,6 +88,7 @@
   style="--vscode-svelte-menu-anchor: {ANCHOR}; {rest.style ?? ''}"
   class={["vscode-svelte-menu-trigger", rest.class]}
   {appearance}
+  aria-controls={id}
   aria-expanded={open}
   aria-haspopup="menu"
   aria-label={label}

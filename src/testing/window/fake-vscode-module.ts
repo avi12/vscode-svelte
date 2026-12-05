@@ -49,6 +49,63 @@ class CancellationTokenSource {
   }
 }
 
+/** A function that answers at once, as the ones that make a quick pick, an input box or a status bar item do. */
+function synchronous(method: string) {
+  return (...args: never[]) => {
+    fakeEditor.calls.push({
+      method,
+      args
+    });
+    return fakeEditor.answers.get(method)?.(...args);
+  };
+}
+
+/** A class that keeps what it was made with, as the value classes of VS Code do. */
+class Value {
+  readonly [key: string]: unknown;
+  constructor(...args: unknown[]) {
+    Object.assign(this, { args });
+  }
+}
+
+class EventEmitter<T> {
+  readonly #listeners: ((value: T) => void)[] = [];
+  readonly event = (listener: (value: T) => void) => {
+    this.#listeners.push(listener);
+    return { dispose: () => undefined };
+  };
+  fire(value: T) {
+    for (const listener of this.#listeners) {
+      listener(value);
+    }
+  }
+  dispose() {
+    this.#listeners.length = 0;
+  }
+}
+
+/** VS Code's `MarkdownString`: the text, and the two switches the surfaces set. */
+class MarkdownString {
+  constructor(value: string, isThemed: boolean) {
+    Object.assign(this, {
+      value,
+      supportThemeIcons: isThemed,
+      supportHtml: true,
+      isTrusted: undefined
+    });
+  }
+}
+
+/** VS Code's `TreeItem`: the label and how it collapses; the rest is set on it. */
+class TreeItem {
+  constructor(label: string, collapsibleState: number) {
+    Object.assign(this, {
+      label,
+      collapsibleState
+    });
+  }
+}
+
 const NAMES = [
   "showQuickPick",
   "showInputBox",
@@ -71,7 +128,35 @@ const FAKE_VSCODE = {
       };
     }
   },
-  window: Object.fromEntries(NAMES.map(name => [name, recorded(name)])),
+  ThemeIcon: Value,
+  ThemeColor: Value,
+  EventEmitter,
+  MarkdownString,
+  TreeItem,
+  TreeItemCollapsibleState: {
+    None: 0,
+    Collapsed: 1,
+    Expanded: 2
+  },
+  QuickPickItemKind: {
+    Separator: -1,
+    Default: 0
+  },
+  InputBoxValidationSeverity: {
+    Info: 1,
+    Warning: 2,
+    Error: 3
+  },
+  ProgressLocation: {
+    SourceControl: 1,
+    Window: 10,
+    Notification: 15
+  },
+  window: {
+    ...Object.fromEntries(NAMES.map(name => [name, recorded(name)])),
+    createQuickPick: synchronous("createQuickPick"),
+    createInputBox: synchronous("createInputBox")
+  },
   env: {
     openExternal: recorded("openExternal"),
     clipboard: {

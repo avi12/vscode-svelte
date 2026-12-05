@@ -1,11 +1,11 @@
-import * as zod from "zod/mini";
+import * as z from "zod/mini";
 
 import { createGuard } from "#lib/zod-guard.ts";
-import { PREVIEW_ATTRIBUTE } from "#shared/preview.ts";
 import { HOST_SWAP_MESSAGE, PUBLIC_BASE_META } from "#shared/protocol.ts";
-import { publicHref } from "#shared/public-url.ts";
+import { PREVIEW_ATTRIBUTE } from "#shared/vite/preview.ts";
+import { publicHref } from "#shared/vite/public-url.ts";
 
-const isHostSwap = createGuard(zod.object({ [HOST_SWAP_MESSAGE]: zod.literal(true) }));
+const isHostSwap = createGuard(z.object({ [HOST_SWAP_MESSAGE]: z.literal(true) }));
 
 /** VS Code's webview API: the way to the host, and the state VS Code keeps for the page. */
 export interface WebviewApi {
@@ -34,7 +34,8 @@ export interface HostMessages<Message> {
   onMessage(message: Message): void;
 }
 
-let webviewApi: WebviewApi | undefined;
+/** Where the page keeps its API: a module evaluated anew, as after the pages' server starts anew, finds it there. */
+const API_KEY: unique symbol = Symbol.for("vscode-svelte.webview-api");
 
 /**
  * The URL of a file of the extension's `public` folder, in development and in the built page alike. A stylesheet
@@ -57,8 +58,9 @@ export function publicUrl(file: string) {
  * the one with every link and with `vscode-svelte/window`.
  */
 export function getWebviewApi() {
-  webviewApi ??= acquireVsCodeApi();
-  return webviewApi;
+  const kept: typeof globalThis & { [API_KEY]?: WebviewApi } = globalThis;
+  kept[API_KEY] ??= acquireVsCodeApi();
+  return kept[API_KEY];
 }
 
 /** Listens to the page's messages that pass `isMessage`; returns the function that stops listening. */

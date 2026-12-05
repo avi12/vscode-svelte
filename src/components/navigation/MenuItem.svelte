@@ -2,6 +2,7 @@
   import type { Snippet } from "svelte";
   import type { HTMLButtonAttributes } from "svelte/elements";
 
+  import { ariaDescription } from "#components/aria-description.ts";
   import "#components/base.css";
   import { useMenu } from "./menu-context.ts";
 
@@ -11,9 +12,13 @@
     /** Leaves the menu open after the click. */
     keepOpen?: boolean;
     children: Snippet;
+    /** The accessible name, when the content (an icon) does not give one. */
+    label?: string;
+    /** What assistive technology says after the name. */
+    description?: string;
   }
 
-  const { checked, keepOpen = false, children, onclick, ...rest }: Props = $props();
+  const { checked, keepOpen = false, children, onclick, label, description, ...rest }: Props = $props();
 
   const menu = useMenu();
 </script>
@@ -22,6 +27,8 @@
   {...rest}
   class={["vscode-svelte-control", "vscode-svelte-menu-item", rest.class]}
   aria-checked={checked}
+  {...ariaDescription(description)}
+  aria-label={label ?? rest["aria-label"]}
   onclick={event => {
     if (!keepOpen) {
       menu.close();
