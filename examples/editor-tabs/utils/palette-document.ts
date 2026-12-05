@@ -1,5 +1,3 @@
-import path from "node:path";
-
 import { Range, workspace, WorkspaceEdit } from "vscode";
 import type { TextDocument } from "vscode";
 
@@ -21,7 +19,7 @@ function readColors(document: TextDocument) {
 export function paletteState(document: TextDocument | undefined) {
   return {
     type: MESSAGE.STATE,
-    title: document === undefined ? "" : path.basename(document.uri.fsPath),
+    title: document === undefined ? "" : (document.uri.path.split("/").at(-1) ?? ""),
     colors: document === undefined ? null : readColors(document)
   } satisfies HostMessage;
 }
