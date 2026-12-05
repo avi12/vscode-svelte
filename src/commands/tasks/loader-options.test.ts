@@ -27,10 +27,10 @@ function extension({ context, main = "./dist/extension.cjs" }: { context: TestCo
   return root;
 }
 
-test("the loader runs the host modules from the extension folder", context => {
+test("the loader runs the host modules from the extension folder", async context => {
   const root = extension({ context });
   assert.deepEqual(
-    loaderFor({
+    await loaderFor({
       root,
       config: DEFAULTS
     }),
@@ -40,6 +40,8 @@ test("the loader runs the host modules from the extension folder", context => {
         root,
         packageFolder: HOST_VITE_FOLDER,
         rootAlias: true,
+        aliases: [],
+        defines: [],
         entrypointsFolder: ENTRYPOINTS_FOLDER,
         pageEntry: PAGE_ENTRY,
         swapMessage: HOST_SWAP_MESSAGE,
@@ -52,35 +54,51 @@ test("the loader runs the host modules from the extension folder", context => {
   );
 });
 
-test("a configured port reaches the loader", context => {
-  const { options } = loaderFor({
+test("a configured port reaches the loader", async context => {
+  const { options } = await loaderFor({
     root: extension({ context }),
     config: devConfigSchema.parse({ port: 5000 })
   });
   assert.equal(options.origin, "http://localhost:5000");
 });
 
-test("a host Vite config is refused", context => {
-  assert.throws(
-    () =>
-      loaderFor({
-        root: extension({ context }),
-        config: devConfigSchema.parse({ hostConfigFile: "vite.host.config.ts" })
-      }),
-    /hostConfigFile: dev runs the host modules on vscode-hot/u
+test("a host Vite config gives its aliases and defines as plain data, and its plugins are refused", async context => {
+  const root = extension({ context });
+  const file = path.join(root, "vite.host.mjs");
+  writeFileSync(
+    file,
+    'export default { resolve: { alias: [{ find: "#lib", replacement: "./lib" }] }, ' +
+      'define: { __NAME__: JSON.stringify("host"), __COUNT__: 2 } };\n'
+  );
+  const config = devConfigSchema.parse({ hostConfigFile: "vite.host.mjs" });
+  const { options } = await loaderFor({
+    root,
+    config
+  });
+  assert.deepEqual(options.aliases, [["#lib", path.join(root, "lib")]]);
+  assert.deepEqual(options.defines, [
+    ["__NAME__", '"host"'],
+    ["__COUNT__", "2"]
+  ]);
+  writeFileSync(file, 'export default { plugins: [{ name: "other" }] };\n');
+  await assert.rejects(
+    loaderFor({
+      root,
+      config
+    }),
+    /cannot run the plugin other/u
   );
 });
 
-test("an entry that is not a .cjs file is rejected", context => {
-  assert.throws(
-    () =>
-      loaderFor({
-        root: extension({
-          context,
-          main: "./dist/extension.js"
-        }),
-        config: DEFAULTS
+test("an entry that is not a .cjs file is rejected", async context => {
+  await assert.rejects(
+    loaderFor({
+      root: extension({
+        context,
+        main: "./dist/extension.js"
       }),
+      config: DEFAULTS
+    }),
     /\.cjs/u
   );
 });

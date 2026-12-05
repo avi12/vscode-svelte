@@ -84,9 +84,9 @@ function settingsOf({ root, config }: ConfiguredExtension) {
 }
 
 /** The loader; none when it cannot be worked out, which is reported. */
-function loaderOf({ root, config }: ConfiguredExtension) {
+async function loaderOf({ root, config }: ConfiguredExtension) {
   try {
-    return loaderFor({
+    return await loaderFor({
       root,
       config
     });
@@ -147,7 +147,7 @@ async function answer(request: Request) {
     }),
     pages,
     loader: isLoaderWanted
-      ? loaderOf({
+      ? await loaderOf({
           root,
           config
         })

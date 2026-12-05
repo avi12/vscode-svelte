@@ -38,7 +38,10 @@ function serverArguments({ options, root, entry }) {
   return [
     ["--root", root],
     ["--entry", entry],
+    (options.aliases ?? []).flatMap(([find, replacement]) => ["--alias", `${find}=${replacement}`]),
     options.rootAlias ? ["--alias", `@=${root}`] : [],
+    // An entry written before these existed has none
+    (options.defines ?? []).flatMap(([name, value]) => ["--define", `${name}=${value}`]),
     isOutside && !isInstalled ? ["--framework", framework] : [],
     // The server watches the settings, and prints this line once they differ
     ["--settings-changed", SETTINGS_CHANGED]

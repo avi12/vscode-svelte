@@ -732,13 +732,17 @@ an update is not rebuilt by `build`: run `cargo build --release --manifest-path 
 served by `vscode-web` (`web-hot` of the same repository, `tooling/PROTOCOL.md` there; `VSCODE_SVELTE_WEB_HOT`), which
 never reloads an open page. Vite only builds. What differs from the build:
 
-- A pages' Vite config may set `resolve.alias` (strings), `dedupe`, `tsconfigPaths`, `build` and the Svelte plugin;
+- A pages' Vite config may set `resolve.alias` (strings and `{ find, replacement }` with a string `find`), `define`,
+  `dedupe`, `tsconfigPaths`, `build` and the Svelte plugin;
   anything else is an error. Options passed to the plugin itself are not read: put them in `svelte.config.js`
-- Pages import `?raw` and `?url`; other Vite queries, `import.meta.glob` aliases and a named import of a `CommonJS`
+- Pages import `?raw` and `?url`; other Vite queries and a named import of a `CommonJS`
   dependency do not work, nor does a dependency that ships `.svelte` sources unless it is linked
 - An edit of the pages' Vite or Svelte config starts the pages' server anew; open pages take it without a reload
 
-- `hostConfigFile` is refused: Vite plugins, aliases and `define` do not run
+- `hostConfigFile` is honoured as the pages' config is: `dev` evaluates it in Node and hands `vscode-hot` its
+  `resolve.alias` and `define` as plain data (oxc's global defines; pre-bundled page dependencies get them too); a
+  plugin, or a key dev cannot honour, is refused naming it. An `import.meta.glob` pattern may start with an
+  alias
 - Imports are those of the server: TypeScript, JavaScript, JSON, `?raw` and `?url`; other files do not import
 - `vscode-svelte` must be linked, not copied into `node_modules`: Node loads dependencies as published, TypeScript
   sources in `node_modules` included
@@ -750,7 +754,8 @@ never reloads an open page. Vite only builds. What differs from the build:
 - A `tsconfig` `paths` target or alias that points outside the extension folder is watched; an edit there applies as
   one inside does
 - The config files `pagesConfigFile` and `hostConfigFile` name are watched wherever they are, also when the configuration
-  names them after `dev` started; a change of `hostConfigFile` says `Pending until you build`
+  names them after `dev` started; an edit of `hostConfigFile` starts the host modules anew with its aliases and
+  defines, without a window reload
 - A public file that changes is fetched again by the open pages (elements' URL attributes, inline styles and style
   elements); a script that already holds its bytes keeps them
 - After a change of `port`, the server of the old port stays until `dev` ends, so open pages keep taking updates

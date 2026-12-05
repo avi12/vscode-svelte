@@ -1,6 +1,6 @@
 //! The changes beyond the sources the servers swap: public files, which open pages fetch again,
-//! those the pages' server takes by starting anew, and those `dev` cannot apply to what runs, each
-//! said in one line.
+//! those the pages' server takes by starting anew, and the host modules' Vite config, whose
+//! aliases and `define` the host modules take by starting anew.
 
 use std::path::{Path, PathBuf};
 
@@ -40,8 +40,8 @@ pub(crate) struct Report {
     pub(crate) public_files: Vec<String>,
     /// Whether the pages' server is out of date.
     pub(crate) is_pages_settings_change: bool,
-    /// What only a build or a new `dev` takes.
-    pub(crate) pending: Vec<String>,
+    /// Whether the host modules' Vite config differs, so the loader's options may.
+    pub(crate) is_host_config_change: bool,
     /// Whether this program's own sources differ.
     pub(crate) is_own_change: bool,
 }
@@ -70,18 +70,10 @@ impl Follow {
             .iter()
             .map(|file| named(&settings.public_folder, file))
             .collect();
-        let pending: Vec<String> = self
+        let is_host_config_change = !self
             .host_config
             .replace(settings.host_config_file.clone())
-            .iter()
-            .map(|file| {
-                format!(
-                    "Pending until you build: {} (dev runs no Vite plugins, aliases or define of \
-                     the host modules)",
-                    named(root, file)
-                )
-            })
-            .collect();
+            .is_empty();
         let own = self
             .own_sources
             .replace(files_under(&framework::own_sources()));
@@ -89,7 +81,7 @@ impl Follow {
         Report {
             public_files,
             is_pages_settings_change: !self.page_settings.replace(page_settings).is_empty(),
-            pending,
+            is_host_config_change,
             is_own_change: !own.is_empty(),
         }
     }
@@ -138,7 +130,7 @@ mod tests {
         let expected = Report {
             public_files: vec!["logo.svg".to_owned()],
             is_pages_settings_change: true,
-            pending: Vec::new(),
+            is_host_config_change: false,
             is_own_change: false,
         };
         assert_eq!(follow.changes(root.path(), &settings), expected);
@@ -147,18 +139,13 @@ mod tests {
     }
 
     #[test]
-    fn says_that_the_host_config_file_waits_for_a_build() -> std::io::Result<()> {
+    fn says_that_the_host_config_file_changed() -> std::io::Result<()> {
         let root = tempfile::tempdir()?;
         let settings = settings(root.path(), Some("vite.host.ts"));
         let mut follow = Follow::new(root.path(), &settings);
         fs::write(root.path().join("vite.host.ts"), "export default {};")?;
-        assert_eq!(
-            follow.changes(root.path(), &settings).pending,
-            [
-                "Pending until you build: vite.host.ts (dev runs no Vite plugins, aliases or \
-              define of the host modules)"
-            ]
-        );
+        assert!(follow.changes(root.path(), &settings).is_host_config_change);
+        assert!(!follow.changes(root.path(), &settings).is_host_config_change);
         Ok(())
     }
 }

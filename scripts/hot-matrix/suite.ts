@@ -23,6 +23,7 @@ import { fileCases } from "#matrix/cases/host/files.ts";
 import { kindCases } from "#matrix/cases/host/kinds.ts";
 import { requestServer } from "#matrix/cases/server.ts";
 import { themeCases } from "#matrix/cases/theme.ts";
+import { viteConfigCases } from "#matrix/cases/vite-config.ts";
 import { bridgeCases } from "#matrix/cases/web/bridge.ts";
 import { deviceCases } from "#matrix/cases/web/device.ts";
 import { webHostCases } from "#matrix/cases/web/host.ts";
@@ -152,6 +153,7 @@ async function run({ running, base }: { running: Context; base: string }) {
     ...kindCases,
     ...fileCases,
     ...webviewCases,
+    ...viteConfigCases,
     ...graphicsCases,
     ...surfaceCases,
     ...contentCases,

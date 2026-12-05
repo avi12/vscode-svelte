@@ -196,12 +196,10 @@ impl Session {
         self.contents.update(paths.cloned())
     }
 
-    /// Says what waits, and has open pages fetch the changed public files.
-    fn follow_changes(&mut self) -> bool {
+    /// Has open pages fetch the changed public files; returns whether the pages' settings and the
+    /// host modules' Vite config changed.
+    fn follow_changes(&mut self) -> (bool, bool) {
         let report = self.follow.changes(&self.options.root, &self.settings);
-        for line in &report.pending {
-            println!("{line}");
-        }
         for file in &report.public_files {
             self.pages.public_changed(file);
         }
@@ -213,7 +211,10 @@ impl Session {
                 Err(error) => eprintln!("{error}"),
             }
         }
-        report.is_pages_settings_change
+        (
+            report.is_pages_settings_change,
+            report.is_host_config_change,
+        )
     }
 
     fn apply_edits(&mut self, batch: &Batch) -> Result<()> {
@@ -256,7 +257,7 @@ impl Session {
             self.follow_changes();
             return read;
         }
-        let is_pages_settings_change = self.follow_changes();
+        let (is_pages_settings_change, is_host_config_change) = self.follow_changes();
         let is_serving = self.pages.is_serving();
         let is_first_page = !is_serving && entrypoints(&self.settings).1;
         // The server reads its settings and bundles each dependency once
@@ -268,7 +269,12 @@ impl Session {
         };
         let is_forced = is_dependency_change || is_pages_settings_change || is_task_change;
         self.bundle_side(&changed, is_forced);
-        let sync = self.take_sync(is_dependency_change);
+        // A changed host config changes the loader's options, which starts the host modules anew
+        let sync = self.take_sync(is_dependency_change).or_else(|| {
+            is_host_config_change.then_some(Sync {
+                is_restart_needed: false,
+            })
+        });
         // The task writes what the entrypoints declare into the manifest, whose change then syncs
         let is_declarations_wanted = self
             .declarations

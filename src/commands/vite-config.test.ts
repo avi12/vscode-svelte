@@ -1,0 +1,94 @@
+import assert from "node:assert/strict";
+import path from "node:path";
+import { test } from "node:test";
+
+import { devSettingsOf } from "./vite-config.ts";
+
+const ROOT = path.resolve("/extension");
+
+function read(written: unknown) {
+  return devSettingsOf({
+    file: "vite.config.ts",
+    root: ROOT,
+    written
+  });
+}
+
+test("takes the aliases, in their order and from the root, beside the Svelte plugin and the build's options", () => {
+  const written = {
+    plugins: [[{ name: "vite-plugin-svelte:config" }]],
+    build: {
+      target: "es2023"
+    },
+    resolve: {
+      dedupe: ["svelte"],
+      alias: {
+        "@": "/a",
+        lib: "./b"
+      }
+    }
+  };
+  assert.deepEqual(read(written).aliases, [
+    ["@", path.resolve("/a")],
+    ["lib", path.join(ROOT, "b")]
+  ]);
+  assert.deepEqual(
+    read({
+      resolve: {
+        alias: [
+          {
+            find: "x",
+            replacement: "/x"
+          }
+        ]
+      }
+    }).aliases,
+    [["x", path.resolve("/x")]]
+  );
+});
+
+test("a define's string is its expression, and any other value is written as JSON", () => {
+  assert.deepEqual(
+    read({
+      define: {
+        A_FLAG: "window.a",
+        B_FLAG: 1,
+        C_FLAG: {
+          on: true
+        },
+        D_FLAG: undefined
+      }
+    }).defines,
+    [
+      ["A_FLAG", "window.a"],
+      ["B_FLAG", "1"],
+      ["C_FLAG", '{"on":true}'],
+      ["D_FLAG", "undefined"]
+    ]
+  );
+});
+
+test("names what it cannot honour", () => {
+  assert.throws(
+    () =>
+      read({
+        server: {}
+      }),
+    /server/u
+  );
+  assert.throws(
+    () =>
+      read({
+        resolve: {
+          alias: [
+            {
+              find: /x/u,
+              replacement: "/x"
+            }
+          ]
+        }
+      }),
+    /alias/u
+  );
+  assert.throws(() => read({ plugins: [{ name: "other" }] }), /cannot run the plugin other/u);
+});

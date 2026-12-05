@@ -35,7 +35,7 @@ export async function openPage(context: Context) {
 const MARK = `page.getElementById("count") ? page.defaultView.matrixMark : undefined`;
 
 /** The edit took, and the page was not loaded again. */
-async function inPage({ context, code, expected }: { context: Context; code: string; expected: string }) {
+export async function inPage({ context, code, expected }: { context: Context; code: string; expected: string }) {
   await context.webview({
     code,
     expected
