@@ -17,8 +17,8 @@ function read(file) {
   }
 }
 
-/** The options a signal carries, none when it was only partly written or carries none. @param {string | undefined} json */
-function readOptions(json) {
+/** What a line of a signal carries, none when it was only partly written or carries none. @param {string | undefined} json */
+function readJson(json) {
   try {
     return json === undefined ? undefined : Object(JSON.parse(json));
   } catch {
@@ -28,16 +28,18 @@ function readOptions(json) {
 
 /**
  * Obeys each new signal, such as `reconfigure 1700000000000`, whose next line may hold the loader options as they are
- * now: `reconfigure` starts the host modules anew, `replace` the loader's own runtime. Returns what stops listening.
+ * now: `reconfigure` starts the host modules anew, `replace` the loader's own runtime, whose line after says what of
+ * it changed. Returns what stops listening, which answers the signal obeyed last.
  * @param {object} parts
  * @param {(options?: object) => void} parts.onReconfigure
- * @param {(options?: object) => void} parts.onReplace
+ * @param {(options?: object, change?: { modules?: string[], isRestartNeeded?: boolean }) => void} parts.onReplace
  * @param {(message: string) => void} parts.log
  * @param {string} [parts.file]
+ * @param {string} [parts.seen]  The one an earlier listener obeyed last; without it, the one there now
  */
-function listenForSignals({ onReconfigure, onReplace, log, file = SIGNAL_FILE }) {
+function listenForSignals({ onReconfigure, onReplace, log, file = SIGNAL_FILE, seen }) {
   // A signal from before this activation was already obeyed by starting
-  let last = read(file);
+  let last = seen ?? read(file);
   function check() {
     const signal = read(file);
     if (signal === last) {
@@ -45,20 +47,25 @@ function listenForSignals({ onReconfigure, onReplace, log, file = SIGNAL_FILE })
     }
 
     last = signal;
-    const [head = "", options] = signal.split("\n");
+    const [head = "", options, change] = signal.split("\n");
     const [name = ""] = head.split(" ");
     if (name === "reconfigure") {
       log("Starting the host modules anew");
-      onReconfigure(readOptions(options));
+      onReconfigure(readJson(options));
     }
 
     if (name === "replace") {
       log("Starting the changed loader");
-      onReplace(readOptions(options));
+      onReplace(readJson(options), readJson(change));
     }
   }
   watchFile(file, { interval: POLL_MILLISECONDS }, check);
-  return () => unwatchFile(file, check);
+  // One written since the earlier listener stopped
+  check();
+  return () => {
+    unwatchFile(file, check);
+    return last;
+  };
 }
 
 module.exports = {
