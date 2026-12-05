@@ -4,7 +4,7 @@ import * as z from "zod";
 
 import { Menu } from "#entrypoint/declared/menus.ts";
 import { ViewContainerLocation, ViewVisibility } from "#entrypoint/declared/views.ts";
-import { EntrypointKind } from "#entrypoint/kinds.ts";
+import { EntrypointKind, TYPESCRIPT_PLUGIN_KIND } from "#entrypoint/kinds.ts";
 import { menuIdentity } from "#shared/manifest/declared.ts";
 import type { Declarations } from "#shared/manifest/declared.ts";
 
@@ -63,6 +63,15 @@ const viewContainerSchema = z.object({
   title: z.string(),
   icon: z.string(),
   location: z.enum(ViewContainerLocation)
+});
+
+const typeScriptPluginSchema = z.object({
+  kind: z.literal(TYPESCRIPT_PLUGIN_KIND),
+  /** The entry file's name, which the build adds. */
+  name: z.string(),
+  languages: z.array(z.string()).optional(),
+  enableForWorkspaceTypeScriptVersions: z.boolean().optional(),
+  configNamespace: z.string().optional()
 });
 
 /** A list of entries, each under the name of where it goes. */
@@ -188,6 +197,29 @@ function viewDeclarations(definition: unknown) {
   ];
 }
 
+/** A TypeScript server plugin's contribution. */
+function typeScriptPluginDeclarations(definition: unknown) {
+  if (
+    !ofKind({
+      definition,
+      kinds: [TYPESCRIPT_PLUGIN_KIND]
+    })
+  ) {
+    return [];
+  }
+
+  const { name, languages, enableForWorkspaceTypeScriptVersions, configNamespace } =
+    typeScriptPluginSchema.parse(definition);
+  return [
+    {
+      name,
+      ...(languages === undefined ? {} : { languages }),
+      ...(enableForWorkspaceTypeScriptVersions === undefined ? {} : { enableForWorkspaceTypeScriptVersions }),
+      ...(configNamespace === undefined ? {} : { configNamespace })
+    }
+  ];
+}
+
 /** A view container, under its location. */
 function viewContainerDeclarations(definition: unknown) {
   if (
@@ -263,6 +295,7 @@ export function declarationsOf(definitions: readonly unknown[]) {
     settings: Object.fromEntries(settings),
     views: grouped(views),
     viewsContainers: grouped(viewsContainers),
-    menus: grouped(menus)
+    menus: grouped(menus),
+    typescriptServerPlugins: definitions.flatMap(typeScriptPluginDeclarations)
   } satisfies Declarations;
 }

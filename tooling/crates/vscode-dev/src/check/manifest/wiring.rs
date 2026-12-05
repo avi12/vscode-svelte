@@ -57,7 +57,8 @@ fn contribution(kind: EntryKind) -> Option<&'static str> {
     match kind {
         EntryKind::Renderer => Some("contributes.notebookRenderer"),
         EntryKind::Preview => Some("contributes[\"markdown.previewScripts\"]"),
-        EntryKind::Server | EntryKind::Worker => None,
+        // The build writes a plugin's contribution itself
+        EntryKind::Server | EntryKind::Worker | EntryKind::TypeScriptPlugin => None,
     }
 }
 

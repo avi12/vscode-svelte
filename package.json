@@ -29,6 +29,7 @@
     "./webview": "./src/webview/webview.ts",
     "./inset": "./src/webview/inset.ts",
     "./page": "./src/webview/page.ts",
+    "./typescript-plugin": "./src/entrypoint/typescript-plugin.ts",
     "./guard": "./src/lib/zod-guard.ts",
     "./i18n": "./src/i18n/i18n.ts",
     "./i18n/host": "./src/i18n/host.ts",
@@ -82,10 +83,14 @@
     "typescript-eslint": "^8.72.1"
   },
   "peerDependencies": {
-    "svelte": "^5.0.0"
+    "svelte": "^5.0.0",
+    "typescript": "^5.0.0"
   },
   "peerDependenciesMeta": {
     "svelte": {
+      "optional": true
+    },
+    "typescript": {
       "optional": true
     }
   },

@@ -24,7 +24,8 @@ const recordSchema = z
     settings: z.array(z.string()).default([]),
     views: z.array(z.string()).default([]),
     viewsContainers: z.array(z.string()).default([]),
-    menus: z.array(z.string()).default([])
+    menus: z.array(z.string()).default([]),
+    typescriptServerPlugins: z.array(z.string()).default([])
   })
   .prefault({});
 const manifestSchema = z.looseObject({
@@ -37,6 +38,7 @@ const manifestSchema = z.looseObject({
       views: placedSchema.optional(),
       viewsContainers: placedSchema.optional(),
       menus: placedSchema.optional(),
+      typescriptServerPlugins: z.array(z.looseObject({ name: z.string() })).optional(),
       configuration: z.union([configurationSchema, z.array(configurationSchema)]).optional()
     })
     .optional(),
@@ -73,6 +75,15 @@ export interface Declarations {
   >;
   /** By menu, the commands placed in it. */
   menus: Record<string, ({ command: string } & MenuPlacement)[]>;
+  typescriptServerPlugins?: TypeScriptServerPlugin[];
+}
+
+/** One `contributes.typescriptServerPlugins` entry. */
+export interface TypeScriptServerPlugin {
+  name: string;
+  languages?: readonly string[];
+  enableForWorkspaceTypeScriptVersions?: boolean;
+  configNamespace?: string;
 }
 
 /** One entry under the name of where it goes. */
@@ -150,6 +161,28 @@ function mergedKeybindings({
   return [...current.filter(entry => !taken.has(keybindingIdentity(entry))), ...declared];
 }
 
+/** Puts `declared` into `contributes` in place of the plugins written before; without any, the key leaves. */
+function writePlugins({
+  contributes,
+  current = [],
+  written,
+  declared = []
+}: {
+  contributes: Record<string, unknown>;
+  current: readonly { name: string }[] | undefined;
+  written: readonly string[];
+  declared: Declarations["typescriptServerPlugins"] | undefined;
+}) {
+  const taken = new Set([...written, ...declared.map(({ name }) => name)]);
+  const plugins = [...current.filter(({ name }) => !taken.has(name)), ...declared];
+  if (plugins.length > 0) {
+    contributes["typescriptServerPlugins"] = plugins;
+    return;
+  }
+
+  delete contributes["typescriptServerPlugins"];
+}
+
 /** What was declared of each place, as the record names it. */
 function placedNames({ lists, identity }: { lists: Record<string, readonly object[]>; identity: Identity }) {
   return Object.entries(lists).flatMap(([place, entries]) =>
@@ -219,7 +252,8 @@ export function withDeclarations({ source, declared }: { source: unknown; declar
     menus: placedNames({
       lists: declared.menus,
       identity: menuIdentity
-    })
+    }),
+    typescriptServerPlugins: (declared.typescriptServerPlugins ?? []).map(({ name }) => name)
   };
   const isUnused = Object.entries(record).every(
     ([key, names]) => names.length === 0 && z.array(z.unknown()).parse(written[key]).length === 0
@@ -259,6 +293,13 @@ export function withDeclarations({ source, declared }: { source: unknown; declar
     written: written.menus,
     declared: declared.menus,
     identity: menuIdentity
+  });
+
+  writePlugins({
+    contributes,
+    current: manifest.contributes?.typescriptServerPlugins,
+    written: written.typescriptServerPlugins,
+    declared: declared.typescriptServerPlugins
   });
 
   const current = manifest.contributes?.configuration;

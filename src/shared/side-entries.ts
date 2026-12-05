@@ -9,7 +9,8 @@ export const SideKind = {
   RENDERER: "renderer",
   PREVIEW: "preview",
   SERVER: "server",
-  WORKER: "worker"
+  WORKER: "worker",
+  TYPESCRIPT_PLUGIN: "tsplugin"
 } as const;
 
 const sideEntrySchema = z.object({

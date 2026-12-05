@@ -9,7 +9,7 @@ import { hostConfigFile, pagesConfigFile } from "#shared/config.ts";
 import type { ConfiguredExtension } from "#shared/config.ts";
 import { checkManifest, Severity } from "#shared/manifest/contributions.ts";
 import { entrypointsOf } from "#shared/entrypoints.ts";
-import { sideEntrypointsOf } from "#shared/side-entries.ts";
+import { sideEntrypointsOf, SideKind } from "#shared/side-entries.ts";
 import type { SideEntry } from "#shared/side-entries.ts";
 import { browserSchema, mainSchema, readManifest } from "#shared/manifest/manifest.ts";
 import { importHostVite, importOwnVite } from "#shared/vite/own-vite.ts";
@@ -179,7 +179,9 @@ interface SideBundles extends ConfiguredExtension {
 
 /** Bundles the side entries into their folders, emptied first of what an earlier build or `dev` left. */
 async function buildSide({ root, config, entries, shipment }: SideBundles) {
-  for (const folder of new Set(entries.map(({ output }) => path.dirname(output)))) {
+  // A plugin's folder is in `node_modules`, where its builder checks what it may replace
+  const owned = entries.filter(({ kind }) => kind !== SideKind.TYPESCRIPT_PLUGIN);
+  for (const folder of new Set(owned.map(({ output }) => path.dirname(output)))) {
     rmSync(path.join(root, folder), {
       recursive: true,
       force: true

@@ -7,6 +7,15 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 
 const MODULE_EXTENSION: &str = "ts";
+/// Where tsserver resolves a plugin from, in the extension folder.
+const PLUGINS_FOLDER: &str = "node_modules";
+/// What tsserver loads of a plugin's folder.
+const PLUGIN_ENTRY: &str = "index.js";
+
+/// The file tsserver loads for the plugin `name`, from the extension folder.
+pub(crate) fn plugin_entry(name: &str) -> String {
+    format!("{PLUGINS_FOLDER}/{name}/{PLUGIN_ENTRY}")
+}
 
 /// What runs an entry's bundle, which its file name says.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -20,10 +29,19 @@ pub(crate) enum EntryKind {
     Server,
     /// A worker thread of the extension host.
     Worker,
+    /// A TypeScript server plugin, which tsserver loads from `node_modules/<name>`.
+    #[serde(rename = "tsplugin")]
+    TypeScriptPlugin,
 }
 
 impl EntryKind {
-    pub(crate) const ALL: [Self; 4] = [Self::Renderer, Self::Preview, Self::Server, Self::Worker];
+    pub(crate) const ALL: [Self; 5] = [
+        Self::Renderer,
+        Self::Preview,
+        Self::Server,
+        Self::Worker,
+        Self::TypeScriptPlugin,
+    ];
 
     /// The part of the file name before `.ts`.
     const fn suffix(self) -> &'static str {
@@ -32,6 +50,7 @@ impl EntryKind {
             Self::Preview => "preview",
             Self::Server => "server",
             Self::Worker => "worker",
+            Self::TypeScriptPlugin => "tsplugin",
         }
     }
 
@@ -42,13 +61,17 @@ impl EntryKind {
             Self::Preview => "out/preview",
             Self::Server => "out/servers",
             Self::Worker => "out/workers",
+            Self::TypeScriptPlugin => PLUGINS_FOLDER,
         }
     }
 
-    const fn extension(self) -> &'static str {
+    /// The bundle of the entry `name`, from the extension folder.
+    fn output(self, name: &str) -> String {
+        let folder = self.folder();
         match self {
-            Self::Renderer | Self::Preview => "js",
-            Self::Server | Self::Worker => "cjs",
+            Self::Renderer | Self::Preview => format!("{folder}/{name}.js"),
+            Self::Server | Self::Worker => format!("{folder}/{name}.cjs"),
+            Self::TypeScriptPlugin => plugin_entry(name),
         }
     }
 
@@ -86,7 +109,7 @@ fn entry(file: PathBuf) -> Option<Entry> {
         .find(|kind| kind.suffix() == suffix)?;
     let is_entry = is_module && !name.is_empty() && file.is_file();
     let name = name.to_owned();
-    let output = format!("{}/{name}.{}", kind.folder(), kind.extension());
+    let output = kind.output(&name);
     is_entry.then_some(Entry {
         kind,
         name,
@@ -117,6 +140,7 @@ mod tests {
             "math.preview.ts",
             "lint.server.ts",
             "hash.worker.ts",
+            "hints.tsplugin.ts",
             "status.ts",
             "hash.test.ts",
             "env.d.ts",
@@ -133,6 +157,7 @@ mod tests {
         assert_eq!(
             found,
             [
+                "node_modules/hints/index.js",
                 "out/preview/math.js",
                 "out/renderers/chart.js",
                 "out/servers/lint.cjs",

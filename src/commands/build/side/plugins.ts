@@ -56,6 +56,24 @@ export function noVscodePlugin(entry: string) {
   } satisfies Plugin;
 }
 
+/** Refuses a value import of `typescript`, which would bundle a second TypeScript beside the one tsserver passes. */
+export function noTypeScriptPlugin(entry: string) {
+  return {
+    name: "vscode-svelte:no-typescript",
+    enforce: "pre",
+    resolveId(id, importer) {
+      if (id === "typescript" || id.startsWith("typescript/")) {
+        this.error(
+          `${entry} imports the values of "${id}" (in ${importer}): use \`import type\`, and the \`typescript\` ` +
+            "that `create` is given"
+        );
+      }
+
+      return undefined;
+    }
+  } satisfies Plugin;
+}
+
 /** Refuses a stylesheet a renderer's script would silently go without: VS Code links none for a renderer. */
 export function noStylesheetPlugin(entry: string) {
   return {

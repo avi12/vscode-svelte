@@ -7,12 +7,14 @@ import { compileFunction } from "node:vm";
 
 import * as z from "zod";
 
+import { TYPESCRIPT_PLUGIN_KIND } from "#entrypoint/kinds.ts";
 import { rootAliases } from "#runtime/host/root-alias.cjs";
 import { hostConfigFile } from "#shared/config.ts";
 import type { ConfiguredExtension } from "#shared/config.ts";
 import { entrypointsOf } from "#shared/entrypoints.ts";
 import { writeDeclarations } from "#shared/manifest/declared.ts";
 import { MANIFEST_FILE } from "#shared/manifest/manifest.ts";
+import { sideEntrypointsOf, SideKind } from "#shared/side-entries.ts";
 import { importHostVite } from "#shared/vite/own-vite.ts";
 
 import { externalsPlugin } from "./externals/plugin.ts";
@@ -75,10 +77,14 @@ function sourceFiles({ root, ids }: { root: string; ids: Iterable<string> }) {
 /** The default exports' loading outcomes, and the files they were bundled from. */
 async function loadDefinitions({ root, config }: ConfiguredExtension) {
   const { hosts } = entrypointsOf(root);
-  const ids = new Set([path.join(root, TSCONFIG_FILE), ...hosts.map(({ file }) => file)]);
-  if (hosts.length === 0) {
+  // Plugins declare by default export too, under their file's name
+  const plugins = sideEntrypointsOf(root).filter(({ kind }) => kind === SideKind.TYPESCRIPT_PLUGIN);
+  const modules = [...hosts, ...plugins];
+  const ids = new Set([path.join(root, TSCONFIG_FILE), ...modules.map(({ file }) => file)]);
+  if (modules.length === 0) {
     return {
       outcomes: [],
+      pluginNames: [],
       inputs: sourceFiles({
         root,
         ids
@@ -86,7 +92,7 @@ async function loadDefinitions({ root, config }: ConfiguredExtension) {
     };
   }
 
-  const loaders = hosts.map(({ file }) => `() => import(${JSON.stringify(file.replaceAll("\\", "/"))})`);
+  const loaders = modules.map(({ file }) => `() => import(${JSON.stringify(file.replaceAll("\\", "/"))})`);
   const vite = await importHostVite();
   const built = await vite.build({
     root,
@@ -156,6 +162,8 @@ async function loadDefinitions({ root, config }: ConfiguredExtension) {
   const { entrypoints } = z.object({ entrypoints: z.array(z.custom<() => Promise<unknown>>()) }).parse(bundle.exports);
   return {
     outcomes: await Promise.allSettled(entrypoints.map(withinTimeout)),
+    // In the order of the outcomes, after the host modules'
+    pluginNames: [...hosts.map(() => undefined), ...plugins.map(({ name }) => name)],
     inputs: sourceFiles({
       root,
       ids
@@ -177,13 +185,25 @@ async function withinTimeout(load: () => Promise<unknown>) {
   }
 }
 
+/** The definition of the plugin `name`, with the name. */
+function pluginDefinition({ name, definition }: { name: string; definition: unknown }) {
+  if (Object(definition).kind !== TYPESCRIPT_PLUGIN_KIND) {
+    throw new Error(`${name}.tsplugin.ts needs a default export of defineTypeScriptPlugin`);
+  }
+
+  return {
+    ...Object(definition),
+    name
+  };
+}
+
 /**
  * Writes what the entrypoints of the extension declare into its `package.json`. Returns the files that was read from,
  * or why nothing was written, for a module that throws while loading would otherwise lose what it declares.
  */
 export async function syncDeclarations(extension: ConfiguredExtension) {
   // Without host entrypoints, what was declared before still has to leave
-  const { outcomes, inputs } = await loadDefinitions(extension);
+  const { outcomes, pluginNames, inputs } = await loadDefinitions(extension);
   const failed = outcomes.find(outcome => outcome.status === "rejected");
   if (failed !== undefined) {
     return {
@@ -192,7 +212,22 @@ export async function syncDeclarations(extension: ConfiguredExtension) {
     };
   }
 
-  const definitions = outcomes.flatMap(outcome => (outcome.status === "fulfilled" ? [Object(outcome.value).default] : []));
+  const definitions = outcomes.flatMap((outcome, index) => {
+    if (outcome.status !== "fulfilled") {
+      return [];
+    }
+
+    const definition: unknown = Object(outcome.value).default;
+    const name = pluginNames[index];
+    return [
+      name === undefined
+        ? definition
+        : pluginDefinition({
+            name,
+            definition
+          })
+    ];
+  });
   writeDeclarations({
     root: extension.root,
     declared: declarationsOf(definitions)

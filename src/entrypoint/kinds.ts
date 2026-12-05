@@ -48,3 +48,6 @@ export const EntrypointKind = {
   SETTINGS: "settings",
   VIEW_CONTAINER: "viewContainer"
 } as const;
+
+/** The kind of a TypeScript server plugin's definition: none of those the extension host registers. */
+export const TYPESCRIPT_PLUGIN_KIND = "typescriptPlugin";
