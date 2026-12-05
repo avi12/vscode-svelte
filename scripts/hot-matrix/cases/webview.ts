@@ -46,6 +46,15 @@ export async function inPage({ context, code, expected }: { context: Context; co
   });
 }
 
+/** Writes the page's module whole, so the case holds whichever cases ran before it. */
+function writeLogic({ context, version }: { context: Context; version: string }) {
+  return context.fixture.write({
+    name: "entrypoints/page/logic.ts",
+    text: `export const LOGIC = "${version}";
+`
+  });
+}
+
 /** An edit the open page takes while it keeps its state. */
 function pageEdit({
   change,
@@ -259,10 +268,9 @@ const settings: Case[] = [
         from: "plugins: [svelte()]",
         to: "plugins: [svelte()], build: {}"
       });
-      await context.fixture.edit({
-        name: "entrypoints/page/logic.ts",
-        from: "logic-v2",
-        to: "logic-v3"
+      await writeLogic({
+        context,
+        version: "logic-v3"
       });
       await context.webview({
         code: element("logic"),
@@ -277,10 +285,9 @@ const settings: Case[] = [
         name: "svelte.config.js",
         text: "export default {};\n"
       });
-      await context.fixture.edit({
-        name: "entrypoints/page/logic.ts",
-        from: "logic-v3",
-        to: "logic-v4"
+      await writeLogic({
+        context,
+        version: "logic-v4"
       });
       await context.webview({
         code: element("logic"),

@@ -49,10 +49,12 @@ async function rebuilt(context: Context) {
     isMet: text => text.includes("Building vscode-dev anew"),
     patience: BUILD_PATIENCE_MILLISECONDS
   });
-  await context.fixture.edit({
-    name: "entrypoints/hover.ts",
-    from: "hover-v3",
-    to: "hover-v4"
+  const name = "entrypoints/hover.ts";
+  // Whichever version the cases before left, so this one also holds alone
+  const hover = await context.fixture.read(name);
+  await context.fixture.write({
+    name,
+    text: hover.replace(/hover-v\d+/u, "hover-v9")
   });
   await context.fixture.set({
     path: ["contributes", "commands", 2, "title"],
@@ -60,7 +62,7 @@ async function rebuilt(context: Context) {
   });
   await context.host({
     code: HOVER,
-    expected: "hover-v4"
+    expected: "hover-v9"
   });
   await until({
     read: () =>
