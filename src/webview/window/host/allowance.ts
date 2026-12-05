@@ -33,6 +33,30 @@ export interface WindowAllowance {
   externalSchemes?: readonly string[];
 }
 
+/** What a method named in `methods` is further bound to: nothing, or the readable files. */
+const Bound = {
+  NONE: "none",
+  FILES: "files"
+} as const;
+
+/** Every method allowed by its name; a new method does not type-check until it is given its rule here. */
+const NAMED_METHODS = {
+  [WINDOW_METHOD.SHOW_QUICK_PICK]: Bound.NONE,
+  [WINDOW_METHOD.SHOW_INPUT_BOX]: Bound.NONE,
+  [WINDOW_METHOD.SHOW_INFORMATION_MESSAGE]: Bound.NONE,
+  [WINDOW_METHOD.SHOW_WARNING_MESSAGE]: Bound.NONE,
+  [WINDOW_METHOD.SHOW_ERROR_MESSAGE]: Bound.NONE,
+  [WINDOW_METHOD.SHOW_OPEN_DIALOG]: Bound.NONE,
+  [WINDOW_METHOD.SHOW_SAVE_DIALOG]: Bound.NONE,
+  [WINDOW_METHOD.WITH_PROGRESS]: Bound.NONE,
+  [WINDOW_METHOD.ACTIVE_TEXT_EDITOR]: Bound.NONE,
+  // An opened file's text can be read back through the editor
+  [WINDOW_METHOD.SHOW_TEXT_DOCUMENT]: Bound.FILES,
+  [WINDOW_METHOD.READ_CLIPBOARD]: Bound.NONE,
+  [WINDOW_METHOD.WRITE_CLIPBOARD]: Bound.NONE,
+  [WINDOW_METHOD.OPEN_EXTERNAL]: Bound.NONE
+} as const satisfies Record<Exclude<WindowMethod, ScopedMethod>, (typeof Bound)[keyof typeof Bound]>;
+
 /** What `env.openExternal` opens unless the allowance says otherwise. */
 const DEFAULT_EXTERNAL_SCHEMES = ["https", "mailto"] as const;
 
@@ -103,13 +127,17 @@ export function refusalOf({ allow, call }: { allow: WindowAllowance; call: Windo
         return `The page may not call ${call.method}`;
       }
 
-      // An opened file's text can be read back through the editor, so opening is bound to the readable files
-      return call.method === WINDOW_METHOD.SHOW_TEXT_DOCUMENT
+      if (NAMED_METHODS[call.method] !== Bound.FILES) {
+        return undefined;
+      }
+
+      // A method bound to the files that names none is refused
+      return "path" in call.args
         ? pathRefusal({
             allow,
             path: call.args.path
           })
-        : undefined;
+        : `The page may not call ${call.method} without a path`;
     }
   }
 }
