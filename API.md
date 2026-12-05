@@ -600,6 +600,9 @@ navigation, ARIA labels, contrast and themeable elements)
 - Entrypoints may not depend on each other's activation order
 - `activationEvents` and contributions are hand-written in `package.json`; `dev` swaps contributions live. The other
   manifest keys take a window reload
+- `dev` answers `vscode.l10n` (`t`, `bundle`, `uri`) from the source `l10n` bundle in a display language other than
+  English, and an edit of it starts the entrypoints anew. `uri` names the source file. The icon and the manifest's own
+  translated texts (`package.nls*.json`) still take a window reload
 - Never add a window reload or an extension host restart: what cannot swap stays pending for the user
 - Do not write a build script or an extension entry module; `build` discovers the entrypoints
 - Use Bun (`bun.lock`). Type-check with the example's `check` script; Vite does not type-check

@@ -222,6 +222,21 @@ fn copies_the_translations_of_the_manifest_and_the_l10n_bundles(
     assert!(!fixture.installed.join("package.nls.he.txt").exists());
     assert!(fixture.installed.join("l10n/bundle.l10n.he.json").is_file());
     assert!(!fixture.install()?.is_manifest_changed);
+    // A bundle is read live, so only a translation of the manifest's own texts waits for a reload
+    fs::write(
+        fixture.root.join("l10n/bundle.l10n.he.json"),
+        r#"{ "a": "b" }"#,
+    )?;
+    assert!(!fixture.install()?.is_manifest_changed);
+    assert_eq!(
+        fs::read_to_string(fixture.installed.join("l10n/bundle.l10n.he.json"))?,
+        r#"{ "a": "b" }"#
+    );
+    fs::write(
+        fixture.root.join("package.nls.he.json"),
+        r#"{ "name": "b" }"#,
+    )?;
+    assert!(fixture.install()?.is_manifest_changed);
     Ok(())
 }
 

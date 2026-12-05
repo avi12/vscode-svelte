@@ -82,6 +82,9 @@ In the extension host, your extension's `packageJSON` holds the source manifest'
 VS Code reads where you register, such as `createRendererMessaging`. What VS Code's window read of the manifest when it
 loaded, such as the name the Extensions view shows, stays until you reload it; `dev` says so
 
+In a display language other than English, `vscode.l10n` answers from your source bundle,
+`<l10n>/bundle.l10n.<env.language>.json`, as VS Code does (no parent locale). An edit of it starts the entrypoints anew
+
 The swap relies on how VS Code behaves. When it stops behaving so, the loader says once, in a warning and its output
 channel, what was not applied, to reload the window yourself, and that vscode-svelte's dev server needs an update for
 your VS Code version. Errors of your own code keep their own messages

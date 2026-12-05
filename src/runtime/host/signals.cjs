@@ -61,4 +61,7 @@ function listenForSignals({ onReconfigure, onReplace, log, file = SIGNAL_FILE })
   return () => unwatchFile(file, check);
 }
 
-module.exports = { listenForSignals };
+module.exports = {
+  POLL_MILLISECONDS,
+  listenForSignals
+};

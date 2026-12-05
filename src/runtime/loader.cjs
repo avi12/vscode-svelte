@@ -11,6 +11,7 @@ const { createOwnerLookup } = require("./host/module-graph.cjs");
 const { listenForSignals } = require("./host/signals.cjs");
 const { createSwapper } = require("./host/swapper.cjs");
 const { createLiveApi } = require("./live-api.cjs");
+const { createL10n } = require("./live/l10n.cjs");
 const { VSCODE_SPECIFIER } = require("./native/options.cjs");
 const { createGenerationClock } = require("./relay/generation-clock.cjs");
 const { createRelay } = require("./relay/relay.cjs");
@@ -158,8 +159,14 @@ async function start({ options, context, exports, replace }) {
   }
   /** @type {(() => string | undefined) | undefined} */
   let lookUpOwner;
+  const l10n = createL10n({
+    vscode,
+    root: options.root,
+    log
+  });
   const live = createLiveApi({
     vscode,
+    l10n: l10n?.api,
     swapMessage: options.swapMessage,
     ownerOf: () => lookUpOwner?.(),
     panelState: context.workspaceState
@@ -256,10 +263,13 @@ async function start({ options, context, exports, replace }) {
     });
     const stopFollowing = companions.watch(companions.reconcile);
     const stopBundles = companions.watchBundles(swapper.recordUsers);
+    // Strings are already on screen, so a changed translation starts every entrypoint anew
+    const stopTranslations = l10n?.watch(() => swapper.restart(() => discover().map(({ name }) => name)));
     async function stop() {
       stopListening();
       stopFollowing();
       stopBundles();
+      stopTranslations?.();
       await swapper.close();
       await generations.stopAll();
       logDisposeErrors({

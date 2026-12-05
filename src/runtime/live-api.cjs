@@ -36,8 +36,9 @@ const { createViewRegistrar } = require("./live/views.cjs");
  *   adopted it
  * @param {Parameters<typeof createOrphanPanels>[0]["state"]} [parts.panelState]  Remembers the opened panels
  * @param {() => string | undefined} [parts.ownerOf]  The entrypoint the running code serves, outside its async context
+ * @param {object} [parts.l10n]  Answers `vscode.l10n` in place of VS Code's, which never rereads its bundle
  */
-function createLiveApi({ vscode, swapMessage, ownerOf, panelState }) {
+function createLiveApi({ vscode, swapMessage, ownerOf, panelState, l10n }) {
   const generation = createGeneration(ownerOf);
   const surfaces = createSurfaces({
     vscode,
@@ -100,6 +101,9 @@ function createLiveApi({ vscode, swapMessage, ownerOf, panelState }) {
     real: vscode,
     // `import vscode from "vscode"` reads `default`, which the CommonJS module itself lacks
     extra: {
+      ...(l10n && {
+        l10n
+      }),
       get default() {
         return api;
       }

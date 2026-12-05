@@ -69,9 +69,9 @@ fn is_manifest_translation(name: &str) -> bool {
     })
 }
 
-/// The translation files, relative to `root`: the manifest's, and the bundles of its `l10n` folder.
-fn translations(root: &Path, l10n: Option<&str>) -> Vec<PathBuf> {
-    let of_manifest = fs::read_dir(root).map_or_else(
+/// The manifest's translation files, relative to `root`.
+fn manifest_translations(root: &Path) -> Vec<PathBuf> {
+    fs::read_dir(root).map_or_else(
         |_| Vec::new(),
         |entries| {
             entries
@@ -81,12 +81,15 @@ fn translations(root: &Path, l10n: Option<&str>) -> Vec<PathBuf> {
                 .map(PathBuf::from)
                 .collect()
         },
-    );
-    let bundles = l10n.map_or_else(Vec::new, |folder| files_under(&root.join(folder)));
-    let bundles = bundles
+    )
+}
+
+/// The files of the `l10n` folder, relative to `root`.
+fn bundles(root: &Path, l10n: Option<&str>) -> Vec<PathBuf> {
+    l10n.map_or_else(Vec::new, |folder| files_under(&root.join(folder)))
         .into_iter()
-        .filter_map(|file| file.strip_prefix(root).ok().map(Path::to_path_buf));
-    of_manifest.into_iter().chain(bundles).collect()
+        .filter_map(|file| file.strip_prefix(root).ok().map(Path::to_path_buf))
+        .collect()
 }
 
 /// Copies each of `relatives` from `root` into `folder` where it differs, each in parallel;
@@ -110,7 +113,8 @@ fn copy(folder: &Path, root: &Path, relatives: Vec<PathBuf>) -> Result<bool> {
 
 /// Copies the files `source`, the manifest of `root`, names, other than themes, where they differ
 /// from those in `folder`; returns whether one VS Code reads of the extension itself did, which
-/// takes a window reload: its icon, the translations its own texts name, and its `l10n` bundles.
+/// takes a window reload: its icon, and the translations its own texts name. The `l10n` bundles do
+/// not: the loader answers `vscode.l10n` from the sources.
 pub(super) fn sync(folder: &Path, root: &Path, source: &Manifest) -> Result<bool> {
     let Naming {
         icon,
@@ -125,16 +129,18 @@ pub(super) fn sync(folder: &Path, root: &Path, source: &Manifest) -> Result<bool
     for (_, contribution) in kept {
         strings_in(contribution, &mut named);
     }
-    let translated = translations(root, l10n.as_deref());
     let is_own_translated = source
         .iter()
         .filter(|(key, _)| *key != "contributes")
         .any(|(_, value)| names_translation(value));
-    let (own, others): (Vec<PathBuf>, Vec<PathBuf>) = translated.into_iter().partition(|file| {
-        is_own_translated || file.parent().is_some_and(|found| found != Path::new(""))
-    });
-    let own = icon.into_iter().map(PathBuf::from).chain(own).collect();
-    let named = named.into_iter().map(PathBuf::from).chain(others).collect();
-    copy(folder, root, named)?;
+    let mut own: Vec<PathBuf> = icon.into_iter().map(PathBuf::from).collect();
+    let mut others: Vec<PathBuf> = named.into_iter().map(PathBuf::from).collect();
+    others.extend(bundles(root, l10n.as_deref()));
+    if is_own_translated {
+        own.extend(manifest_translations(root));
+    } else {
+        others.extend(manifest_translations(root));
+    }
+    copy(folder, root, others)?;
     copy(folder, root, own)
 }
