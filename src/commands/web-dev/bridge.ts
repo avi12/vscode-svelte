@@ -8,10 +8,11 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { bundleDependency, bundleLoader } from "#commands/web-dev/bundles.ts";
+import { bundleDependency, bundleLoader, bundleRuntime } from "#commands/web-dev/bundles.ts";
 import { startHot } from "#commands/web-dev/hot.ts";
 import type { Hot } from "#commands/web-dev/hot.ts";
 import { WEB_LIMITS } from "#commands/web-dev/limits.ts";
+import { watchRuntime } from "#commands/web-dev/runtime-changes.ts";
 import { discoverEntrypoints } from "#runtime/entrypoints/discover.cjs";
 import type * as runner from "#runtime/native/options.cjs";
 import { EVENT, ROUTE } from "#runtime/web/protocol.cjs";
@@ -70,6 +71,8 @@ export async function startBridge(first: runner.LoaderOptions) {
     | undefined;
   let waiting: (() => void) | undefined;
   const dependencies = new Map<string, Promise<string>>();
+  const runtimeChanges = new Set<string>();
+  let runtime: Promise<string> | undefined;
 
   function log(message: string) {
     console.log(message);
@@ -127,7 +130,41 @@ export async function startBridge(first: runner.LoaderOptions) {
     return restarting;
   }
 
+  function runtimeBundle() {
+    runtime ??= bundleRuntime({
+      vite,
+      root: options.root
+    });
+    // A broken one is built anew when asked again
+    runtime.catch(() => {
+      runtime = undefined;
+    });
+    return runtime;
+  }
+
+  const stopWatching = watchRuntime({
+    log,
+    onChanged(modules) {
+      runtime = undefined;
+      for (const name of modules) {
+        runtimeChanges.add(name);
+      }
+      waiting?.();
+    }
+  });
+
   function eventNow() {
+    if (runtimeChanges.size > 0) {
+      const ids = [...runtimeChanges];
+      runtimeChanges.clear();
+      return {
+        type: EVENT.RUNTIME,
+        epoch,
+        ids,
+        entrypoints: []
+      };
+    }
+
     if (!command || command.isSent) {
       return undefined;
     }
@@ -220,6 +257,8 @@ export async function startBridge(first: runner.LoaderOptions) {
 
           return hot.module(query.get("id") ?? "");
         });
+      case ROUTE.RUNTIME:
+        return code(runtimeBundle);
       case ROUTE.DEPENDENCY:
         return code(() => dependency(query.get("url") ?? ""));
       default:
@@ -307,6 +346,7 @@ export async function startBridge(first: runner.LoaderOptions) {
       waiting?.();
       server.close();
       server.closeAllConnections();
+      stopWatching();
       await hot?.close();
     }
   };

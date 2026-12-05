@@ -8,7 +8,8 @@ const ROUTE = Object.freeze({
   NEXT: "next",
   APPLIED: "applied",
   MODULE: "module",
-  DEPENDENCY: "dependency"
+  DEPENDENCY: "dependency",
+  RUNTIME: "runtime"
 });
 
 /** The `type` of what `next` answers. */
@@ -16,6 +17,8 @@ const EVENT = Object.freeze({
   /** Nothing changed while the request was held; ask again. */
   IDLE: "idle",
   UPDATE: "update",
+  /** The web runtime's own modules changed; `ids` names them from the runtime's folder. */
+  RUNTIME: "runtime",
   /** The bridge started its server anew, so every module is stale. */
   RESET: "reset"
 });
@@ -38,7 +41,17 @@ const EVENT = Object.freeze({
  */
 /** @typedef {{ code: string } | { error: string }} CodeAnswer */
 
+/**
+ * What the bridge puts around each `await` of a host module, `resume(pause(), await value)`, so the scope of the code
+ * that awaits holds after it: a web worker has no `async_hooks`.
+ */
+const AWAIT_HOOKS = Object.freeze({
+  PAUSE: "__vscode_svelte_pause__",
+  RESUME: "__vscode_svelte_resume__"
+});
+
 module.exports = {
+  AWAIT_HOOKS,
   ROUTE,
   EVENT
 };

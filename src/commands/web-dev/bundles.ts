@@ -8,8 +8,8 @@ import { nodeBuiltinsPlugin } from "#commands/build/node-builtins.ts";
 import type { Vite } from "#shared/vite/own-vite.ts";
 
 const VSCODE_MODULE = "vscode";
-const LOADER_ID = "virtual:vscode-svelte/web-loader";
-const RESOLVED_LOADER_ID = `\0${LOADER_ID}`;
+const SOURCE_ID = "virtual:vscode-svelte/web";
+const RESOLVED_SOURCE_ID = `\0${SOURCE_ID}`;
 
 function runtimeFile(file: string) {
   return fileURLToPath(new URL(`../../runtime/web/${file}`, import.meta.url)).replaceAll("\\", "/");
@@ -84,23 +84,46 @@ export function bundleDependency({ vite, root, file }: { vite: Vite; root: strin
   });
 }
 
-/** The extension's entry in `dev --web`: the web runtime, told where the bridge is. */
-export function bundleLoader({ vite, root, url }: { vite: Vite; root: string; url: string }) {
-  const source = [
-    `import { createWebLoader } from ${JSON.stringify(runtimeFile("session.cjs"))};`,
-    `export const { activate, deactivate } = createWebLoader({ url: ${JSON.stringify(url)} });`
-  ].join("\n");
+/** The web runtime's stand-ins for what it names of Node. */
+function shimAliases() {
+  return Object.fromEntries(SHIMS.map(([name, file]) => [name, runtimeFile(file)]));
+}
+
+/** A virtual module of `source`, which names the runtime's files. */
+function bundleSource({ vite, root, source }: { vite: Vite; root: string; source: string }) {
   return bundle({
     vite,
     root,
-    entry: LOADER_ID,
+    entry: SOURCE_ID,
     plugins: [
       {
-        name: "vscode-svelte:web-loader",
-        resolveId: id => (id === LOADER_ID ? RESOLVED_LOADER_ID : undefined),
-        load: id => (id === RESOLVED_LOADER_ID ? source : undefined)
+        name: "vscode-svelte:web-source",
+        resolveId: id => (id === SOURCE_ID ? RESOLVED_SOURCE_ID : undefined),
+        load: id => (id === RESOLVED_SOURCE_ID ? source : undefined)
       }
     ],
-    alias: Object.fromEntries(SHIMS.map(([name, file]) => [name, runtimeFile(file)]))
+    alias: shimAliases()
+  });
+}
+
+/** The extension's entry in `dev --web`: the bootstrap of the web runtime, told where the bridge is. */
+export function bundleLoader({ vite, root, url }: { vite: Vite; root: string; url: string }) {
+  const source = [
+    `import { createWebLoader } from ${JSON.stringify(runtimeFile("loader.cjs"))};`,
+    `export const { activate, deactivate } = createWebLoader({ url: ${JSON.stringify(url)} });`
+  ].join("\n");
+  return bundleSource({
+    vite,
+    root,
+    source
+  });
+}
+
+/** The web runtime the bootstrap runs, which it swaps by asking for this anew. */
+export function bundleRuntime({ vite, root }: { vite: Vite; root: string }) {
+  return bundleSource({
+    vite,
+    root,
+    source: `export { start } from ${JSON.stringify(runtimeFile("session.cjs"))};`
   });
 }

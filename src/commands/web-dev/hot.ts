@@ -7,6 +7,7 @@ import path from "node:path";
 import { moduleRunnerTransform } from "vite";
 import * as z from "zod/mini";
 
+import { keepScopeOverAwaits } from "#commands/web-dev/awaits.ts";
 import type * as runner from "#runtime/native/options.cjs";
 import { startPluginSidecar } from "#runtime/native/plugins/link.cjs";
 import { ENTRY_FILE, entrySource, serverArguments } from "#runtime/native/server-command.cjs";
@@ -92,7 +93,7 @@ export async function startHot({ options, log, onEdited, onOutdated }: HotParts)
         throw new Error(`${id} could not be transformed`);
       }
 
-      return transformed.code;
+      return keepScopeOverAwaits(transformed.code);
     },
     close
   };

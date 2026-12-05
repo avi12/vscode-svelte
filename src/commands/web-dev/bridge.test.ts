@@ -138,9 +138,9 @@ test("the web loader runs the entrypoints from the bridge and swaps an edit", as
   });
 
   // A Node builtin keeps the running version and is named
-  writeFileSync(path.join(root, "utils/greeting.ts"), 'export { sep as greeting } from "node:path";\n');
+  writeFileSync(path.join(root, "utils/greeting.ts"), 'export { sep as greeting } from "node:fs";\n');
   await eventually({
-    isMet: () => logs().includes("node:path, which the web extension host"),
+    isMet: () => logs().includes("node:fs, which the web extension host"),
     what: logs
   });
 });

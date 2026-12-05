@@ -1,18 +1,20 @@
 // @ts-check
-// The loader of a web extension host: the swapper, generations and live API of the desktop one, over modules the dev
-// bridge serves by HTTP. A web worker installs nothing and starts no process, so there are no companions and no relay
+// One run of the web runtime's code over what outlives it: the swapper, generations and live API of the desktop one,
+// over modules the dev bridge serves by HTTP. A web worker installs nothing and starts no process, so there are no
+// companions. `loader.cjs` replaces this with the bridge's newer bundle when the runtime changes
 "use strict";
 const vscode = require("vscode");
 const { createGenerations } = require("../host/generations.cjs");
 const { describeError, logDisposeErrors } = require("../host/log.cjs");
 const { createOwnerLookup } = require("../host/module-graph.cjs");
 const { createSwapper } = require("../host/swapper.cjs");
+const { staleUnits } = require("../host/units.cjs");
 const { createLiveApi } = require("../live-api.cjs");
 const { createGenerationClock } = require("../relay/generation-clock.cjs");
 const { EVENT, ROUTE } = require("./protocol.cjs");
+const { createWebRelay } = require("./relay.cjs");
 const { createWebRunner } = require("./runner.cjs");
 
-const OUTPUT_CHANNEL_NAME = "vscode-svelte";
 const RETRY_MILLISECONDS = 1000;
 
 /** @typedef {import("./protocol.cjs").Hello} Hello */
@@ -86,70 +88,137 @@ function createBridge(url) {
 }
 
 /** @typedef {ReturnType<typeof createBridge>} Bridge */
+/** @typedef {import("./loader.cjs").Startup} Startup */
+/** @typedef {import("./loader.cjs").Session} Session */
 
 /**
- * Starts the entrypoints and keeps them at their latest version until `isStopped`.
+ * What outlives a session, for the next one to take over.
  * @param {object} parts
- * @param {Bridge} parts.bridge
- * @param {import("vscode").ExtensionContext} parts.context
- * @param {Record<string, unknown>} parts.exports
+ * @param {import("./protocol.cjs").Hello} parts.hello
+ * @param {Startup["context"]} parts.context
  * @param {(message: string) => void} parts.log
  */
-async function startSession({ bridge, context, exports, log }) {
-  let hello = await bridge.hello();
-  /** @type {ReturnType<typeof createWebRunner> | undefined} */
-  let runner;
-  const clock = createGenerationClock();
+function createWebCore({ hello, context, log }) {
+  /** @type {{ ownerOf: () => string | undefined }} */
+  const ports = { ownerOf: () => undefined };
   const live = createLiveApi({
     vscode,
     swapMessage: hello.swapMessage,
-    ownerOf: () =>
-      runner &&
-      createOwnerLookup({
-        evaluatedModules: runner.evaluatedModules,
-        discover: () => hello.entrypoints
-      })(),
+    ownerOf: () => ports.ownerOf(),
     panelState: context.workspaceState
   });
+  const clock = createGenerationClock();
+  return {
+    ports,
+    live,
+    clock,
+    log,
+    relay: createWebRelay({
+      clock,
+      currentScope: live.currentScope
+    }),
+    /** @type {ReturnType<typeof createWebRunner> | undefined} */
+    runner: undefined,
+    /** @type {import("../host/generations.cjs").GenerationsState} */
+    generations: {
+      running: new Map(),
+      reported: new Set()
+    },
+    /** @type {import("../host/swapper.cjs").SwapperState} */
+    swapper: {
+      editedIds: new Set(),
+      failedNames: new Set(),
+      failedIds: new Set(),
+      isReconfigureNeeded: false
+    },
+    /** The server's start the loaded modules are of. */
+    epoch: hello.epoch
+  };
+}
+
+/** @typedef {ReturnType<typeof createWebCore>} WebCore */
+
+/**
+ * Starts the entrypoints, or takes over those the previous session left running, and keeps them at their latest
+ * version.
+ * @param {Startup} startup
+ * @returns {Promise<Session>}
+ */
+async function start({ url, context, exports, log, replace, handed }) {
+  provideNodeGlobals();
+  const bridge = createBridge(url);
+  let hello = await bridge.hello();
+  const core =
+    /** @type {WebCore | undefined} */ (handed) ??
+    createWebCore({
+      hello,
+      context,
+      log
+    });
+  const { live, clock, ports, relay } = core;
   function createRunner() {
     return createWebRunner({
       fetchModule: bridge.module,
       fetchDependency: bridge.dependency,
       api: live.api,
-      preamble: `const ${hello.originGlobal}=${JSON.stringify(hello.origin)};`
+      preamble: `const ${hello.originGlobal}=${JSON.stringify(hello.origin)};`,
+      fetch: relay.fetch
     });
   }
-  runner = createRunner();
+  core.runner ??= createRunner();
+  function runner() {
+    return /** @type {ReturnType<typeof createWebRunner>} */ (core.runner);
+  }
+  ports.ownerOf = () =>
+    createOwnerLookup({
+      evaluatedModules: runner().evaluatedModules,
+      discover: () => hello.entrypoints
+    })();
   const generations = createGenerations({
     context,
     live,
     exports,
     log,
-    clock
+    clock,
+    fetchAs: relay.fetchAs,
+    state: core.generations
   });
   const swapper = createSwapper({
-    runner: () => /** @type {ReturnType<typeof createWebRunner>} */ (runner),
+    runner,
     async replaceRunner() {
       hello = await bridge.hello();
-      runner = createRunner();
+      core.runner = createRunner();
     },
     generations,
     clock,
     runInScope: live.runInScope,
     log,
     root: hello.root,
-    discover: () => hello.entrypoints
+    discover: () => hello.entrypoints,
+    state: core.swapper
   });
-  await swapper.start();
-  await live.closeOrphanPanels();
+  if (!handed) {
+    await swapper.start();
+    await live.closeOrphanPanels();
+  } else if (core.swapper.isReconfigureNeeded) {
+    swapper.reconfigure();
+  } else {
+    await swapper.record([]);
+    log("Took over the changed web runtime");
+  }
+
   let isStopped = false;
-  let { epoch } = hello;
 
   /** @param {BridgeEvent} event */
   async function apply(event) {
     if (event.type === EVENT.RESET) {
-      epoch = event.epoch;
+      core.epoch = event.epoch;
       swapper.reconfigure();
+      return;
+    }
+
+    if (event.type === EVENT.RUNTIME) {
+      replace(event.ids);
       return;
     }
 
@@ -167,7 +236,13 @@ async function startSession({ bridge, context, exports, log }) {
     let isLost = false;
     while (!isStopped) {
       try {
-        await apply(await bridge.next(epoch));
+        const event = await bridge.next(core.epoch);
+        // What a released session asked for goes to the next one, which asks again
+        if (isStopped) {
+          return;
+        }
+
+        await apply(event);
         isLost = false;
       } catch (error) {
         if (!isLost) {
@@ -181,14 +256,40 @@ async function startSession({ bridge, context, exports, log }) {
   }
   void follow();
 
-  return async function stop() {
+  /** Takes no more of what changes, and resolves once what runs of it is done. */
+  async function detach() {
     isStopped = true;
     await swapper.close();
+  }
+
+  async function stop() {
+    await detach();
     await generations.stopAll();
     logDisposeErrors({
       errors: live.dispose(),
       log
     });
+  }
+
+  return {
+    stop,
+    /** @param {string[]} modules The changed ones, from the runtime's folder */
+    async release(modules) {
+      const stale = staleUnits(modules);
+      if (stale.isEverything) {
+        await stop();
+        return undefined;
+      }
+
+      await detach();
+
+      if (stale.isRunner) {
+        core.runner = undefined;
+        core.swapper.isReconfigureNeeded = true;
+      }
+
+      return core;
+    }
   };
 }
 
@@ -200,43 +301,4 @@ function provideNodeGlobals() {
   scope["clearImmediate"] ??= (/** @type {number} */ timer) => clearTimeout(timer);
 }
 
-/**
- * The extension's entry, which `dev --web` writes to the manifest's `browser`.
- * @param {{ url: string }} options
- */
-function createWebLoader({ url }) {
-  provideNodeGlobals();
-  /** @type {(() => Promise<void>) | undefined} */
-  let stop;
-  return {
-    /** @param {import("vscode").ExtensionContext} context */
-    async activate(context) {
-      const output = vscode.window.createOutputChannel(OUTPUT_CHANNEL_NAME, { log: true });
-      context.subscriptions.push(output);
-      /** @param {string} message */
-      function log(message) {
-        output.info(message);
-      }
-      /** @type {Record<string, unknown>} */
-      const exports = {};
-      try {
-        stop = await startSession({
-          bridge: createBridge(url),
-          context,
-          exports,
-          log
-        });
-      } catch (error) {
-        log(`Could not start; run \`vscode-svelte dev --web\`, then reload the window\n${describeError(error)}`);
-        throw error;
-      }
-
-      return exports;
-    },
-    async deactivate() {
-      await stop?.();
-    }
-  };
-}
-
-module.exports = { createWebLoader };
+module.exports = { start };

@@ -2,6 +2,9 @@
 // Runs the host modules in a web worker, which has no module loader to hook: each version is a function made from the
 // code the bridge sends. The swapper reads it as it reads the Node engine's graph
 "use strict";
+const { builtinModule } = require("./builtin-modules.cjs");
+const { AWAIT_HOOKS } = require("./protocol.cjs");
+const { pauseScopes, resumeScopes } = require("./shims/async-hooks.cjs");
 
 /** The server's mark of a dependency, followed by its file URL. */
 const EXTERNAL_PREFIX = "external:";
@@ -28,10 +31,11 @@ const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
  * @property {(url: string) => Promise<string>} fetchDependency The CommonJS bundle of a dependency
  * @property {object} api What an import of `vscode` answers
  * @property {string} preamble Runs before each module, on its first line
+ * @property {typeof fetch} fetch The `fetch` host modules see, whose requests outlive a swap
  */
 
 /** @param {WebRunnerParts} parts */
-function createWebRunner({ fetchModule, fetchDependency, api, preamble }) {
+function createWebRunner({ fetchModule, fetchDependency, api, preamble, fetch }) {
   /** @type {Map<string, WebModule>} */
   const modules = new Map();
   /** Kept apart from the modules, so a new version knows who imports it. @type {Map<string, Set<string>>} */
@@ -58,6 +62,11 @@ function createWebRunner({ fetchModule, fetchDependency, api, preamble }) {
       (/** @type {string} */ name) => {
         if (name === VSCODE_SPECIFIER) {
           return api;
+        }
+
+        const builtin = builtinModule(name);
+        if (builtin) {
+          return builtin;
         }
 
         throw new Error(`${url} requires ${name}, which a web worker does not have`);
@@ -92,6 +101,11 @@ function createWebRunner({ fetchModule, fetchDependency, api, preamble }) {
 
     if (specifier.startsWith(EXTERNAL_PREFIX)) {
       return dependency(specifier.slice(EXTERNAL_PREFIX.length));
+    }
+
+    const builtin = builtinModule(specifier);
+    if (builtin) {
+      return builtin;
     }
 
     if (!PROJECT_ID.test(specifier)) {
@@ -145,9 +159,21 @@ function createWebRunner({ fetchModule, fetchDependency, api, preamble }) {
       "__vite_ssr_exportName__",
       "__vite_ssr_exportAll__",
       "__vite_ssr_import_meta__",
+      "fetch",
+      AWAIT_HOOKS.PAUSE,
+      AWAIT_HOOKS.RESUME,
       `"use strict";${preamble}${code}\n//# sourceURL=${id}`
     );
-    await run(imported, imported, exportName, exportAll, { url: `file:///${id.replace(/^\//u, "")}` });
+    await run(
+      imported,
+      imported,
+      exportName,
+      exportAll,
+      { url: `file:///${id.replace(/^\//u, "")}` },
+      fetch,
+      pauseScopes,
+      resumeScopes
+    );
     return exports;
   }
 
