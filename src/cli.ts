@@ -5,7 +5,8 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
 
-import { buildExtension, HostTarget } from "./commands/build/build.ts";
+import { buildExtension } from "./commands/build/build.ts";
+import { HostTarget } from "./commands/build/host-bundle.ts";
 import { DEFAULT_TESTS_FILE, runIntegrationTests } from "./commands/integration-test/command.ts";
 import { loadConfig } from "./commands/load-config.ts";
 import { packageExtension, publishExtension } from "./commands/publish/command.ts";

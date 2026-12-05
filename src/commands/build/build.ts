@@ -1,60 +1,26 @@
 import { cpSync, existsSync, rmSync, statSync } from "node:fs";
 import path from "node:path";
 
-import * as z from "zod";
-
 import { i18nProblems, syncManifestTranslations } from "#i18n/catalog.ts";
-import { rootAliases } from "#runtime/host/root-alias.cjs";
-import { hostConfigFile, pagesConfigFile } from "#shared/config.ts";
+import { pagesConfigFile } from "#shared/config.ts";
 import type { ConfiguredExtension } from "#shared/config.ts";
 import { checkManifest, Severity } from "#shared/manifest/contributions.ts";
 import { entrypointsOf } from "#shared/entrypoints.ts";
 import { sideEntrypointsOf, SideKind } from "#shared/side-entries.ts";
 import type { SideEntry } from "#shared/side-entries.ts";
-import { browserSchema, mainSchema, readManifest } from "#shared/manifest/manifest.ts";
 import { importHostVite, importOwnVite } from "#shared/vite/own-vite.ts";
 import type { Vite } from "#shared/vite/own-vite.ts";
 import { pagesViteOptions } from "#shared/vite/pages-vite.ts";
 import { PAGE_ENTRY, PAGES_OUT_FOLDER, PUBLIC_FOLDER } from "#shared/protocol.ts";
 
 import { syncDeclarations } from "./declarations.ts";
-import { externalsPlugin } from "./externals/plugin.ts";
 import { createShipment } from "./externals/shipment.ts";
 import type { Shipment, Shipped } from "./externals/shipment.ts";
 import { ModuleFormat } from "./format.ts";
-import { HOST_ENTRY_ID, hostEntryPlugin } from "./host-entry.ts";
-import { nodeBuiltinsPlugin } from "./node-builtins.ts";
 import { pageStylesPlugin } from "./page-styles.ts";
 import { bundleSideEntries } from "./side/bundle.ts";
-
-/** The module the extension host provides, which stays a `require`. */
-const VSCODE_MODULE = "vscode";
-
-const hostManifestSchema = z
-  .object({
-    main: mainSchema.optional(),
-    browser: browserSchema.optional()
-  })
-  .check(
-    z.refine(({ main, browser }) => main !== undefined || browser !== undefined, {
-      message: "package.json needs `main`, `browser` or both: the entries VS Code runs in Node and in the browser"
-    })
-  );
-
-/** One host bundle {@link buildExtension} wrote. */
-interface BuiltBundle {
-  /** The extension host it runs in. */
-  target: (typeof HostTarget)[keyof typeof HostTarget];
-  /** The bundle, the manifest's `main` or `browser`, absolute. */
-  file: string;
-  /** Its size in bytes. */
-  bytes: number;
-}
-
-/** The host bundles {@link buildExtension} wrote: one for each of `main` and `browser` the manifest names. */
-interface BuiltHost {
-  bundles: BuiltBundle[];
-}
+import { buildHost } from "./host-bundle.ts";
+import type { BuiltHost, Entrypoints } from "./host-bundle.ts";
 
 /** The pages {@link buildExtension} wrote. */
 interface BuiltPages {
@@ -232,139 +198,6 @@ function copyPublicFiles(root: string) {
     force: true
   });
   cpSync(source, folder, { recursive: true });
-}
-
-/** What {@link buildHost} works on. */
-interface HostBuild extends ConfiguredExtension {
-  /** The Vite the host modules run on in development. */
-  vite: Vite;
-  entrypoints: Entrypoints;
-  shipment: Shipment;
-}
-
-type Entrypoints = ReturnType<typeof entrypointsOf>;
-
-/** Where a host bundle runs. */
-export const HostTarget = {
-  /** Node, the extension host of the desktop and of a remote. */
-  NODE: "node",
-  /** A web worker, the extension host of vscode.dev, github.dev and Codespaces in the browser. */
-  WEB: "web"
-} as const;
-
-async function buildHost({ vite, root, config, entrypoints, shipment }: HostBuild) {
-  const { main, browser } = readManifest({
-    folder: root,
-    schema: hostManifestSchema
-  });
-  const bundles: BuiltBundle[] = [];
-  for (const [target, entry] of [
-    [HostTarget.NODE, main],
-    [HostTarget.WEB, browser]
-  ] as const) {
-    if (entry !== undefined) {
-      const file = path.resolve(root, entry);
-      await bundleHost({
-        vite,
-        root,
-        config,
-        entrypoints,
-        shipment,
-        target,
-        file
-      });
-      bundles.push({
-        target,
-        file,
-        bytes: statSync(file).size
-      });
-    }
-  }
-  return { bundles } satisfies BuiltHost;
-}
-
-/** What {@link bundleHost} writes, and for which extension host. */
-interface HostBundle extends HostBuild {
-  target: (typeof HostTarget)[keyof typeof HostTarget];
-  /** The bundle, absolute. */
-  file: string;
-}
-
-async function bundleHost({ vite, root, config, entrypoints, shipment, target, file }: HostBundle) {
-  const isNode = target === HostTarget.NODE;
-  await vite.build({
-    root,
-    configFile: hostConfigFile({
-      root,
-      config
-    }),
-    logLevel: "warn",
-    // `@/` and the aliases from tsconfig `paths` resolve as in development, where the loader sets the same
-    resolve: {
-      alias: rootAliases({
-        root,
-        isEnabled: config.rootAlias
-      }),
-      tsconfigPaths: true
-    },
-    plugins: [
-      hostEntryPlugin(entrypoints.hosts),
-      // A web worker can load no file of a dependency, so its bundle keeps all of them inside
-      ...(isNode
-        ? [
-            externalsPlugin({
-              listed: shipment.listed,
-              collect: shipment.collectorFor(path.dirname(file))
-            })
-          ]
-        : [nodeBuiltinsPlugin(root)])
-    ],
-    // A worker has no `process`: a dependency's check of the environment is settled while building
-    ...(isNode
-      ? {}
-      : {
-          define: {
-            "process.env.NODE_ENV": JSON.stringify("production")
-          }
-        }),
-    // `vsce package --no-dependencies` ships no node_modules of the extension folder, so every dependency is bundled
-    // but those the plugin above ships beside the bundle; Node's builtins stay external in a server build
-    ssr: {
-      noExternal: true
-    },
-    build: {
-      // A web bundle is a client build, which resolves for the browser
-      ...(isNode
-        ? { ssr: true }
-        : {
-            target: "es2022",
-            // As a library, `import()` stays itself: an application's gets Vite's preload helper, which reads
-            // `import.meta` and `window`
-            lib: {
-              entry: HOST_ENTRY_ID,
-              formats: [ModuleFormat.CJS]
-            }
-          }),
-      outDir: path.dirname(file),
-      // The folder of the entry may hold anything; the bundle overwrites only its own files
-      emptyOutDir: false,
-      copyPublicDir: false,
-      minify: true,
-      // Vite 8 also reads it, as the alias of `rolldownOptions`
-      rollupOptions: {
-        input: HOST_ENTRY_ID,
-        // A client build drops the entry's exports unless told otherwise; the web extension host calls `activate`
-        preserveEntrySignatures: "strict",
-        external: [VSCODE_MODULE],
-        output: {
-          format: ModuleFormat.CJS,
-          entryFileNames: path.basename(file),
-          // One file: each entrypoint's dynamic import still evaluates it only when called
-          codeSplitting: false
-        }
-      }
-    }
-  });
 }
 
 /** What {@link buildPages} works on. */

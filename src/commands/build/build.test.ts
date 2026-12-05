@@ -192,7 +192,7 @@ test("build writes a bundle for the web extension host when the manifest names a
       version: "0.0.1",
       type: "module",
       main: "dist/extension.cjs",
-      browser: "dist/web/extension.js",
+      browser: "dist/web/extension.cjs",
       extensionKind: ["workspace", "web"]
     }),
     "entrypoints/hello.ts": [
@@ -217,13 +217,15 @@ test("build writes a bundle for the web extension host when the manifest names a
   });
   assert.equal(status, 0, stderr);
   assert.match(stdout, /^Host: dist[\\/]extension\.cjs /m);
-  assert.match(stdout, /^Host \(web\): dist[\\/]web[\\/]extension\.js /m);
+  assert.match(stdout, /^Host \(web\): dist[\\/]web[\\/]extension.cjs /m);
 
-  const web = readFileSync(path.join(root, "dist/web/extension.js"), "utf8");
+  const web = readFileSync(path.join(root, "dist/web/extension.cjs"), "utf8");
   const { exports, required } = runCommonJs(web);
   assert.ok(typeof exports["activate"] === "function");
   assert.deepEqual(required, ["vscode"]);
   assert.doesNotMatch(web, /process\.env/);
+  // The host fetches the entry with `.js` put on it
+  assert.equal(readFileSync(path.join(root, "dist/web/extension.cjs.js"), "utf8"), web);
 });
 
 test("build stops a web bundle at a Node builtin, naming the module that imports it", context => {
@@ -240,7 +242,7 @@ test("build stops a web bundle at a Node builtin, naming the module that imports
       publisher: "test",
       version: "0.0.1",
       type: "module",
-      browser: "dist/web/extension.js"
+      browser: "dist/web/extension.cjs"
     }),
     "entrypoints/hello.ts": 'import "../utils/read.ts";\nexport default { kind: "extension", activate() {} };\n',
     "utils/read.ts": 'import { readFileSync } from "node:fs";\nconsole.log(readFileSync);\n'
@@ -274,7 +276,7 @@ test("a web bundle registers a request entrypoint where there is no Node", async
       publisher: "test",
       version: "0.0.1",
       type: "module",
-      browser: "dist/web/extension.js"
+      browser: "dist/web/extension.cjs"
     }),
     "entrypoints/download.ts":
       'export default { kind: "request", id: "download", connect() { console.log("connected"); }, onResponse() {} };'
@@ -296,7 +298,7 @@ test("a web bundle registers a request entrypoint where there is no Node", async
   const module: { exports: Record<string, unknown> } = {
     exports: {}
   };
-  runInNewContext(readFileSync(path.join(root, "dist/web/extension.js"), "utf8"), {
+  runInNewContext(readFileSync(path.join(root, "dist/web/extension.cjs"), "utf8"), {
     module,
     exports: module.exports,
     require: () => ({}),

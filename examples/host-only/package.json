@@ -12,7 +12,7 @@
   "type": "module",
   "sideEffects": false,
   "main": "./out/extension.cjs",
-  "browser": "./out/web.js",
+  "browser": "./out/web.cjs",
   "scripts": {
     "build": "node ./node_modules/vscode-svelte/src/cli.ts build",
     "dev": "cargo build --release --manifest-path ../../tooling/Cargo.toml --target-dir ../../tooling/target && ../../tooling/target/release/vscode-dev",

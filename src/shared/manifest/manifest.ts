@@ -24,6 +24,39 @@ export const browserSchema = z
   .string()
   .check(z.regex(/.c?js$/u, "`browser` in package.json must name a .js or .cjs file, which the build writes"));
 
+/** The suffix the web extension host puts on every entry that lacks it, before it fetches the file. */
+const FETCHED_SUFFIX = ".js";
+
+/**
+ * The files to write the web extension host's bundle to, for the manifest's `browser`. The host runs only CommonJS:
+ * under `"type": "module"` it takes `browser` for it only when it ends in `.cjs`, and then fetches `<browser>.js`,
+ * which is written beside the file the manifest names.
+ *
+ * @throws {Error} When the host would refuse the entry as an ES module.
+ */
+export function webEntryFiles(folder: string) {
+  const { browser, type } = readManifest({
+    folder,
+    schema: z.looseObject({
+      browser: browserSchema,
+      type: z.optional(z.string())
+    })
+  });
+  const file = path.resolve(folder, browser);
+  if (browser.endsWith(COMMON_JS_EXTENSION)) {
+    return [file, `${file}${FETCHED_SUFFIX}`] as const;
+  }
+
+  if (type === "module") {
+    throw new Error(
+      '`browser` in package.json must name a .cjs file under `"type": "module"`: the web extension host takes a .js ' +
+        "one for an ES module, which it cannot run"
+    );
+  }
+
+  return [file] as const;
+}
+
 /** What {@link readManifest} reads. */
 interface ManifestSource<Schema extends z.ZodType> {
   /** The extension folder. */
