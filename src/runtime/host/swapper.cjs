@@ -29,20 +29,39 @@ const { collectStaleModules } = require("./module-graph.cjs");
  * @property {string} root The extension folder.
  * @property {() => HostEntrypoint[]} discover The entrypoints on disk now.
  * @property {() => Promise<unknown>} [beforeStart] Awaited before entrypoints start: their contributions must be there.
+ * @property {SwapperState} [state] What an earlier session's left.
  */
+/**
+ * What a later session's swapper takes over.
+ * @typedef {object} SwapperState
+ * @property {Set<string>} editedIds The edits not applied yet.
+ * @property {Set<string>} failedNames What failed to load or activate, retried with the next edit.
+ * @property {Set<string>} failedIds The edits behind those failures.
+ * @property {boolean} isReconfigureNeeded Whether the configuration changed with no swapper left to apply it.
 
 /**
  * Re-evaluates edited modules one batch at a time: edits that arrive mid-swap wait for the next batch, so
  * nothing is invalidated while an import runs.
  * @param {SwapperParts} parts
  */
-function createSwapper({ runner, replaceRunner, generations, clock, runInScope, log, root, discover, beforeStart }) {
-  /** @type {Set<string>} */
-  const editedIds = new Set();
-  /** What failed to load or activate, retried with the next edit. @type {Set<string>} */
-  const failedNames = new Set();
-  /** The edits behind those failures. @type {Set<string>} */
-  const failedIds = new Set();
+function createSwapper({
+  runner,
+  replaceRunner,
+  generations,
+  clock,
+  runInScope,
+  log,
+  root,
+  discover,
+  beforeStart,
+  state = {
+    editedIds: new Set(),
+    failedNames: new Set(),
+    failedIds: new Set(),
+    isReconfigureNeeded: false
+  }
+}) {
+  const { editedIds, failedNames, failedIds } = state;
   let queue = Promise.resolve();
   let isFlushQueued = false;
   let isClosed = false;
@@ -181,9 +200,11 @@ function createSwapper({ runner, replaceRunner, generations, clock, runInScope, 
   /** Moves every entrypoint to a new runner; with a broken configuration the old one stays. */
   function reconfigure() {
     if (isClosed) {
+      state.isReconfigureNeeded = true;
       return;
     }
 
+    state.isReconfigureNeeded = false;
     enqueue(async () => {
       const startedAt = performance.now();
       await replaceRunner();

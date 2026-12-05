@@ -38,6 +38,13 @@ function lifecycle() {
  * @property {string[]} exportedKeys What it added to the extension's `exports`.
  */
 
+/**
+ * What a later session's generations take over.
+ * @typedef {object} GenerationsState
+ * @property {Map<string, Running>} running The entrypoints, by name.
+ * @property {Set<string>} reported What was said about the manifest already, so an unchanged problem is said once.
+ */
+
 /** @typedef {ReturnType<typeof createGenerations>} Generations */
 
 /**
@@ -50,6 +57,7 @@ function lifecycle() {
  * @param {(tag: import("../relay/generation-clock.cjs").Tag) => typeof fetch} [parts.fetchAs] The relay's `fetch`.
  * @param {Record<string, unknown>} [parts.exports] The extension's `exports`: one object for its whole life, as VS Code
  *   holds it.
+ * @param {GenerationsState} [parts.state]
  */
 function createGenerations({
   context,
@@ -57,13 +65,13 @@ function createGenerations({
   log,
   clock = createGenerationClock(),
   fetchAs,
-  exports: extensionExports = {}
+  exports: extensionExports = {},
+  state = {
+    running: new Map(),
+    reported: new Set()
+  }
 }) {
-  /** @type {Map<string, Running>} */
-  const running = new Map();
-
-  /** What was said about the manifest already, so an unchanged problem is said once. @type {Set<string>} */
-  const reported = new Set();
+  const { running, reported } = state;
 
   /** Says what the running entrypoints need that the installed manifest does not hold. */
   function reportManifestProblems() {
