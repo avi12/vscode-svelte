@@ -6,6 +6,7 @@ import { WINDOW_EVENT } from "#webview/window/schema/names.ts";
 import type { WindowSubscription } from "#webview/window/schema/workspace.ts";
 
 import { editorSnapshot } from "./editor.ts";
+import { watchFiles } from "./watch.ts";
 
 /** What to listen to, and where each event's value goes. */
 interface Listening {
@@ -29,6 +30,11 @@ function listen({ subscription, emit }: Listening) {
       return vscode.window.onDidChangeActiveTextEditor(editor => emit(editorSnapshot(editor)));
     case WINDOW_EVENT.CHANGE_ACTIVE_COLOR_THEME:
       return vscode.window.onDidChangeActiveColorTheme(({ kind }) => emit({ kind }));
+    case WINDOW_EVENT.WATCH_FILES:
+      return watchFiles({
+        target: subscription,
+        emit
+      });
   }
 }
 

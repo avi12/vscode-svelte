@@ -26,7 +26,7 @@ export const WINDOW: Namespaces = {
     }),
     activeColorTheme: web({
       api: "matchMedia",
-      has: "window.window.onDidChangeActiveColorTheme"
+      has: "window.window.activeColorTheme"
     }),
     onDidChangeActiveColorTheme: web({
       api: "MediaQueryList.addEventListener",
@@ -80,6 +80,7 @@ export const WINDOW: Namespaces = {
       why: "A progress element is page DOM",
       has: "window.window.withProgress"
     }),
+    showWorkspaceFolderPick: asIs({ has: "window.window.showWorkspaceFolderPick" }),
     showTextDocument: asIs({ has: "window.window.showTextDocument" }),
     activeTextEditor: asIs({ has: "window.window.activeTextEditor" }),
     onDidChangeActiveTextEditor: asIs({ has: "window.window.onDidChangeActiveTextEditor" }),
@@ -92,7 +93,7 @@ export const WINDOW: Namespaces = {
         onDidChangeActiveNotebookEditor onDidChangeNotebookEditorSelection onDidChangeNotebookEditorVisibleRanges
         onDidChangeActiveTerminal onDidOpenTerminal onDidCloseTerminal onDidChangeTerminalState
         onDidChangeTerminalShellIntegration onDidStartTerminalShellExecution onDidEndTerminalShellExecution
-        showNotebookDocument showWorkspaceFolderPick createQuickPick createInputBox setStatusBarMessage
+        showNotebookDocument createQuickPick createInputBox setStatusBarMessage
         withScmProgress createTerminal registerTreeDataProvider createTreeView registerWebviewPanelSerializer
         registerCustomEditorProvider registerTerminalLinkProvider registerTerminalProfileProvider
         registerFileDecorationProvider`

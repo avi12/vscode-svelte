@@ -8,15 +8,24 @@ import type { WindowSubscription } from "#webview/window/schema/workspace.ts";
 type ScopedMethod =
   | typeof WINDOW_METHOD.EXECUTE_COMMAND
   | typeof WINDOW_METHOD.GET_CONFIGURATION
+  | typeof WINDOW_METHOD.UPDATE_CONFIGURATION
   | typeof WINDOW_METHOD.READ_FILE
-  | typeof WINDOW_METHOD.READ_DIRECTORY;
+  | typeof WINDOW_METHOD.READ_DIRECTORY
+  | typeof WINDOW_METHOD.STAT
+  | typeof WINDOW_METHOD.WRITE_FILE;
+
+/** The events allowed by naming what they may reach. */
+type ScopedEvent = typeof WINDOW_EVENT.CHANGE_CONFIGURATION | typeof WINDOW_EVENT.WATCH_FILES;
 
 /** What a page may call through `vscode-svelte/window`; everything left out is refused. */
 export interface WindowAllowance {
   /** The calls the page may make; those with a list of their own below are allowed through it instead. */
   methods?: readonly Exclude<WindowMethod, ScopedMethod>[];
-  /** The events the page may subscribe to; `workspace.onDidChangeConfiguration` follows `configuration` instead. */
-  events?: readonly Exclude<WindowEvent, typeof WINDOW_EVENT.CHANGE_CONFIGURATION>[];
+  /**
+   * The events the page may subscribe to; `workspace.onDidChangeConfiguration` follows `configuration` and
+   * `workspace.createFileSystemWatcher` follows `files` instead.
+   */
+  events?: readonly Exclude<WindowEvent, ScopedEvent>[];
   /** The command ids `commands.executeCommand` may run. The page chooses their arguments: treat those as untrusted. */
   commands?: readonly string[];
   /**
@@ -24,11 +33,15 @@ export interface WindowAllowance {
    * `editor.fontSize`. Settings can hold secrets: name no more than the page shows.
    */
   configuration?: readonly string[];
+  /** The settings the page may write, covered as in `configuration`; reading them still needs `configuration`. */
+  writableConfiguration?: readonly string[];
   /**
-   * The files and folders the page may read, list and (with `window.showTextDocument` in `methods`) open, relative to
+   * The files and folders the page may read, list, stat, watch and (with `window.showTextDocument` in `methods`) open, relative to
    * any workspace folder; each covers what lies below it, and `""` the whole folder. Symbolic links are never followed.
    */
   files?: readonly string[];
+  /** The files the page may create and overwrite, covered as in `files`; reading them still needs `files`. */
+  writableFiles?: readonly string[];
   /** The URI schemes `env.openExternal` may open; `https` and `mailto` when omitted. */
   externalSchemes?: readonly string[];
 }
@@ -52,6 +65,11 @@ const NAMED_METHODS = {
   [WINDOW_METHOD.ACTIVE_TEXT_EDITOR]: Bound.NONE,
   // An opened file's text can be read back through the editor
   [WINDOW_METHOD.SHOW_TEXT_DOCUMENT]: Bound.FILES,
+  [WINDOW_METHOD.SHOW_WORKSPACE_FOLDER_PICK]: Bound.NONE,
+  [WINDOW_METHOD.ACTIVE_COLOR_THEME]: Bound.NONE,
+  [WINDOW_METHOD.LANGUAGE]: Bound.NONE,
+  [WINDOW_METHOD.APP_NAME]: Bound.NONE,
+  [WINDOW_METHOD.UI_KIND]: Bound.NONE,
   [WINDOW_METHOD.READ_CLIPBOARD]: Bound.NONE,
   [WINDOW_METHOD.WRITE_CLIPBOARD]: Bound.NONE,
   [WINDOW_METHOD.OPEN_EXTERNAL]: Bound.NONE
@@ -82,25 +100,32 @@ function isCovered({ value, scopes = [], separator }: Coverage) {
   return scopes.some(scope => value === scope || value.startsWith(`${scope}${separator}`));
 }
 
-function settingRefusal({ allow, setting }: { allow: WindowAllowance; setting: string }) {
+/** Reading, or writing with the lists that say so. */
+interface Access {
+  allow: WindowAllowance;
+  isWrite?: boolean;
+}
+
+function settingRefusal({ allow, setting, isWrite = false }: Access & { setting: string }) {
   const isAllowed = isCovered({
     value: setting,
-    scopes: allow.configuration,
+    scopes: isWrite ? allow.writableConfiguration : allow.configuration,
     separator: "."
   });
-  return isAllowed ? undefined : `The page may not read the setting "${setting}"`;
+  return isAllowed ? undefined : `The page may not ${isWrite ? "write" : "read"} the setting "${setting}"`;
 }
 
 /** `path` has passed the path schema, so its leading names say where it leads. */
-function pathRefusal({ allow, path }: { allow: WindowAllowance; path: string }) {
+function pathRefusal({ allow, path, isWrite = false }: Access & { path: string }) {
+  const scopes = isWrite ? allow.writableFiles : allow.files;
   const isAllowed =
-    allow.files?.includes("") ||
+    scopes?.includes("") ||
     isCovered({
       value: path,
-      scopes: allow.files,
+      scopes,
       separator: "/"
     });
-  return isAllowed ? undefined : `The page may not read "${path}"`;
+  return isAllowed ? undefined : `The page may not ${isWrite ? "write" : "read"} "${path}"`;
 }
 
 /** Why `allow` refuses `call`, or `undefined` when it allows it. */
@@ -116,11 +141,24 @@ export function refusalOf({ allow, call }: { allow: WindowAllowance; call: Windo
         allow,
         setting: call.args.setting
       });
+    case WINDOW_METHOD.UPDATE_CONFIGURATION:
+      return settingRefusal({
+        allow,
+        setting: call.args.setting,
+        isWrite: true
+      });
     case WINDOW_METHOD.READ_FILE:
     case WINDOW_METHOD.READ_DIRECTORY:
+    case WINDOW_METHOD.STAT:
       return pathRefusal({
         allow,
         path: call.args.path
+      });
+    case WINDOW_METHOD.WRITE_FILE:
+      return pathRefusal({
+        allow,
+        path: call.args.path,
+        isWrite: true
       });
     default: {
       if (!allow.methods?.includes(call.method)) {
@@ -159,6 +197,13 @@ export function subscriptionRefusalOf({
         })
       )
       .find(refusal => refusal !== undefined);
+  }
+
+  if (subscription.event === WINDOW_EVENT.WATCH_FILES) {
+    return pathRefusal({
+      allow,
+      path: subscription.path
+    });
   }
 
   const { event } = subscription;

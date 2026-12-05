@@ -9,14 +9,17 @@ import { messageFunction } from "./messages.ts";
 import { withProgress } from "./progress.ts";
 import { showQuickPick } from "./quick-pick.ts";
 import { WINDOW_METHOD } from "./schema/names.ts";
+import { uiKindSchema } from "./schema/workspace.ts";
 import { editorWindow } from "./workspace/editor.ts";
 
 export type { MessageItem, MessageOptions } from "./messages.ts";
 export type { CancellationToken, Progress, ProgressOptions } from "./progress.ts";
 export type { QuickPickItem, QuickPickOptions } from "./quick-pick.ts";
-export { ColorThemeKind, FileType, ProgressLocation, QuickPickItemKind } from "./schema/names.ts";
-export type { ColorTheme, ConfigurationChange, Position, Range, TextEditor } from "./schema/workspace.ts";
-export type { ShowTextDocumentOptions } from "./workspace/editor.ts";
+export { ColorThemeKind, ConfigurationTarget, FileChangeType, FileType } from "./schema/names.ts";
+export { ProgressLocation, QuickPickItemKind, UIKind } from "./schema/names.ts";
+export type { ColorTheme, ConfigurationChange, FileChange, FileStat, Position, Range } from "./schema/workspace.ts";
+export type { TextEditor, WorkspaceFolder } from "./schema/workspace.ts";
+export type { ShowTextDocumentOptions, WorkspaceFolderPickOptions } from "./workspace/editor.ts";
 export type { Subscription } from "./workspace/events.ts";
 export { workspace } from "./workspace/workspace.ts";
 export type { FolderOptions } from "./workspace/workspace.ts";
@@ -57,6 +60,24 @@ const isOptionalTexts = createGuard(z.optional(z.array(z.string())));
 const isBoolean = createGuard(z.boolean());
 const isNothing = createGuard(z.undefined());
 const isAnything = createGuard(z.unknown());
+const isUiKind = createGuard(uiKindSchema);
+
+/** Asks the host for a value of `env` that takes no arguments. */
+function envValue<Answer>({
+  method,
+  isAnswer
+}: {
+  method: typeof WINDOW_METHOD.LANGUAGE | typeof WINDOW_METHOD.APP_NAME | typeof WINDOW_METHOD.UI_KIND;
+  isAnswer: (value: unknown) => value is Answer;
+}) {
+  return requestHost({
+    call: {
+      method,
+      args: {}
+    },
+    isAnswer
+  });
+}
 
 /** VS Code's `window` namespace, as far as a page may use it. */
 export const window = {
@@ -103,8 +124,26 @@ export const window = {
   ...editorWindow
 };
 
-/** VS Code's `env` namespace, as far as a page may use it. */
+/** VS Code's `env` namespace, as far as a page may use it; its values are asked for, so each is a function. */
 export const env = {
+  /** The display language, such as `en` or `de`. */
+  language: () =>
+    envValue({
+      method: WINDOW_METHOD.LANGUAGE,
+      isAnswer: isText
+    }),
+  /** The application's name, such as `Visual Studio Code`. */
+  appName: () =>
+    envValue({
+      method: WINDOW_METHOD.APP_NAME,
+      isAnswer: isText
+    }),
+  /** Whether VS Code runs on the desktop or in a browser, as a `UIKind`. */
+  uiKind: () =>
+    envValue({
+      method: WINDOW_METHOD.UI_KIND,
+      isAnswer: isUiKind
+    }),
   clipboard: {
     readText() {
       return requestHost({

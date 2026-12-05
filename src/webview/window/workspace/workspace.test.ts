@@ -10,19 +10,23 @@ import { createFakeHost, EDITOR } from "./fake-host.ts";
 const {
   configurationChanged,
   editorChanged,
+  env,
+  fileCreated,
   fakeWindow,
   listenerCount,
   pageWindow,
   read,
   startHost,
   themeChanged,
-  workspace
+  workspace,
+  written
 } = await createFakeHost();
 
 beforeEach(() => {
   startHost();
   fakeEditor.calls.length = 0;
   read.length = 0;
+  written.clear();
 });
 
 test("nothing of the workspace or the editors is allowed by default", async context => {
@@ -156,4 +160,74 @@ test("disposing the bridge, or a message of a new page load, ends the listeners"
   assert.equal(listenerCount(), 0);
   first.dispose();
   second.dispose();
+});
+
+test("the new members are refused unless named, and writes need their own lists", async context => {
+  context.mock.method(console, "warn", () => undefined);
+  startHost({
+    files: ["docs"],
+    configuration: ["editor"]
+  });
+  await assert.rejects(env.language(), /may not call env.language/);
+  await assert.rejects(env.uiKind(), /may not call/);
+  await assert.rejects(pageWindow.activeColorTheme(), /may not call/);
+  await assert.rejects(pageWindow.showWorkspaceFolderPick(), /may not call/);
+  await assert.rejects(workspace.fs.stat("secret"), /may not read/);
+  await assert.rejects(workspace.fs.writeFile("docs/a.md", "x"), /may not write "docs\/a.md"/);
+  await assert.rejects(workspace.getConfiguration("editor").update("fontSize", 1), /may not write the setting/);
+  await assert.rejects(workspace.createFileSystemWatcher("other", () => undefined).ready, /may not read "other"/);
+  assert.equal(written.size, 0);
+});
+
+test("the environment, the theme and a picked folder are answered without URIs", async () => {
+  startHost({
+    methods: ["env.language", "env.appName", "env.uiKind", "window.activeColorTheme", "window.showWorkspaceFolderPick"]
+  });
+  assert.equal(await env.language(), "en");
+  assert.equal(await env.appName(), "Visual Studio Code");
+  assert.equal(await env.uiKind(), 1);
+  assert.deepEqual(await pageWindow.activeColorTheme(), { kind: 2 });
+  assert.deepEqual(await pageWindow.showWorkspaceFolderPick(), {
+    name: "root",
+    index: 0
+  });
+});
+
+test("covered files are stat, written and watched, and no further", async () => {
+  startHost({
+    files: ["docs"],
+    writableFiles: ["docs"],
+    configuration: ["editor"],
+    writableConfiguration: ["editor.fontSize"]
+  });
+  assert.deepEqual(await workspace.fs.stat("docs/a.md"), {
+    type: 1,
+    size: 4,
+    ctime: 1,
+    mtime: 2
+  });
+  await workspace.fs.writeFile("docs/new.md", "new");
+  await workspace.getConfiguration("editor").update("fontSize", 14);
+  await assert.rejects(workspace.getConfiguration("editor").update("tabSize", 2), /may not write/);
+  await assert.rejects(workspace.fs.writeFile("docs/link/x", "x"), /symbolic link/);
+  await assert.rejects(workspace.fs.writeFile("docs", "x"), /not a file/);
+  assert.deepEqual(Object.fromEntries(written), {
+    "/root/docs/new.md": "new",
+    "editor.fontSize": 14
+  });
+  const heard: unknown[] = [];
+  const watching = workspace.createFileSystemWatcher("docs", change => heard.push(change));
+  await watching.ready;
+  fileCreated.fire({ path: "/root/docs/new.md" });
+  fileCreated.fire({ path: "/root/docs-other/a" });
+  fileCreated.fire({ path: "/root/secret" });
+  await setImmediate();
+  assert.deepEqual(heard, [
+    {
+      type: 2,
+      path: "docs/new.md"
+    }
+  ]);
+  watching.dispose();
+  assert.equal(listenerCount(), 0);
 });

@@ -458,29 +458,35 @@ await env.clipboard.writeText(fruit ?? "");
 ### `vscode-svelte/window`
 
 `window` (quick pick, input box, messages, dialogs, progress, `activeTextEditor()`, `showTextDocument(path, options)`,
-`onDidChangeActiveTextEditor`, `onDidChangeActiveColorTheme`), `workspace` (`getConfiguration(section).get(key)`,
-`onDidChangeConfiguration(settings, listener)`, `fs.readFile(path)`, `fs.readDirectory(path)`), `env` (`clipboard`,
-`openExternal`, …) and `commands.executeCommand`. The types are VS Code's, cut to what a page may use: `MessageItem`,
+`showWorkspaceFolderPick(options)`, `activeColorTheme()`, `onDidChangeActiveTextEditor`, `onDidChangeActiveColorTheme`),
+`workspace` (`getConfiguration(section).get(key)`, `getConfiguration(section).update(key, value, target)`,
+`onDidChangeConfiguration(settings, listener)`, `createFileSystemWatcher(path, listener)`, `fs.readFile(path)`,
+`fs.readDirectory(path)`, `fs.stat(path)`, `fs.writeFile(path, text)`), `env` (`language()`, `appName()`, `uiKind()`,
+`clipboard`, `openExternal`) and `commands.executeCommand`. The types are VS Code's, cut to what a page may use: `MessageItem`,
 `MessageOptions`, `QuickPickItem` (`iconId` for the icon), `QuickPickItemKind`, `QuickPickOptions`, `InputBoxOptions`
 (no `validateInput`), `OpenDialogOptions` and `SaveDialogOptions` (URIs as strings), `ProgressOptions`,
 `ProgressLocation`, `Progress`, `CancellationToken`, `TextEditor` (a snapshot: `uri`, `languageId`, `selection`,
 `selectedText`), `Range`, `Position`, `ShowTextDocumentOptions`, `ColorTheme`, `ColorThemeKind`, `FileType`,
-`FolderOptions`, `ConfigurationChange` (`affected`), `Subscription` (`ready`, `dispose`)
+`FileStat` (no URI), `FileChange` (`type`, `path`), `FileChangeType`, `WorkspaceFolder` (`name`, `index`, no URI),
+`WorkspaceFolderPickOptions`, `ConfigurationTarget`, `UIKind`, `FolderOptions`, `ConfigurationChange` (`affected`), `Subscription` (`ready`, `dispose`)
 
 Everything is refused unless the host's `allow` names it:
 
-| `allow` key       | Allows                                                                          |
-| ----------------- | ------------------------------------------------------------------------------- |
-| `methods`         | calls by name, such as `window.activeTextEditor`                                |
-| `events`          | `window.onDidChangeActiveTextEditor`, `window.onDidChangeActiveColorTheme`      |
-| `commands`        | command ids for `commands.executeCommand`                                       |
-| `configuration`   | settings to read and watch; `editor` covers `editor.fontSize`                   |
-| `files`           | paths to read and list, and to open with `window.showTextDocument` in `methods` |
-| `externalSchemes` | URI schemes for `env.openExternal`                                              |
+| `allow` key             | Allows                                                                                       |
+| ----------------------- | -------------------------------------------------------------------------------------------- |
+| `methods`               | calls by name, such as `window.activeTextEditor`                                             |
+| `events`                | `window.onDidChangeActiveTextEditor`, `window.onDidChangeActiveColorTheme`                   |
+| `writableConfiguration` | settings `getConfiguration().update` may write; covered as in `configuration`                |
+| `commands`              | command ids for `commands.executeCommand`                                                    |
+| `configuration`         | settings to read and watch; `editor` covers `editor.fontSize`                                |
+| `files`                 | paths to read, list, stat and watch, and to open with `window.showTextDocument` in `methods` |
+| `writableFiles`         | paths `workspace.fs.writeFile` may create or overwrite; covered as in `files`                |
+| `externalSchemes`       | URI schemes for `env.openExternal`                                                           |
 
 Paths are relative to a workspace folder (`folder` names it; the first by default), `/` separated, without a trailing
 slash. `""` in `files` allows the whole folder. Paths through a symbolic link are refused, as are files over 2 MiB.
-Settings can hold secrets, and the editor snapshot carries the selected text of any file, outside the workspace too.
+Writing needs the writable list and reading the readable one; nothing reaches secrets, authentication,
+`machineId`, terminals, tasks or registrations. Settings can hold secrets, and the editor snapshot carries the selected text of any file, outside the workspace too.
 Subscriptions outlive host swaps (changes made during one are not delivered); dispose them when the component goes. A
 call the swapped host can no longer answer rejects
 
@@ -552,7 +558,9 @@ Options: `downloads.location` (`downloads` or `workspace`), `action`, `commands`
 `identity.provider`. Listeners end with `context.subscriptions`; alarms, running downloads and session data survive hot
 swaps
 
-In pages (`vscode-svelte/web/page`): the host calls `serveWebview({ webview, allow })`, the page `connectWeb()`.
+In pages (`vscode-svelte/web/page`): the host calls `serveWebview({ webview, allow })`, the page `connectWeb()`. It
+also exports the enums VS Code answers with: `ColorThemeKind`, `ConfigurationTarget`, `FileType`, `ProgressLocation`,
+`QuickPickItemKind`, `UIKind`.
 `allow` takes `storageKeys`, `downloadOrigins`, `notifications`, `openFilePicker`, `saveFilePicker` and `open`; all are
 refused by default
 

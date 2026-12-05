@@ -452,15 +452,17 @@ const fruit = await window.showQuickPick(["Apple", "Banana"], { placeHolder: "Pi
 await env.clipboard.writeText(fruit ?? "");
 ```
 
-| Namespace  | Functions                                                                                                                                               |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `window`   | `showQuickPick`, `showInputBox`, `showInformationMessage`, `showWarningMessage`, `showErrorMessage`, `showOpenDialog`, `showSaveDialog`, `withProgress` |
-| `env`      | `clipboard.readText`, `clipboard.writeText`, `openExternal`                                                                                             |
-| `commands` | `executeCommand`                                                                                                                                        |
+| Namespace  | Functions                                                                                                                                                                                              |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `window`   | `showQuickPick`, `showInputBox`, `showInformationMessage`, `showWarningMessage`, `showErrorMessage`, `showOpenDialog`, `showSaveDialog`, `withProgress`, `showWorkspaceFolderPick`, `activeColorTheme` |
+| `env`      | `clipboard.readText`, `clipboard.writeText`, `openExternal`, `language`, `appName`, `uiKind`                                                                                                           |
+| `commands` | `executeCommand`                                                                                                                                                                                       |
 
 Unlike VS Code's: URIs are strings; a quick pick item takes `iconId`, a codicon's name, for `iconPath`; there is no
 `validateInput`, `onDidSelectItem` or item button (the host has them: see `vscode-svelte/native`);
-`ProgressLocation` and `QuickPickItemKind` come from the same module
+`ProgressLocation` and `QuickPickItemKind` come from the same module; `env.language`, `appName` and `uiKind` are
+functions that resolve; `workspace.fs.writeFile` and `getConfiguration().update` need `writableFiles` and
+`writableConfiguration` in the allowance
 
 ### What a page may ask
 

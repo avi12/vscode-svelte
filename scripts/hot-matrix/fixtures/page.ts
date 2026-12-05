@@ -22,7 +22,7 @@ export default defineWebviewViewProvider({
       resolveWebviewView(view) {
         view.description = "provider-v1 bridge-v1";
         const { extensionUri } = context;
-        const allow = { methods: [], configuration: ["hot.greeting"] };
+        const allow = { methods: ["env.uiKind" as const], configuration: ["hot.greeting"] };
         const shown = showPage({ webview: view.webview, extensionUri, page: "page", allow });
         const bridge = web.serveWebview({ webview: view.webview, allow: { storageKeys: ["hotKey"] } });
         view.onDidDispose(() => {
@@ -47,7 +47,7 @@ if (target) {
   "entrypoints/page/App.svelte": `<script lang="ts">
   import { publicUrl } from "vscode-svelte/page";
   import { connectWeb } from "vscode-svelte/web/page";
-  import { workspace } from "vscode-svelte/window";
+  import { env, workspace } from "vscode-svelte/window";
 
   import icon from "@/assets/page.svg";
 
@@ -57,6 +57,13 @@ if (target) {
   let count = $state(0);
   let setting = $state("");
   let stored = $state("");
+  let uiKind = $state("");
+  let uiKindCalls = 0;
+  async function askUiKind() {
+    uiKindCalls += 1;
+    uiKind = "asking";
+    uiKind = \`\${await env.uiKind().catch(String)}#\${uiKindCalls}\`;
+  }
   void workspace.onDidChangeConfiguration(["hot.greeting"], async () => {
     setting = String(await workspace.getConfiguration("hot").get("greeting"));
   });
@@ -68,6 +75,7 @@ if (target) {
 <p id="bridged">bridged-v1</p>
 <p id="setting">{setting}</p>
 <p id="stored">{stored}</p>
+<button id="ui-kind" onclick={askUiKind}>{uiKind}</button>
 <img id="asset" src={icon} alt="" />
 <img id="public" src={publicUrl("public.svg")} alt="" />
 <button id="count" onclick={() => (count += 1)}>{count}</button>

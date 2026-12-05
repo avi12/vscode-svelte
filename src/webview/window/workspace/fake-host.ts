@@ -41,6 +41,11 @@ function extendFakeVscode() {
   const configurationChanged = emitter();
   const editorChanged = emitter();
   const themeChanged = emitter();
+  /** A watcher's events; only creation is fired, and counted. */
+  const fileCreated = emitter();
+  const quiet = emitter();
+  /** What the page wrote: each file's text and each setting's value. */
+  const written = new Map<string, unknown>();
   /** The paths in the fake workspace folder that are links, and those that are files. */
   const links = new Set(["/root/docs/link"]);
   const files = new Set(["/root/docs/a.md", "/root/docs/big", "/root/docs/link/secret", "/root/secret"]);
@@ -54,14 +59,34 @@ function extendFakeVscode() {
       }
     ],
     onDidChangeConfiguration: configurationChanged.event,
-    getConfiguration: () => ({ get: (setting: string) => `value of ${setting}` }),
+    getConfiguration: () => ({
+      get: (setting: string) => `value of ${setting}`,
+      async update(setting: string, value: unknown) {
+        written.set(setting, value);
+      }
+    }),
+    createFileSystemWatcher: () => ({
+      onDidCreate: fileCreated.event,
+      onDidChange: quiet.event,
+      onDidDelete: quiet.event,
+      dispose: () => undefined
+    }),
     fs: {
       async stat({ path }: { path: string }) {
+        if (path.endsWith("new.md")) {
+          throw new Error("ENOENT");
+        }
+
         const type = files.has(path) ? 1 : 2;
         return {
           type: links.has(path) ? type | 64 : type,
-          size: path.endsWith("big") ? 10_000_000 : 4
+          size: path.endsWith("big") ? 10_000_000 : 4,
+          ctime: 1,
+          mtime: 2
         };
+      },
+      async writeFile({ path }: { path: string }, bytes: Uint8Array) {
+        written.set(path, new TextDecoder().decode(bytes));
       },
       async readFile({ path }: { path: string }) {
         read.push(path);
@@ -77,15 +102,31 @@ function extendFakeVscode() {
   // What the shared fake lacks, added before the modules under test link against it
   const fake = GLOBALS["vscodeSvelteFakeVscode"];
   assert.ok(typeof fake === "object" && fake !== null && "window" in fake && "Uri" in fake);
-  const { window: fakeWindowValue, Uri: fakeUri } = fake;
+  assert.ok("env" in fake && typeof fake.env === "object" && fake.env !== null);
+  const { window: fakeWindowValue, Uri: fakeUri, env: fakeEnv } = fake;
   assert.ok(
     typeof fakeWindowValue === "object" && fakeWindowValue !== null && typeof fakeUri === "object" && fakeUri !== null
   );
+  Object.assign(fakeEnv, {
+    language: "en",
+    appName: "Visual Studio Code",
+    uiKind: 1
+  });
   const fakeWindow: object = fakeWindowValue;
   Object.assign(fakeUri, { joinPath: (base: { path: string }, name: string) => uriOf(`${base.path}/${name}`) });
   Object.assign(fakeWindow, {
     onDidChangeActiveTextEditor: editorChanged.event,
     onDidChangeActiveColorTheme: themeChanged.event,
+    activeColorTheme: {
+      kind: 2
+    },
+    async showWorkspaceFolderPick() {
+      return {
+        name: "root",
+        index: 0,
+        uri: uriOf("/root")
+      };
+    },
     async showTextDocument(...args: unknown[]) {
       fakeEditor.calls.push({
         method: "showTextDocument",
@@ -100,14 +141,26 @@ function extendFakeVscode() {
         this.places = places;
       }
     },
+    RelativePattern: class {},
+    Disposable: {
+      from: (...items: { dispose(): unknown }[]) => ({
+        dispose() {
+          for (const item of items) {
+            item.dispose();
+          }
+        }
+      })
+    },
     workspace: fakeWorkspace
   });
   return {
     configurationChanged,
     editorChanged,
     themeChanged,
+    fileCreated,
     files,
     read,
+    written,
     fakeWindow
   };
 }
@@ -194,8 +247,13 @@ export async function createFakeHost() {
   }
 
   function listenerCount() {
-    const { configurationChanged, editorChanged, themeChanged } = fakes;
-    return configurationChanged.listeners.size + editorChanged.listeners.size + themeChanged.listeners.size;
+    const { configurationChanged, editorChanged, themeChanged, fileCreated } = fakes;
+    return (
+      configurationChanged.listeners.size +
+      editorChanged.listeners.size +
+      themeChanged.listeners.size +
+      fileCreated.listeners.size
+    );
   }
 
   return {

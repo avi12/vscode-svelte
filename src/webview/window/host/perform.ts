@@ -1,15 +1,13 @@
 // Runs one allowed, validated call on VS Code's API
-import * as vscode from "vscode";
-import { commands, env, ThemeIcon, Uri, window } from "vscode";
+import { ThemeIcon, Uri, window } from "vscode";
 import type { CancellationToken } from "vscode";
 
 import type { WindowCall } from "#webview/window/protocol.ts";
 import { WINDOW_METHOD } from "#webview/window/schema/names.ts";
 
-import { isSchemeAllowed } from "./allowance.ts";
 import type { WindowAllowance } from "./allowance.ts";
 import { editorSnapshot, showTextDocument } from "./editor.ts";
-import { readDirectory, readTextFile } from "./files.ts";
+import { performBeyondWindow } from "./perform-beyond.ts";
 import { plainText, withoutUndefined } from "./values.ts";
 
 type CallOf<Method extends WindowCall["method"]> = Extract<WindowCall, { method: Method }>;
@@ -73,18 +71,14 @@ function dialogOptions<Options extends { defaultUri?: string | undefined }>({ de
   };
 }
 
-async function openExternal({ target, allow }: { target: string; allow: WindowAllowance }) {
-  const uri = Uri.parse(target, true);
-  const { scheme } = uri;
-  const isAllowed = isSchemeAllowed({
-    allow,
-    scheme
-  });
-  if (!isAllowed) {
-    throw new Error(`The page may not open "${scheme}:" URIs`);
-  }
-
-  return env.openExternal(uri);
+async function showWorkspaceFolderPick(options: CallOf<typeof WINDOW_METHOD.SHOW_WORKSPACE_FOLDER_PICK>["args"]) {
+  const folder = await window.showWorkspaceFolderPick(withoutUndefined(options.options));
+  return (
+    folder && {
+      name: folder.name,
+      index: folder.index
+    }
+  );
 }
 
 /** Performs `call` and answers what crosses back to the page. */
@@ -115,22 +109,14 @@ export async function perform({ call, allow, token }: Performance) {
       return editorSnapshot(window.activeTextEditor);
     case WINDOW_METHOD.SHOW_TEXT_DOCUMENT:
       return showTextDocument(call.args);
-    case WINDOW_METHOD.GET_CONFIGURATION:
-      return vscode.workspace.getConfiguration().get(call.args.setting);
-    case WINDOW_METHOD.READ_FILE:
-      return readTextFile(call.args);
-    case WINDOW_METHOD.READ_DIRECTORY:
-      return readDirectory(call.args);
-    case WINDOW_METHOD.READ_CLIPBOARD:
-      return env.clipboard.readText();
-    case WINDOW_METHOD.WRITE_CLIPBOARD:
-      return env.clipboard.writeText(call.args.value);
-    case WINDOW_METHOD.OPEN_EXTERNAL:
-      return openExternal({
-        target: call.args.target,
+    case WINDOW_METHOD.SHOW_WORKSPACE_FOLDER_PICK:
+      return showWorkspaceFolderPick(call.args);
+    case WINDOW_METHOD.ACTIVE_COLOR_THEME:
+      return { kind: window.activeColorTheme.kind };
+    default:
+      return performBeyondWindow({
+        call,
         allow
       });
-    case WINDOW_METHOD.EXECUTE_COMMAND:
-      return commands.executeCommand(call.args.command, ...call.args.rest);
   }
 }

@@ -4,8 +4,10 @@ import * as z from "zod/mini";
 import { createGuard } from "#lib/zod-guard.ts";
 import { requestHost } from "#webview/window/client.ts";
 import { WINDOW_EVENT, WINDOW_METHOD } from "#webview/window/schema/names.ts";
+import type { ConfigurationTarget } from "#webview/window/schema/names.ts";
 import { configurationChangeSchema, directoryEntriesSchema } from "#webview/window/schema/workspace.ts";
-import type { ConfigurationChange } from "#webview/window/schema/workspace.ts";
+import { fileChangeSchema, fileStatSchema } from "#webview/window/schema/workspace.ts";
+import type { ConfigurationChange, FileChange } from "#webview/window/schema/workspace.ts";
 
 import { subscribe } from "./events.ts";
 
@@ -17,6 +19,8 @@ export interface FolderOptions {
 const isText = createGuard(z.string());
 const isEntries = createGuard(directoryEntriesSchema);
 const isAnything = createGuard(z.unknown());
+const isStat = createGuard(fileStatSchema);
+const isNothing = createGuard(z.undefined());
 
 /** Paths are relative to a workspace folder, `/` separated; the host reads only what its `allow.files` covers. */
 export const workspace = {
@@ -34,8 +38,38 @@ export const workspace = {
           },
           isAnswer: isAnything
         });
+      },
+      /** Writes a setting the host's `allow.writableConfiguration` covers; `undefined` removes it. */
+      async update(
+        key: string,
+        value: unknown,
+        target?: (typeof ConfigurationTarget)[keyof typeof ConfigurationTarget]
+      ) {
+        await requestHost({
+          call: {
+            method: WINDOW_METHOD.UPDATE_CONFIGURATION,
+            args: {
+              setting: section === undefined ? key : `${section}.${key}`,
+              value,
+              ...(target === undefined ? {} : { target })
+            }
+          },
+          isAnswer: isNothing
+        });
       }
     };
+  },
+  /** Calls `listener` when something at or below `path` is created, changed or deleted. */
+  createFileSystemWatcher(path: string, listener: (change: FileChange) => void, options: FolderOptions = {}) {
+    return subscribe({
+      subscription: {
+        ...options,
+        event: WINDOW_EVENT.WATCH_FILES,
+        path
+      },
+      schema: fileChangeSchema,
+      listener
+    });
   },
   /** Calls `listener` when one of `settings`, given by their full ids, changes. */
   onDidChangeConfiguration(settings: string[], listener: (change: ConfigurationChange) => void) {
@@ -73,6 +107,33 @@ export const workspace = {
           }
         },
         isAnswer: isEntries
+      });
+    },
+    /** The type, size and times of what is at `path`. */
+    stat(path: string, options: FolderOptions = {}) {
+      return requestHost({
+        call: {
+          method: WINDOW_METHOD.STAT,
+          args: {
+            ...options,
+            path
+          }
+        },
+        isAnswer: isStat
+      });
+    },
+    /** Creates or overwrites a file the host's `allow.writableFiles` covers, writing `content` as UTF-8. */
+    async writeFile(path: string, content: string, options: FolderOptions = {}) {
+      await requestHost({
+        call: {
+          method: WINDOW_METHOD.WRITE_FILE,
+          args: {
+            ...options,
+            path,
+            content
+          }
+        },
+        isAnswer: isNothing
       });
     }
   }

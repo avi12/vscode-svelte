@@ -4,7 +4,7 @@ import * as z from "zod/mini";
 import { createGuard } from "#lib/zod-guard.ts";
 import { requestHost } from "#webview/window/client.ts";
 import { WINDOW_EVENT, WINDOW_METHOD } from "#webview/window/schema/names.ts";
-import { colorThemeSchema, textEditorSchema } from "#webview/window/schema/workspace.ts";
+import { colorThemeSchema, textEditorSchema, workspaceFolderSchema } from "#webview/window/schema/workspace.ts";
 import type { ColorTheme, Range, TextEditor } from "#webview/window/schema/workspace.ts";
 
 import { subscribe } from "./events.ts";
@@ -19,6 +19,14 @@ export interface ShowTextDocumentOptions {
 const optionalEditorSchema = z.optional(textEditorSchema);
 const isOptionalEditor = createGuard(optionalEditorSchema);
 const isNothing = createGuard(z.undefined());
+const isTheme = createGuard(colorThemeSchema);
+const isOptionalFolder = createGuard(z.optional(workspaceFolderSchema));
+
+/** VS Code's `WorkspaceFolderPickOptions`. */
+export interface WorkspaceFolderPickOptions {
+  placeHolder?: string;
+  ignoreFocusOut?: boolean;
+}
 
 export const editorWindow = {
   /** A snapshot of the active text editor, selected text included. */
@@ -42,6 +50,28 @@ export const editorWindow = {
         }
       },
       isAnswer: isNothing
+    });
+  },
+  /** Lets the user pick a workspace folder; resolves with its name and place, or `undefined`. */
+  showWorkspaceFolderPick(options: WorkspaceFolderPickOptions = {}) {
+    return requestHost({
+      call: {
+        method: WINDOW_METHOD.SHOW_WORKSPACE_FOLDER_PICK,
+        args: {
+          options
+        }
+      },
+      isAnswer: isOptionalFolder
+    });
+  },
+  /** The kind of the active color theme. */
+  activeColorTheme() {
+    return requestHost({
+      call: {
+        method: WINDOW_METHOD.ACTIVE_COLOR_THEME,
+        args: {}
+      },
+      isAnswer: isTheme
     });
   },
   onDidChangeActiveTextEditor(listener: (editor: TextEditor | undefined) => void) {

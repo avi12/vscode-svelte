@@ -12,9 +12,17 @@ export const WINDOW_METHOD = {
   WITH_PROGRESS: "window.withProgress",
   ACTIVE_TEXT_EDITOR: "window.activeTextEditor",
   SHOW_TEXT_DOCUMENT: "window.showTextDocument",
+  SHOW_WORKSPACE_FOLDER_PICK: "window.showWorkspaceFolderPick",
+  ACTIVE_COLOR_THEME: "window.activeColorTheme",
   GET_CONFIGURATION: "workspace.getConfiguration",
+  UPDATE_CONFIGURATION: "workspace.getConfiguration.update",
   READ_FILE: "workspace.fs.readFile",
   READ_DIRECTORY: "workspace.fs.readDirectory",
+  STAT: "workspace.fs.stat",
+  WRITE_FILE: "workspace.fs.writeFile",
+  LANGUAGE: "env.language",
+  APP_NAME: "env.appName",
+  UI_KIND: "env.uiKind",
   READ_CLIPBOARD: "env.clipboard.readText",
   WRITE_CLIPBOARD: "env.clipboard.writeText",
   OPEN_EXTERNAL: "env.openExternal",
@@ -28,7 +36,8 @@ export type WindowMethod = (typeof WINDOW_METHOD)[keyof typeof WINDOW_METHOD];
 export const WINDOW_EVENT = {
   CHANGE_CONFIGURATION: "workspace.onDidChangeConfiguration",
   CHANGE_ACTIVE_TEXT_EDITOR: "window.onDidChangeActiveTextEditor",
-  CHANGE_ACTIVE_COLOR_THEME: "window.onDidChangeActiveColorTheme"
+  CHANGE_ACTIVE_COLOR_THEME: "window.onDidChangeActiveColorTheme",
+  WATCH_FILES: "workspace.createFileSystemWatcher"
 } as const;
 
 /** One of {@link WINDOW_EVENT}'s names. */
@@ -61,4 +70,24 @@ export const ColorThemeKind = {
   Dark: 2,
   HighContrast: 3,
   HighContrastLight: 4
+} as const;
+
+/** Where VS Code runs, with the values of VS Code's `UIKind`. */
+export const UIKind = {
+  Desktop: 1,
+  Web: 2
+} as const;
+
+/** Which settings an update writes, with the values of VS Code's `ConfigurationTarget`. */
+export const ConfigurationTarget = {
+  Global: 1,
+  Workspace: 2,
+  WorkspaceFolder: 3
+} as const;
+
+/** What happened to a watched file, with the values of VS Code's `FileChangeType`. */
+export const FileChangeType = {
+  Changed: 1,
+  Created: 2,
+  Deleted: 3
 } as const;

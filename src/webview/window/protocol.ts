@@ -10,6 +10,7 @@ import { inputBoxOptionsSchema, messageArgumentsSchema, openDialogOptionsSchema 
 import { optionalText, progressOptionsSchema, quickPickItemSchema } from "./schema/ui.ts";
 import { quickPickOptionsSchema, saveDialogOptionsSchema } from "./schema/ui.ts";
 import { fileTargetSchema, settingSchema, showTextDocumentSchema, subscriptionSchema } from "./schema/workspace.ts";
+import { updateConfigurationSchema, workspaceFolderPickSchema, writeFileSchema } from "./schema/workspace.ts";
 
 /** The key of every message of the window bridge, which keeps them apart from the extension's own. */
 export const WINDOW_MESSAGE = "vscodeSvelteWindow";
@@ -78,6 +79,40 @@ const callSchema = z.discriminatedUnion("method", [
   callOf({
     method: WINDOW_METHOD.SHOW_TEXT_DOCUMENT,
     args: showTextDocumentSchema
+  }),
+  callOf({
+    method: WINDOW_METHOD.SHOW_WORKSPACE_FOLDER_PICK,
+    args: z.object({
+      options: workspaceFolderPickSchema
+    })
+  }),
+  callOf({
+    method: WINDOW_METHOD.ACTIVE_COLOR_THEME,
+    args: z.object({})
+  }),
+  callOf({
+    method: WINDOW_METHOD.UPDATE_CONFIGURATION,
+    args: updateConfigurationSchema
+  }),
+  callOf({
+    method: WINDOW_METHOD.STAT,
+    args: fileTargetSchema
+  }),
+  callOf({
+    method: WINDOW_METHOD.WRITE_FILE,
+    args: writeFileSchema
+  }),
+  callOf({
+    method: WINDOW_METHOD.LANGUAGE,
+    args: z.object({})
+  }),
+  callOf({
+    method: WINDOW_METHOD.APP_NAME,
+    args: z.object({})
+  }),
+  callOf({
+    method: WINDOW_METHOD.UI_KIND,
+    args: z.object({})
   }),
   callOf({
     method: WINDOW_METHOD.GET_CONFIGURATION,

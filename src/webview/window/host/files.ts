@@ -13,7 +13,8 @@ export interface FileTarget {
   folder?: string | undefined;
 }
 
-function folderUri(name: string | undefined) {
+/** The workspace folder named `name`, the first when omitted. */
+export function folderUri(name: string | undefined) {
   const folders = vscode.workspace.workspaceFolders ?? [];
   const found = name === undefined ? folders[0] : folders.find(folder => folder.name === name);
   if (found === undefined) {
@@ -24,12 +25,20 @@ function folderUri(name: string | undefined) {
 }
 
 /** VS Code's own errors name absolute paths, which the page is not told. */
-async function attempt<Result>({ path, task }: { path: string; task: () => PromiseLike<Result> }) {
+async function attempt<Result>({
+  path,
+  task,
+  verb = "read"
+}: {
+  path: string;
+  task: () => PromiseLike<Result>;
+  verb?: "read" | "write";
+}) {
   try {
     return await task();
   } catch (error) {
-    console.warn(`A page's path "${path}" could not be read`, error);
-    throw new Error(`Cannot read "${path}"`);
+    console.warn(`A page's path "${path}" could not be ${verb === "read" ? "read" : "written"}`, error);
+    throw new Error(`Cannot ${verb} "${path}"`);
   }
 }
 
@@ -90,5 +99,65 @@ export async function readDirectory(target: FileTarget) {
   return attempt({
     path: target.path,
     task: () => vscode.workspace.fs.readDirectory(uri)
+  });
+}
+
+/** What is at `target`: its type, size and times, and no URI. */
+export async function statTarget(target: FileTarget) {
+  const { uri, stat } = await locate(target);
+  const { type, size, ctime, mtime } =
+    stat ??
+    (await attempt({
+      path: target.path,
+      task: () => vscode.workspace.fs.stat(uri)
+    }));
+  return {
+    type,
+    size,
+    ctime,
+    mtime
+  };
+}
+
+/** Whether something is at `uri`; a failed stat means nothing is. */
+async function existing(uri: Uri) {
+  try {
+    return await vscode.workspace.fs.stat(uri);
+  } catch {
+    return undefined;
+  }
+}
+
+/** Creates or overwrites the file with `content` as UTF-8, in a folder reached through no symbolic link. */
+export async function writeTextFile({ content, ...target }: FileTarget & { content: string }) {
+  const names = target.path.split("/");
+  const name = names.pop();
+  if (target.path === "" || name === undefined) {
+    throw new Error("The workspace folder is not a file");
+  }
+
+  const bytes = new TextEncoder().encode(content);
+  if (bytes.byteLength > MAX_FILE_BYTES) {
+    throw new Error(`"${target.path}" would be larger than ${MAX_FILE_BYTES} bytes`);
+  }
+
+  const parent = await locate({
+    ...target,
+    path: names.join("/")
+  });
+  if (parent.stat !== undefined && parent.stat.type !== FileType.Directory) {
+    throw new Error(`"${names.join("/")}" is not a folder`);
+  }
+
+  const uri = vscode.Uri.joinPath(parent.uri, name);
+  const stat = await existing(uri);
+  if (stat !== undefined && stat.type !== FileType.File) {
+    throw new Error(`"${target.path}" is not a file`);
+  }
+
+  await attempt({
+    path: target.path,
+    task: () => vscode.workspace.fs.writeFile(uri, bytes),
+    verb: "write"
   });
 }

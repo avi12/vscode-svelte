@@ -27,7 +27,52 @@ async function heard({ context, value }: { context: Context; value: string }) {
   });
 }
 
+/**
+ * Clicks the page's button, which asks the host for `env.uiKind`, until the answer of its `calls`th call shows; it is
+ * clicked again only once the last call has answered, so each call is counted once.
+ */
+async function askedUiKind({ context, calls }: { context: Context; calls: number }) {
+  await context.webview({
+    code: `(() => {
+      const button = page.getElementById("ui-kind");
+      const text = button?.textContent ?? "";
+      if (button && text !== "asking" && Number(text.split("#")[1] ?? 0) < ${calls}) button.click();
+      return button ? button.textContent : undefined;
+    })()`,
+    expected: `1#${calls}`
+  });
+}
+
 export const bridgeCases: Case[] = [
+  {
+    change: "a page-bridge call of env.uiKind before and after a host swap",
+    async run(context) {
+      await shown(context);
+      await askedUiKind({
+        context,
+        calls: 1
+      });
+      await context.fixture.edit({
+        name: "entrypoints/page/index.ts",
+        from: "bridge-v1",
+        to: "bridge-v3"
+      });
+      await context.workbench({
+        code: `[...document.querySelectorAll(".part.sidebar .pane-header")].map(found => found.textContent).join()`,
+        expected: "bridge-v3"
+      });
+      await askedUiKind({
+        context,
+        calls: 2
+      });
+      // The later cases edit from the first version
+      await context.fixture.edit({
+        name: "entrypoints/page/index.ts",
+        from: "bridge-v3",
+        to: "bridge-v1"
+      });
+    }
+  },
   {
     change: "page-bridge calls and subscriptions over a host edit",
     async run(context) {

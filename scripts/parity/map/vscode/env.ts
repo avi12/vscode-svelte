@@ -6,10 +6,13 @@ const NO_LISTING = "No web API lists extensions";
 
 export const ENVIRONMENT: Namespaces = {
   env: {
-    appName: web({ api: "Navigator.userAgent" }),
+    appName: web({
+      api: "Navigator.userAgent",
+      has: "window.env.appName"
+    }),
     language: web({
       api: "Navigator.language",
-      has: "web.navigator.language web.navigator.languages"
+      has: "web.navigator.language web.navigator.languages window.env.language"
     }),
     clipboard: web({
       api: "Navigator.clipboard",
@@ -19,12 +22,13 @@ export const ENVIRONMENT: Namespaces = {
       api: "open",
       has: "web.open page.open window.env.openExternal"
     }),
+    uiKind: asIs({ has: "window.env.uiKind" }),
     machineId: chrome({
       api: "instanceID.getID",
       why: "The web deliberately has no stable machine identifier"
     }),
     ...asIsEach({
-      names: `appRoot appHost uriScheme sessionId isNewAppInstall isTelemetryEnabled remoteName shell uiKind logLevel
+      names: `appRoot appHost uriScheme sessionId isNewAppInstall isTelemetryEnabled remoteName shell logLevel
         onDidChangeTelemetryEnabled onDidChangeShell onDidChangeLogLevel createTelemetryLogger asExternalUri`
     })
   },

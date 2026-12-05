@@ -37,6 +37,9 @@ export const VALUES: Namespaces = {
     ColorThemeKind: asIs({ has: "window.ColorThemeKind" }),
     ProgressLocation: asIs({ has: "window.ProgressLocation" }),
     QuickPickItemKind: asIs({ has: "window.QuickPickItemKind" }),
+    ConfigurationTarget: asIs({ has: "window.ConfigurationTarget" }),
+    UIKind: asIs({ has: "window.UIKind" }),
+    FileChangeType: asIs({ has: "window.FileChangeType" }),
     Range: asIs({ why: "The DOM's Range spans nodes, not lines and characters" }),
     Selection: asIs({ why: "The DOM's Selection spans nodes, not lines and characters" }),
     ...asIsEach({
@@ -63,10 +66,10 @@ export const VALUES: Namespaces = {
         TextEditorRevealType OverviewRulerLane DecorationRangeBehavior EndOfLine InputBoxValidationSeverity
         CodeActionTriggerKind DocumentHighlightKind SymbolKind SymbolTag SignatureHelpTriggerKind CompletionItemKind
         CompletionItemTag CompletionTriggerKind InlineCompletionTriggerKind InlayHintKind FoldingRangeKind
-        DocumentPasteTriggerKind IndentAction SyntaxTokenType ConfigurationTarget DiagnosticSeverity DiagnosticTag
+        DocumentPasteTriggerKind IndentAction SyntaxTokenType DiagnosticSeverity DiagnosticTag
         LanguageStatusSeverity ViewColumn StatusBarAlignment TerminalLocation TerminalShellExecutionCommandLineConfidence
         ExtensionKind ExtensionMode TaskRevealKind TaskPanelKind ShellQuoting TaskScope FilePermission FileChangeType
-        UIKind LogLevel TreeItemCollapsibleState TreeItemCheckboxState TerminalExitReason
+        LogLevel TreeItemCollapsibleState TreeItemCheckboxState TerminalExitReason
         EnvironmentVariableMutatorType TextDocumentChangeReason TextDocumentSaveReason NotebookEditorRevealType
         NotebookCellKind NotebookControllerAffinity NotebookCellStatusBarAlignment DebugConsoleMode
         DebugConfigurationProviderTriggerKind CommentThreadCollapsibleState CommentMode CommentThreadState

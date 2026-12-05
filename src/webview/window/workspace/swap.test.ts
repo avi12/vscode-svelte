@@ -17,6 +17,7 @@ const {
   configurationChanged,
   editorChanged,
   env,
+  fileCreated,
   listenerCount,
   pageWindow,
   sent,
@@ -39,6 +40,11 @@ const ALLOW_EVERYTHING: WindowAllowance = {
     "window.withProgress",
     "window.activeTextEditor",
     "window.showTextDocument",
+    "window.showWorkspaceFolderPick",
+    "window.activeColorTheme",
+    "env.language",
+    "env.appName",
+    "env.uiKind",
     "env.clipboard.readText",
     "env.clipboard.writeText",
     "env.openExternal"
@@ -46,7 +52,9 @@ const ALLOW_EVERYTHING: WindowAllowance = {
   events: ["window.onDidChangeActiveTextEditor", "window.onDidChangeActiveColorTheme"],
   commands: ["example.allowed"],
   configuration: ["editor"],
-  files: ["docs"]
+  writableConfiguration: ["editor"],
+  files: ["docs"],
+  writableFiles: ["docs"]
 };
 
 /** One call of each method; the type makes a new method fail to compile until it is here. */
@@ -62,9 +70,17 @@ const CALLS: Record<WindowMethod, () => Promise<unknown>> = {
     pageWindow.withProgress({ location: ProgressLocation.Window }, async () => "done"),
   [WINDOW_METHOD.ACTIVE_TEXT_EDITOR]: () => pageWindow.activeTextEditor(),
   [WINDOW_METHOD.SHOW_TEXT_DOCUMENT]: () => pageWindow.showTextDocument("docs/a.md"),
+  [WINDOW_METHOD.SHOW_WORKSPACE_FOLDER_PICK]: () => pageWindow.showWorkspaceFolderPick(),
+  [WINDOW_METHOD.ACTIVE_COLOR_THEME]: () => pageWindow.activeColorTheme(),
   [WINDOW_METHOD.GET_CONFIGURATION]: () => workspace.getConfiguration("editor").get("fontSize"),
+  [WINDOW_METHOD.UPDATE_CONFIGURATION]: () => workspace.getConfiguration("editor").update("fontSize", 1),
   [WINDOW_METHOD.READ_FILE]: () => workspace.fs.readFile("docs/a.md"),
   [WINDOW_METHOD.READ_DIRECTORY]: () => workspace.fs.readDirectory("docs"),
+  [WINDOW_METHOD.STAT]: () => workspace.fs.stat("docs/a.md"),
+  [WINDOW_METHOD.WRITE_FILE]: () => workspace.fs.writeFile("docs/a.md", "text"),
+  [WINDOW_METHOD.LANGUAGE]: () => env.language(),
+  [WINDOW_METHOD.APP_NAME]: () => env.appName(),
+  [WINDOW_METHOD.UI_KIND]: () => env.uiKind(),
   [WINDOW_METHOD.READ_CLIPBOARD]: () => env.clipboard.readText(),
   [WINDOW_METHOD.WRITE_CLIPBOARD]: () => env.clipboard.writeText("a"),
   [WINDOW_METHOD.OPEN_EXTERNAL]: () => env.openExternal("https://example.test"),
@@ -90,6 +106,10 @@ const EVENTS: Record<WindowEvent, EventCase> = {
   [WINDOW_EVENT.CHANGE_ACTIVE_COLOR_THEME]: {
     subscribe: listener => pageWindow.onDidChangeActiveColorTheme(listener),
     fire: () => themeChanged.fire({ kind: 2 })
+  },
+  [WINDOW_EVENT.WATCH_FILES]: {
+    subscribe: listener => workspace.createFileSystemWatcher("docs", listener),
+    fire: () => fileCreated.fire({ path: "/root/docs/new.md" })
   }
 };
 

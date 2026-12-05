@@ -28,7 +28,10 @@ export const WORKSPACE: Namespaces = {
       why: "The storage event and chrome.storage.onChanged report stored values, not settings",
       has: "window.workspace.onDidChangeConfiguration"
     }),
-    createFileSystemWatcher: asIs({ why: "FileSystemObserver is not yet a standard" }),
+    createFileSystemWatcher: asIs({
+      why: "FileSystemObserver is not yet a standard",
+      has: "window.workspace.createFileSystemWatcher"
+    }),
     ...asIsEach({
       names: `rootPath workspaceFolders name workspaceFile textDocuments notebookDocuments isTrusted
         onDidChangeWorkspaceFolders onDidOpenTextDocument onDidCloseTextDocument onDidChangeTextDocument

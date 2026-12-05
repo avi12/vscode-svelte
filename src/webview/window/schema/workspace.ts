@@ -1,7 +1,7 @@
 // The shapes of what a page asks about the workspace and its editors, and of what the host answers
 import * as z from "zod/mini";
 
-import { ColorThemeKind, WINDOW_EVENT } from "./names.ts";
+import { ColorThemeKind, ConfigurationTarget, FileChangeType, UIKind, WINDOW_EVENT } from "./names.ts";
 import { optionalFlag, optionalText } from "./ui.ts";
 
 /**
@@ -59,12 +59,56 @@ export const configurationChangeSchema = z.object({
   affected: z.array(z.string())
 });
 
+/** What a page learns of a file: no URI, which would name the absolute path. */
+export const fileStatSchema = z.object({
+  type: z.int(),
+  size: countSchema,
+  ctime: z.number(),
+  mtime: z.number()
+});
+
+/** A file's new text, written as UTF-8. */
+export const writeFileSchema = z.object({
+  ...fileTargetSchema.shape,
+  content: z.string()
+});
+
+export const updateConfigurationSchema = z.object({
+  setting: settingSchema,
+  /** `undefined` removes the setting. */
+  value: z.optional(z.unknown()),
+  target: z.optional(z.literal(Object.values(ConfigurationTarget)))
+});
+
+export const workspaceFolderPickSchema = z.object({
+  placeHolder: optionalText,
+  ignoreFocusOut: optionalFlag
+});
+
+/** A workspace folder as a page sees it: no URI, which would name the absolute path. */
+export const workspaceFolderSchema = z.object({
+  name: z.string(),
+  index: countSchema
+});
+
+export const uiKindSchema = z.literal(Object.values(UIKind));
+
+/** A change below a watched path, with the path relative to its workspace folder. */
+export const fileChangeSchema = z.object({
+  type: z.literal(Object.values(FileChangeType)),
+  path: z.string()
+});
+
 export const directoryEntriesSchema = z.array(z.tuple([z.string(), z.int()]));
 
 export const subscriptionSchema = z.discriminatedUnion("event", [
   z.object({
     event: z.literal(WINDOW_EVENT.CHANGE_CONFIGURATION),
     settings: z.array(settingSchema).check(z.minLength(1))
+  }),
+  z.object({
+    ...fileTargetSchema.shape,
+    event: z.literal(WINDOW_EVENT.WATCH_FILES)
   }),
   z.object({
     event: z.literal([WINDOW_EVENT.CHANGE_ACTIVE_TEXT_EDITOR, WINDOW_EVENT.CHANGE_ACTIVE_COLOR_THEME])
@@ -88,3 +132,12 @@ export type ColorTheme = z.infer<typeof colorThemeSchema>;
 
 /** The watched settings a change affects. */
 export type ConfigurationChange = z.infer<typeof configurationChangeSchema>;
+
+/** What a page learns of a file. */
+export type FileStat = z.infer<typeof fileStatSchema>;
+
+/** A workspace folder, by name and place. */
+export type WorkspaceFolder = z.infer<typeof workspaceFolderSchema>;
+
+/** A change of a watched file. */
+export type FileChange = z.infer<typeof fileChangeSchema>;
