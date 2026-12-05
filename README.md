@@ -381,7 +381,7 @@ Snippets, grammars, themes, icon themes, product icon themes, walkthroughs, keyb
 - `"browser": "./out/web.js"` makes `build` write a second bundle for the web extension host (vscode.dev, github.dev,
   Codespaces in the browser): a client build of the same entrypoints, as a CommonJS library that keeps `activate`
   and `deactivate`, with `vscode` left external and `process.env.NODE_ENV` settled. The code must run in a web worker: no
-  Node builtins, files through `workspace.fs`, network by `fetch`. `main` may be left out of a web-only extension for
+  Node builtins (`build` stops at an import of one and names the module), files through `workspace.fs`, network by `fetch`. `main` may be left out of a web-only extension for
   `build`; `dev` still needs `main`, and the web extension host runs the built `browser` bundle, so what `dev` swaps
   there waits for the next `build` and a reload. [Web extensions guide](https://code.visualstudio.com/api/extension-guides/web-extensions)
 - `"extensionKind": ["workspace", "ui"]` says where the extension host runs, and `capabilities.virtualWorkspaces` and

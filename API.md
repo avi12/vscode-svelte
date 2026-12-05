@@ -698,10 +698,23 @@ export default defineTypeScriptPlugin({
 - While `dev` runs, the output channel says once what a registration lacks: its contribution, or an activation event
   VS Code does not generate (`onUri`, `onFileSystem:<scheme>`, `onNotebook:<type>`, `onTerminalProfile:<id>`,
   `onLanguageModelTool:<name>`, `onWebviewPanel:<viewType>`), and menus or keybindings that run an own command nobody provides
-- `"browser": "./out/web.js"` makes `build` write a bundle for the web extension host; `dev` does not serve it
+- `"browser": "./out/web.js"` makes `build` write a bundle for the web extension host ([Web extensions](#web-extensions)); `dev` does not serve it
 - `dev` swaps every contribution, and the files it names, without a reload: they live in companion extensions without
   code, which VS Code adds and removes while it runs (README, "Contributions"). The installed copy itself holds no
   `contributes`; `context.extension.packageJSON.contributes` is the source's (without `typescriptServerPlugins`), `extensions.getExtension(ownId)` is not
+
+## Web extensions
+
+`"browser": "./out/web.js"` in `package.json` makes `build` write the bundle VS Code runs in its web worker extension
+host (vscode.dev, github.dev, Codespaces in the browser), as `examples/host-only` does. It is one CommonJS file that
+requires only `vscode`.
+
+- A web worker has no Node builtins: `build` stops at an import of one and names the importing module. An installed
+  package of the same name, such as `events`, is bundled
+- `vscode-svelte/web` imports Node modules, so a web bundle cannot use it
+- `dev` does not run in a web extension host: nothing is swapped there. Develop with `dev` on the desktop through
+  `main`, then `build` and check it in a web extension host
+  ([how](https://code.visualstudio.com/api/extension-guides/web-extensions#test-your-web-extension))
 
 ## Accessibility
 
