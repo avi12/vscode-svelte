@@ -28,7 +28,7 @@ function viteConfig({
 
 export default {
   ${isPages ? "plugins: [svelte()]," : ""}
-  define: { ${flag}: JSON.stringify("${version}") },
+  define: { ${flag}: JSON.stringify("${version}"), "import.meta.env.VITE_MATRIX": JSON.stringify("env-${version}") },
   resolve: { alias: [{ find: "~shared", replacement: fileURLToPath(new URL("./utils/${folder}", import.meta.url)) }] }
 };
 `;
@@ -89,9 +89,23 @@ async function pageSide(context: Context) {
       isPages: true
     })
   });
+  // A dependency is pre-bundled, and takes the defines as Vite's optimizer gives them
+  await context.fixture.write({
+    name: "node_modules/matrix-defined/package.json",
+    text: `{ "name": "matrix-defined", "type": "module", "main": "index.js" }\n`
+  });
+  await context.fixture.write({
+    name: "node_modules/matrix-defined/index.js",
+    text: "export const FROM_DEPENDENCY = __PAGE_FLAG__;\n"
+  });
   await context.fixture.write({
     name: PAGE_MODULE,
-    text: `import { ALIASED } from "~shared/name.ts";\n\nexport const DEFINED = \`\${__PAGE_FLAG__}+\${ALIASED}\`;\n`
+    text: `import { FROM_DEPENDENCY } from "matrix-defined";
+
+import { ALIASED } from "~shared/name.ts";
+
+export const DEFINED = \`\${__PAGE_FLAG__}+\${ALIASED}+\${import.meta.env.VITE_MATRIX}+dep-\${FROM_DEPENDENCY}\`;
+`
   });
   await context.fixture.write({
     name: "entrypoints/page/logic.ts",
@@ -100,7 +114,7 @@ async function pageSide(context: Context) {
   await inPage({
     context,
     code: element("logic"),
-    expected: "page-define-v1+alias-a"
+    expected: "page-define-v1+alias-a+env-page-define-v1+dep-page-define-v1"
   });
   await context.fixture.write({
     name: "vite.config.ts",
@@ -114,7 +128,7 @@ async function pageSide(context: Context) {
   await inPage({
     context,
     code: element("logic"),
-    expected: "page-define-v2+alias-b"
+    expected: "page-define-v2+alias-b+env-page-define-v2+dep-page-define-v2"
   });
 }
 
