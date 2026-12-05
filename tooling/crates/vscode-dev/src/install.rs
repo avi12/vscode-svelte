@@ -63,6 +63,8 @@ pub(crate) struct Installed {
     pub(crate) is_contributions_changed: bool,
     /// Whether the manifest or a file of its own differs, which a window reload reads.
     pub(crate) is_manifest_changed: bool,
+    /// Whether the sources name another extension than the installed one, which takes a reinstall.
+    pub(crate) is_rename_pending: bool,
     /// What of the loader differs.
     pub(crate) loader: LoaderChange,
 }
@@ -95,6 +97,20 @@ fn write_entry(entry: &Path, before: &str, next: &str) -> Result<()> {
         fs::create_dir_all(parent).map_err(Error::on("cannot create", parent))?;
     }
     fs::write(entry, next).map_err(Error::on("cannot write", entry))
+}
+
+/// The installed copy whose entry `is_ours`, the loader of this extension folder: the one a rename
+/// in the sources left under its old id.
+fn find_by_loader(
+    extensions_dir: &Path,
+    main: &str,
+    is_ours: impl Fn(&str) -> bool,
+) -> Option<PathBuf> {
+    fs::read_dir(extensions_dir)
+        .ok()?
+        .flatten()
+        .map(|entry| entry.path())
+        .find(|folder| fs::read_to_string(folder.join(main)).is_ok_and(|text| is_ours(&text)))
 }
 
 /// The installed folder: the one of this version, else the one installed version, which still is
@@ -157,10 +173,30 @@ pub(crate) fn install(request: &Install<'_>) -> Result<Installed> {
     let root = normalize(request.root);
     let source = manifest::read(&root)?;
     let identity = manifest::identity(&source, &root)?;
-    let folder = find_installed(&identity, request.extensions_dir)?;
+    let prefix = entry_prefix(request.runtime_folder);
+    let folder = find_installed(&identity, request.extensions_dir).or_else(|error| {
+        let main = request.loader.main.as_str();
+        let own_root = format!(
+            "\"root\":{}",
+            request.loader.options.get("root").ok_or(error)?
+        );
+        find_by_loader(request.extensions_dir, main, |text| {
+            text.starts_with(&prefix) && text.contains(&own_root)
+        })
+        .ok_or_else(|| Error::NotInstalled {
+            id: format!("{}.{}", identity.publisher, identity.name),
+            folder: request.extensions_dir.to_path_buf(),
+        })
+    })?;
+    // The window knows the extension by the id it was installed under, which a rename keeps
+    let installed_identity = manifest::identity(&manifest::read(&folder)?, &folder)?;
+    let is_rename_pending = !installed_identity.names_same_extension(&identity);
+    let identity = manifest::Identity {
+        version: identity.version,
+        ..installed_identity
+    };
     let entry = normalize(&folder.join(&request.loader.main));
     let entry_folder = entry.parent().unwrap_or(&folder);
-    let prefix = entry_prefix(request.runtime_folder);
     let options = serde_json::to_string(&request.loader.options).map_err(Error::Encode)?;
     let next = format!("{prefix}{options});\n");
     // Not there yet, or not text, is no loader
@@ -209,6 +245,7 @@ pub(crate) fn install(request: &Install<'_>) -> Result<Installed> {
         entry,
         is_contributions_changed: contributions?,
         is_manifest_changed,
+        is_rename_pending,
         loader,
     })
 }

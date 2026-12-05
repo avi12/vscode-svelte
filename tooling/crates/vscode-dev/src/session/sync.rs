@@ -40,6 +40,9 @@ fn report(installed: &Installed, root: &Path, settings: &Settings) -> Result<()>
     if installed.is_manifest_changed {
         println!("Pending until you reload the window: the changed manifest of the extension");
     }
+    if installed.is_rename_pending {
+        println!("Pending until you reinstall the extension: its new name or publisher");
+    }
     let is_checked = installed.is_manifest_changed || installed.is_contributions_changed;
     if is_checked {
         let entrypoints = Some(settings.entrypoints_folder.as_path());

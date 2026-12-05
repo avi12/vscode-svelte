@@ -16,6 +16,8 @@ pub(crate) type Manifest = Map<String, Value>;
 const CONTRIBUTES: &str = "contributes";
 const VERSION: &str = "version";
 const MAIN: &str = "main";
+/// What names the extension, which stays as installed: a rename takes a reinstall.
+const IDENTITY_KEYS: [&str; 2] = ["publisher", "name"];
 const ACTIVATION_EVENTS: &str = "activationEvents";
 /// Activates the extension in every window: what it contributes is its companions', so VS Code
 /// would not know to activate it for them.
@@ -62,6 +64,14 @@ where
     schema::parse(value).map_err(|reason| Error::invalid(file, reason))
 }
 
+impl Identity {
+    /// Whether both name one extension, which VS Code tells apart without case.
+    pub(crate) fn names_same_extension(&self, other: &Self) -> bool {
+        self.publisher.eq_ignore_ascii_case(&other.publisher)
+            && self.name.eq_ignore_ascii_case(&other.name)
+    }
+}
+
 pub(crate) fn identity(manifest: &Manifest, folder: &Path) -> Result<Identity> {
     let value = Value::Object(manifest.clone());
     view(value, &folder.join(MANIFEST_FILE))
@@ -104,6 +114,11 @@ pub(super) fn sync(folder: &Path, source: &Manifest, main: &str) -> Result<bool>
     next.insert(MAIN.into(), main.into());
     next.insert(ACTIVATION_EVENTS.into(), activation_events(source));
     next.insert(VERSION.into(), version.into());
+    for key in IDENTITY_KEYS {
+        if let Some(kept) = installed.get(key) {
+            next.insert(key.into(), kept.clone());
+        }
+    }
     if let Some(metadata) = installed.get(METADATA_KEY) {
         next.insert(METADATA_KEY.into(), metadata.clone());
     }

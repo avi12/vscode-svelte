@@ -104,6 +104,7 @@ fn copies_the_runtime_beside_the_entry_which_starts_the_loader(
         entry: entry.clone(),
         is_contributions_changed: true,
         is_manifest_changed: false,
+        is_rename_pending: false,
         loader: LoaderChange::NotRunning,
     };
     assert_eq!(installed, expected);
@@ -221,6 +222,23 @@ fn copies_the_translations_of_the_manifest_and_the_l10n_bundles(
     assert!(!fixture.installed.join("package.nls.he.txt").exists());
     assert!(fixture.installed.join("l10n/bundle.l10n.he.json").is_file());
     assert!(!fixture.install()?.is_manifest_changed);
+    Ok(())
+}
+
+#[test]
+fn a_renamed_extension_keeps_syncing_into_its_installed_copy(
+) -> Result<(), Box<dyn std::error::Error>> {
+    let fixture = fixture(&sample())?;
+    let mut options = loader(5173)?;
+    options.options["root"] = fixture.root.to_string_lossy().into_owned().into();
+    fixture.install_with(&options)?;
+    let mut manifest = sample();
+    manifest["name"] = "renamed".into();
+    fixture.write_source(&manifest)?;
+    let installed = fixture.install_with(&options)?;
+    assert!(installed.is_rename_pending);
+    assert_eq!(installed.folder, fixture.installed);
+    assert_eq!(fixture.manifest()?["name"], "sample");
     Ok(())
 }
 
