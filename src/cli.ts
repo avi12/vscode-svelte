@@ -79,7 +79,7 @@ type CommandName = keyof typeof COMMANDS;
 
 async function build() {
   const config = await loadConfig(ROOT);
-  const { host, pages, side, warnings } = await buildExtension({
+  const { host, pages, side, shipped, warnings } = await buildExtension({
     root: ROOT,
     config
   });
@@ -95,6 +95,10 @@ async function build() {
     console.log(
       `${target === HostTarget.NODE ? "Host" : `Host (${target})`}: ${path.relative(ROOT, file)} (${(bytes / BYTES_PER_KIB).toFixed(1)} KiB)`
     );
+  }
+
+  for (const { folder, names } of shipped) {
+    console.log(`Shipped: ${names.join(", ")} in ${path.relative(ROOT, folder)}`);
   }
 
   if (pages !== undefined) {

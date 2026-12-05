@@ -639,15 +639,18 @@ vscode-svelte sets the pages' Vite `root` to `entrypoints`
 | `pageOptions(extensionUri)`                                       | The webview options: scripts on, the built pages as the only local resources      |
 | `devPageHtml`, `devPagesOrigin()`                                 | The development shell alone, and the server it loads from                         |
 
-| `build` writes        | From                                        | As                                                                  |
-| --------------------- | ------------------------------------------- | ------------------------------------------------------------------- |
-| The manifest's `main` | The host entrypoints, with `hostConfigFile` | One minified CommonJS file; every dependency bundled, `vscode` kept |
-| `out/pages`           | Each `entrypoints/<page>/main.ts`           | `<page>.js` and, when it has styles, `<page>.css`; emptied first    |
+| `build` writes        | From                                        | As                                                                              |
+| --------------------- | ------------------------------------------- | ------------------------------------------------------------------------------- |
+| The manifest's `main` | The host entrypoints, with `hostConfigFile` | One minified CommonJS file; dependencies bundled (but see below), `vscode` kept |
+| `out/pages`           | Each `entrypoints/<page>/main.ts`           | `<page>.js` and, when it has styles, `<page>.css`; emptied first                |
 
 - `<page>.css` gathers the page's styles with those of the modules it shares with other pages
 - The built page runs under a strict policy: its script by a fresh nonce, images, fonts, media and `fetch` only from the extension,
   and styles from the extension or inline, which Svelte's `style:` directives and transitions write
-- `vsce package --no-dependencies` then packages it; keep `out/pages` and `main` out of `.vscodeignore`
+- A dependency that needs its own files (a native addon, `.wasm`, prebuilt binaries, or one named in
+  `shippedDependencies`) is copied with its dependencies into `out/node_modules` instead. Native files make the VSIX
+  platform specific: `vsce package --target <platform>`. [Details and limits](API.md#dependencies-that-need-their-own-files)
+- `vsce package --no-dependencies` then packages it; keep `out/` out of `.vscodeignore`
 
 An extension without webviews has no `main.ts` page and needs no configuration
 

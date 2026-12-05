@@ -18,6 +18,9 @@ import { pagesViteOptions } from "#shared/vite/pages-vite.ts";
 import { PAGE_ENTRY, PAGES_OUT_FOLDER, PUBLIC_FOLDER } from "#shared/protocol.ts";
 
 import { syncDeclarations } from "./declarations.ts";
+import { externalsPlugin } from "./externals/plugin.ts";
+import { createShipment } from "./externals/shipment.ts";
+import type { Shipment, Shipped } from "./externals/shipment.ts";
 import { ModuleFormat } from "./format.ts";
 import { HOST_ENTRY_ID, hostEntryPlugin } from "./host-entry.ts";
 import { pageStylesPlugin } from "./page-styles.ts";
@@ -69,6 +72,8 @@ interface BuildResult {
   pages?: BuiltPages;
   /** The bundles of the entrypoints beside the host modules and pages. */
   side: BuiltSide[];
+  /** The dependencies copied beside the Node bundles, for those that need their own files. */
+  shipped: Shipped[];
 }
 
 /** One such entry's bundle. */
@@ -109,25 +114,35 @@ export async function buildExtension({ root, config }: ConfiguredExtension) {
     warnings.push(skipped);
   }
 
+  const shipment = createShipment({
+    root,
+    listed: config.shippedDependencies
+  });
   // An extension of side entries alone, such as a renderer, has no `main` to write
   const host = hasCode
     ? await buildHost({
         vite: await importHostVite(),
         root,
         config,
-        entrypoints
+        entrypoints,
+        shipment
       })
     : { bundles: [] };
   const side = await buildSide({
     root,
     config,
-    entries: sideEntries
+    entries: sideEntries,
+    shipment
   });
+  const shipped = await shipment.write();
+  warnings.push(...platformWarnings(shipped));
+
   if (entrypoints.pages.length === 0) {
     copyPublicFiles(root);
     return {
       host,
       side,
+      shipped,
       warnings
     } satisfies BuildResult;
   }
@@ -135,6 +150,7 @@ export async function buildExtension({ root, config }: ConfiguredExtension) {
   return {
     host,
     side,
+    shipped,
     warnings,
     pages: await buildPages({
       vite: await importOwnVite(root),
@@ -145,8 +161,24 @@ export async function buildExtension({ root, config }: ConfiguredExtension) {
   } satisfies BuildResult;
 }
 
+/** A package of prebuilt binaries is installed for this machine's platform alone. */
+function platformWarnings(shipped: readonly Shipped[]) {
+  const names = [...new Set(shipped.filter(({ isPlatformSpecific }) => isPlatformSpecific).flatMap(({ names }) => names))];
+  const target = `${process.platform}-${process.arch}`;
+
+  return names.length === 0
+    ? []
+    : [`${names.join(", ")}: native files, as installed for ${target}; package with \`vsce package --target ${target}\``];
+}
+
+/** What {@link buildSide} works on. */
+interface SideBundles extends ConfiguredExtension {
+  entries: readonly SideEntry[];
+  shipment: Shipment;
+}
+
 /** Bundles the side entries into their folders, emptied first of what an earlier build or `dev` left. */
-async function buildSide({ root, config, entries }: ConfiguredExtension & { entries: readonly SideEntry[] }) {
+async function buildSide({ root, config, entries, shipment }: SideBundles) {
   for (const folder of new Set(entries.map(({ output }) => path.dirname(output)))) {
     rmSync(path.join(root, folder), {
       recursive: true,
@@ -157,7 +189,8 @@ async function buildSide({ root, config, entries }: ConfiguredExtension & { entr
     root,
     config,
     entries,
-    isDev: false
+    isDev: false,
+    shipment
   });
   return entries.map(({ kind, output }) => {
     const file = path.join(root, output);
@@ -203,6 +236,7 @@ interface HostBuild extends ConfiguredExtension {
   /** The Vite the host modules run on in development. */
   vite: Vite;
   entrypoints: Entrypoints;
+  shipment: Shipment;
 }
 
 type Entrypoints = ReturnType<typeof entrypointsOf>;
@@ -215,7 +249,7 @@ export const HostTarget = {
   WEB: "web"
 } as const;
 
-async function buildHost({ vite, root, config, entrypoints }: HostBuild) {
+async function buildHost({ vite, root, config, entrypoints, shipment }: HostBuild) {
   const { main, browser } = readManifest({
     folder: root,
     schema: hostManifestSchema
@@ -232,6 +266,7 @@ async function buildHost({ vite, root, config, entrypoints }: HostBuild) {
         root,
         config,
         entrypoints,
+        shipment,
         target,
         file
       });
@@ -252,7 +287,7 @@ interface HostBundle extends HostBuild {
   file: string;
 }
 
-async function bundleHost({ vite, root, config, entrypoints, target, file }: HostBundle) {
+async function bundleHost({ vite, root, config, entrypoints, shipment, target, file }: HostBundle) {
   const isNode = target === HostTarget.NODE;
   await vite.build({
     root,
@@ -269,7 +304,18 @@ async function bundleHost({ vite, root, config, entrypoints, target, file }: Hos
       }),
       tsconfigPaths: true
     },
-    plugins: [hostEntryPlugin(entrypoints.hosts)],
+    plugins: [
+      hostEntryPlugin(entrypoints.hosts),
+      // A web worker can load no file of a dependency, so its bundle keeps all of them inside
+      ...(isNode
+        ? [
+            externalsPlugin({
+              listed: shipment.listed,
+              collect: shipment.collectorFor(path.dirname(file))
+            })
+          ]
+        : [])
+    ],
     // A worker has no `process`: a dependency's check of the environment is settled while building
     ...(isNode
       ? {}
@@ -278,7 +324,8 @@ async function bundleHost({ vite, root, config, entrypoints, target, file }: Hos
             "process.env.NODE_ENV": JSON.stringify("production")
           }
         }),
-    // `vsce package --no-dependencies` ships no node_modules; Node's builtins stay external in a server build
+    // `vsce package --no-dependencies` ships no node_modules of the extension folder, so every dependency is bundled
+    // but those the plugin above ships beside the bundle; Node's builtins stay external in a server build
     ssr: {
       noExternal: true
     },

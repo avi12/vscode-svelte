@@ -48,8 +48,28 @@ export const config = defineConfig({
 });
 ```
 
-Keys, all optional: `port` (5173, up to 65535), `pagesConfigFile`, `hostConfigFile`, `rootAlias` (`true`); an unknown key
-is an error. The export is the named `config`
+Keys, all optional: `port` (5173, up to 65535), `pagesConfigFile`, `hostConfigFile`, `rootAlias` (`true`),
+`shippedDependencies` (`[]`); an unknown key is an error. The export is the named `config`
+
+### Dependencies that need their own files
+
+`build` (and so `test` and `publish`) bundles every dependency of the host, server and worker bundles, except one that
+cannot work inside a bundle. That one stays a `require`, and is copied with what it depends on into a `node_modules`
+beside the bundle (`out/node_modules` for `out/extension.cjs`, `out/servers` and `out/workers`).
+
+- Found by itself: a package holding a `.node`, `.wasm`, `binding.gyp` or `prebuilds/`, or with an installed optional
+  dependency that declares `os` or `cpu`
+- Name the rest in `shippedDependencies`, such as one that reads a template through `__dirname`:
+  `defineConfig({ shippedDependencies: ["some-package"] })`
+- Keep that `node_modules` out of the reach of `.vscodeignore`, as the rest of `out/`. A build only changes one it wrote,
+  so the bundle needs a folder of its own, not the extension folder
+- Only the installed platform's binaries are there. The build warns; package and publish once per platform, on or for
+  it: `vsce package --target win32-x64`, `vscode-svelte publish -- --target win32-x64`. Nothing checks that the target
+  matches what is installed
+- A shipped package is required when the bundle loads, so one that fails to load stops the whole extension
+- Not covered: a web extension (`browser`) and renderer or preview scripts, which can load no file of a package; addons
+  built for Node's ABI rather than Node-API, which VS Code's Electron refuses; files of the extension's own sources
+  (use `public/`). While `dev` runs, server and worker bundles require such a package from where it is installed
 
 Also, for tooling: `devConfigSchema` (the Zod schema), the type `DevConfig`, `CONFIG_FILE` (the file's name),
 `ConfiguredExtension` (`{ root, config }`), and from it `pagesConfigFile` and `hostConfigFile` (absolute path or `false`)

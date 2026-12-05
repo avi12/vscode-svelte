@@ -18,6 +18,11 @@ export const devConfigSchema = z
     pagesConfigFile: z.string().optional(),
     /** Whether `@/` imports resolve from the extension folder; `false` for an extension that maps `@/` itself. */
     rootAlias: z.boolean().default(true),
+    /**
+     * Dependencies of the Node bundles to ship as files in a `node_modules` beside them, on top of those a build finds
+     * to need it: native addons, `.wasm` and packages of prebuilt binaries.
+     */
+    shippedDependencies: z.array(z.string().min(1)).readonly().default([]),
     /** The port the webviews are served from; give each extension you develop at once its own. */
     port: z.int().min(1).max(MAX_PORT).default(DEFAULT_PORT)
   })

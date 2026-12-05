@@ -4,7 +4,7 @@ import { once } from "node:events";
 import { createRequire } from "node:module";
 import path from "node:path";
 
-/** The host is one bundle with its dependencies inside, so `vsce` has none to collect. */
+/** The build bundles the dependencies, or copies them beside the bundles, so `vsce` has none to collect. */
 const VSCE_ARGUMENTS = ["publish", "--no-dependencies"] as const;
 const VSCE_PACKAGE = "@vscode/vsce";
 

@@ -17,6 +17,7 @@ import type { Declarations } from "#shared/manifest/declared.ts";
 import { MANIFEST_FILE } from "#shared/manifest/manifest.ts";
 import { importHostVite } from "#shared/vite/own-vite.ts";
 
+import { externalsPlugin } from "./externals/plugin.ts";
 import { ModuleFormat } from "./format.ts";
 
 /** The configuration `tsconfigPaths` resolves by, which is no module of the bundle. */
@@ -209,6 +210,8 @@ async function loadDefinitions({ root, config }: ConfiguredExtension) {
       tsconfigPaths: true
     },
     plugins: [
+      // A dependency that needs its own files loads from where it is installed
+      externalsPlugin({ listed: config.shippedDependencies }),
       {
         name: "vscode-svelte:declarations",
         resolveId: id => (id === ENTRY_ID ? RESOLVED_ID : undefined),
@@ -247,11 +250,13 @@ async function loadDefinitions({ root, config }: ConfiguredExtension) {
     .tuple([z.looseObject({ output: z.tuple([z.looseObject({ code: z.string() })], z.unknown()) })])
     .parse([built].flat());
   const require = createRequire(path.join(root, MANIFEST_FILE));
+  // The bundler's interop copies a module's own keys but keeps its prototype, so the stand-in is the prototype
+  const vscodeModule: object = Object.create(standIn());
   const bundle = {
      exports: {} 
   };
   compileFunction(output[0].code, ["require", "module", "exports"])(
-    (id: string) => (id === "vscode" ? standIn() : require(id)),
+    (id: string) => (id === "vscode" ? vscodeModule : require(id)),
     bundle,
     bundle.exports
   );

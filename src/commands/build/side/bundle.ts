@@ -7,6 +7,8 @@ import { fileURLToPath } from "node:url";
 import type { InlineConfig, PluginOption } from "vite";
 import * as z from "zod";
 
+import { externalsPlugin } from "#commands/build/externals/plugin.ts";
+import type { Shipment } from "#commands/build/externals/shipment.ts";
 import { ModuleFormat } from "#commands/build/format.ts";
 import { rootAliases } from "#runtime/host/root-alias.cjs";
 import { hostConfigFile, pagesConfigFile } from "#shared/config.ts";
@@ -33,6 +35,8 @@ interface SideBuild extends ConfiguredExtension {
   entries: readonly SideEntry[];
   /** For `dev`: unminified, and swapped into what is open. */
   isDev: boolean;
+  /** For `build`: where the dependencies that need their own files go; `dev` requires them where they are. */
+  shipment?: Shipment;
 }
 
 /** One entry's build. */
@@ -289,12 +293,19 @@ async function buildPreview(build: EntryBuild) {
 }
 
 function buildNode(build: EntryBuild) {
+  const { root, config, entry, shipment } = build;
+  // Server and worker folders share their parent's `node_modules`
+  const shipsTo = path.dirname(path.join(root, path.posix.dirname(entry.output)));
+  const externals = externalsPlugin({
+    listed: config.shippedDependencies,
+    ...(shipment === undefined ? {} : { collect: shipment.collectorFor(shipsTo) })
+  });
   return buildFile({
     ...build,
     input: build.entry.file,
     fileName: path.posix.basename(build.entry.output),
     format: ModuleFormat.CJS,
-    plugins: []
+    plugins: [externals]
   });
 }
 
