@@ -8,7 +8,7 @@ import type { HostEntrypoint } from "#runtime/entrypoints/discover.cjs";
 export const HOST_ENTRY_ID = "virtual:vscode-svelte/extension";
 /** The prefix by which Rollup plugins mark a module that is not a file. */
 const RESOLVED_ID = `\0${HOST_ENTRY_ID}`;
-const LIFECYCLE = fileURLToPath(new URL("../runtime/entrypoints/lifecycle.cjs", import.meta.url));
+const LIFECYCLE = fileURLToPath(new URL("../../runtime/entrypoints/lifecycle.cjs", import.meta.url));
 
 /** A file as an import specifier. */
 function specifierOf(file: string) {

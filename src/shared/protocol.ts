@@ -8,25 +8,16 @@ export const DEV_ORIGIN_GLOBAL = "vscodeSvelteDevOrigin";
 export const HOST_SWAP_MESSAGE = "vscodeSvelteHostSwap";
 
 /**
- * The key of the message a development page posts to have the host load it again: VS Code leaves a webview that reloads
- * itself blank.
- */
-export const PAGE_RELOAD_MESSAGE = "vscodeSvelteReload";
-
-/** Starts the comment the host appends to a webview's HTML, which makes VS Code load the same page again. */
-export const PAGE_RELOAD_MARKER = "<!--vscode-svelte-reload ";
-
-/** The module of the development server that each development page runs to reload through the host. */
-export const DEV_RELOAD_PATH = "/@vscode-svelte/reload";
-
-/**
  * The file, beside the installed extension's entry, by which `dev` asks the loader to start its host modules anew.
  * Must match the loader runtime.
  */
 export const SIGNAL_FILE = "vscode-svelte.signal";
 
 /** What `dev` asks of the loader. Never a reload of the window or a restart of the extension host. */
-export const SIGNAL = { RECONFIGURE: "reconfigure" } as const;
+export const SIGNAL = {
+  RECONFIGURE: "reconfigure",
+  REPLACE: "replace"
+} as const;
 
 /** The folder, beside the installed extension's entry, that holds the copied loader runtime. */
 export const RUNTIME_FOLDER = "vscode-svelte-runtime";
@@ -45,3 +36,9 @@ export const PUBLIC_BASE_META = "vscode-svelte-public";
 
 /** The folder, in the extension folder, that `vscode-svelte build` writes the pages to and the page shell loads. */
 export const PAGES_OUT_FOLDER = "out/pages";
+
+/** The environment variable that tells `vscode-dev` which Node runs its tasks; `node` on the path when unset. */
+export const NODE_ENV = "VSCODE_SVELTE_NODE";
+
+/** The environment variable that names a `vscode-hot` binary built elsewhere. */
+export const NATIVE_BINARY_ENV = "VSCODE_SVELTE_HOT";

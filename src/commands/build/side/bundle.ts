@@ -1,0 +1,330 @@
+// Bundles each entrypoint beside the host modules and pages into one file of its own, for `build` and, with what swaps
+// it into an open notebook or preview, for `dev`
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+import type { InlineConfig, PluginOption } from "vite";
+import * as z from "zod";
+
+import { ModuleFormat } from "#commands/build/format.ts";
+import { rootAliases } from "#runtime/host/root-alias.cjs";
+import { hostConfigFile, pagesConfigFile } from "#shared/config.ts";
+import type { ConfiguredExtension } from "#shared/config.ts";
+import { PREVIEW_REGISTRY } from "#shared/hot/preview-client.ts";
+import { readManifest } from "#shared/manifest/manifest.ts";
+import { SideKind } from "#shared/side-entries.ts";
+import type { SideEntry } from "#shared/side-entries.ts";
+import { importHostVite, importOwnVite } from "#shared/vite/own-vite.ts";
+
+import { hashOf, noStylesheetPlugin, noVscodePlugin, recordPlugin, virtualPlugin } from "./plugins.ts";
+import type { BuildRecord } from "./plugins.ts";
+
+const PREVIEW_CLIENT = fileURLToPath(new URL("../../../shared/hot/preview-client.ts", import.meta.url));
+const RENDERER_SHELL = fileURLToPath(new URL("../../../shared/hot/renderer-shell.ts", import.meta.url));
+const RENDERER_ENTRY_ID = "virtual:vscode-svelte/renderer";
+const RETIRE_ENTRY_ID = "virtual:vscode-svelte/retire";
+const PREVIEW_ENTRY_ID = "virtual:vscode-svelte/preview";
+/** Replaced by the hash of the script it is in. */
+const VERSION_PLACEHOLDER = "__vscodeSveltePreviewVersion__";
+
+/** What one run of {@link bundleSideEntries} works on. */
+interface SideBuild extends ConfiguredExtension {
+  entries: readonly SideEntry[];
+  /** For `dev`: unminified, and swapped into what is open. */
+  isDev: boolean;
+}
+
+/** One entry's build. */
+interface EntryBuild extends SideBuild {
+  entry: SideEntry;
+  record: BuildRecord;
+  /** The version files of `dev`, from the extension folder, written once what they name is there. */
+  signals: string[];
+}
+
+/** One Vite build of one file. */
+interface FileBuild extends EntryBuild {
+  input: string;
+  /** The file's name in the entry's folder. */
+  fileName: string;
+  format: ModuleFormat;
+  plugins: PluginOption[];
+}
+
+function specifierOf(file: string) {
+  return JSON.stringify(file.replaceAll("\\", "/"));
+}
+
+async function buildFile({ root, config, isDev, entry, record, input, fileName, format, plugins }: FileBuild) {
+  const isNode = format === ModuleFormat.CJS;
+  const folder = path.posix.dirname(entry.output);
+  const pagesConfig = pagesConfigFile({
+    root,
+    config
+  });
+  // A webview's script compiles as the pages do, with their plugins; Node's as the host modules
+  const isPageLike = !isNode && pagesConfig !== false;
+  const vite = isPageLike ? await importOwnVite(root) : await importHostVite();
+  const options = {
+    root,
+    configFile: isNode
+      ? hostConfigFile({
+          root,
+          config
+        })
+      : pagesConfig,
+    logLevel: "warn",
+    publicDir: false,
+    resolve: {
+      alias: rootAliases({
+        root,
+        isEnabled: config.rootAlias
+      }),
+      tsconfigPaths: true,
+      dedupe: ["svelte"]
+    },
+    ...(isNode
+      ? {
+          ssr: {
+            noExternal: true
+          }
+        }
+      : {
+          define: {
+            "process.env.NODE_ENV": JSON.stringify(isDev ? "development" : "production")
+          }
+        }),
+    plugins: [
+      noVscodePlugin(entry.file),
+      ...plugins,
+      recordPlugin({
+        record,
+        folder
+      })
+    ],
+    build: {
+      ssr: isNode,
+      outDir: path.join(root, folder),
+      emptyOutDir: false,
+      copyPublicDir: false,
+      minify: !isDev,
+      cssCodeSplit: false,
+      // A webview's script has no base to resolve a file from, so each asset is part of it
+      assetsInlineLimit: Number.MAX_SAFE_INTEGER,
+      rollupOptions: {
+        input,
+        preserveEntrySignatures: format === ModuleFormat.IIFE ? false : "strict",
+        output: {
+          format,
+          entryFileNames: fileName,
+          assetFileNames: `${entry.name}[extname]`,
+          codeSplitting: false
+        }
+      }
+    }
+  } satisfies InlineConfig;
+  await vite.build(options);
+}
+
+/** Written after the bundle it names, and listed apart, so it is installed after it too. */
+function writeSignal({ build, fileName, content }: { build: EntryBuild; fileName: string; content: string }) {
+  const file = `${path.posix.dirname(build.entry.output)}/${fileName}`;
+  writeFileSync(path.join(build.root, file), content);
+  build.signals.push(file);
+}
+
+const renderersSchema = z.looseObject({
+  contributes: z
+    .looseObject({
+      notebookRenderer: z.array(z.looseObject({ entrypoint: z.unknown() })).optional()
+    })
+    .optional()
+});
+
+const extendingSchema = z.looseObject({
+  extends: z.string(),
+  path: z.string()
+});
+
+/** Whether the manifest says the renderer extends another, which hooks into it once and cannot be run again. */
+function isExtendingRenderer({ root, entry }: EntryBuild) {
+  const { contributes } = readManifest({
+    folder: root,
+    schema: renderersSchema
+  });
+  return (contributes?.notebookRenderer ?? []).some(({ entrypoint }) => {
+    const found = extendingSchema.safeParse(entrypoint);
+    return found.success && path.posix.normalize(found.data.path) === entry.output;
+  });
+}
+
+async function buildRenderer(build: EntryBuild) {
+  const { entry, root, isDev } = build;
+  const isExtending = isDev && isExtendingRenderer(build);
+  const isSwapped = isDev && !isExtending;
+  if (isExtending) {
+    console.warn(
+      `Pending until you close and reopen the notebook: ${entry.output} extends another renderer, which VS Code ` +
+        "hooks up once"
+    );
+  }
+
+  const bundle = isSwapped ? `${entry.name}.impl.js` : path.posix.basename(entry.output);
+  await buildFile({
+    ...build,
+    input: entry.file,
+    fileName: bundle,
+    format: ModuleFormat.ES,
+    plugins: [noStylesheetPlugin(entry.file)]
+  });
+
+  if (!isSwapped) {
+    return;
+  }
+
+  const versionFile = `${entry.name}.version.json`;
+  const parts = JSON.stringify({
+    bundle,
+    versionFile
+  });
+  const shell = [
+    `import { hotRenderer } from ${specifierOf(RENDERER_SHELL)};`,
+    `export const activate = hotRenderer(${parts});`,
+    ""
+  ].join("\n");
+  await buildFile({
+    ...build,
+    input: RENDERER_ENTRY_ID,
+    fileName: path.posix.basename(entry.output),
+    format: ModuleFormat.ES,
+    plugins: [virtualPlugin(new Map([[RENDERER_ENTRY_ID, shell]]))]
+  });
+  const written = readFileSync(path.join(root, path.posix.dirname(entry.output), bundle), "utf8");
+  writeSignal({
+    build,
+    fileName: versionFile,
+    content: JSON.stringify({ version: hashOf(written) })
+  });
+}
+
+/** The script wrapped so a newer run first ends the older, then takes its place. */
+function previewModules({ name, file }: SideEntry) {
+  const client = specifierOf(PREVIEW_CLIENT);
+  const named = JSON.stringify(name);
+  return new Map([
+    [RETIRE_ENTRY_ID, `import { retire } from ${client};\nretire(${named});\n`],
+    [
+      PREVIEW_ENTRY_ID,
+      [
+        `import "${RETIRE_ENTRY_ID}";`,
+        `import * as script from ${specifierOf(file)};`,
+        `import { follow } from ${client};`,
+        `follow({ name: ${named}, version: "${VERSION_PLACEHOLDER}", dispose: Reflect.get(script, "dispose") });`,
+        ""
+      ].join("\n")
+    ]
+  ]);
+}
+
+const stylesSchema = z.looseObject({
+  contributes: z.looseObject({ "markdown.previewStyles": z.array(z.string()).optional() }).optional()
+});
+
+function warnUnlinkedStyles({ root, styles }: { root: string; styles: string }) {
+  const { contributes } = readManifest({
+    folder: root,
+    schema: stylesSchema
+  });
+  const linked = contributes?.["markdown.previewStyles"] ?? [];
+  if (!linked.some(file => path.posix.normalize(file) === styles)) {
+    console.warn(`contributes["markdown.previewStyles"] does not name ./${styles}, so the preview shows no styles`);
+  }
+}
+
+async function buildPreview(build: EntryBuild) {
+  const { entry, root, isDev } = build;
+  let version = "";
+  await buildFile({
+    ...build,
+    input: isDev ? PREVIEW_ENTRY_ID : entry.file,
+    fileName: path.posix.basename(entry.output),
+    format: ModuleFormat.IIFE,
+    plugins: isDev
+      ? [
+          virtualPlugin(previewModules(entry)),
+          {
+            name: "vscode-svelte:preview-version",
+            renderChunk(code: string) {
+              version = hashOf(code);
+              return code.replace(VERSION_PLACEHOLDER, version);
+            }
+          }
+        ]
+      : []
+  });
+  const styles = entry.output.replace(/js$/u, "css");
+  const hasStyles = build.record.outputs.has(styles) && existsSync(path.join(root, styles));
+  if (hasStyles) {
+    warnUnlinkedStyles({
+      root,
+      styles
+    });
+  }
+
+  if (!isDev) {
+    return;
+  }
+
+  const versions = JSON.stringify({
+    script: version,
+    style: hasStyles ? hashOf(readFileSync(path.join(root, styles), "utf8")) : ""
+  });
+  const registry = `globalThis[${JSON.stringify(PREVIEW_REGISTRY)}]`;
+  writeSignal({
+    build,
+    fileName: `${entry.name}.version.js`,
+    content: `${registry}?.announce(${JSON.stringify(entry.name)}, ${versions});\n`
+  });
+}
+
+function buildNode(build: EntryBuild) {
+  return buildFile({
+    ...build,
+    input: build.entry.file,
+    fileName: path.posix.basename(build.entry.output),
+    format: ModuleFormat.CJS,
+    plugins: []
+  });
+}
+
+const BUILDERS = {
+  [SideKind.RENDERER]: buildRenderer,
+  [SideKind.PREVIEW]: buildPreview,
+  [SideKind.SERVER]: buildNode,
+  [SideKind.WORKER]: buildNode
+} as const;
+
+/** Bundles the entries in parallel; returns what they were made from and what was written. */
+export async function bundleSideEntries(run: SideBuild) {
+  const record: BuildRecord = {
+    inputs: new Set(),
+    outputs: new Set()
+  };
+  const signals: string[] = [];
+  await Promise.all(
+    run.entries.map(entry =>
+      BUILDERS[entry.kind]({
+        ...run,
+        entry,
+        record,
+        signals
+      })
+    )
+  );
+  return {
+    inputs: [...record.inputs],
+    outputs: [...record.outputs],
+    signals
+  };
+}

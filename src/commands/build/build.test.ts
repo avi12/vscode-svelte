@@ -10,9 +10,9 @@ import { compileFunction } from "node:vm";
 
 import { PAGES_OUT_FOLDER } from "#shared/protocol.ts";
 
-const CLI = fileURLToPath(new URL("../cli.ts", import.meta.url));
+const CLI = fileURLToPath(new URL("../../cli.ts", import.meta.url));
 /** This repository's Vite, which the fixture uses as its own. */
-const VITE = fileURLToPath(new URL("../../node_modules/vite", import.meta.url));
+const VITE = fileURLToPath(new URL("../../../node_modules/vite", import.meta.url));
 
 /**
  * A tiny extension: a host entrypoint that uses `vscode`, a Node builtin and a dependency, and plain TypeScript pages, two
@@ -175,4 +175,53 @@ test("build ships the public files of an extension without pages", context => {
   });
   assert.equal(status, 0, stderr);
   assert.ok(existsSync(path.join(root, PAGES_OUT_FOLDER, "logo.svg")));
+});
+
+test("build writes a bundle for the web extension host when the manifest names a browser entry", async context => {
+  const root = mkdtempSync(path.join(tmpdir(), "vscode-svelte-web-"));
+  context.after(() =>
+    rmSync(root, {
+      recursive: true,
+      force: true
+    })
+  );
+  const files = {
+    "package.json": JSON.stringify({
+      name: "fixture",
+      publisher: "test",
+      version: "0.0.1",
+      type: "module",
+      main: "dist/extension.cjs",
+      browser: "dist/web/extension.js",
+      extensionKind: ["workspace", "web"]
+    }),
+    "entrypoints/hello.ts": [
+      'import * as vscode from "vscode";',
+      "export default {",
+      '  kind: "extension",',
+      '  activate() { vscode.window.showInformationMessage(process.env["NODE_ENV"] ?? "none"); return { web: true }; }',
+      "};",
+      ""
+    ].join("\n")
+  };
+  for (const [file, content] of Object.entries(files)) {
+    mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+    writeFileSync(path.join(root, file), content);
+  }
+  mkdirSync(path.join(root, "node_modules"));
+  symlinkSync(VITE, path.join(root, "node_modules/vite"), "junction");
+
+  const { status, stdout, stderr } = spawnSync(process.execPath, ["--no-warnings", CLI, "build"], {
+    cwd: root,
+    encoding: "utf8"
+  });
+  assert.equal(status, 0, stderr);
+  assert.match(stdout, /^Host: dist[\\/]extension\.cjs /m);
+  assert.match(stdout, /^Host \(web\): dist[\\/]web[\\/]extension\.js /m);
+
+  const web = readFileSync(path.join(root, "dist/web/extension.js"), "utf8");
+  const { exports, required } = runCommonJs(web);
+  assert.ok(typeof exports["activate"] === "function");
+  assert.deepEqual(required, ["vscode"]);
+  assert.doesNotMatch(web, /process\.env/);
 });

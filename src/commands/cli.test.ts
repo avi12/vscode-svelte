@@ -7,7 +7,7 @@ import { test } from "node:test";
 import type { TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { MANIFEST_FILE } from "#shared/manifest.ts";
+import { MANIFEST_FILE } from "#shared/manifest/manifest.ts";
 
 const CLI = fileURLToPath(new URL("../cli.ts", import.meta.url));
 

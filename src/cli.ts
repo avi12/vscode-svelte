@@ -1,68 +1,154 @@
 #!/usr/bin/env node
-import { existsSync, statSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 
-import * as zod from "zod";
+import { buildExtension, HostTarget } from "./commands/build/build.ts";
+import { DEFAULT_TESTS_FILE, runIntegrationTests } from "./commands/integration-test/command.ts";
+import { loadConfig } from "./commands/load-config.ts";
+import { publishExtension } from "./commands/publish/command.ts";
+import { runnableCopy } from "./runtime/native/runnable-copy.cjs";
+import { MANIFEST_FILE } from "./shared/manifest/manifest.ts";
+import { Binary, ensureServerBinary } from "./shared/native/native-binary.ts";
+import { NODE_ENV } from "./shared/protocol.ts";
 
-import { buildExtension } from "./commands/build.ts";
-import { develop } from "./commands/dev.ts";
-import { installLoader } from "./commands/install.ts";
-import { CONFIG_FILE, devConfigSchema } from "./shared/config.ts";
-import type { DevConfig } from "./shared/config.ts";
-import { MANIFEST_FILE } from "./shared/manifest.ts";
-
-const USAGE = "Usage: vscode-svelte <build|dev|install [--extensions-dir <folder>]>";
+const USAGE = [
+  "Usage: vscode-svelte <build|dev|install> [--extensions-dir <folder>]",
+  `       vscode-svelte test [--tests <file, default ${DEFAULT_TESTS_FILE}>] [--vscode-version <version>]`,
+  "       vscode-svelte publish [-- <vsce publish arguments>]"
+].join("\n");
 const ROOT = process.cwd();
 const BYTES_PER_KIB = 1024;
 
+/** The options of the command line, all strings. */
+const OPTION = {
+  EXTENSIONS_DIR: "extensions-dir",
+  TESTS: "tests",
+  VSCODE_VERSION: "vscode-version"
+} as const;
+type Option = (typeof OPTION)[keyof typeof OPTION];
+
 /** What a command runs on. */
 interface CommandOptions {
-  config: DevConfig;
   /** The folder of the installed extensions. */
   extensionsDir: string;
+  /** The integration tests' entry. */
+  tests: string;
+  /** The VS Code version the tests run in. */
+  vscodeVersion: string | undefined;
+  /** The arguments after the command, for a command that passes them on. */
+  rest: string[];
+}
+
+/** One command of the command line. */
+interface Command {
+  run: (options: CommandOptions) => unknown;
+  /** The options it takes. */
+  options: readonly Option[];
+  /** Whether it takes arguments of its own. */
+  takesArguments?: boolean;
 }
 
 /** What each command runs. */
 const COMMANDS = {
-  build,
-  dev,
-  install
-} satisfies Record<string, (options: CommandOptions) => unknown>;
+  build: {
+    run: build,
+    options: [OPTION.EXTENSIONS_DIR]
+  },
+  dev: {
+    run: dev,
+    options: [OPTION.EXTENSIONS_DIR]
+  },
+  install: {
+    run: install,
+    options: [OPTION.EXTENSIONS_DIR]
+  },
+  test: {
+    run: runTestCommand,
+    options: [OPTION.TESTS, OPTION.VSCODE_VERSION]
+  },
+  publish: {
+    run: publish,
+    options: [],
+    takesArguments: true
+  }
+} satisfies Record<string, Command>;
 type CommandName = keyof typeof COMMANDS;
 
-async function build({ config }: CommandOptions) {
-  const { host, pages } = await buildExtension({
+async function build() {
+  const config = await loadConfig(ROOT);
+  const { host, pages, side, warnings } = await buildExtension({
     root: ROOT,
     config
   });
-  console.log(`Host: ${path.relative(ROOT, host.file)} (${(host.bytes / BYTES_PER_KIB).toFixed(1)} KiB)`);
+  for (const warning of warnings) {
+    console.warn(`Warning: ${warning}`);
+  }
+
+  for (const { kind, file, bytes } of side) {
+    console.log(`${kind}: ${path.relative(ROOT, file)} (${(bytes / BYTES_PER_KIB).toFixed(1)} KiB)`);
+  }
+
+  for (const { target, file, bytes } of host.bundles) {
+    console.log(
+      `${target === HostTarget.NODE ? "Host" : `Host (${target})`}: ${path.relative(ROOT, file)} (${(bytes / BYTES_PER_KIB).toFixed(1)} KiB)`
+    );
+  }
 
   if (pages !== undefined) {
     console.log(`Pages: ${pages.pages.join(", ")} in ${path.relative(ROOT, pages.folder)}`);
   }
 }
 
-function dev({ extensionsDir }: CommandOptions) {
-  return develop({
-    root: ROOT,
-    extensionsDir,
-    loadConfig
+/** Hands over to `vscode-dev`, which runs `args` in the extension folder, and waits for it. */
+function handOver(args: string[]) {
+  const program = runnableCopy({ binary: ensureServerBinary({ name: Binary.DEV }) });
+  const server = spawn(program, args, {
+    cwd: ROOT,
+    stdio: "inherit",
+    env: {
+      ...process.env,
+      [NODE_ENV]: process.execPath
+    }
+  });
+  server.on("error", error => {
+    console.error(error.message);
+    process.exitCode = 1;
+  });
+  server.on("exit", code => {
+    process.exitCode = code ?? 1;
   });
 }
 
-function install({ config, extensionsDir }: CommandOptions) {
-  const { folder, watchedThemes } = installLoader({
+/** The dev loop. A package script can name `vscode-dev` itself, which keeps no Node process alive. */
+function dev({ extensionsDir }: CommandOptions) {
+  handOver(["--extensions-dir", extensionsDir]);
+}
+
+/** Points the installed copy at the sources once, which `vscode-dev` does in Rust. */
+function install({ extensionsDir }: CommandOptions) {
+  handOver(["install", "--extensions-dir", extensionsDir]);
+}
+
+/** Runs the integration tests against a fresh build. */
+async function runTestCommand({ tests, vscodeVersion }: CommandOptions) {
+  process.exitCode = await runIntegrationTests({
     root: ROOT,
-    extensionsDir,
-    config
+    tests,
+    version: vscodeVersion,
+    build
   });
-  const themes = watchedThemes === 0 ? "" : `, which also starts watching its ${watchedThemes} theme file(s)`;
-  console.log(
-    `${folder} now runs the extension from ${ROOT}. Reload the window once${themes}. Run \`vscode-svelte dev\` while you edit.`
-  );
+}
+
+/** Builds, then publishes with `vsce`. */
+async function publish({ rest }: CommandOptions) {
+  process.exitCode = await publishExtension({
+    root: ROOT,
+    vsceArguments: rest,
+    build
+  });
 }
 
 function isCommand(name: string | undefined): name is CommandName {
@@ -74,9 +160,14 @@ function parseArguments() {
     return parseArgs({
       allowPositionals: true,
       options: {
-        "extensions-dir": {
-          type: "string",
-          default: path.join(homedir(), ".vscode", "extensions")
+        [OPTION.EXTENSIONS_DIR]: {
+          type: "string"
+        },
+        [OPTION.TESTS]: {
+          type: "string"
+        },
+        [OPTION.VSCODE_VERSION]: {
+          type: "string"
         }
       }
     });
@@ -94,29 +185,29 @@ function parseCommand() {
   }
 
   const [name, ...rest] = parsed.positionals;
-  const isKnownCommand = isCommand(name);
-  const hasExtraArguments = rest.length > 0;
-  if (!isKnownCommand || hasExtraArguments) {
+  if (!isCommand(name)) {
+    return undefined;
+  }
+
+  const command: Command = COMMANDS[name];
+  const { values } = parsed;
+  const isForeignOption = Object.values(OPTION).some(
+    option => values[option] !== undefined && !command.options.includes(option)
+  );
+  const hasExtraArguments = rest.length > 0 && !command.takesArguments;
+  if (isForeignOption || hasExtraArguments) {
     return undefined;
   }
 
   return {
-    name,
-    extensionsDir: path.resolve(parsed.values["extensions-dir"])
+    run: command.run,
+    options: {
+      extensionsDir: path.resolve(values[OPTION.EXTENSIONS_DIR] ?? path.join(homedir(), ".vscode", "extensions")),
+      tests: values[OPTION.TESTS] ?? DEFAULT_TESTS_FILE,
+      vscodeVersion: values[OPTION.VSCODE_VERSION],
+      rest
+    }
   };
-}
-
-/** The configuration in the extension folder, all defaults when it has no configuration file. */
-async function loadConfig() {
-  const file = path.join(ROOT, CONFIG_FILE);
-  if (!existsSync(file)) {
-    return devConfigSchema.parse({});
-  }
-
-  // Past Node's module cache, so `dev` reads a changed file
-  const url = `${pathToFileURL(file).href}?changed=${statSync(file).mtimeMs}`;
-  const { config } = zod.object({ config: devConfigSchema }).parse(await import(url));
-  return config;
 }
 
 async function main() {
@@ -134,10 +225,7 @@ async function main() {
     return;
   }
 
-  await COMMANDS[command.name]({
-    config: await loadConfig(),
-    extensionsDir: command.extensionsDir
-  });
+  await command.run(command.options);
 }
 
 await main();

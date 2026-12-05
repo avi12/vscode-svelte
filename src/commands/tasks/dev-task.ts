@@ -1,0 +1,150 @@
+// What of the dev loop needs JavaScript, run by `vscode-dev` in a process that ends with the answer: reading the TS
+// configuration, working out the loader the installed copy starts and saying how the pages'
+// server runs. `vscode-dev` installs the loader itself. A fresh process reads every module anew, so an edit of the
+// configuration's imports, or of these commands, applies to the next run
+import { writeFileSync } from "node:fs";
+import path from "node:path";
+import { text } from "node:stream/consumers";
+
+import * as z from "zod";
+
+import { syncDeclarations } from "#commands/build/declarations.ts";
+import { loadConfig } from "#commands/load-config.ts";
+import { pagesCommand } from "#commands/pages/command.ts";
+import { loaderFor } from "#commands/tasks/loader-options.ts";
+import { CONFIG_FILE, devConfigSchema, hostConfigFile, pagesConfigFile } from "#shared/config.ts";
+import type { ConfiguredExtension } from "#shared/config.ts";
+import { Binary, serverBinaryPath } from "#shared/native/native-binary.ts";
+import {
+  ENTRYPOINTS_FOLDER,
+  PAGE_ENTRY,
+  PUBLIC_FOLDER,
+  RUNTIME_FOLDER,
+  SIGNAL,
+  SIGNAL_FILE
+} from "#shared/protocol.ts";
+
+/** What `vscode-dev` asks, on standard input. */
+const requestSchema = z.object({
+  root: z.string(),
+  /** The configuration in use; `null` reads the file as it is now. */
+  config: devConfigSchema.nullable(),
+  /** Whether to say how the pages' server runs. */
+  isPagesWanted: z.boolean(),
+  /** Whether to work out the loader the installed copy is brought up to date with. */
+  isLoaderWanted: z.boolean(),
+  /** Where the answer is written. */
+  answerFile: z.string()
+});
+type Request = z.infer<typeof requestSchema>;
+
+function report(error: unknown) {
+  console.error(error instanceof Error ? error.message : error);
+}
+
+/** The names and places `vscode-dev` watches by, each from its one definition. */
+function settingsOf({ root, config }: ConfiguredExtension) {
+  const pagesConfig = pagesConfigFile({
+    root,
+    config
+  });
+  const hostConfig = hostConfigFile({
+    root,
+    config
+  });
+  return {
+    configFile: path.join(root, CONFIG_FILE),
+    // The one looked for is followed before it exists, too
+    pagesConfigFile: pagesConfig === false ? path.resolve(root, "vite.config.ts") : pagesConfig,
+    hostConfigFile: hostConfig === false ? null : hostConfig,
+    entrypointsFolder: path.join(root, ENTRYPOINTS_FOLDER),
+    pageEntry: PAGE_ENTRY,
+    publicFolder: path.join(root, PUBLIC_FOLDER),
+    runtimeFolder: RUNTIME_FOLDER,
+    signalFile: SIGNAL_FILE,
+    reconfigureSignal: SIGNAL.RECONFIGURE,
+    replaceSignal: SIGNAL.REPLACE,
+    servers: {
+      host: {
+        name: Binary.HOST,
+        file: serverBinaryPath({ name: Binary.HOST })
+      },
+      pages: {
+        name: Binary.PAGES,
+        file: serverBinaryPath({ name: Binary.PAGES })
+      },
+      relay: {
+        name: Binary.RELAY,
+        file: serverBinaryPath({ name: Binary.RELAY })
+      }
+    }
+  };
+}
+
+/** The loader; none when it cannot be worked out, which is reported. */
+function loaderOf({ root, config }: ConfiguredExtension) {
+  try {
+    return loaderFor({
+      root,
+      config
+    });
+  } catch (error) {
+    // Such as a refused setting; the next change tries again
+    report(error);
+    return null;
+  }
+}
+
+async function answer({ root, config: kept, isPagesWanted, isLoaderWanted }: Request) {
+  const config = kept ?? (await loadConfig(root));
+  try {
+    // Before the loader and the install, which read the manifest
+    const skipped = await syncDeclarations({
+      root,
+      config
+    });
+    if (skipped !== undefined) {
+      console.warn(skipped);
+    }
+  } catch (error) {
+    // Such as an entrypoint that throws while loading; the manifest stays and the next change tries again
+    report(error);
+  }
+
+  let pages: { command: Awaited<ReturnType<typeof pagesCommand>> } | null = null;
+  if (isPagesWanted) {
+    try {
+      pages = {
+        command: await pagesCommand({
+          root,
+          config
+        })
+      };
+    } catch (error) {
+      report(error);
+    }
+  }
+
+  return {
+    config,
+    settings: settingsOf({
+      root,
+      config
+    }),
+    pages,
+    loader: isLoaderWanted
+      ? loaderOf({
+          root,
+          config
+        })
+      : null
+  };
+}
+
+const request = requestSchema.parse(JSON.parse(await text(process.stdin)));
+try {
+  writeFileSync(request.answerFile, JSON.stringify(await answer(request)));
+} catch (error) {
+  report(error);
+  process.exitCode = 1;
+}
