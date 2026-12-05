@@ -3,9 +3,11 @@
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
+import { COMMAND } from "#matrix/fixtures/ids.ts";
 import { until } from "#matrix/lib/wait.ts";
 
 import type { Case, Context } from "./context.ts";
+import { run } from "./host/shared.ts";
 import { HOVER } from "./reads.ts";
 
 const REPOSITORY = path.resolve(import.meta.dirname, "..", "..", "..");
@@ -41,6 +43,49 @@ function runtimeModule({ change, file }: { change: string; file: string }) {
         }
       })
   } satisfies Case;
+}
+
+/** An entrypoint of the swap case's own, answering `version`. */
+function swapEntry(version: string) {
+  return `import { defineCommand } from "vscode-svelte/entrypoint";
+
+export default defineCommand({ command: "${COMMAND.ADDED}", callback: () => "${version}" });
+`;
+}
+
+/**
+ * Runtime modules edited while their entrypoints stay running, which the next edit shows the new code took over: it
+ * stops what the old code started.
+ */
+async function takenOver(context: Context) {
+  const name = "entrypoints/runtime-swap.ts";
+  async function answers(version: string) {
+    await context.fixture.write({
+      name,
+      text: swapEntry(version)
+    });
+    await context.host({
+      code: run(COMMAND.ADDED),
+      expected: version
+    });
+  }
+
+  await answers("before-the-swap");
+  for (const file of ["src/runtime/host/session.cjs", "src/runtime/relay/relay.cjs"]) {
+    const marker = `matrix-${path.basename(file, ".cjs")}`;
+    await whileAppended({
+      file,
+      added: `\nglobalThis["${marker}"] = "applied";\n`,
+      async check() {
+        await context.host({
+          code: `return globalThis["${marker}"]`,
+          expected: "applied"
+        });
+      }
+    });
+  }
+  await answers("after-the-swap");
+  await context.fixture.remove(name);
 }
 
 async function rebuilt(context: Context) {
@@ -81,6 +126,24 @@ export const frameworkCases: Case[] = [
     change: "loader runtime: a module that holds what is on screen (live/)",
     file: "src/runtime/live/views.cjs"
   }),
+  {
+    change: "loader runtime: modules taken over under the running entrypoints (host/, relay/)",
+    run: takenOver
+  },
+  {
+    change: "loader runtime: its bootstrap waits for a reload",
+    run: context =>
+      whileAppended({
+        file: "src/runtime/loader.cjs",
+        added: "\n// the hot swap matrix touched this\n",
+        async check() {
+          await until({
+            read: async () => context.said(),
+            isMet: text => text.includes("the changed loader bootstrap")
+          });
+        }
+      })
+  },
   {
     change: "vscode-dev sources",
     run: context =>
