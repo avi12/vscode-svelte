@@ -17,7 +17,7 @@
     "dev": "cargo build --release --manifest-path ../../tooling/Cargo.toml --target-dir ../../tooling/target && ../../tooling/target/release/vscode-dev",
     "install:dev": "node ./node_modules/vscode-svelte/src/cli.ts install",
     "check": "tsc -p tsconfig.json",
-    "package": "node ./node_modules/vscode-svelte/src/cli.ts build && bunx @vscode/vsce package --no-dependencies --skip-license --allow-missing-repository"
+    "package": "node ./node_modules/vscode-svelte/src/cli.ts package -- --skip-license --allow-missing-repository"
   },
   "devDependencies": {
     "@types/node": "^24",
@@ -27,6 +27,11 @@
     "vscode-svelte": "workspace:*"
   },
   "contributes": {
+    "typescriptServerPlugins": [
+      {
+        "name": "flag-hints"
+      }
+    ],
     "languages": [
       {
         "id": "feature-flags",
@@ -45,5 +50,17 @@
   ],
   "engines": {
     "vscode": "^1.105.0"
+  },
+  "vscodeSvelte": {
+    "commands": [],
+    "commandIcons": [],
+    "keybindings": [],
+    "settings": [],
+    "views": [],
+    "viewsContainers": [],
+    "menus": [],
+    "typescriptServerPlugins": [
+      "flag-hints"
+    ]
   }
 }

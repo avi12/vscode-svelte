@@ -22,4 +22,7 @@ completions, hovers, diagnostics, quick fixes and CodeLens
 | `utils/providers/quick-fixes.ts` | The code actions that fix them        |
 | `utils/providers/code-lenses.ts` | The CodeLens and the command it runs  |
 
+`entrypoints/flag-hints.tsplugin.ts` is a TypeScript server plugin: in a TypeScript file, `Ctrl+Space` inside a string
+also offers the known flags. Edit it, or `KNOWN_FLAGS`, and the next completion has it
+
 `../README.md` explains how to run it
