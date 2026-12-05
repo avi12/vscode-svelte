@@ -788,8 +788,15 @@ never reloads an open page. Vite only builds. What differs from the build:
 
 - `hostConfigFile` is honoured as the pages' config is: `dev` evaluates it in Node and hands `vscode-hot` its
   `resolve.alias` and `define` as plain data (oxc's global defines; pre-bundled page dependencies get them too); a
-  plugin, or a key dev cannot honour, is refused naming it. An `import.meta.glob` pattern may start with an
+  key dev cannot honour, or a pages' plugin, is refused naming it. An `import.meta.glob` pattern may start with an
   alias
+- Plugins of `hostConfigFile` run in `dev` too: a Node process of the loader's, started only for a config with plugins,
+  runs their `resolveId`, `load` and `transform` (also `config`, `configResolved`, `buildStart`, `watchChange`) over
+  each host module with Vite's plugin container. A file named with `this.addWatchFile` compiles its modules again when
+  its contents differ; it must be in a watched folder. An edit of the config, or of a file it imports, applies without a
+  window reload. Not applied: `configureServer`, `hotUpdate`, `handleHotUpdate`, `moduleParsed`, `buildEnd` and the
+  output hooks, `emitFile`, `import.meta.hot`, `define` or `alias` that a plugin's `config` adds (the server's own
+  imports), and any hook over `?raw`, `?url` or a dependency in `node_modules`
 - Imports are those of the server: TypeScript, JavaScript, JSON, `?raw` and `?url`; other files do not import
 - `vscode-svelte` must be linked, not copied into `node_modules`: Node loads dependencies as published, TypeScript
   sources in `node_modules` included

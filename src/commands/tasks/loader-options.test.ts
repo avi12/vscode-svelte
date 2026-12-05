@@ -62,7 +62,7 @@ test("a configured port reaches the loader", async context => {
   assert.equal(options.origin, "http://localhost:5000");
 });
 
-test("a host Vite config gives its aliases and defines as plain data, and its plugins are refused", async context => {
+test("a host Vite config gives its aliases and defines as plain data, and the config itself once it has plugins", async context => {
   const root = extension({ context });
   const file = path.join(root, "vite.host.mjs");
   writeFileSync(
@@ -81,13 +81,14 @@ test("a host Vite config gives its aliases and defines as plain data, and its pl
     ["__COUNT__", "2"]
   ]);
   writeFileSync(file, 'export default { plugins: [{ name: "other" }] };\n');
-  await assert.rejects(
-    loaderFor({
-      root,
-      config
-    }),
-    /cannot run the plugin other/u
-  );
+  assert.equal(options.pluginConfig, undefined);
+  const withPlugin = path.join(root, "vite.plugin.mjs");
+  writeFileSync(withPlugin, 'export default { plugins: [{ name: "other" }] };\n');
+  const { options: plugged } = await loaderFor({
+    root,
+    config: devConfigSchema.parse({ hostConfigFile: "vite.plugin.mjs" })
+  });
+  assert.equal(plugged.pluginConfig, withPlugin);
 });
 
 test("an entry that is not a .cjs file is rejected", async context => {

@@ -92,3 +92,16 @@ test("names what it cannot honour", () => {
   );
   assert.throws(() => read({ plugins: [{ name: "other" }] }), /cannot run the plugin other/u);
 });
+
+test("the host modules' config may have plugins, which the Svelte plugin is not counted as", () => {
+  const settings = devSettingsOf({
+    file: "vite.config.ts",
+    root: ROOT,
+    written: {
+      plugins: [{ name: "other" }]
+    },
+    isRunningPlugins: true
+  });
+  assert.equal(settings.hasPlugins, true);
+  assert.equal(read({ plugins: [{ name: "vite-plugin-svelte:config" }] }).hasPlugins, false);
+});

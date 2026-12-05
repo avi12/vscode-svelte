@@ -16,19 +16,22 @@ const THEME_ENTRY = "./vscode-svelte-dev.cjs";
 
 /**
  * The installed entry's path, the manifest's `main`, and what it starts the loader with: the aliases and defines of
- * the host Vite config among them, evaluated here so the server gets plain data.
+ * the host Vite config among them, evaluated here so the server gets plain data, and the config itself when it has
+ * plugins.
  *
- * @throws {Error} When the host Vite config sets what the dev server cannot honour, such as a plugin, when `main`
+ * @throws {Error} When the host Vite config sets what the dev server cannot honour, when `main`
  *   names no .cjs file, or when the server cannot be built.
  */
 export async function loaderFor({ root, config }: ConfiguredExtension) {
-  const { aliases, defines } = await loadDevSettings({
+  const file = hostConfigFile({
+    root,
+    config
+  });
+  const { aliases, defines, hasPlugins } = await loadDevSettings({
     importVite: importHostVite,
     root,
-    file: hostConfigFile({
-      root,
-      config
-    })
+    file,
+    isRunningPlugins: true
   });
 
   // An extension of contributions alone, such as a theme, has no entry: the loader is it, so its contributions swap
@@ -48,6 +51,7 @@ export async function loaderFor({ root, config }: ConfiguredExtension) {
       rootAlias: config.rootAlias,
       aliases,
       defines,
+      ...(hasPlugins && file ? { pluginConfig: file } : {}),
       swapMessage: HOST_SWAP_MESSAGE,
       originGlobal: DEV_ORIGIN_GLOBAL,
       // Set even with no page yet, so one added later is served without installing again

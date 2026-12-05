@@ -10,6 +10,7 @@ const path = require("node:path");
 const { importFromFolder } = require("../host/import-from-folder.cjs");
 const { compileModule } = require("./compile.cjs");
 const { createModuleGraph } = require("./module-graph.cjs");
+const { startPluginSidecar } = require("./plugins/link.cjs");
 const { createServerMessageSchema, MESSAGE, SETTINGS_CHANGED } = require("./protocol.cjs");
 const { runnableCopy } = require("./runnable-copy.cjs");
 const { startServer } = require("./server-link.cjs");
@@ -43,6 +44,7 @@ function serverArguments({ options, root, entry }) {
     // An entry written before these existed has none
     (options.defines ?? []).flatMap(([name, value]) => ["--define", `${name}=${value}`]),
     isOutside && !isInstalled ? ["--framework", framework] : [],
+    options.pluginConfig ? ["--compile-scripts"] : [],
     // The server watches the settings, and prints this line once they differ
     ["--settings-changed", SETTINGS_CHANGED]
   ].flat();
@@ -126,24 +128,51 @@ async function createNativeRunner({ options, api, fetch: ownFetch, log, onEdited
     token: randomUUID().slice(0, TOKEN_LENGTH)
   });
   const hooks = registerHooks(graph.hooks);
+  // Only a config with plugins pays for them
+  const plugins = options.pluginConfig
+    ? startPluginSidecar({
+        root,
+        packageFolder: options.packageFolder,
+        configFile: options.pluginConfig,
+        stubFolder: scratch,
+        log,
+        onReconfigured
+      })
+    : undefined;
 
   /** @param {{ requestId: number, id: string, source: string }} request */
-  function compile({ requestId, id, source }) {
+  async function compile({ requestId, id, source }) {
+    /** @type {string[]} */
+    let inputs = [];
     try {
+      const made = await plugins?.compile({
+        id,
+        source
+      });
+      inputs = made?.inputs ?? [];
+
+      if (made?.error !== undefined) {
+        throw new Error(made.error);
+      }
+
       link.send({
         type: MESSAGE.COMPILED,
         requestId,
-        code: compileModule({
-          id,
-          source
-        })
+        code:
+          made?.code ??
+          compileModule({
+            id,
+            source
+          }),
+        inputs
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       link.send({
         type: MESSAGE.COMPILE_FAILED,
         requestId,
-        message
+        message,
+        inputs
       });
     }
   }
@@ -184,7 +213,7 @@ async function createNativeRunner({ options, api, fetch: ownFetch, log, onEdited
         fetches.delete(message.requestId);
         break;
       case MESSAGE.COMPILE:
-        compile(message);
+        compile(message).catch(error => log(String(error)));
         break;
       case MESSAGE.START:
         begin(message.entry).catch(started.reject);
@@ -220,6 +249,7 @@ async function createNativeRunner({ options, api, fetch: ownFetch, log, onEdited
     hooks.deregister();
     graph.close();
     await link.close();
+    await plugins?.close();
     rmSync(scratch, {
       recursive: true,
       force: true

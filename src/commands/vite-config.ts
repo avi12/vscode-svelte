@@ -1,6 +1,6 @@
 // What `dev` takes from a Vite config, the pages' or the host modules'. Vite builds with it; the dev servers read no
-// Vite config, so this evaluates it and hands them plain data: `resolve.alias` (string forms) and `define`. Anything
-// else that would shape what runs, such as a plugin, is an error naming it
+// Vite config, so this evaluates it and hands them plain data: `resolve.alias` (string forms) and `define`. The host
+// modules' plugins run in a sidecar of the loader's; anything else that would shape what runs is an error naming it
 import path from "node:path";
 
 import * as z from "zod";
@@ -52,22 +52,33 @@ function expressionOf(value: unknown) {
   return typeof value === "string" ? value : (JSON.stringify(value) ?? UNDEFINED);
 }
 
+/** A Vite config as written, and whether `dev` can run its plugins. */
+interface Written {
+  file: string;
+  root: string;
+  written: unknown;
+  isRunningPlugins?: boolean;
+}
+
 /**
- * The aliases, with absolute paths from `root`, and the defines of a Vite config as written.
+ * The aliases, with absolute paths from `root`, and the defines of a Vite config as written, and whether it has plugins
+ * to run.
  *
  * @throws {Error} For an option or a plugin the dev servers cannot honour, naming it.
  */
-export function devSettingsOf({ file, root, written }: { file: string; root: string; written: unknown }) {
+export function devSettingsOf({ file, root, written, isRunningPlugins = false }: Written) {
   const parsed = configSchema.safeParse(written);
   if (!parsed.success) {
     throw new Error(
-      `${file}: dev runs without Vite and honours only resolve.alias (strings), define and the Svelte plugin; ` +
+      `${file}: dev honours only resolve.alias (strings), define and plugins; ` +
         `remove what it cannot:\n${z.prettifyError(parsed.error)}`
     );
   }
 
   const foreign = pluginNames(parsed.data.plugins).filter(name => !name.startsWith(SVELTE_PLUGIN));
-  if (foreign.length > 0) {
+  const hasPlugins = foreign.length > 0;
+  const isRefused = hasPlugins && !isRunningPlugins;
+  if (isRefused) {
     throw new Error(`${file}: dev runs without Vite, which cannot run the plugin ${foreign.join(", ")}`);
   }
 
@@ -76,6 +87,7 @@ export function devSettingsOf({ file, root, written }: { file: string; root: str
     ? alias.map(({ find, replacement }) => [find, replacement] as const)
     : Object.entries(alias);
   return {
+    hasPlugins,
     aliases: found.map(([find, replacement]) => [find, path.resolve(root, replacement)] as const),
     defines: Object.entries(parsed.data.define ?? {}).map(([name, value]) => [name, expressionOf(value)] as const)
   };
@@ -85,14 +97,17 @@ export function devSettingsOf({ file, root, written }: { file: string; root: str
 export async function loadDevSettings({
   importVite,
   root,
-  file
+  file,
+  isRunningPlugins = false
 }: {
   importVite: () => Promise<Vite>;
   root: string;
   file: string | false | undefined;
+  isRunningPlugins?: boolean;
 }) {
   if (file === undefined || file === false) {
     return {
+      hasPlugins: false,
       aliases: [],
       defines: []
     };
@@ -110,6 +125,7 @@ export async function loadDevSettings({
   return devSettingsOf({
     file,
     root,
-    written: loaded?.config
+    written: loaded?.config,
+    isRunningPlugins
   });
 }
