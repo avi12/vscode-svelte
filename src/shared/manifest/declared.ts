@@ -5,7 +5,7 @@ import path from "node:path";
 
 import * as z from "zod";
 
-import type { Keybinding } from "#entrypoint/define.ts";
+import type { CommandIcon, Keybinding, MenuPlacement } from "#entrypoint/define.ts";
 
 import { MANIFEST_FILE } from "./manifest.ts";
 
@@ -13,12 +13,18 @@ import { MANIFEST_FILE } from "./manifest.ts";
 const RECORD_KEY = "vscodeSvelte";
 
 const namedSchema = z.looseObject({ command: z.string() });
+/** Lists of entries by where they go, as `views`, `viewsContainers` and `menus` hold them. */
+const placedSchema = z.record(z.string(), z.array(z.looseObject({})));
 const configurationSchema = z.looseObject({ properties: z.record(z.string(), z.unknown()).default({}) });
 const recordSchema = z
   .looseObject({
     commands: z.array(z.string()).default([]),
+    commandIcons: z.array(z.string()).default([]),
     keybindings: z.array(z.string()).default([]),
-    settings: z.array(z.string()).default([])
+    settings: z.array(z.string()).default([]),
+    views: z.array(z.string()).default([]),
+    viewsContainers: z.array(z.string()).default([]),
+    menus: z.array(z.string()).default([])
   })
   .prefault({});
 const manifestSchema = z.looseObject({
@@ -28,6 +34,9 @@ const manifestSchema = z.looseObject({
     .looseObject({
       commands: z.array(namedSchema).optional(),
       keybindings: z.array(namedSchema).optional(),
+      views: placedSchema.optional(),
+      viewsContainers: placedSchema.optional(),
+      menus: placedSchema.optional(),
       configuration: z.union([configurationSchema, z.array(configurationSchema)]).optional()
     })
     .optional(),
@@ -40,10 +49,50 @@ export interface Declarations {
     command: string;
     title: string;
     category?: string;
+    icon?: CommandIcon;
   }[];
   keybindings: ({ command: string } & Keybinding)[];
   /** By the setting's full name, its JSON schema. */
   settings: Record<string, unknown>;
+  /** By container, its views. */
+  views: Record<
+    string,
+    ({
+      id: string;
+      name: string;
+    } & Record<string, unknown>)[]
+  >;
+  /** By location, its containers. */
+  viewsContainers: Record<
+    string,
+    {
+      id: string;
+      title: string;
+      icon: string;
+    }[]
+  >;
+  /** By menu, the commands placed in it. */
+  menus: Record<string, ({ command: string } & MenuPlacement)[]>;
+}
+
+/** One entry under the name of where it goes. */
+interface Placed {
+  place: string;
+  entry: object;
+}
+
+/** Tells one entry under a place from another. */
+type Identity = (placed: Placed) => string;
+
+/** A view or a view container is its `id`, wherever it goes. */
+function idIdentity({ entry }: Placed) {
+  return String(Object(entry).id);
+}
+
+/** What tells one menu entry from another, which may be hand-written. */
+export function menuIdentity({ place, entry }: Placed) {
+  const { command, when, group } = Object(entry);
+  return [place, command, when ?? "", group ?? ""].join(" | ");
 }
 
 /** What tells one shortcut of a command from another, which may be hand-written. */
@@ -59,10 +108,12 @@ function keybindingIdentity(entry: object) {
 function mergedCommands({
   current,
   written,
+  writtenIcons,
   declared
 }: {
   current: readonly z.infer<typeof namedSchema>[];
   written: readonly string[];
+  writtenIcons: readonly string[];
   declared: Declarations["commands"];
 }) {
   const entries = declared.map(entry => {
@@ -70,6 +121,10 @@ function mergedCommands({
     if (written.includes(entry.command)) {
       delete previous["title"];
       delete previous["category"];
+    }
+
+    if (writtenIcons.includes(entry.command)) {
+      delete previous["icon"];
     }
 
     return {
@@ -95,17 +150,79 @@ function mergedKeybindings({
   return [...current.filter(entry => !taken.has(keybindingIdentity(entry))), ...declared];
 }
 
+/** What was declared of each place, as the record names it. */
+function placedNames({ lists, identity }: { lists: Record<string, readonly object[]>; identity: Identity }) {
+  return Object.entries(lists).flatMap(([place, entries]) =>
+    entries.map(entry =>
+      identity({
+        place,
+        entry
+      })
+    )
+  );
+}
+
+/** Each place's entries with `declared` in place of what was written before; `undefined` when none is left. */
+function mergedPlaced({
+  current = {},
+  written,
+  declared,
+  identity
+}: {
+  current: Record<string, readonly object[]> | undefined;
+  written: readonly string[];
+  declared: Record<string, readonly object[]>;
+  identity: Identity;
+}) {
+  const taken = new Set([
+    ...written,
+    ...placedNames({
+      lists: declared,
+      identity
+    })
+  ]);
+  const places = [...new Set([...Object.keys(current), ...Object.keys(declared)])];
+  const merged = places
+    .map(place => {
+      const kept = (current[place] ?? []).filter(
+        entry =>
+          !taken.has(
+            identity({
+              place,
+              entry
+            })
+          )
+      );
+      return [place, [...kept, ...(declared[place] ?? [])]] as const;
+    })
+    .filter(([, entries]) => entries.length > 0);
+  return merged.length > 0 ? Object.fromEntries(merged) : undefined;
+}
+
 /** The manifest with `declared` in place of what was written before; `null` when there is and was nothing. */
 export function withDeclarations({ source, declared }: { source: unknown; declared: Declarations }) {
   const manifest = manifestSchema.parse(source);
   const written = manifest[RECORD_KEY];
   const record = {
     commands: declared.commands.map(({ command }) => command),
+    commandIcons: declared.commands.filter(({ icon }) => icon !== undefined).map(({ command }) => command),
     keybindings: declared.keybindings.map(keybindingIdentity),
-    settings: Object.keys(declared.settings)
+    settings: Object.keys(declared.settings),
+    views: placedNames({
+      lists: declared.views,
+      identity: idIdentity
+    }),
+    viewsContainers: placedNames({
+      lists: declared.viewsContainers,
+      identity: idIdentity
+    }),
+    menus: placedNames({
+      lists: declared.menus,
+      identity: menuIdentity
+    })
   };
-  const isUnused = [...Object.values(record), written.commands, written.keybindings, written.settings].every(
-    names => names.length === 0
+  const isUnused = Object.entries(record).every(
+    ([key, names]) => names.length === 0 && z.array(z.unknown()).parse(written[key]).length === 0
   );
   if (isUnused) {
     return null;
@@ -115,6 +232,7 @@ export function withDeclarations({ source, declared }: { source: unknown; declar
   const commands = mergedCommands({
     current: manifest.contributes?.commands ?? [],
     written: written.commands,
+    writtenIcons: written.commandIcons,
     declared: declared.commands
   });
   const keybindings = mergedKeybindings({
@@ -124,6 +242,24 @@ export function withDeclarations({ source, declared }: { source: unknown; declar
   });
   contributes["commands"] = commands.length > 0 ? commands : undefined;
   contributes["keybindings"] = keybindings.length > 0 ? keybindings : undefined;
+  contributes["views"] = mergedPlaced({
+    current: manifest.contributes?.views,
+    written: written.views,
+    declared: declared.views,
+    identity: idIdentity
+  });
+  contributes["viewsContainers"] = mergedPlaced({
+    current: manifest.contributes?.viewsContainers,
+    written: written.viewsContainers,
+    declared: declared.viewsContainers,
+    identity: idIdentity
+  });
+  contributes["menus"] = mergedPlaced({
+    current: manifest.contributes?.menus,
+    written: written.menus,
+    declared: declared.menus,
+    identity: menuIdentity
+  });
 
   const current = manifest.contributes?.configuration;
   const blocks = [current ?? []].flat();

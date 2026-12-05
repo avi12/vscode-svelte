@@ -2,7 +2,7 @@
 // them is typed by the same schemas
 import type * as z from "zod";
 
-import { EntrypointKind } from "./kinds.ts";
+import { EntrypointKind } from "#entrypoint/kinds.ts";
 
 /** Each setting's schema, which has a default; `.describe()` is what the Settings editor shows. */
 export type SettingsShape = Record<string, z.ZodType>;

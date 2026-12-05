@@ -7,13 +7,15 @@ import type {
   window
 } from "vscode";
 
+import type { CommandIcon, Menus } from "./declared/menus.ts";
+import type { SettingsEntrypoint } from "./declared/settings.ts";
+import type { defineViewContainer, View } from "./declared/views.ts";
 import { EntrypointKind } from "./kinds.ts";
 import type { defineWorkspaceSymbolProvider, LanguageFeatureEntrypoint } from "./language-features.ts";
 import type { ListenerEntrypoint } from "./listener-registrations.ts";
 import type { PlatformEntrypoint } from "./platform-registrations.ts";
 import type { RegistrationEntrypoint } from "./registrations.ts";
 import type { defineRequest } from "./requests.ts";
-import type { SettingsEntrypoint } from "./settings.ts";
 import type { UiEntrypoint } from "./ui-registrations.ts";
 
 export { EntrypointKind } from "./kinds.ts";
@@ -22,7 +24,9 @@ export * from "./listener-registrations.ts";
 export * from "./platform-registrations.ts";
 export * from "./registrations.ts";
 export * from "./requests.ts";
-export * from "./settings.ts";
+export * from "./declared/menus.ts";
+export * from "./declared/settings.ts";
+export * from "./declared/views.ts";
 export { swapMemory } from "./swap-memory.ts";
 export * from "./ui-registrations.ts";
 
@@ -49,6 +53,10 @@ export interface Command {
   category?: string;
   /** A shortcut, written into `contributes.keybindings`: a key, such as `ctrl+alt+g`, or each platform's and when. */
   keybinding?: string | Keybinding;
+  /** Its icon, which a title-bar menu shows in place of the title; written into `contributes.commands`. */
+  icon?: CommandIcon;
+  /** Where it shows, by menu id, written into `contributes.menus`. */
+  menus?: Menus;
 }
 
 /** One shortcut, as `contributes.keybindings` takes it. */
@@ -67,6 +75,8 @@ export interface WebviewViewRegistration {
   /** Creates the provider on activation. */
   createProvider(context: ExtensionContext): Parameters<typeof window.registerWebviewViewProvider>[1];
   options?: Parameters<typeof window.registerWebviewViewProvider>[2];
+  /** The view's entry, written into `contributes.views` under its container. */
+  view?: View;
 }
 
 /** The arguments of `window.registerCustomEditorProvider`. */
@@ -157,4 +167,5 @@ export type Entrypoint =
   | LanguageFeatureEntrypoint
   | ReturnType<typeof defineWorkspaceSymbolProvider>
   | ReturnType<typeof defineRequest>
+  | ReturnType<typeof defineViewContainer>
   | SettingsEntrypoint;

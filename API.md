@@ -89,28 +89,29 @@ export default defineCommand({
 });
 ```
 
-| Function                            | Argument                                            |
-| ----------------------------------- | --------------------------------------------------- |
-| `defineExtension`                   | `{ activate(context), deactivate?() }`              |
-| `defineCommand`                     | `{ command, callback, thisArg?, title?, … }`        |
-| `defineWebviewViewProvider`         | `{ viewId, createProvider(context), options? }`     |
-| `defineCustomEditorProvider`        | `{ viewType, createProvider(context), options? }`   |
-| `defineTreeDataProvider`            | `{ viewId, createProvider, options?, onTreeView? }` |
-| `defineWebviewPanelSerializer`      | `{ viewType, createSerializer }`                    |
-| `defineUriHandler`                  | `{ createHandler }`                                 |
-| `defineTextDocumentContentProvider` | `{ scheme, createProvider }`                        |
-| `defineFileSystemProvider`          | `{ scheme, createProvider, options? }`              |
-| `defineNotebookSerializer`          | `{ notebookType, createSerializer, options? }`      |
-| `defineTaskProvider`                | `{ type, createProvider }`                          |
-| `defineTerminalProfileProvider`     | `{ id, createProvider }`                            |
-| `defineAuthenticationProvider`      | `{ id, label, createProvider, options? }`           |
-| `defineLanguageModelTool`           | `{ name, createTool }`                              |
-| `defineChatParticipant`             | `{ id, createHandler, onParticipant? }`             |
+| Function                            | Argument                                                   |
+| ----------------------------------- | ---------------------------------------------------------- |
+| `defineExtension`                   | `{ activate(context), deactivate?() }`                     |
+| `defineCommand`                     | `{ command, callback, thisArg?, title?, … }`               |
+| `defineWebviewViewProvider`         | `{ viewId, createProvider(context), options?, view? }`     |
+| `defineCustomEditorProvider`        | `{ viewType, createProvider(context), options? }`          |
+| `defineTreeDataProvider`            | `{ viewId, createProvider, options?, onTreeView?, view? }` |
+| `defineWebviewPanelSerializer`      | `{ viewType, createSerializer }`                           |
+| `defineUriHandler`                  | `{ createHandler }`                                        |
+| `defineTextDocumentContentProvider` | `{ scheme, createProvider }`                               |
+| `defineFileSystemProvider`          | `{ scheme, createProvider, options? }`                     |
+| `defineNotebookSerializer`          | `{ notebookType, createSerializer, options? }`             |
+| `defineTaskProvider`                | `{ type, createProvider }`                                 |
+| `defineTerminalProfileProvider`     | `{ id, createProvider }`                                   |
+| `defineAuthenticationProvider`      | `{ id, label, createProvider, options? }`                  |
+| `defineLanguageModelTool`           | `{ name, createTool }`                                     |
+| `defineChatParticipant`             | `{ id, createHandler, onParticipant? }`                    |
 
 Each `create…` function gets the `context` and answers what the VS Code function takes; the contribution it
-names is still hand-written in `package.json`, and `dev` says which one is missing (see [The manifest](#the-manifest))
+names is hand-written in `package.json` (a view can be declared, below), and `dev` says which one is missing (see
+[The manifest](#the-manifest))
 
-### Shortcuts and settings
+### Shortcuts, settings, views and menus
 
 These are the exception: declare them in code, and `build` and `dev` write them into `package.json`.
 
@@ -121,7 +122,19 @@ export default defineCommand({
   title: "Greet",
   category: "Sample",
   keybinding: "ctrl+alt+g",
+  icon: "$(refresh)",
+  menus: { "view/title": { when: "view == sample.tree", group: "navigation" } },
   callback: () => {}
+});
+
+// entrypoints/container.ts
+export default defineViewContainer({ id: "sample", title: "Sample", icon: "$(beaker)", location: "activitybar" });
+
+// entrypoints/tree.ts
+export default defineTreeDataProvider({
+  viewId: "sample.tree",
+  view: { name: "Tree", container: "sample" },
+  createProvider
 });
 
 // entrypoints/settings.ts
@@ -135,10 +148,20 @@ export default defineSettings({
 
 - `title` writes `contributes.commands`; `keybinding` (a key, or `{ key, mac?, linux?, win?, when? }`, the type
   `Keybinding`) writes `contributes.keybindings`
+- `icon` (a path or `$(codicon)`, or `{ light, dark }`) joins the command's entry; `menus` writes
+  `contributes.menus`: by menu id (`Menu`: `commandPalette`, `view/title`, `view/item/context`, `editor/title`,
+  `editor/context`, `explorer/context`, …) a `{ when?, group? }` or a list of them
+- `view` on `defineTreeDataProvider` and `defineWebviewViewProvider` (`{ name, container, icon?, when?,
+  contextualTitle?, visibility? }`, the type `View`) writes `contributes.views[container]`, a webview view with
+  `type: "webview"`. VS Code's own containers (`BuiltInViewContainer`: `explorer`, `scm`, `debug`, `test`, `remote`)
+  need no declaration; `defineViewContainer({ id, title, icon, location })` (`ViewContainerLocation`: `activitybar`,
+  `panel`, `secondarySidebar`) writes `contributes.viewsContainers` and registers nothing
+- Types: `CommandIcon`, `Menus`, `MenuPlacement`, `View`, `ViewContainer`, `ViewContainerId`, `ViewVisibility`
 - `defineSettings({ section, shape })` writes `contributes.configuration`; each Zod schema needs a default. Read with
   `settings.read(workspace.getConfiguration(settings.section))`: a refused value reads as the default
 - Types: `SettingsEntrypoint`, `SettingsShape`, `ConfigurationReader`
 - Hand-written contributions stay; the key `vscodeSvelte` records what was written, so a removed declaration leaves.
+  A command, view, container or menu entry declared twice stops the build
   An entrypoint that throws while loading keeps `package.json` as it was
 
 More kinds, each the VS Code function it is named after (arguments as in the README's second table):

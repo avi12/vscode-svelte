@@ -8,16 +8,15 @@ import { compileFunction } from "node:vm";
 import * as z from "zod";
 
 import { rootAliases } from "#runtime/host/root-alias.cjs";
-import { EntrypointKind } from "#entrypoint/kinds.ts";
 import { hostConfigFile } from "#shared/config.ts";
 import type { ConfiguredExtension } from "#shared/config.ts";
 import { entrypointsOf } from "#shared/entrypoints.ts";
 import { writeDeclarations } from "#shared/manifest/declared.ts";
-import type { Declarations } from "#shared/manifest/declared.ts";
 import { MANIFEST_FILE } from "#shared/manifest/manifest.ts";
 import { importHostVite } from "#shared/vite/own-vite.ts";
 
 import { externalsPlugin } from "./externals/plugin.ts";
+import { declarationsOf } from "./declared-entries.ts";
 import { ModuleFormat } from "./format.ts";
 
 /** The configuration `tsconfigPaths` resolves by, which is no module of the bundle. */
@@ -46,115 +45,9 @@ function standIn() {
   return proxy;
 }
 
-const keybindingSchema = z.object({
-  key: z.string(),
-  mac: z.string().optional(),
-  linux: z.string().optional(),
-  win: z.string().optional(),
-  when: z.string().optional()
-});
-/** Tells a definition's kind, before its fields are checked. */
-const kindSchema = z.object({ kind: z.string() });
 /** How long a module may take to load before the manifest is left as it is. */
 const LOAD_TIMEOUT_MS = 10_000;
 const MS_PER_SECOND = 1000;
-const commandSchema = z.object({
-  kind: z.literal(EntrypointKind.COMMAND),
-  command: z.string(),
-  title: z.string().optional(),
-  category: z.string().optional(),
-  keybinding: z.union([z.string(), keybindingSchema]).optional()
-});
-const settingsSchema = z.object({
-  kind: z.literal(EntrypointKind.SETTINGS),
-  section: z.string(),
-  shape: z.record(z.string(), z.custom<z.ZodType>())
-});
-
-/** The manifest's JSON schema of one setting. */
-function settingSchema({ name, schema }: { name: string; schema: z.ZodType }) {
-  const json = z.toJSONSchema(schema, { io: "input" });
-  delete json.$schema;
-
-  if (json.default === undefined) {
-    throw new Error(`The setting ${name} needs a default`);
-  }
-
-  return json;
-}
-
-/** A command's palette entry and shortcut, where it declares them. */
-function commandDeclarations(definition: unknown) {
-  if (kindSchema.safeParse(definition).data?.kind !== EntrypointKind.COMMAND) {
-    return {
-      commands: [],
-      keybindings: []
-    };
-  }
-
-  // A mistyped command stops the build rather than losing its palette entry
-  const { command, title, category, keybinding } = commandSchema.parse(definition);
-  const entry = title === undefined ? undefined : {
-    command,
-    title,
-    ...(category === undefined ? {} : { category })
-  };
-  const keys = typeof keybinding === "string" ? { key: keybinding } : keybinding;
-  const shortcut = keys === undefined ? undefined : {
-    command,
-    ...keys
-  };
-  return {
-    commands: entry === undefined ? [] : [entry],
-    keybindings: shortcut === undefined ? [] : [shortcut]
-  };
-}
-
-/** The settings a definition declares, by full name. */
-function settingDeclarations(definition: unknown) {
-  if (kindSchema.safeParse(definition).data?.kind !== EntrypointKind.SETTINGS) {
-    return [];
-  }
-
-  const { section, shape } = settingsSchema.parse(definition);
-  return Object.entries(shape).map(([name, schema]) => {
-    const key = `${section}.${name}`;
-    return [
-      key,
-      settingSchema({
-        name: key,
-        schema
-      })
-    ] as const;
-  });
-}
-
-function assertUnique({ what, names }: { what: string; names: readonly string[] }) {
-  const repeated = names.find((name, index) => names.indexOf(name) !== index);
-  if (repeated !== undefined) {
-    throw new Error(`Two entrypoints declare the ${what} ${repeated}`);
-  }
-}
-
-/** The declarations among the entrypoints' default exports. */
-function declarationsOf(definitions: readonly unknown[]) {
-  const declared = definitions.map(commandDeclarations);
-  const commands = declared.flatMap(entry => entry.commands);
-  const settings = definitions.flatMap(settingDeclarations);
-  assertUnique({
-    what: "command",
-    names: commands.map(({ command }) => command)
-  });
-  assertUnique({
-    what: "setting",
-    names: settings.map(([name]) => name)
-  });
-  return {
-    commands,
-    keybindings: declared.flatMap(entry => entry.keybindings),
-    settings: Object.fromEntries(settings)
-  } satisfies Declarations;
-}
 
 /**
  * The files behind `ids`, outside `node_modules`, spelled from `root` as given: Vite resolves links, the folder

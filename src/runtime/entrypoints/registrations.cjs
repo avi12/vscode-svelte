@@ -23,8 +23,9 @@ const { UI_REGISTRATIONS } = require("./ui-registrations.cjs");
 
 /** @type {{ [K in RegistrationKind]: Register<K> }} */
 const REGISTRATIONS = {
-  // The manifest declares settings, so there is nothing to register
+  // The manifest declares settings and view containers, so there is nothing to register
   settings: () => ({ dispose() {} }),
+  viewContainer: () => ({ dispose() {} }),
   command: ({ vscode, definition: { command, callback, thisArg } }) =>
     vscode.commands.registerCommand(command, callback, thisArg),
   webviewViewProvider: ({ vscode, definition: { viewId, createProvider, options }, context }) =>

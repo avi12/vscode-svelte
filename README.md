@@ -355,11 +355,12 @@ anything with `start()` and `stop()`, and the server itself is yours to build an
 [debug]: https://code.visualstudio.com/api/extension-guides/debugger-extension
 [lsp]: https://code.visualstudio.com/api/language-extensions/language-server-extension-guide
 
-### Shortcuts and settings from code
+### Shortcuts, settings, views and menus from code
 
-`defineCommand` takes `title`, `category` and `keybinding`, and `defineSettings({ section, shape })` declares typed
-settings with Zod schemas. `build` and `dev` write them into `package.json`; `API.md` has the details, and
-`examples/host-only` uses both
+`defineCommand` takes `title`, `category`, `keybinding`, `icon` and `menus`, a tree or webview view provider takes its
+`view`, `defineViewContainer` declares a container, and `defineSettings({ section, shape })` declares typed settings
+with Zod schemas. `build` and `dev` write them into `package.json`; `API.md` has the details, and `examples/host-only`
+uses them all
 
 ### What the manifest must hold
 

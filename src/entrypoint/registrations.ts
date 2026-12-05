@@ -12,6 +12,7 @@ import type {
   workspace
 } from "vscode";
 
+import type { View } from "./declared/views.ts";
 import { EntrypointKind } from "./kinds.ts";
 
 /** The arguments of `window.createTreeView`. */
@@ -22,6 +23,8 @@ export interface TreeDataRegistration<Element> {
   options?: Omit<TreeViewOptions<Element>, "treeDataProvider">;
   /** Gets the view, to set its badge or message or to reveal an element; what it subscribes belongs in `context`. */
   onTreeView?(view: TreeView<Element>, context: ExtensionContext): void;
+  /** The view's entry, written into `contributes.views` under its container. */
+  view?: View;
 }
 
 /** The arguments of `window.registerWebviewPanelSerializer`. */

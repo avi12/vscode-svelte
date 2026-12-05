@@ -45,5 +45,6 @@ export const EntrypointKind = {
   TELEMETRY_LOGGER: "telemetryLogger",
   RENDERER_MESSAGING: "rendererMessaging",
   REQUEST: "request",
-  SETTINGS: "settings"
+  SETTINGS: "settings",
+  VIEW_CONTAINER: "viewContainer"
 } as const;
