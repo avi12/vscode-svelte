@@ -17,6 +17,7 @@ import { boxCases } from "#matrix/cases/features/boxes.ts";
 import { declarationCases } from "#matrix/cases/features/declarations.ts";
 import { l10nCases } from "#matrix/cases/features/l10n.ts";
 import { terminalCases } from "#matrix/cases/features/terminal.ts";
+import { typeScriptPluginCases } from "#matrix/cases/features/typescript-plugin.ts";
 import { frameworkCases } from "#matrix/cases/framework.ts";
 import { graphicsCases } from "#matrix/cases/graphics.ts";
 import { fileCases } from "#matrix/cases/host/files.ts";
@@ -165,6 +166,7 @@ async function run({ running, base }: { running: Context; base: string }) {
     ...l10nCases,
     ...declarationCases,
     ...binaryCases,
+    ...typeScriptPluginCases,
     ...webHostCases,
     ...relayCases,
     ...bridgeCases,
