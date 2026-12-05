@@ -22,6 +22,7 @@ swaps every host edit by itself; `bun run dev` is only for manifest, dependency 
 | `utils/todo-tree.ts`        | The TODOs view                          |
 | `utils/next-todo.ts`        | The command                             |
 
-Its `browser` entry makes `build` also write a web extension's bundle (`API.md`, "Web extensions")
+Its `browser` entry makes it a web extension too: `build` writes that bundle, and `bun run dev --web` develops it in a
+web worker extension host (`API.md`, "Web extensions")
 
 `../README.md` explains how to run it
