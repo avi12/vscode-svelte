@@ -14,17 +14,8 @@ import { selectItems } from "./query.ts";
 import { Intent, update } from "./record.ts";
 import type { DownloadRecord, DownloadsState } from "./record.ts";
 import { interrupt, transfer } from "./transfer.ts";
-import { downloadOptions, downloadQuery, DownloadState, InterruptReason } from "./types.ts";
+import { DownloadLocation, downloadOptions, downloadQuery, DownloadState, InterruptReason } from "./types.ts";
 import type { DownloadOptions, DownloadQuery } from "./types.ts";
-
-/** Where a relative `filename` lies. */
-export const DownloadLocation = {
-  DOWNLOADS: "downloads",
-  WORKSPACE: "workspace"
-} as const;
-
-/** One of `DownloadLocation`'s values. */
-export type DownloadLocation = (typeof DownloadLocation)[keyof typeof DownloadLocation];
 
 /** What `createDownloads` needs. */
 export interface DownloadsParts {

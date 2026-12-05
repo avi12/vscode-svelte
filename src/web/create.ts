@@ -1,9 +1,10 @@
 // One generation's web APIs over a given host; `web.ts` gives it VS Code
 import * as z from "zod";
 
+import { createDownloads, serveDevicePage } from "#node-features";
+
 import { createAlarms } from "./chrome/alarms/alarms.ts";
-import { createDownloads } from "./chrome/downloads/downloads.ts";
-import type { DownloadLocation } from "./chrome/downloads/downloads.ts";
+import type { DownloadLocation } from "./chrome/downloads/types.ts";
 import { createNotifications } from "./chrome/notifications/notifications.ts";
 import { createRuntime } from "./chrome/runtime/runtime.ts";
 import { createAction } from "./chrome/shell/action.ts";
@@ -20,7 +21,6 @@ import type { Disposal } from "./core/event.ts";
 import type { EditorHost, HostContext } from "./core/host.ts";
 import { keptState } from "./core/kept.ts";
 import type { KeptState } from "./core/kept.ts";
-import { serveDevicePage } from "./device-page/device-page.ts";
 import type { DevicePageOptions } from "./device-page/device-page.ts";
 import { serveWebview } from "./page/bridge.ts";
 import type { BridgedWebview, WebAllowance } from "./page/bridge.ts";

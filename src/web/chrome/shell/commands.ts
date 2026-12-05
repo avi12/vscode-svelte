@@ -1,11 +1,10 @@
 // `chrome.commands` over the contributed commands and their default key bindings
-import { platform } from "node:process";
-
 import * as z from "zod";
 
 import { ChromeEvent } from "#web/core/event.ts";
 import type { Disposal } from "#web/core/event.ts";
 import type { EditorHost } from "#web/core/host.ts";
+import { platformName } from "#web/core/platform.ts";
 
 const manifest = z.looseObject({
   contributes: z.looseObject({
@@ -30,6 +29,7 @@ const keybinding = z.looseObject({
 
 /** The manifest's field with the platform's own key. */
 function platformField() {
+  const platform = platformName();
   if (platform === "win32") {
     return "win";
   }

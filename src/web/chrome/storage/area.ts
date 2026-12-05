@@ -24,8 +24,14 @@ function toJson(value: unknown) {
   return parsed;
 }
 
+const encoder = new TextEncoder();
+
+function byteLength(text: string) {
+  return encoder.encode(text).byteLength;
+}
+
 function sizeOf([key, value]: readonly [string, unknown]) {
-  return Buffer.byteLength(key) + Buffer.byteLength(JSON.stringify(value));
+  return byteLength(key) + byteLength(JSON.stringify(value));
 }
 
 /** What an area is made of. */

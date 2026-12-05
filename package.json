@@ -21,6 +21,10 @@
   ],
   "imports": {
     "#matrix/*": "./scripts/hot-matrix/*",
+    "#node-features": {
+      "browser": "./src/web/node-features/worker.ts",
+      "default": "./src/web/node-features/node.ts"
+    },
     "#*": "./src/*"
   },
   "exports": {
@@ -59,7 +63,9 @@
     "@vscode/test-electron": "3.1.0",
     "@vscode/vsce": "4.1.1",
     "es-module-lexer": "3.0.5",
+    "events": "^3.3.0",
     "pade-ide-bridge": "file:../pade/packages/ide-bridge-client",
+    "pathe": "^2.0.3",
     "vite": "^8.4.0",
     "yauzl": "3.4.0",
     "yazl": "2.5.1",

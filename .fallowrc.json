@@ -3,6 +3,8 @@
   "extends": ["./node_modules/lint-config/packages/fallow-config/fallow.json"],
   "entry": [
     "src/runtime/**/*.cjs",
+    // `#node-features` under the `browser` condition, which fallow does not follow
+    "src/web/node-features/worker.ts",
     "src/commands/tasks/dev-task.ts",
     "src/commands/build/side/task.ts",
     "src/shared/hot/*.ts",

@@ -6,7 +6,7 @@ import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import { setImmediate as tick } from "node:timers/promises";
 
-import { DownloadLocation } from "#web/chrome/downloads/downloads.ts";
+import { DownloadLocation } from "#web/chrome/downloads/types.ts";
 import type { DownloadDelta } from "#web/chrome/downloads/types.ts";
 
 import { createFake } from "./fake-host.ts";

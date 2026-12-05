@@ -1,6 +1,4 @@
 // `chrome.runtime` over the extension's context and manifest
-import { arch, platform } from "node:process";
-
 import * as z from "zod";
 
 import { publish } from "#web/core/channel.ts";
@@ -8,6 +6,7 @@ import { channelEvent, ChromeEvent } from "#web/core/event.ts";
 import type { Disposal } from "#web/core/event.ts";
 import type { EditorHost, HostContext } from "#web/core/host.ts";
 import type { KeptState } from "#web/core/kept.ts";
+import { archName, platformName } from "#web/core/platform.ts";
 
 import { createMessaging } from "./messaging.ts";
 import { OnInstalledReason } from "./types.ts";
@@ -90,9 +89,11 @@ export function createRuntime({
     /** The `file:` (or remote) URI of a file of the extension; a webview needs `asWebviewUri` of it. */
     getURL: (path: string) => host.joinExtensionUri(path),
     async getPlatformInfo() {
+      const platform = platformName();
+      const arch = archName();
       return {
-        os: PLATFORM_OS[platform],
-        arch: PLATFORM_ARCH[arch]
+        os: platform && PLATFORM_OS[platform],
+        arch: arch && PLATFORM_ARCH[arch]
       };
     },
     /** The extension's settings, which is where VS Code keeps options. */

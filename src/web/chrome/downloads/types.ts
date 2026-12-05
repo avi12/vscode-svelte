@@ -1,5 +1,14 @@
 import * as z from "zod";
 
+/** Where a relative `filename` lies. */
+export const DownloadLocation = {
+  DOWNLOADS: "downloads",
+  WORKSPACE: "workspace"
+} as const;
+
+/** One of `DownloadLocation`'s values. */
+export type DownloadLocation = (typeof DownloadLocation)[keyof typeof DownloadLocation];
+
 export const DownloadState = {
   IN_PROGRESS: "in_progress",
   INTERRUPTED: "interrupted",

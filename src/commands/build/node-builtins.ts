@@ -1,13 +1,16 @@
 import { isBuiltin } from "node:module";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 import type { Plugin } from "vite";
+
+import { WEB_BUILTINS } from "#runtime/web/builtins.cjs";
 
 /** How the id Vite gives an import it stubs for the browser starts. */
 const BROWSER_STUB = "__vite-browser-external";
 
 /**
- * Stops a web bundle at an import of a Node builtin, naming the importing module: Vite would stub it with an empty
+ * Answers the builtins {@link WEB_BUILTINS} names, and stops a web bundle at an import of any other, naming the importing module: Vite would stub it with an empty
  * object, which fails only once the worker uses it. An installed package of the same name, such as `events`, is bundled.
  * @param root the extension folder, which the importer is named from
  */
@@ -26,6 +29,16 @@ export function nodeBuiltinsPlugin(root: string) {
       });
       if (resolved !== null && !resolved.id.startsWith(BROWSER_STUB)) {
         return resolved;
+      }
+
+      const name = source.replace(/^node:/u, "");
+      const answered = Object.entries(WEB_BUILTINS).find(([builtin]) => builtin === name)?.[1];
+      if (answered !== undefined) {
+        // From vscode-svelte's own dependencies, which the extension need not install
+        return this.resolve(fileURLToPath(import.meta.resolve(answered)), importer, {
+          ...options,
+          skipSelf: true
+        });
       }
 
       const from = importer === undefined ? "the entry" : path.relative(root, importer).replaceAll("\\", "/");

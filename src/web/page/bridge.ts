@@ -1,6 +1,4 @@
 // The host's end of what pages may ask of the web APIs. Nothing is allowed unless the extension names it
-import { randomUUID } from "node:crypto";
-
 import * as z from "zod";
 
 import type { createDownloads } from "#web/chrome/downloads/downloads.ts";
@@ -193,7 +191,7 @@ export function serveWebview({
         return undefined;
       }
 
-      const token = randomUUID();
+      const token = crypto.randomUUID();
       targets.set(token, url);
       return {
         token,

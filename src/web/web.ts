@@ -7,8 +7,7 @@ import { createWebOn } from "./create.ts";
 import type { WebOptions } from "./create.ts";
 import { vscodeHost } from "./vscode-host.ts";
 
-export { DownloadLocation } from "./chrome/downloads/downloads.ts";
-export { DownloadState, FilenameConflictAction, InterruptReason } from "./chrome/downloads/types.ts";
+export { DownloadLocation, DownloadState, FilenameConflictAction, InterruptReason } from "./chrome/downloads/types.ts";
 export type { DownloadDelta, DownloadItem, DownloadOptions, DownloadQuery } from "./chrome/downloads/types.ts";
 export type { Alarm, AlarmCreateInfo } from "./chrome/alarms/types.ts";
 export type { NotificationOptions } from "./chrome/notifications/notifications.ts";
