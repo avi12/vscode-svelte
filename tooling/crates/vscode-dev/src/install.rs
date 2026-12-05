@@ -255,6 +255,7 @@ pub(crate) fn install_once(options: &Options) -> Result<()> {
     let answer = tasks::run(&Request {
         root: &options.root,
         config: None,
+        is_declarations_wanted: true,
         is_pages_wanted: false,
         is_loader_wanted: true,
     })?;

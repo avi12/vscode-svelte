@@ -11,10 +11,19 @@ pub(crate) struct Answer {
     /// The configuration the task worked with.
     pub(crate) config: Value,
     pub(crate) settings: Settings,
+    /// Absent when not asked for.
+    pub(crate) declarations: Option<Declarations>,
     /// Absent when not asked for, or when the settings could not be read.
     pub(crate) pages: Option<Pages>,
     /// Absent when not asked for, or when it cannot be worked out, which the task reported.
     pub(crate) loader: Option<Loader>,
+}
+
+/// What writing the entrypoints' declarations into the manifest came to.
+#[derive(Debug, Deserialize)]
+pub(crate) struct Declarations {
+    /// The files they were read from; `None` after a failure, which the task reported.
+    pub(crate) inputs: Option<Vec<PathBuf>>,
 }
 
 /// The manifest's `main`: VS Code loads a `.cjs` entry as `CommonJS` whatever the package's type.

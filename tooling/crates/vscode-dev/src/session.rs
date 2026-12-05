@@ -18,6 +18,7 @@ use crate::watching::debounce::{gather, SETTLE};
 use crate::watching::folders::{watch, Folders};
 
 mod batch;
+mod declared;
 mod follow;
 mod gate;
 mod inputs;
@@ -26,6 +27,7 @@ mod successor;
 mod sync;
 
 use batch::{Batch, Message};
+use declared::DeclarationsGate;
 use follow::Follow;
 use gate::{entrypoints, SyncGate};
 use inputs::{dependencies, fingerprint, lockfile_folder, Fingerprint};
@@ -48,6 +50,7 @@ enum PagesStart {
 #[derive(Debug, Clone, Copy, Default)]
 struct Ask {
     is_config_read: bool,
+    is_declarations_wanted: bool,
     /// Whether to say how the pages' server runs, and whether to start it even if as before.
     pages: Option<PagesStart>,
     sync: Option<Sync>,
@@ -61,6 +64,7 @@ struct Session {
     dependencies: Vec<Option<u64>>,
     contents: Contents,
     gate: SyncGate<Key>,
+    declarations: DeclarationsGate,
     follow: Follow,
     side: SideBuilds,
     pages: PagesServers,
@@ -73,6 +77,7 @@ fn ask_task(options: &Options, config: Option<&Value>, ask: Ask) -> Result<Answe
     tasks::run(&Request {
         root: &options.root,
         config,
+        is_declarations_wanted: ask.is_declarations_wanted,
         is_pages_wanted: ask.pages.is_some(),
         is_loader_wanted: ask.sync.is_some(),
     })
@@ -144,6 +149,9 @@ impl Session {
             .is_none_or(|wanted| sync::sync(&self.options, &answer, wanted));
         if !is_synced {
             self.gate.force();
+        }
+        if let Some(declarations) = answer.declarations {
+            self.declarations.record(declarations.inputs);
         }
         self.config = answer.config;
         self.settings = answer.settings;
@@ -230,12 +238,18 @@ impl Session {
         let print = fingerprint(&self.options.root, &self.settings.config_file, self.print);
         let is_config_change = print != self.print;
         self.print = print;
+        // The bundle is also made with these, which no file of it shows
+        if is_config_change || is_task_change || is_dependency_change {
+            self.declarations.forget();
+        }
         // A changed configuration may name other files, so it is read before they are followed
         if is_config_change {
             self.bundle_side(&changed, true);
             let sync = self.take_sync(is_dependency_change);
             let read = self.run(Ask {
                 is_config_read: true,
+                // The configuration shapes the bundle
+                is_declarations_wanted: true,
                 pages: Some(PagesStart::Always),
                 sync,
             });
@@ -256,13 +270,16 @@ impl Session {
         self.bundle_side(&changed, is_forced);
         let sync = self.take_sync(is_dependency_change);
         // The task writes what the entrypoints declare into the manifest, whose change then syncs
-        let is_declared = changed.iter().any(|file| gate::is_module(file));
-        let is_idle = pages.is_none() && sync.is_none() && !is_declared;
+        let is_declarations_wanted = self
+            .declarations
+            .is_wanted(&changed, entrypoints(&self.settings).0);
+        let is_idle = pages.is_none() && sync.is_none() && !is_declarations_wanted;
         if is_idle {
             return Ok(());
         }
         self.run(Ask {
             is_config_read: false,
+            is_declarations_wanted,
             pages,
             sync,
         })
@@ -274,6 +291,7 @@ impl Session {
         if is_rebuilt {
             report(self.run(Ask {
                 is_config_read: false,
+                is_declarations_wanted: false,
                 pages: pages.then_some(PagesStart::Always),
                 sync: host.then_some(Sync {
                     is_restart_needed: true,
@@ -333,6 +351,7 @@ pub(crate) fn develop(options: Options) -> Result<()> {
     let installed = dependencies(&options.root);
     let first = Ask {
         is_config_read: true,
+        is_declarations_wanted: true,
         pages: Some(PagesStart::Always),
         sync: Some(Sync {
             is_restart_needed: false,
@@ -345,7 +364,11 @@ pub(crate) fn develop(options: Options) -> Result<()> {
     let settings = answer.settings.clone();
     let print = fingerprint(&options.root, &settings.config_file, Fingerprint(None));
     let servers = watch_servers(settings.servers.clone(), sender.clone(), Message::Built);
+    let mut declarations = DeclarationsGate::default();
+    // Takes the entrypoints the first task read, whose answer names the files
+    declarations.is_wanted(&[], entrypoints(&settings).0);
     let mut session = Session {
+        declarations,
         config: answer.config.clone(),
         print,
         dependencies: installed,

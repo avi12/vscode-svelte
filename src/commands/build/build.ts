@@ -93,7 +93,7 @@ export async function buildExtension({ root, config }: ConfiguredExtension) {
     throw new Error(`No entrypoints in ${entrypoints.folder}`);
   }
 
-  const skipped = await syncDeclarations({
+  const { skipped } = await syncDeclarations({
     root,
     config
   });

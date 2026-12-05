@@ -28,6 +28,8 @@ pub(crate) struct Request<'a> {
     pub(crate) root: &'a Path,
     /// The configuration in use; `None` reads the file as it is now.
     pub(crate) config: Option<&'a Value>,
+    /// Whether to write what the entrypoints declare into the manifest.
+    pub(crate) is_declarations_wanted: bool,
     pub(crate) is_pages_wanted: bool,
     /// Whether to work out the loader the installed copy is brought up to date with.
     pub(crate) is_loader_wanted: bool,

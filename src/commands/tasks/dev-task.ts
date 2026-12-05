@@ -29,6 +29,8 @@ const requestSchema = z.object({
   root: z.string(),
   /** The configuration in use; `null` reads the file as it is now. */
   config: devConfigSchema.nullable(),
+  /** Whether to write what the entrypoints declare into the manifest. */
+  isDeclarationsWanted: z.boolean(),
   /** Whether to say how the pages' server runs. */
   isPagesWanted: z.boolean(),
   /** Whether to work out the loader the installed copy is brought up to date with. */
@@ -95,21 +97,32 @@ function loaderOf({ root, config }: ConfiguredExtension) {
   }
 }
 
-async function answer({ root, config: kept, isPagesWanted, isLoaderWanted }: Request) {
-  const config = kept ?? (await loadConfig(root));
+/** The files the manifest's declarations were read from; none after a failure, which is reported. */
+async function declarationsOf(extension: ConfiguredExtension) {
   try {
-    // Before the loader and the install, which read the manifest
-    const skipped = await syncDeclarations({
-      root,
-      config
-    });
+    const { inputs, skipped } = await syncDeclarations(extension);
     if (skipped !== undefined) {
       console.warn(skipped);
     }
+
+    return { inputs };
   } catch (error) {
-    // Such as an entrypoint that throws while loading; the manifest stays and the next change tries again
+    // Such as an import that resolves to nothing; the manifest stays and the next change tries again
     report(error);
+    return { inputs: null };
   }
+}
+
+async function answer(request: Request) {
+  const { root, config: kept, isDeclarationsWanted, isPagesWanted, isLoaderWanted } = request;
+  const config = kept ?? (await loadConfig(root));
+  // Before the loader and the install, which read the manifest
+  const declarations = isDeclarationsWanted
+    ? await declarationsOf({
+        root,
+        config
+      })
+    : null;
 
   let pages: { command: Awaited<ReturnType<typeof pagesCommand>> } | null = null;
   if (isPagesWanted) {
@@ -127,6 +140,7 @@ async function answer({ root, config: kept, isPagesWanted, isLoaderWanted }: Req
 
   return {
     config,
+    declarations,
     settings: settingsOf({
       root,
       config

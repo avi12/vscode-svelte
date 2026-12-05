@@ -17,12 +17,6 @@ fn is_code(file: &Path) -> bool {
         .is_some_and(|found| CODE_EXTENSIONS.iter().any(|code| found == *code))
 }
 
-/// Whether `file` can be part of a host module, which may declare what the manifest holds.
-pub(super) fn is_module(file: &Path) -> bool {
-    file.extension()
-        .is_some_and(|name| name == MODULE_EXTENSION)
-}
-
 /// The entrypoint files, which the loader and the pages' server are set up for, and whether any is
 /// a page.
 pub(crate) fn entrypoints(settings: &Settings) -> (Vec<PathBuf>, bool) {

@@ -1,5 +1,6 @@
 // Reads what the host entrypoints declare of the manifest. They are bundled as the build bundles them and evaluated in
 // Node, where `vscode` is a stand-in: a definition is plain data, whatever its module touches while it loads
+import { realpathSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { compileFunction } from "node:vm";
@@ -18,6 +19,8 @@ import { importHostVite } from "#shared/vite/own-vite.ts";
 
 import { ModuleFormat } from "./format.ts";
 
+/** The configuration `tsconfigPaths` resolves by, which is no module of the bundle. */
+const TSCONFIG_FILE = "tsconfig.json";
 const ENTRY_ID = "virtual:vscode-svelte/declarations";
 const RESOLVED_ID = `\0${ENTRY_ID}`;
 
@@ -152,10 +155,41 @@ function declarationsOf(definitions: readonly unknown[]) {
   } satisfies Declarations;
 }
 
+/**
+ * The files behind `ids`, outside `node_modules`, spelled from `root` as given: Vite resolves links, the folder
+ * `vscode-dev` watches may be one.
+ */
+function sourceFiles({ root, ids }: { root: string; ids: Iterable<string> }) {
+  const resolved = realpathSync.native(root) + path.sep;
+  const files = [...ids].flatMap(id => {
+    // `\0` marks a module a plugin made up; a query asks for another form of the same file
+    const [name = ""] = id.split("?");
+    if (!path.isAbsolute(name)) {
+      return [];
+    }
+
+    const file = path.normalize(name);
+    if (file.split(path.sep).includes("node_modules")) {
+      return [];
+    }
+
+    return [file.startsWith(resolved) ? path.join(root, file.slice(resolved.length)) : file];
+  });
+  return [...new Set(files)];
+}
+
+/** The default exports' loading outcomes, and the files they were bundled from. */
 async function loadDefinitions({ root, config }: ConfiguredExtension) {
   const { hosts } = entrypointsOf(root);
+  const ids = new Set([path.join(root, TSCONFIG_FILE), ...hosts.map(({ file }) => file)]);
   if (hosts.length === 0) {
-    return [];
+    return {
+      outcomes: [],
+      inputs: sourceFiles({
+        root,
+        ids
+      })
+    };
   }
 
   const loaders = hosts.map(({ file }) => `() => import(${JSON.stringify(file.replaceAll("\\", "/"))})`);
@@ -178,7 +212,18 @@ async function loadDefinitions({ root, config }: ConfiguredExtension) {
       {
         name: "vscode-svelte:declarations",
         resolveId: id => (id === ENTRY_ID ? RESOLVED_ID : undefined),
-        load: id => (id === RESOLVED_ID ? `export const entrypoints = [${loaders.join(", ")}];` : undefined)
+        load: id => (id === RESOLVED_ID ? `export const entrypoints = [${loaders.join(", ")}];` : undefined),
+        configResolved({ configFileDependencies }) {
+          for (const file of configFileDependencies) {
+            ids.add(file);
+          }
+        },
+        // The whole graph: a module that only re-exports is in no chunk
+        buildEnd() {
+          for (const id of this.getModuleIds()) {
+            ids.add(id);
+          }
+        }
       }
     ],
     ssr: {
@@ -211,7 +256,13 @@ async function loadDefinitions({ root, config }: ConfiguredExtension) {
     bundle.exports
   );
   const { entrypoints } = z.object({ entrypoints: z.array(z.custom<() => Promise<unknown>>()) }).parse(bundle.exports);
-  return Promise.allSettled(entrypoints.map(withinTimeout));
+  return {
+    outcomes: await Promise.allSettled(entrypoints.map(withinTimeout)),
+    inputs: sourceFiles({
+      root,
+      ids
+    })
+  };
 }
 
 /** What `load` answers, or a failure once it takes too long, as a top-level `await` that never settles does. */
@@ -229,21 +280,27 @@ async function withinTimeout(load: () => Promise<unknown>) {
 }
 
 /**
- * Writes what the entrypoints of the extension declare into its `package.json`; returns why it did not, for a module
- * that throws while loading would otherwise lose what it declares.
+ * Writes what the entrypoints of the extension declare into its `package.json`. Returns the files that was read from,
+ * or why nothing was written, for a module that throws while loading would otherwise lose what it declares.
  */
 export async function syncDeclarations(extension: ConfiguredExtension) {
   // Without host entrypoints, what was declared before still has to leave
-  const loaded = await loadDefinitions(extension);
-  const failed = loaded.find(outcome => outcome.status === "rejected");
+  const { outcomes, inputs } = await loadDefinitions(extension);
+  const failed = outcomes.find(outcome => outcome.status === "rejected");
   if (failed !== undefined) {
-    return `package.json keeps its declarations: an entrypoint threw while loading (${String(failed.reason)})`;
+    return {
+      inputs: null,
+      skipped: `package.json keeps its declarations: an entrypoint threw while loading (${String(failed.reason)})`
+    };
   }
 
-  const definitions = loaded.flatMap(outcome => (outcome.status === "fulfilled" ? [Object(outcome.value).default] : []));
+  const definitions = outcomes.flatMap(outcome => (outcome.status === "fulfilled" ? [Object(outcome.value).default] : []));
   writeDeclarations({
     root: extension.root,
     declared: declarationsOf(definitions)
   });
-  return undefined;
+  return {
+    inputs,
+    skipped: undefined
+  };
 }
