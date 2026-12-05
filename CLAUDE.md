@@ -11,6 +11,9 @@
 - `tooling/`: the Rust server `vscode-hot`, which takes `hot-core` by path from `../intellij-svelte/tooling`, never a
   copy. After a change there: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`; after a change of the
   core, `cargo test` in its workspace too
+- `src/runtime/loader.cjs` is a bootstrap that only a window reload replaces, so keep logic out of it and in the modules
+  that swap (`host/`, `relay/`, `companions/`)
+- `src/runtime/web/`: what `dev --web` runs in the web worker extension host; no Node builtins there
 - The examples: `bun run check` and `bun run build` in each folder under `examples/`
 - `src/` runs in Node without a bundler, so its imports stay relative (`./x.ts`); a `../` import is banned, and a test
   outside `src/` derives a path from its own URL instead
