@@ -1,5 +1,5 @@
-// The aliases and `define` of the Vite configs, which dev hands its servers as plain data: an edit of either config
-// reaches the host modules and the open page with no window or page reload
+// The aliases and `define` of the Vite configs, which dev hands its servers as plain data, and the plugins of the host
+// modules' config, which run over them: an edit of either config, or of a plugin's input, reaches the host modules and the open page with no window or page reload
 import { COMMAND } from "#matrix/fixtures/ids.ts";
 
 import type { Case, Context } from "./context.ts";
@@ -8,6 +8,9 @@ import { element } from "./reads.ts";
 import { inPage, openPage } from "./webview.ts";
 
 const HOST_CONFIG = "vite.host.ts";
+const CONFIG_FILE = "vscode-svelte.config.ts";
+const PLUGIN_ENTRY = "entrypoints/vite-plugged.ts";
+const PLUGIN_INPUT = "utils/plugin-input.txt";
 const HOST_ENTRY = "entrypoints/vite-defined.ts";
 const PAGE_MODULE = "entrypoints/page/vite-defined.ts";
 
@@ -34,6 +37,98 @@ export default {
 `;
 }
 
+/** Names the host modules' Vite config, once. */
+async function nameHostConfig({ fixture }: Context) {
+  const configuration = await fixture.read(CONFIG_FILE);
+  if (configuration.includes("hostConfigFile")) {
+    return;
+  }
+
+  await fixture.edit({
+    name: CONFIG_FILE,
+    from: "defineConfig({",
+    to: `defineConfig({ hostConfigFile: "${HOST_CONFIG}",`
+  });
+}
+
+/** A config whose plugin answers a virtual module made from the input file, and puts `mark` and it into modules. */
+function pluginConfig(mark: string) {
+  return `import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
+const input = fileURLToPath(new URL("./${PLUGIN_INPUT}", import.meta.url));
+const read = () => JSON.stringify(readFileSync(input, "utf8").trim());
+
+export default {
+  plugins: [{
+    name: "matrix-plugin",
+    resolveId: (id: string) => (id === "virtual:matrix-word" ? "\\0virtual:matrix-word" : undefined),
+    load(id: string) {
+      if (id !== "\\0virtual:matrix-word") return;
+      this.addWatchFile(input);
+      return "export default " + read();
+    },
+    transform(code: string) {
+      if (!code.includes("__MARK__")) return;
+      this.addWatchFile(input);
+      return code.replaceAll("__MARK__", JSON.stringify("${mark}")).replaceAll("__INPUT__", read());
+    }
+  }]
+};
+`;
+}
+
+async function plugins(context: Context) {
+  await context.fixture.write({
+    name: PLUGIN_INPUT,
+    text: "input-v1\n"
+  });
+  await context.fixture.write({
+    name: HOST_CONFIG,
+    text: pluginConfig("mark-v1")
+  });
+  await nameHostConfig(context);
+  await context.fixture.write({
+    name: PLUGIN_ENTRY,
+    text: `import { defineCommand } from "vscode-svelte/entrypoint";
+
+import word from "virtual:matrix-word";
+
+export default defineCommand({ command: "${COMMAND.ADDED}", callback: () => \`\${word}+\${__MARK__}+\${__INPUT__}\` });
+`
+  });
+  await context.host({
+    code: run(COMMAND.ADDED),
+    expected: "input-v1+mark-v1+input-v1"
+  });
+  await context.fixture.write({
+    name: PLUGIN_INPUT,
+    text: "input-v2\n"
+  });
+  await context.host({
+    code: run(COMMAND.ADDED),
+    expected: "input-v2+mark-v1+input-v2"
+  });
+  await context.fixture.write({
+    name: HOST_CONFIG,
+    text: pluginConfig("mark-v2")
+  });
+  await context.host({
+    code: run(COMMAND.ADDED),
+    expected: "input-v2+mark-v2+input-v2"
+  });
+  await context.fixture.edit({
+    name: PLUGIN_ENTRY,
+    from: "${word}+",
+    to: "edited+${word}+"
+  });
+  await context.host({
+    code: run(COMMAND.ADDED),
+    expected: "edited+input-v2+mark-v2+input-v2"
+  });
+  await context.fixture.remove(PLUGIN_ENTRY);
+}
+
 async function hostSide(context: Context) {
   await context.fixture.write({
     name: HOST_CONFIG,
@@ -44,11 +139,7 @@ async function hostSide(context: Context) {
       isPages: false
     })
   });
-  await context.fixture.edit({
-    name: "vscode-svelte.config.ts",
-    from: "defineConfig({",
-    to: `defineConfig({ hostConfigFile: "${HOST_CONFIG}",`
-  });
+  await nameHostConfig(context);
   await context.fixture.write({
     name: HOST_ENTRY,
     text: `import { defineCommand } from "vscode-svelte/entrypoint";
@@ -140,5 +231,10 @@ export const viteConfigCases: Case[] = [
       await hostSide(context);
       await pageSide(context);
     }
+  },
+  {
+    change: "Vite plugins in host modules",
+    isRestartingAll: true,
+    run: plugins
   }
 ];

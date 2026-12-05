@@ -65,6 +65,7 @@ function folder(root: string) {
   return {
     root,
     write,
+    read: (name: string) => readFile(file(name), "utf8"),
     /** Replaces `from`, which the file must hold, with `to`. */
     async edit({ name, from, to }: { name: string; from: string; to: string }) {
       const text = await readFile(file(name), "utf8");
