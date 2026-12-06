@@ -122,10 +122,62 @@ export async function loadDevSettings({
     file,
     root
   );
-  return devSettingsOf({
+  const settings = devSettingsOf({
     file,
     root,
     written: loaded?.config,
     isRunningPlugins
   });
+  if (!settings.hasPlugins) {
+    return settings;
+  }
+
+  // What the plugins' `config` adds, which only a resolved config holds
+  const { define = {}, resolve } = await vite.resolveConfig(
+    {
+      configFile: file,
+      root,
+      logLevel: "silent"
+    },
+    "serve"
+  );
+  return {
+    ...settings,
+    ...settingsWithPlugins({
+      settings,
+      define,
+      alias: resolve.alias
+    })
+  };
+}
+
+/**
+ * `settings` with the aliases and defines of a resolved config; of its aliases only those to an absolute path count,
+ * which leaves out Vite's own.
+ */
+export function settingsWithPlugins({
+  settings,
+  define,
+  alias
+}: {
+  settings: Pick<ReturnType<typeof devSettingsOf>, "aliases" | "defines">;
+  define: Record<string, unknown>;
+  alias: readonly {
+    find: string | RegExp;
+    replacement: string;
+  }[];
+}) {
+  const added = alias.flatMap(({ find, replacement }) => {
+    const isFromAPlugin = typeof find === "string" && path.isAbsolute(replacement);
+    return isFromAPlugin ? [[find, path.normalize(replacement)] as const] : [];
+  });
+  return {
+    aliases: [...new Map([...settings.aliases, ...added])],
+    defines: [
+      ...new Map([
+        ...settings.defines,
+        ...Object.entries(define).map(([name, value]) => [name, expressionOf(value)] as const)
+      ])
+    ]
+  };
 }

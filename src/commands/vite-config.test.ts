@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import { test } from "node:test";
 
-import { devSettingsOf } from "./vite-config.ts";
+import { devSettingsOf, settingsWithPlugins } from "./vite-config.ts";
 
 const ROOT = path.resolve("/extension");
 
@@ -104,4 +104,32 @@ test("the host modules' config may have plugins, which the Svelte plugin is not 
   });
   assert.equal(settings.hasPlugins, true);
   assert.equal(read({ plugins: [{ name: "vite-plugin-svelte:config" }] }).hasPlugins, false);
+});
+
+test("takes the aliases and defines a plugin's config adds, but not Vite's own", () => {
+  const folder = path.resolve("added");
+  const merged = settingsWithPlugins({
+    settings: {
+      aliases: [],
+      defines: [["A", "1"]]
+    },
+    define: {
+      B: 2
+    },
+    alias: [
+      {
+        find: "added",
+        replacement: folder
+      },
+      {
+        find: /^@vite/u,
+        replacement: folder
+      }
+    ]
+  });
+  assert.deepEqual(merged.aliases, [["added", folder]]);
+  assert.deepEqual(merged.defines, [
+    ["A", "1"],
+    ["B", "2"]
+  ]);
 });
