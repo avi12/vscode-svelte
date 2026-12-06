@@ -3,9 +3,6 @@
 // then adds the new ones, each step verified by what VS Code then lists. No window reloads, and the running
 // extension is not touched.
 "use strict";
-const { utimes } = require("node:fs/promises");
-const { setTimeout: delay } = require("node:timers/promises");
-const { changeList, listFile, readList } = require("./extensions-list.cjs");
 const { Route, RouteError } = require("./route-failure.cjs");
 
 /** How long VS Code may take to follow its list, and how often it is asked. */
@@ -18,6 +15,24 @@ const COLOR_SECTION = "workbench";
 const COLOR_SETTING = "colorCustomizations";
 const RESTYLE_SCOPE = "[vscode-svelte-restyle]";
 
+/** @param {number} milliseconds @returns {Promise<void>} */
+function delay(milliseconds) {
+  return new Promise(resolve => {
+    setTimeout(resolve, milliseconds);
+  });
+}
+
+/** @typedef {import("./extensions-list.cjs").Entry} Entry */
+/**
+ * What reaches the files, which a web extension host asks the dev server for.
+ * @typedef {object} CompanionIo
+ * @property {() => Promise<Entry[]>} readList The installed extensions now
+ * @property {(change: (list: Entry[]) => Entry[]) => Promise<unknown>} changeList Writes the list changed
+ * @property {(files: string[]) => Promise<unknown>} touch Sets each file's change time to now
+ * @property {(location: string) => string} locate A companion's folder as `Uri.file` takes it
+ * @property {number} [followMilliseconds] How long VS Code is given to follow its list, in a host whose
+ *   `getExtension` cannot see companions, so that nothing can be verified
+ */
 /**
  * @typedef {object} Companion
  * @property {string} id  The companion's extension id, new for each content
@@ -38,16 +53,11 @@ const RESTYLE_SCOPE = "[vscode-svelte-restyle]";
 /**
  * @param {object} parts
  * @param {typeof import("vscode")} parts.vscode
- * @param {{ extensionPath: string, globalStorageUri: { fsPath: string } }} parts.context
+ * @param {CompanionIo} parts.io
  * @param {() => string[]} parts.visibleViews  The ids of the contributed views on screen
  * @param {number} [parts.timeout]
  */
-function createReconciler({ vscode, context, visibleViews, timeout = TIMEOUT_MILLISECONDS }) {
-  const file = listFile({
-    extensionPath: context.extensionPath,
-    globalStoragePath: context.globalStorageUri.fsPath
-  });
-
+function createReconciler({ vscode, io, visibleViews, timeout = TIMEOUT_MILLISECONDS }) {
   /**
    * Waits for VS Code to do what is expected, doing `again` meanwhile, which VS Code's own writes may have undone.
    * @param {object} parts
@@ -55,8 +65,15 @@ function createReconciler({ vscode, context, visibleViews, timeout = TIMEOUT_MIL
    * @param {string} parts.expected
    * @param {() => boolean} parts.isDone
    * @param {() => Promise<void>} [parts.again]
+   * @param {boolean} [parts.isUnseen] Whether a host that sees no companion can only wait
    */
-  async function verify({ route, expected, isDone, again }) {
+  async function verify({ route, expected, isDone, again, isUnseen = false }) {
+    const isUnverifiable = isUnseen && io.followMilliseconds !== undefined;
+    if (isUnverifiable) {
+      await delay(Number(io.followMilliseconds));
+      return;
+    }
+
     const deadline = Date.now() + timeout;
     let polls = 0;
     while (!isDone()) {
@@ -90,22 +107,20 @@ function createReconciler({ vscode, context, visibleViews, timeout = TIMEOUT_MIL
         id
       },
       version,
-      location: vscode.Uri.file(location).toJSON()
+      location: vscode.Uri.file(io.locate(location)).toJSON()
     }));
     const ids = new Set(companions.map(({ id }) => id));
-    function write() {
-      return changeList({
-        file,
-        change(list) {
-          const held = new Set(list.map(entry => entry.identifier.id));
-          return [...list, ...entries.filter(entry => !held.has(entry.identifier.id))];
-        }
+    async function write() {
+      await io.changeList(list => {
+        const held = new Set(list.map(entry => entry.identifier.id));
+        return [...list, ...entries.filter(entry => !held.has(entry.identifier.id))];
       });
     }
     await write();
     await verify({
       again: write,
       route: Route.CONTRIBUTIONS,
+      isUnseen: true,
       expected: `add ${[...ids].join(", ")}`,
       isDone: () => [...ids].every(isListed)
     });
@@ -129,16 +144,14 @@ function createReconciler({ vscode, context, visibleViews, timeout = TIMEOUT_MIL
     }
 
     const removed = new Set(ids);
-    function write() {
-      return changeList({
-        file,
-        change: list => list.filter(entry => !removed.has(entry.identifier.id))
-      });
+    async function write() {
+      await io.changeList(list => list.filter(entry => !removed.has(entry.identifier.id)));
     }
     await write();
     await verify({
       again: write,
       route: Route.CONTRIBUTIONS,
+      isUnseen: true,
       expected: `remove ${ids.join(", ")}`,
       isDone: () => !ids.some(isListed)
     });
@@ -162,7 +175,7 @@ function createReconciler({ vscode, context, visibleViews, timeout = TIMEOUT_MIL
    * @throws {RouteError} When VS Code does not follow.
    */
   async function reconcile(plan) {
-    const held = (await readList(file)).map(entry => entry.identifier.id).filter(id => id.startsWith(plan.prefix));
+    const held = (await io.readList()).map(entry => entry.identifier.id).filter(id => id.startsWith(plan.prefix));
     const wanted = new Set(plan.extensions.map(({ id }) => id));
     const removed = held.filter(id => !wanted.has(id));
     const added = plan.extensions.filter(({ id }) => !held.includes(id));
@@ -185,8 +198,7 @@ function createReconciler({ vscode, context, visibleViews, timeout = TIMEOUT_MIL
     await add(added.filter(({ id, isAfterOthers }) => !isOverlapping(id) && !isAfterOthers));
     await add(added.filter(({ isAfterOthers }) => isAfterOthers));
     // A product icon theme added anew may keep the one before it applied until its file is read again
-    const now = new Date();
-    await Promise.all(added.flatMap(({ touch }) => touch.map(target => utimes(target, now, now))));
+    await io.touch(added.flatMap(({ touch }) => touch));
     await showAgain(added.flatMap(({ views }) => views).filter(view => shown.includes(view)));
     return {
       added,

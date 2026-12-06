@@ -1,0 +1,124 @@
+// @ts-check
+// Applies the plan of the companions `vscode-dev` writes, in either extension host, and gives the running extension
+// the source manifest's entries as its own
+"use strict";
+const { createReconciler } = require("./reconcile.cjs");
+const { formatRouteFailure, Route, RouteError } = require("./route-failure.cjs");
+
+/** A manifest text VS Code translates, which what it holds already has translated. */
+const PLACEHOLDER = /^%.+%$/u;
+
+/**
+ * Makes the extension's description in this host hold the source manifest's entries. VS Code reads it where the
+ * extension itself registers, such as `createRendererMessaging`, and what it contributes is its companions'.
+ * @param {object} parts
+ * @param {Record<string, unknown> | undefined} parts.description
+ * @param {{ contributes: unknown, manifest?: Record<string, unknown> }} parts.plan
+ * @throws {RouteError} When VS Code no longer lets it change.
+ */
+function adopt({ description, plan }) {
+  if (!description) {
+    return;
+  }
+
+  const texts = Object.entries(plan.manifest ?? {}).filter(
+    ([, value]) => typeof value !== "string" || !PLACEHOLDER.test(value)
+  );
+  try {
+    Object.assign(description, Object.fromEntries(texts), { contributes: ownContributions(plan.contributes) });
+  } catch (error) {
+    throw new RouteError(Route.MANIFEST, Object(error).message);
+  }
+}
+
+/**
+ * `contributes` without the TypeScript server plugins: VS Code's TypeScript extension reads them off every extension
+ * of this host, so it would load each one the companions contribute a second time.
+ * @param {unknown} contributes
+ */
+function ownContributions(contributes) {
+  const entries = Object.entries(Object(contributes));
+  return Object.fromEntries(entries.filter(([key]) => key !== "typescriptServerPlugins"));
+}
+
+/**
+ * @param {object} parts
+ * @param {typeof import("vscode")} parts.vscode
+ * @param {object} parts.context The one VS Code activated the extension with
+ * @param {() => string[]} parts.visibleViews
+ * @param {(message: string) => void} parts.log
+ * @param {(addedViews: string[]) => void} parts.onAdded  Contributions were added, with these views
+ * @param {() => string} parts.readPlan  The plan as it is now, empty while there is none
+ * @param {import("./reconcile.cjs").CompanionIo} parts.io
+ * @param {number} [parts.timeout]
+ */
+function createPlanApplier({ vscode, context, visibleViews, log, onAdded, readPlan, io, timeout }) {
+  /** @type {ReturnType<typeof createReconciler> | undefined} */
+  let reconciler;
+  /** The plan applied, or reported as not applicable, so each is tried and said once. */
+  let settled = "";
+  /** @type {Promise<void>} */
+  let running = Promise.resolve();
+
+  async function apply() {
+    const text = readPlan();
+    if (text === "" || text === settled) {
+      return;
+    }
+
+    let plan;
+    try {
+      plan = JSON.parse(text);
+    } catch {
+      // Half written; the next look reads it whole
+      return;
+    }
+
+    settled = text;
+    try {
+      adopt({
+        description: Object(context).extension?.packageJSON,
+        plan
+      });
+      const { added, removed } = await (reconciler ??= createReconciler({
+        vscode,
+        io,
+        visibleViews,
+        ...(timeout !== undefined && {
+          timeout
+        })
+      })).reconcile(plan);
+      const isSwapped = added.length > 0 || removed.length > 0;
+      if (isSwapped) {
+        log(`Swapped the contributions: ${added.length} added, ${removed.length} removed`);
+      }
+
+      if (added.length > 0) {
+        onAdded(added.flatMap(({ views }) => views));
+      }
+    } catch (error) {
+      if (error instanceof RouteError) {
+        const message = formatRouteFailure({
+          error,
+          version: vscode.version
+        });
+        log(message);
+        void vscode.window.showWarningMessage(message);
+      } else {
+        log(`Could not swap the contributions: ${Object(error).stack ?? error}`);
+        // Not settled: the next look tries again
+        settled = "";
+      }
+    }
+  }
+
+  /** @returns {Promise<void>} Once the plan as it is now is applied, one swap at a time */
+  function reconcile() {
+    running = running.then(apply);
+    return running;
+  }
+
+  return reconcile;
+}
+
+module.exports = { createPlanApplier };

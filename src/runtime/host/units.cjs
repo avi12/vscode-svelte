@@ -15,6 +15,7 @@ const HELD_BY_ENTRYPOINTS = [
 const RELAY = ["relay/", "native/runnable-copy.cjs", "host/import-from-folder.cjs"];
 /** The module runner and what the entrypoints run through, whose change starts them anew with a new runner. */
 const RUNNER = [
+  "companions/",
   "native/",
   "entrypoints/",
   "host/import-from-folder.cjs",
