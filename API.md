@@ -685,8 +685,12 @@ export default defineTypeScriptPlugin({
 - Import `typescript` for types only; use the one `create` is given
 - `build` writes `node_modules/<name>/` and `contributes.typescriptServerPlugins`
 - Package with `vscode-svelte package` (or `publish`): `vsce` alone leaves `node_modules` out, so these add the plugin
-- `dev` swaps an edit into the running tsserver. A change of the declared options restarts tsserver; what `create`
-  changes on `info.languageServiceHost` stays as first made
+- `dev` swaps an edit into the running tsserver; what `create` changes on `info.languageServiceHost` stays as first made
+- Adding or removing a plugin, or changing `languages` or `enableForWorkspaceTypeScriptVersions`, restarts tsserver, and
+  no extension can prevent it: VS Code's TypeScript extension compares each contributed plugin's extension, name, those
+  two keys, and calls `restartTsServer()` when any differs (tsserver takes plugins from its command line, and
+  `configurePlugin` only configures a loaded one). A changed `configNamespace` alone is not compared, so it applies at
+  the next restart
 
 ## The manifest
 
@@ -804,7 +808,7 @@ navigation, ARIA labels, contrast and themeable elements)
 
 - An ES module dependency's `import` of `vscode` is not answered by the live API; `require` is
 - Two extensions developed at once need different `port` values
-- `import.meta.hot` is not available in host modules
+- `import.meta.hot` is not available in `dev --web`'s host modules
 - Options of a kept view or editor registration are the first one's until the window reloads
 - A tree view whose contribution is swapped is created anew: a reference kept to the earlier `TreeView` is disposed
 - A new dependency applies only while `dev` runs
@@ -855,10 +859,17 @@ never reloads an open page. Vite only builds. What differs from the build:
 - Plugins of `hostConfigFile` run in `dev` too: a Node process of the loader's, started only for a config with plugins,
   runs their `resolveId`, `load` and `transform` (also `config`, `configResolved`, `buildStart`, `watchChange`) over
   each host module with Vite's plugin container. A file named with `this.addWatchFile` compiles its modules again when
-  its contents differ; it must be in a watched folder. An edit of the config, or of a file it imports, applies without a
-  window reload. Not applied: `configureServer`, `hotUpdate`, `handleHotUpdate`, `moduleParsed`, `buildEnd` and the
-  output hooks, `emitFile`, `import.meta.hot`, `define` or `alias` that a plugin's `config` adds (the server's own
-  imports), and any hook over `?raw`, `?url` or a dependency in `node_modules`
+  its contents differ, wherever it is. An edit of the config, or of a file it imports, applies without a window reload
+- Also applied: `define` and `resolve.alias` (to absolute paths) that a plugin's `config` adds; `configureServer`, with a
+  server of `watcher`, `ws`/`hot`, `environments`, `moduleGraph` and `pluginContainer` (no HTTP, so middleware is never
+  asked); `hotUpdate` and `handleHotUpdate` (answering `[]` for every changed file leaves the update to the plugin; any
+  other answer updates as usual, and modules cannot be added); `load` and, for `?raw`, `transform` of `?raw`/`?url`
+  imports; `buildEnd` and `closeBundle` when the host modules stop
+- Not applied, as Vite's own dev server does not either: `moduleParsed`, `emitFile` and the output hooks. Nor any hook
+  over a dependency in `node_modules`
+- `import.meta.hot` works in host modules: `accept` (own updates and dependencies'), `dispose`, `data`, `invalidate`,
+  `on`/`off`/`send` to and from the plugins; `prune` and `decline` do nothing. An accepted update restarts no
+  entrypoint, so dispose what the old version registered. Not in `dev --web`
 - Imports are those of the server: TypeScript, JavaScript, JSON, `?raw` and `?url`; other files do not import
 - `vscode-svelte` must be linked, not copied into `node_modules`: Node loads dependencies as published, TypeScript
   sources in `node_modules` included
