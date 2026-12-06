@@ -2,7 +2,7 @@
 //! its installed folder: copied there as soon as they are made.
 
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use rayon::prelude::*;
@@ -10,25 +10,34 @@ use vscode_sources::normalize;
 
 use crate::install::companions::{holders, HOT_FOLDER};
 use crate::install::files::copy_if_different;
-use crate::install::{find_installed, manifest};
+use crate::install::{find_installed, manifest, stage};
 use crate::support::error::{Error, Result};
 
 /// The file, among the companions, that names the bundles the host modules run, once they differ.
 /// Must match the loader.
 const BUNDLES_FILE: &str = "bundles.json";
 
-/// Copies the `files`, from the extension folder `root`, into its installed copy where they
-/// differ, each in parallel; returns those that did.
-pub(crate) fn place(root: &Path, extensions_dir: &Path, files: &[String]) -> Result<Vec<String>> {
+/// The folder the running window reads the extension in `root` from: its installed copy, or in
+/// `--web` its staged folder.
+pub(crate) fn running_folder(root: &Path, extensions_dir: &Path, is_web: bool) -> Result<PathBuf> {
     let root = normalize(root);
     let identity = manifest::identity(&manifest::read(&root)?, &root)?;
-    let folder = find_installed(&identity, extensions_dir)?;
+    if is_web {
+        return Ok(stage::folder_of(extensions_dir, &identity));
+    }
+    find_installed(&identity, extensions_dir)
+}
+
+/// Copies the `files`, from the extension folder `root`, into `folder` where they
+/// differ, each in parallel; returns those that did.
+pub(crate) fn place(root: &Path, folder: &Path, files: &[String]) -> Result<Vec<String>> {
+    let root = normalize(root);
     let copied = files
         .par_iter()
         .map(|file| {
             let source = root.join(file);
             let mut is_copied = copy_if_different(&source, &folder.join(file))?;
-            for target in holders(&folder, file) {
+            for target in holders(folder, file) {
                 is_copied |= copy_if_different(&source, &target)?;
             }
             Ok(is_copied.then(|| file.clone()))
@@ -38,10 +47,8 @@ pub(crate) fn place(root: &Path, extensions_dir: &Path, files: &[String]) -> Res
 }
 
 /// Tells the running loader of the new `files` its host modules run, so what runs them restarts.
-pub(crate) fn announce(root: &Path, extensions_dir: &Path, files: &[String]) -> Result<()> {
-    let root = normalize(root);
-    let identity = manifest::identity(&manifest::read(&root)?, &root)?;
-    let hot = find_installed(&identity, extensions_dir)?.join(HOT_FOLDER);
+pub(crate) fn announce(folder: &Path, files: &[String]) -> Result<()> {
+    let hot = folder.join(HOT_FOLDER);
     let since = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |since| since.as_nanos());
@@ -69,8 +76,8 @@ mod tests {
         fs::create_dir_all(root.path().join("out/servers"))?;
         fs::write(root.path().join("out/servers/lint.cjs"), "1")?;
         let files = ["out/servers/lint.cjs".to_owned()];
-        assert_eq!(place(root.path(), extensions.path(), &files)?, files);
-        let again = place(root.path(), extensions.path(), &files)?;
+        assert_eq!(place(root.path(), &installed, &files)?, files);
+        let again = place(root.path(), &installed, &files)?;
         assert_eq!(again, Vec::<String>::new());
         assert_eq!(fs::read(installed.join("out/servers/lint.cjs"))?, b"1");
         Ok(())

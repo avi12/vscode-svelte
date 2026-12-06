@@ -27,7 +27,7 @@ mod stage;
 #[cfg(test)]
 mod tests;
 
-pub(crate) use outputs::{announce, place};
+pub(crate) use outputs::{announce, place, running_folder};
 pub(crate) use stage::{stage, Staged};
 
 /// The runtime module the installed entry requires.

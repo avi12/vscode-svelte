@@ -268,6 +268,11 @@ async function start({ url, context, exports, log, replace, handed }) {
       return;
     }
 
+    if (event.type === EVENT.BUNDLES) {
+      swapper.recordUsers(event.ids);
+      return;
+    }
+
     if (event.type === EVENT.RUNTIME) {
       replace(event.ids);
       return;

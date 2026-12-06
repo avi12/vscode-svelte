@@ -24,6 +24,13 @@ pub(crate) struct Staged {
     pub(crate) is_manifest_changed: bool,
 }
 
+/// Where the extension of `identity` is staged.
+pub(super) fn folder_of(extensions_dir: &Path, identity: &manifest::Identity) -> PathBuf {
+    extensions_dir
+        .join(STAGE_FOLDER)
+        .join(format!("{}.{}", identity.publisher, identity.name))
+}
+
 /// Writes `source` as the manifest to start from, where there is none yet.
 fn seed(folder: &Path, source: &manifest::Manifest) -> Result<()> {
     let file = folder.join(MANIFEST_FILE);
@@ -40,10 +47,7 @@ pub(crate) fn stage(request: &Install<'_>) -> Result<Staged> {
     let root = normalize(request.root);
     let source = manifest::read(&root)?;
     let identity = manifest::identity(&source, &root)?;
-    let folder = request
-        .extensions_dir
-        .join(STAGE_FOLDER)
-        .join(format!("{}.{}", identity.publisher, identity.name));
+    let folder = folder_of(request.extensions_dir, &identity);
     seed(&folder, &source)?;
     let (synced, (copied, contributions)) = rayon::join(
         || manifest::sync(&folder, &source, request.loader.main.as_str()),

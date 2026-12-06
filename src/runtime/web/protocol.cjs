@@ -25,6 +25,8 @@ const EVENT = Object.freeze({
   UPDATE: "update",
   /** The companions' plan differs. */
   PLAN: "plan",
+  /** Workers or servers the host modules run were bundled anew; `ids` names them. */
+  BUNDLES: "bundles",
   /** The web runtime's own modules changed; `ids` names them from the runtime's folder. */
   RUNTIME: "runtime",
   /** The bridge started its server anew, so every module is stale. */

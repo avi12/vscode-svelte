@@ -14,7 +14,7 @@ import { startHot } from "#commands/web-dev/hot.ts";
 import type { Hot } from "#commands/web-dev/hot.ts";
 import { WEB_LIMITS } from "#commands/web-dev/limits.ts";
 import { watchRuntime } from "#commands/web-dev/runtime-changes.ts";
-import { companionRoutes } from "#commands/web-dev/staged.ts";
+import { companionRoutes, watchBundles } from "#commands/web-dev/staged.ts";
 import type { Stage } from "#commands/web-dev/staged.ts";
 import { discoverEntrypoints } from "#runtime/entrypoints/discover.cjs";
 import type * as runner from "#runtime/native/options.cjs";
@@ -167,7 +167,29 @@ export async function startBridge({ options: first, staged }: { options: runner.
     }
   });
 
+  const bundles = new Set<string>();
+  const stopWatchingBundles = watchBundles({
+    stage,
+    onBundles(files) {
+      for (const file of files) {
+        bundles.add(file);
+      }
+      waiting?.();
+    }
+  });
+
   function eventNow() {
+    if (bundles.size > 0) {
+      const ids = [...bundles];
+      bundles.clear();
+      return {
+        type: EVENT.BUNDLES,
+        epoch,
+        ids,
+        entrypoints: []
+      };
+    }
+
     if (isPlanChanged) {
       isPlanChanged = false;
       return {
@@ -357,9 +379,12 @@ export async function startBridge({ options: first, staged }: { options: runner.
   for (const file of loaderFiles) {
     writeFileSync(file, loader);
   }
+  const pages = new URL(options.origin);
   log(
     [
       `Web extension: run VS Code with --extensionDevelopmentPath=${stage.folder} --extensionDevelopmentKind=web`,
+      `Both servers listen on this machine alone. From another one, tunnel the ports: ssh -L ${port}:${LOOPBACK}:${port} ` +
+        `-L ${pages.port}:${LOOPBACK}:${pages.port} <this machine>`,
       "Does not work in a web extension host:",
       ...WEB_LIMITS.map(limit => `  ${limit}`)
     ].join("\n")
@@ -395,6 +420,7 @@ export async function startBridge({ options: first, staged }: { options: runner.
       server.close();
       server.closeAllConnections();
       stopWatching();
+      stopWatchingBundles();
       await hot?.close();
     }
   };

@@ -13,18 +13,20 @@ import { bundleSideEntries } from "./bundle.ts";
 const requestSchema = z.object({
   root: z.string(),
   entries: sideEntriesSchema,
-  answerFile: z.string()
+  answerFile: z.string(),
+  isWeb: z.boolean()
 });
 
 /** Answers the one request and returns; a failure is printed and sets the exit code. */
 export async function runBundleTask() {
   try {
-    const { root, entries, answerFile } = requestSchema.parse(JSON.parse(await text(process.stdin)));
+    const { root, entries, answerFile, isWeb } = requestSchema.parse(JSON.parse(await text(process.stdin)));
     const answer = await bundleSideEntries({
       root,
       config: await loadConfig(root),
       entries,
-      isDev: true
+      isDev: true,
+      isWeb
     });
     writeFileSync(answerFile, JSON.stringify(answer));
   } catch (error) {

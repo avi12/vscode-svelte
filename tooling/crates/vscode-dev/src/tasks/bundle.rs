@@ -16,9 +16,12 @@ const RUN: &str = "const { pathToFileURL } = await import('node:url'); \
                    await (await import(pathToFileURL(process.argv[1]).href)).runBundleTask();";
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 struct Request<'a> {
     root: &'a Path,
     entries: &'a [Entry],
+    /// Whether workers and servers run in a web worker.
+    is_web: bool,
 }
 
 /// What the task bundled.
@@ -33,9 +36,14 @@ pub(crate) struct Bundled {
 }
 
 /// Bundles `entries` of the extension in `root`.
-pub(crate) fn bundle(root: &Path, entries: &[Entry]) -> Result<Bundled> {
+pub(crate) fn bundle(root: &Path, entries: &[Entry], is_web: bool) -> Result<Bundled> {
     let mut node = framework::node();
     node.args(["--input-type=module", "--eval", RUN])
         .arg(framework::folder().join(BUNDLE_MODULE));
-    tasks::ask(node, root, &Request { root, entries })
+    let request = Request {
+        root,
+        entries,
+        is_web,
+    };
+    tasks::ask(node, root, &request)
 }

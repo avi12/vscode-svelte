@@ -1,6 +1,6 @@
 // Bundles each entrypoint beside the host modules and pages into one file of its own, for `build` and, with what swaps
 // it into an open notebook or preview, for `dev`
-import { existsSync, lstatSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -10,6 +10,7 @@ import * as z from "zod";
 import { externalsPlugin } from "#commands/build/externals/plugin.ts";
 import type { Shipment } from "#commands/build/externals/shipment.ts";
 import { ModuleFormat } from "#commands/build/format.ts";
+import { nodeBuiltinsPlugin } from "#commands/build/node-builtins.ts";
 import { rootAliases } from "#runtime/host/root-alias.cjs";
 import { hostConfigFile, pagesConfigFile } from "#shared/config.ts";
 import type { ConfiguredExtension } from "#shared/config.ts";
@@ -47,6 +48,8 @@ interface SideBuild extends ConfiguredExtension {
   entries: readonly SideEntry[];
   /** For `dev`: unminified, and swapped into what is open. */
   isDev: boolean;
+  /** Whether workers and servers run in a web worker: `dev --web`, or an extension with only a `browser` entry. */
+  isWeb?: boolean;
   /** For `build`: where the dependencies that need their own files go; `dev` requires them where they are. */
   shipment?: Shipment;
 }
@@ -308,8 +311,40 @@ async function buildPreview(build: EntryBuild) {
   });
 }
 
+const entriesSchema = z.looseObject({
+  main: z.unknown().optional(),
+  browser: z.unknown().optional()
+});
+
+/** What a web worker asks the file by: VS Code serves a script as one only under this ending. */
+const SCRIPT_SUFFIX = ".js";
+
+/** One script a web worker runs, which holds all it needs, also written under {@link SCRIPT_SUFFIX}. */
+async function buildWorkerScript(build: EntryBuild) {
+  const { root, entry, record } = build;
+  await buildFile({
+    ...build,
+    input: entry.file,
+    fileName: path.posix.basename(entry.output),
+    format: ModuleFormat.IIFE,
+    plugins: [nodeBuiltinsPlugin(root)]
+  });
+  const copy = `${entry.output}${SCRIPT_SUFFIX}`;
+  copyFileSync(path.join(root, entry.output), path.join(root, copy));
+  record.outputs.add(copy);
+}
+
 function buildNode(build: EntryBuild) {
-  const { root, config, entry, shipment } = build;
+  const { root, config, entry, shipment, isWeb } = build;
+  const { main, browser } = readManifest({
+    folder: root,
+    schema: entriesSchema
+  });
+  const isBrowserOnly = main === undefined && browser !== undefined;
+  if (isWeb || isBrowserOnly) {
+    return buildWorkerScript(build);
+  }
+
   // Server and worker folders share their parent's `node_modules`
   const shipsTo = path.dirname(path.join(root, path.posix.dirname(entry.output)));
   const externals = externalsPlugin({

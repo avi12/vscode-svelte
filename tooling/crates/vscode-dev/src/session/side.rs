@@ -81,9 +81,11 @@ impl SideBuilds {
     }
 
     fn rebuild(&mut self, options: &Options) -> Result<Outcome> {
-        let bundled = bundle(&options.root, &self.entries)?;
+        let bundled = bundle(&options.root, &self.entries, options.is_web)?;
         self.inputs = bundled.inputs.into_iter().collect();
-        let place = |files| install::place(&options.root, &options.extensions_dir, files);
+        let folder =
+            install::running_folder(&options.root, &options.extensions_dir, options.is_web)?;
+        let place = |files| install::place(&options.root, &folder, files);
         let placed = place(&bundled.outputs)?;
         // Only now, so nothing is told of a version that is not there yet
         place(&bundled.signals)?;
@@ -95,7 +97,7 @@ impl SideBuilds {
             .filter(|entry| entry.kind == EntryKind::TypeScriptPlugin);
         self.plugin_entries = plugins.map(|entry| entry.output.clone()).collect();
         if !found.host_run.is_empty() {
-            install::announce(&options.root, &options.extensions_dir, &found.host_run)?;
+            install::announce(&folder, &found.host_run)?;
         }
         Ok(found)
     }
