@@ -1,8 +1,9 @@
 // The real dev loop under test, with what it says
 import { spawn } from "node:child_process";
-import path from "node:path";
 
-const BINARY = path.resolve(import.meta.dirname, "..", "..", "..", "tooling", "target", "release", "vscode-dev.exe");
+import { Binary, serverBinaryPath } from "#shared/native/native-binary.ts";
+
+const BINARY = serverBinaryPath({ name: Binary.DEV });
 
 /** Runs `vscode-dev` in the extension folder `root`, installing into `extensions`. */
 export function develop({ root, extensions, args = [] }: { root: string; extensions: string; args?: string[] }) {

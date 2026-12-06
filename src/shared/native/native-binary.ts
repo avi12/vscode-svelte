@@ -1,9 +1,12 @@
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { NATIVE_BINARY_ENV } from "#shared/protocol.ts";
+
+import { executableName, PLATFORM_BINARY_FOLDER, platformPackageName } from "./platforms.ts";
 
 /** The Cargo workspace of the dev server. */
 const NATIVE_WORKSPACE = fileURLToPath(new URL("../../../tooling", import.meta.url));
@@ -32,11 +35,39 @@ export interface BinarySource {
   name?: (typeof Binary)[keyof typeof Binary];
   env?: NodeJS.ProcessEnv;
   workspace?: string;
+  /** Finds a module's file, as `require.resolve` does; throws when there is none. */
+  resolve?: (specifier: string) => string;
   /** Runs `cargo` in the workspace. */
   cargo?: (run: { args: string[]; cwd: string }) => {
     status: number | null;
     error?: Error | undefined;
   };
+}
+
+const requireModule = createRequire(import.meta.url);
+
+/** The binary in this platform's optional package, which npm installs beside this one; `undefined` when it is not. */
+function packagedBinary({ name, resolve }: { name: string; resolve: (specifier: string) => string }) {
+  const { platform, arch } = process;
+  try {
+    const manifest = resolve(
+      `${platformPackageName({
+        platform,
+        arch
+      })}/package.json`
+    );
+    const binary = path.join(
+      path.dirname(manifest),
+      PLATFORM_BINARY_FOLDER,
+      executableName({
+        name,
+        platform
+      })
+    );
+    return existsSync(binary) ? binary : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 function runCargo({ args, cwd }: { args: string[]; cwd: string }) {
@@ -46,19 +77,34 @@ function runCargo({ args, cwd }: { args: string[]; cwd: string }) {
   });
 }
 
-/** Where a binary is, built or not: what its variable names, else the release build in this package. */
+/**
+ * Where a binary is, built or not: what its variable names, else the one in this platform's package, else the release
+ * build in this package.
+ */
 export function serverBinaryPath({
   name = Binary.HOST,
   env = process.env,
-  workspace = NATIVE_WORKSPACE
+  workspace = NATIVE_WORKSPACE,
+  resolve = requireModule.resolve
 }: Omit<BinarySource, "cargo"> = {}) {
-  const executable = process.platform === "win32" ? `${name}.exe` : name;
-  return env[BINARY_VARIABLES[name]] ?? path.join(workspace, "target", "release", executable);
+  const executable = executableName({
+    name,
+    platform: process.platform
+  });
+  return (
+    env[BINARY_VARIABLES[name]] ??
+    packagedBinary({
+      name,
+      resolve
+    }) ??
+    path.join(workspace, "target", "release", executable)
+  );
 }
 
 /**
- * A dev server's binary, `vscode-hot` unless `name` says: the one its variable names, else the release build in this
- * package, which `cargo` builds first when it is missing.
+ * A dev server's binary, `vscode-hot` unless `name` says: the one its variable names, else the one in this platform's
+ * package (`@vscode-svelte/bin-<platform>-<arch>`, an optional dependency), else the release build in this package,
+ * which `cargo` builds first when it is missing and the Cargo workspace is there.
  *
  * @returns Its absolute path.
  * @throws {Error} When it is missing and cannot be built, saying what to install or run.
@@ -67,6 +113,7 @@ export function ensureServerBinary({
   name = Binary.HOST,
   env = process.env,
   workspace = NATIVE_WORKSPACE,
+  resolve = requireModule.resolve,
   cargo = runCargo
 }: BinarySource = {}) {
   const variable = BINARY_VARIABLES[name];
@@ -74,7 +121,8 @@ export function ensureServerBinary({
   const binary = serverBinaryPath({
     name,
     env,
-    workspace
+    workspace,
+    resolve
   });
   if (named !== undefined) {
     if (!existsSync(named)) {
@@ -86,6 +134,16 @@ export function ensureServerBinary({
 
   if (existsSync(binary)) {
     return binary;
+  }
+
+  if (!existsSync(path.join(workspace, "Cargo.toml"))) {
+    const target = platformPackageName({
+      platform: process.platform,
+      arch: process.arch
+    });
+    throw new Error(
+      `No ${name} binary for ${process.platform}-${process.arch}: install ${target} (an optional dependency, skipped by --omit=optional), or build it and set ${variable}`
+    );
   }
 
   console.log(`Building ${name}, a dev server, in ${workspace} (once)`);
