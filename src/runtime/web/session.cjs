@@ -12,6 +12,8 @@ const { createSwapper } = require("../host/swapper.cjs");
 const { staleUnits } = require("../host/units.cjs");
 const { createLiveApi } = require("../live-api.cjs");
 const { createGenerationClock } = require("../relay/generation-clock.cjs");
+const { CORE_VERSION, takeOver } = require("../swap/handover.cjs");
+const { createStore } = require("../swap/kernel.cjs");
 const { EVENT, ROUTE } = require("./protocol.cjs");
 const { createWebRelay } = require("./relay.cjs");
 const { createWebRunner } = require("./runner.cjs");
@@ -123,30 +125,19 @@ function createBridge(url) {
 
 /**
  * What outlives a session, for the next one to take over.
- * @param {object} parts
- * @param {import("./protocol.cjs").Hello} parts.hello
- * @param {Startup["context"]} parts.context
- * @param {(message: string) => void} parts.log
+ * @param {import("./protocol.cjs").Hello} hello
  */
-function createWebCore({ hello, context, log }) {
+function createWebCore(hello) {
   /** @type {{ ownerOf: () => string | undefined }} */
   const ports = { ownerOf: () => undefined };
-  const live = createLiveApi({
-    vscode,
-    swapMessage: hello.swapMessage,
-    ownerOf: () => ports.ownerOf(),
-    panelState: context.workspaceState
-  });
-  const clock = createGenerationClock();
   return {
+    version: CORE_VERSION,
+    /** Stops all that was released, for a next session that cannot take it over. */
+    discard: /** @type {(() => Promise<void>) | undefined} */ (undefined),
+    store: createStore(),
     ports,
-    live,
-    clock,
-    log,
-    relay: createWebRelay({
-      clock,
-      currentScope: live.currentScope
-    }),
+    /** @type {ReturnType<typeof createWebRelay> | undefined} */
+    relay: undefined,
     /** @type {ReturnType<typeof createWebRunner> | undefined} */
     runner: undefined,
     /** @type {import("../host/generations.cjs").GenerationsState} */
@@ -174,18 +165,25 @@ function createWebCore({ hello, context, log }) {
  * @param {Startup} startup
  * @returns {Promise<Session>}
  */
-async function start({ url, context, exports, log, replace, handed }) {
+async function start({ url, context, exports, log, replace, handed: released }) {
   provideNodeGlobals();
   const bridge = createBridge(url);
   let hello = await bridge.hello();
-  const core =
-    /** @type {WebCore | undefined} */ (handed) ??
-    createWebCore({
-      hello,
-      context,
-      log
-    });
-  const { live, clock, ports, relay } = core;
+  const handed = await takeOver(/** @type {WebCore | undefined} */ (released));
+  const core = handed ?? createWebCore(hello);
+  const { store, ports } = core;
+  const live = createLiveApi({
+    vscode,
+    swapMessage: hello.swapMessage,
+    ownerOf: () => ports.ownerOf(),
+    panelState: context.workspaceState,
+    store
+  });
+  const clock = createGenerationClock(store);
+  const relay = (core.relay ??= createWebRelay({
+    clock,
+    currentScope: live.currentScope
+  }));
   function createRunner() {
     return createWebRunner({
       fetchModule: bridge.module,
@@ -344,6 +342,7 @@ async function start({ url, context, exports, log, replace, handed }) {
         core.swapper.isReconfigureNeeded = true;
       }
 
+      core.discard = stop;
       return core;
     }
   };

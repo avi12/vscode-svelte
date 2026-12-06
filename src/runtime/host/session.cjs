@@ -7,7 +7,8 @@ const { followCompanions } = require("../companions/follow.cjs");
 const { VSCODE_SPECIFIER } = require("../native/options.cjs");
 const { createRelay } = require("../relay/relay.cjs");
 const { hookRequire } = require("../require-hook.cjs");
-const { createCore } = require("./core.cjs");
+const { takeOver } = require("../swap/handover.cjs");
+const { bindCore, createCore } = require("./core.cjs");
 const { createGenerations } = require("./generations.cjs");
 const { describeError, logDisposeErrors } = require("./log.cjs");
 const { createOwnerLookup } = require("./module-graph.cjs");
@@ -42,18 +43,19 @@ const { staleUnits } = require("./units.cjs");
  * @param {Startup} startup
  * @returns {Promise<Session>}
  */
-async function start({ options, context, exports, replace, handed }) {
+async function start({ options, context, exports, replace, handed: released }) {
   // Required from here, not from the host modules: VS Code answers by the requiring file's path, and this one
   // is inside the extension
   const vscode = require("vscode");
-  const core =
-    handed ??
-    createCore({
-      vscode,
-      context: /** @type {import("vscode").ExtensionContext} */ (context),
-      options
-    });
-  const { output, ports, l10n, live, clock } = core;
+  const handed = await takeOver(released);
+  const core = handed ?? createCore(vscode);
+  const { output, ports } = core;
+  const { l10n, live, clock } = bindCore({
+    core,
+    vscode,
+    context: /** @type {import("vscode").ExtensionContext} */ (context),
+    options
+  });
   /** @param {string} message */
   function log(message) {
     output.appendLine(stripVTControlCharacters(message));
@@ -236,6 +238,10 @@ async function start({ options, context, exports, replace, handed }) {
       }
 
       unhookRequire();
+      core.discard = async () => {
+        await end();
+        output.dispose();
+      };
       return core;
     }
     return {

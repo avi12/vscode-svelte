@@ -300,9 +300,9 @@ function defineLoaderTests() {
     assert.equal(context.subscriptions.length, 0);
   });
 
-  it("takes over changed runtime modules with the entrypoints left running", async () => {
+  it("takes over changed runtime modules, the live ones too, with the entrypoints left running", async () => {
     await replaceRuntime({
-      modules: ["host/swapper.cjs", "relay/relay.cjs"],
+      modules: ["host/swapper.cjs", "relay/relay.cjs", "live/views.cjs", "live-api.cjs", "relay/generation-clock.cjs"],
       signal: 1
     });
     assert.deepEqual(sinceLastStep().events, []);
@@ -319,7 +319,7 @@ function defineLoaderTests() {
 
   it("starts the entrypoints anew when what they hold changes", async () => {
     await replaceRuntime({
-      modules: ["live/views.cjs"],
+      modules: ["swap/kernel.cjs"],
       signal: 2
     });
     await waitFor({

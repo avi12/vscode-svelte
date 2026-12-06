@@ -3,8 +3,14 @@
 // what runs in it; the bridge has each `await` of a host module carry it on (`pauseScopes`, `resumeScopes`)
 "use strict";
 
-/** Every storage, whose stores an `await` carries. @type {Set<AsyncLocalStorage<any>>} */
-const storages = new Set();
+const STORAGES = Symbol.for("vscode-svelte.storages");
+
+/**
+ * Every storage, whose stores an `await` carries. Shared by each version of the runtime, since what one of them made
+ * is handed to the next.
+ * @type {Set<AsyncLocalStorage<any>>}
+ */
+const storages = (/** @type {any} */ (globalThis)[STORAGES] ??= new Set());
 
 /** @template Store */
 class AsyncLocalStorage {
