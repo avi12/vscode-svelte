@@ -14,7 +14,7 @@ const { createLiveApi } = require("../live-api.cjs");
 const { createGenerationClock } = require("../relay/generation-clock.cjs");
 const { CORE_VERSION, takeOver } = require("../swap/handover.cjs");
 const { createStore } = require("../swap/kernel.cjs");
-const { EVENT, ROUTE } = require("./protocol.cjs");
+const { EVENT, planKey, ROUTE } = require("./protocol.cjs");
 const { createWebRelay } = require("./relay.cjs");
 const { createWebRunner } = require("./runner.cjs");
 
@@ -67,12 +67,13 @@ function createBridge(url) {
   return {
     /** @returns {Promise<Hello>} */
     hello: () => ask({ route: ROUTE.HELLO }),
-    /** @param {number} epoch @returns {Promise<BridgeEvent>} */
-    next: epoch =>
+    /** @param {{ epoch: number, plan: string }} held @returns {Promise<BridgeEvent>} */
+    next: ({ epoch, plan }) =>
       ask({
         route: ROUTE.NEXT,
         query: {
-          epoch: String(epoch)
+          epoch: String(epoch),
+          plan: planKey(plan)
         }
       }),
     /** @returns {Promise<{ text: string }>} */
@@ -290,7 +291,10 @@ async function start({ url, context, exports, log, replace, handed: released }) 
     let isLost = false;
     while (!isStopped) {
       try {
-        const event = await bridge.next(core.epoch);
+        const event = await bridge.next({
+          epoch: core.epoch,
+          plan: planText
+        });
         // What a released session asked for goes to the next one, which asks again
         if (isStopped) {
           return;

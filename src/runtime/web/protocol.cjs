@@ -60,7 +60,25 @@ const AWAIT_HOOKS = Object.freeze({
   RESUME: "__vscode_svelte_resume__"
 });
 
+/** The multiplier of the plan's hash. */
+const HASH_MULTIPLIER = 31;
+
+/**
+ * What stands for a plan's text in a request, so the bridge answers a host that holds another plan with the plan event
+ * whether or not an earlier answer, lost with a host that stopped, carried it.
+ * @param {string} text
+ */
+function planKey(text) {
+  let hash = 0;
+  for (let index = 0; index < text.length; index++) {
+    hash = (Math.imul(hash, HASH_MULTIPLIER) + text.charCodeAt(index)) | 0;
+  }
+
+  return `${text.length}.${hash}`;
+}
+
 module.exports = {
+  planKey,
   AWAIT_HOOKS,
   ROUTE,
   EVENT

@@ -18,7 +18,7 @@ import { companionRoutes, watchBundles } from "#commands/web-dev/staged.ts";
 import type { Stage } from "#commands/web-dev/staged.ts";
 import { discoverEntrypoints } from "#runtime/entrypoints/discover.cjs";
 import type * as runner from "#runtime/native/options.cjs";
-import { EVENT, ROUTE } from "#runtime/web/protocol.cjs";
+import { EVENT, planKey, ROUTE } from "#runtime/web/protocol.cjs";
 import type { BridgeEvent } from "#runtime/web/protocol.cjs";
 import { webEntryFiles } from "#shared/manifest/manifest.ts";
 import { importHostVite } from "#shared/vite/own-vite.ts";
@@ -178,7 +178,7 @@ export async function startBridge({ options: first, staged }: { options: runner.
     }
   });
 
-  function eventNow() {
+  function eventNow(heldPlan: string) {
     if (bundles.size > 0) {
       const ids = [...bundles];
       bundles.clear();
@@ -190,7 +190,8 @@ export async function startBridge({ options: first, staged }: { options: runner.
       };
     }
 
-    if (isPlanChanged) {
+    const isPlanUnknown = isPlanChanged || heldPlan !== planKey(plan);
+    if (isPlanUnknown) {
       isPlanChanged = false;
       return {
         type: EVENT.PLAN,
@@ -224,7 +225,7 @@ export async function startBridge({ options: first, staged }: { options: runner.
     };
   }
 
-  async function next(known: number) {
+  async function next({ known, heldPlan }: { known: number; heldPlan: string }) {
     function emptyEvent(type: BridgeEvent["type"]) {
       return {
         type,
@@ -240,7 +241,7 @@ export async function startBridge({ options: first, staged }: { options: runner.
       return emptyEvent(EVENT.RESET);
     }
 
-    const ready = eventNow();
+    const ready = eventNow(heldPlan);
     if (ready) {
       return ready;
     }
@@ -253,7 +254,7 @@ export async function startBridge({ options: first, staged }: { options: runner.
     await promise;
     clearTimeout(timer);
     await restarting;
-    return known === epoch ? (eventNow() ?? emptyEvent(EVENT.IDLE)) : emptyEvent(EVENT.RESET);
+    return known === epoch ? (eventNow(heldPlan) ?? emptyEvent(EVENT.IDLE)) : emptyEvent(EVENT.RESET);
   }
 
   async function code(make: () => Promise<string>) {
@@ -290,7 +291,10 @@ export async function startBridge({ options: first, staged }: { options: runner.
           origin: options.origin
         };
       case ROUTE.NEXT:
-        return next(Number(query.get("epoch")));
+        return next({
+          known: Number(query.get("epoch")),
+          heldPlan: query.get("plan") ?? ""
+        });
       case ROUTE.APPLIED:
         command?.done();
         command = undefined;
