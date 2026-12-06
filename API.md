@@ -718,11 +718,13 @@ host (vscode.dev, github.dev, Codespaces in the browser), as `examples/host-only
 
 ### Developing one
 
-`vscode-svelte dev --web` writes a loader to `browser`, then serves the extension from a loopback address. Run it in a
+`vscode-svelte dev --web` stages the extension in `vscode-svelte-web/<publisher>.<name>` of the extensions folder (the
+manifest without its contributions, the files it names, and companions that hold the contributions), and prints that
+folder. It writes a loader to the staged `browser`, then serves the extension from a loopback address. Run it in a
 web worker extension host with VS Code's own flags:
 
 ```sh
-code --extensionDevelopmentPath=<folder> --extensionDevelopmentKind=web
+code --extensionDevelopmentPath=<staged folder> --extensionDevelopmentKind=web
 ```
 
 Host entrypoints swap with no reload by the same generations as on the desktop, and webview pages hot swap. So does
@@ -737,7 +739,8 @@ what runs to the new one (an edit of the bootstrap itself is pending until you r
 
 Not there, as `dev --web` says when it starts:
 
-- Contributions, manifest edits and `_locales` translations apply at the next window reload
+- Contributions and their `package.nls` translations swap live, but this host cannot see the companions, so the swap
+  is not verified, and only the default profile is covered. Other manifest edits are pending until you reload
 - An import of any Node builtin but `events` and `path` fails with its name, and the running version stays
 - Each dependency is bundled alone, so two that share a third get a copy each
 - Workers, language servers and TypeScript server plugins are not run or swapped. Debug adapter executables and servers
