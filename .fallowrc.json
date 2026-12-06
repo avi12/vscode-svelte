@@ -9,6 +9,11 @@
     "src/commands/build/side/task.ts",
     "src/shared/hot/*.ts",
     "scripts/start.ts",
+    "scripts/pack.ts",
+    "scripts/release/*.ts",
+    "src/launch.mjs",
+    "src/register-typescript.mjs",
+    "src/typescript-hook.mjs",
     "scripts/parity/generate.ts",
     "scripts/hot-matrix/main.ts",
     "scripts/hot-matrix/suite.ts",
@@ -34,5 +39,6 @@
     }
   ],
   "ignorePatterns": ["examples/*/out/**"],
-  "ignoreDependencies": ["postcss-html", "vscode-svelte"]
+  // The platform packages are resolved at run time (native-binary.ts) from the optional dependencies
+  "ignoreDependencies": ["postcss-html", "vscode-svelte", "@vscode-svelte/bin-win32-x64","@vscode-svelte/bin-win32-arm64","@vscode-svelte/bin-darwin-x64","@vscode-svelte/bin-darwin-arm64","@vscode-svelte/bin-linux-x64","@vscode-svelte/bin-linux-arm64"]
 }

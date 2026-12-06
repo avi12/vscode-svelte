@@ -24,6 +24,12 @@
   "ignorePatterns": ["node_modules/**", "examples/*/out/**"],
   "overrides": [
     {
+      "files": ["src/typescript-hook.mjs"],
+      "rules": {
+        "house/positional-parameters": "off"
+      }
+    },
+    {
       "files": ["examples/*/entrypoints/*.ts", "examples/*/entrypoints/*/index.ts"],
       "rules": {
         "no-restricted-exports": "off"

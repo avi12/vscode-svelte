@@ -11,6 +11,9 @@
 - `tooling/`: the Rust server `vscode-hot`, which takes `hot-core` by path from `../intellij-svelte/tooling`, never a
   copy. After a change there: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`; after a change of the
   core, `cargo test` in its workspace too
+- Publishing: `src/launch.mjs` (the bin) registers a hook that strips `.ts` types, since Node refuses to under
+  `node_modules`; `bun run pack` proves the tarball; the Rust binaries ship in optional `@vscode-svelte/bin-<platform>-<arch>`
+  packages (`src/shared/native/platforms.ts` is the one list), made by `scripts/release/` in the release workflow
 - `src/runtime/loader.cjs` is a bootstrap that only a window reload replaces, so keep logic out of it and in the modules
   that swap (`host/`, `relay/`, `companions/`)
 - `src/runtime/web/`: what `dev --web` runs in the web worker extension host; no Node builtins there
@@ -33,6 +36,7 @@ Exemptions live in config with a reason, never as a disable comment:
     importing one runs it (`sideEffects` lists them)
   - `src/testing/runtime/fake-vscode.ts` turns `house/positional-parameters` off: its fake `commands` namespace mirrors VS
     Code's positional `registerCommand(id, callback)` and `executeCommand(id, ...args)`
+  - `src/typescript-hook.mjs` turns `house/positional-parameters` off: Node's `load(url, context, next)` hook signature
   - `src/i18n/messages.ts` turns `house/positional-parameters` off: `getMessage(name, substitutions)` mirrors
     `chrome.i18n.getMessage`'s positional signature
 - `.stylelintrc.json` lets `custom-property-pattern` accept `--vscode-*`: VS Code names its theme variables in

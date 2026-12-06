@@ -37,6 +37,14 @@
         "typescript": "^5.9.0",
         "typescript-eslint": "^8.72.1",
       },
+      "optionalDependencies": {
+        "@vscode-svelte/bin-darwin-arm64": "0.0.1",
+        "@vscode-svelte/bin-darwin-x64": "0.0.1",
+        "@vscode-svelte/bin-linux-arm64": "0.0.1",
+        "@vscode-svelte/bin-linux-x64": "0.0.1",
+        "@vscode-svelte/bin-win32-arm64": "0.0.1",
+        "@vscode-svelte/bin-win32-x64": "0.0.1",
+      },
       "peerDependencies": {
         "svelte": "^5.0.0",
         "typescript": "^5.0.0",

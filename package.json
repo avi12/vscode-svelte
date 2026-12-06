@@ -1,17 +1,25 @@
 {
   "name": "vscode-svelte",
   "version": "0.0.1",
-  "private": true,
   "description": "Live development for VS Code extensions with Svelte webviews: edits apply in your own VS Code, no window reload",
   "license": "Apache-2.0",
   "bin": {
-    "vscode-svelte": "./src/cli.ts"
+    "vscode-svelte": "./src/launch.mjs"
   },
   "workspaces": [
     "examples/*"
   ],
+  "files": [
+    "src",
+    "!src/**/*.test.ts",
+    "!src/testing",
+    "README.md",
+    "API.md"
+  ],
   "type": "module",
   "sideEffects": [
+    "./src/launch.mjs",
+    "./src/register-typescript.mjs",
     "./src/cli.ts",
     "./scripts/start.ts",
     "./src/commands/tasks/dev-task.ts",
@@ -50,6 +58,10 @@
       "default": "./src/components/index.ts"
     }
   },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
   "scripts": {
     "dev": "cargo build --release --manifest-path tooling/Cargo.toml --target-dir tooling/target && ./tooling/target/release/vscode-dev start",
     "check": "tsc && svelte-check --tsconfig src/components/tsconfig.json --fail-on-warnings",
@@ -57,7 +69,9 @@
     "lint": "avi12-lint",
     "lint:fix": "avi12-lint --fix",
     "fallow": "fallow audit",
-    "matrix": "node scripts/hot-matrix/main.ts"
+    "matrix": "node scripts/hot-matrix/main.ts",
+    "pack": "node scripts/pack.ts",
+    "release:platform-package": "node scripts/release/platform-package.ts"
   },
   "dependencies": {
     "@vscode/test-electron": "3.1.0",
@@ -103,6 +117,14 @@
     "typescript": {
       "optional": true
     }
+  },
+  "optionalDependencies": {
+    "@vscode-svelte/bin-darwin-arm64": "0.0.1",
+    "@vscode-svelte/bin-darwin-x64": "0.0.1",
+    "@vscode-svelte/bin-linux-arm64": "0.0.1",
+    "@vscode-svelte/bin-linux-x64": "0.0.1",
+    "@vscode-svelte/bin-win32-arm64": "0.0.1",
+    "@vscode-svelte/bin-win32-x64": "0.0.1"
   },
   "engines": {
     "node": ">=24"
