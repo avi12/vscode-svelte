@@ -17,6 +17,8 @@ import { until } from "./wait.ts";
 /** What `vscode-dev --web` says once the loader is written. */
 const SERVING = "Does not work in a web extension host";
 const SAMPLE = 300;
+/** Where `vscode-dev --web` stages the fixture, in the extensions folder. */
+const STAGED = path.join("vscode-svelte-web", "matrix.web-fixture");
 
 interface WebRun {
   base: string;
@@ -58,7 +60,7 @@ export async function runWebCases({ base, port, cases, loaderLog, patience }: We
     editor = await launch({
       sandbox,
       token: randomUUID(),
-      extra: [`--extensionDevelopmentPath=${root}`, "--extensionDevelopmentKind=web"]
+      extra: [`--extensionDevelopmentPath=${path.join(sandbox.extensions, STAGED)}`, "--extensionDevelopmentKind=web"]
     });
     const web = webContext({
       root,
