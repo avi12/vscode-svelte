@@ -1,12 +1,15 @@
 #!/usr/bin/env node
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
 
+import * as z from "zod";
+
 import { buildExtension } from "./commands/build/build.ts";
 import { HostTarget } from "./commands/build/host-bundle.ts";
+import { createExtension } from "./commands/create/create.ts";
 import { DEFAULT_TESTS_FILE, runIntegrationTests } from "./commands/integration-test/command.ts";
 import { loadConfig } from "./commands/load-config.ts";
 import { packageExtension, publishExtension } from "./commands/publish/command.ts";
@@ -19,6 +22,7 @@ import { SideKind } from "./shared/side-entries.ts";
 
 const USAGE = [
   "Usage: vscode-svelte <build|dev|install> [--extensions-dir <folder>]",
+  "       vscode-svelte create <name>",
   "       vscode-svelte dev --web",
   `       vscode-svelte test [--tests <file, default ${DEFAULT_TESTS_FILE}>] [--vscode-version <version>]`,
   "       vscode-svelte package [-- <vsce package arguments>]",
@@ -26,6 +30,9 @@ const USAGE = [
 ].join("\n");
 const ROOT = process.cwd();
 const BYTES_PER_KIB = 1024;
+const { version: PACKAGE_VERSION } = z
+  .object({ version: z.string() })
+  .parse(JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")));
 
 /** The options of the command line, all strings. */
 const OPTION = {
@@ -57,6 +64,8 @@ interface Command {
   options: readonly Option[];
   /** Whether it takes arguments of its own. */
   takesArguments?: boolean;
+  /** Whether it makes the extension folder, so it runs outside one. */
+  isOutsideExtension?: boolean;
 }
 
 /** What each command runs. */
@@ -91,6 +100,12 @@ const COMMANDS = {
     run: publish,
     options: [],
     takesArguments: true
+  },
+  create: {
+    run: create,
+    options: [],
+    takesArguments: true,
+    isOutsideExtension: true
   }
 } satisfies Record<string, Command>;
 type CommandName = keyof typeof COMMANDS;
@@ -185,6 +200,30 @@ async function publish({ rest }: CommandOptions) {
   });
 }
 
+/** Makes the extension folder `<name>` in the current folder. */
+function create({ rest }: CommandOptions) {
+  const [name, ...extra] = rest;
+  const isMisused = name === undefined || extra.length > 0;
+  try {
+    if (isMisused) {
+      throw new Error("Usage: vscode-svelte create <name>");
+    }
+
+    const root = createExtension({
+      name,
+      parent: ROOT,
+      version: PACKAGE_VERSION
+    });
+    console.log(
+      `Created ${root}
+Next: cd ${name}, bun install, bun run dev`
+    );
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : error);
+    process.exitCode = 1;
+  }
+}
+
 function isCommand(name: string | undefined): name is CommandName {
   return name !== undefined && Object.hasOwn(COMMANDS, name);
 }
@@ -238,6 +277,7 @@ function parseCommand() {
 
   return {
     run: command.run,
+    isOutsideExtension: command.isOutsideExtension ?? false,
     options: {
       extensionsDir: path.resolve(values[OPTION.EXTENSIONS_DIR] ?? path.join(homedir(), ".vscode", "extensions")),
       tests: values[OPTION.TESTS] ?? DEFAULT_TESTS_FILE,
@@ -257,7 +297,8 @@ async function main() {
     return;
   }
 
-  if (!existsSync(path.join(ROOT, MANIFEST_FILE))) {
+  const isMissingExtension = !command.isOutsideExtension && !existsSync(path.join(ROOT, MANIFEST_FILE));
+  if (isMissingExtension) {
     console.error(`No ${MANIFEST_FILE} in ${ROOT}; run it in the extension folder`);
     process.exitCode = 1;
     return;
