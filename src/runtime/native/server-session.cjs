@@ -35,6 +35,8 @@ function createServerSession(parts) {
   let fetchCount = 0;
   /** @type {Error | undefined} */
   let lost;
+  /** Of the compiles since the last command: whether a plugin's hook took each change on itself. @type {boolean[]} */
+  let handled = [];
 
   /** @param {string} id */
   function fetchCode(id) {
@@ -64,6 +66,7 @@ function createServerSession(parts) {
         source
       });
       inputs = made?.inputs ?? [];
+      handled.push(made?.isHandled === true);
 
       if (made?.error !== undefined) {
         throw new Error(made.error);
@@ -91,6 +94,13 @@ function createServerSession(parts) {
     }
   }
 
+  /** Whether the plugins took on every change of the command that came, so nothing runs again for it. */
+  function takeHandled() {
+    const isHandled = handled.length > 0 && handled.every(Boolean);
+    handled = [];
+    return isHandled;
+  }
+
   function applied() {
     link.send({
       type: MESSAGE.APPLIED,
@@ -114,14 +124,13 @@ function createServerSession(parts) {
         compile(message).catch(error => log(String(error)));
         break;
       case MESSAGE.START:
+        handled = [];
         onStart(message.entry)
           .then(applied)
           .catch(error => log(String(error)));
         break;
       default:
-        onCommand(message)
-          .then(applied)
-          .catch(error => log(String(error)));
+        (takeHandled() ? Promise.resolve() : onCommand(message)).then(applied).catch(error => log(String(error)));
     }
   }
 
@@ -145,6 +154,21 @@ function createServerSession(parts) {
 
   return {
     fetchCode,
+    /**
+     * A running module accepts its own updates, or those of `dependency`.
+     * @param {{ id: string, dependency: string | null }} accepted
+     */
+    accepts: accepted =>
+      link.send({
+        type: MESSAGE.ACCEPTS,
+        ...accepted
+      }),
+    /** A module gives up on its own update. @param {string} id */
+    invalidate: id =>
+      link.send({
+        type: MESSAGE.INVALIDATE,
+        id
+      }),
     close: () => link.close()
   };
 }

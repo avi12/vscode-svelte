@@ -6,18 +6,20 @@ const path = require("node:path");
 const { createInterface } = require("node:readline");
 
 const SIDECAR = path.join(__dirname, "sidecar.cjs");
+const CLOSE_MILLISECONDS = 3000;
 
 /** @typedef {import("./messages.cjs").Compiled} Compiled */
 /** @typedef {import("./messages.cjs").SidecarMessage} SidecarMessage */
 /**
  * @typedef {import("./messages.cjs").SidecarParts & {
  *   log: import("../../host/log.cjs").Log,
- *   onReconfigured: () => void
+ *   onReconfigured: () => void,
+ *   onHot: (payload: import("./messages.cjs").HotPayload) => void
  * }} PluginParts
  */
 
 /** @param {PluginParts} parts */
-function startPluginSidecar({ log, onReconfigured, ...parts }) {
+function startPluginSidecar({ log, onReconfigured, onHot, ...parts }) {
   const child = fork(SIDECAR, [JSON.stringify(parts)], {
     cwd: parts.root,
     // None of the extension host's own, such as its inspector's
@@ -44,6 +46,11 @@ function startPluginSidecar({ log, onReconfigured, ...parts }) {
   child.on("message", (/** @type {SidecarMessage} */ message) => {
     if ("isConfigChanged" in message) {
       onReconfigured();
+      return;
+    }
+
+    if ("hot" in message) {
+      onHot(message.hot);
       return;
     }
 
@@ -76,9 +83,21 @@ function startPluginSidecar({ log, onReconfigured, ...parts }) {
       });
       return request.promise;
     },
+    /** @param {import("./messages.cjs").HotPayload} hot */
+    send(hot) {
+      if (child.connected) {
+        child.send({ hot });
+      }
+    },
+    /** Lets the plugins end, as `buildEnd` and `closeBundle` expect, but not for longer than {@link CLOSE_MILLISECONDS}. */
     async close() {
-      child.kill();
+      if (child.connected) {
+        child.send({ isClosing: true });
+      }
+
+      const timer = setTimeout(() => child.kill(), CLOSE_MILLISECONDS);
       await ended;
+      clearTimeout(timer);
     }
   };
 }

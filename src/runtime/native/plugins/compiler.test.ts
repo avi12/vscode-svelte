@@ -83,3 +83,61 @@ test("leaves a file that is no script and that no plugin touches, and says why a
   });
   assert.ok(broken.error);
 });
+
+const HOOKS = `export default {
+  plugins: [{
+    name: "hooks",
+    configureServer(server) {
+      this.server = server;
+      globalThis.pluginServer = server;
+    },
+    handleHotUpdate({ file, server }) {
+      if (!file.endsWith("quiet.ts")) return;
+      server.ws.send("quiet:changed", file.length);
+      return [];
+    },
+    load: id => (id.endsWith("note.txt?raw") ? "export default 'loaded';" : undefined),
+    buildEnd() {
+      globalThis.pluginEnded = true;
+    }
+  }]
+};
+`;
+
+test("runs configureServer and the hooks of an edit, loads a ?raw import and ends the plugins", async context => {
+  const root = (await realpath(await mkdtemp(path.join(tmpdir(), "hooks-")))).replaceAll("\\", "/");
+  context.after(() =>
+    rm(root, {
+      recursive: true,
+      force: true
+    })
+  );
+  await writeFile(`${root}/vite.config.mjs`, HOOKS);
+  await writeFile(`${root}/note.txt`, "written");
+  await writeFile(`${root}/quiet.ts`, "export const quiet = 1;");
+  const sent: unknown[] = [];
+  const { compile, close } = await compiler.createPluginCompiler({
+    root,
+    packageFolder: PACKAGE_FOLDER,
+    configFile: `${root}/vite.config.mjs`,
+    stubFolder: root,
+    send: payload => sent.push(payload)
+  });
+  const quiet = {
+    id: `${root}/quiet.ts`,
+    source: "export const quiet = 1;"
+  };
+  assert.equal((await compile(quiet)).isHandled, false);
+  await writeFile(`${root}/quiet.ts`, "export const quiet = 2;");
+  assert.equal((await compile(quiet)).isHandled, true);
+  assert.equal(sent.length, 1);
+  const main = await compile({
+    id: `${root}/main.ts`,
+    source: `import note from "./note.txt?raw";
+export { note };
+`
+  });
+  assert.match(main.code ?? "", /\.vite-virtual/u);
+  await close();
+  assert.equal(Object(globalThis).pluginEnded, true);
+});

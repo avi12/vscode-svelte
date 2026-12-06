@@ -41,7 +41,9 @@ export async function startHot({ options, log, onEdited, onOutdated }: HotParts)
         configFile: options.pluginConfig,
         stubFolder: scratch,
         log,
-        onReconfigured: onOutdated
+        onReconfigured: onOutdated,
+        // No module of a web extension host has an `import.meta.hot` to tell
+        onHot() {}
       })
     : undefined;
   const session = createServerSession({

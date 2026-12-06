@@ -1,6 +1,5 @@
 // @ts-check
 // The messages between the loader and `vscode-hot`: the server side and the contract are hot-core's `PROTOCOL.md`.
-// Only the messages a host without `import.meta.hot` needs are here
 "use strict";
 
 /** The line `vscode-hot` prints on stderr once the extension's settings differ. */
@@ -15,6 +14,8 @@ const MESSAGE = Object.freeze({
   UPDATE: "update",
   RESTART: "restart",
   FETCH: "fetch",
+  ACCEPTS: "accepts",
+  INVALIDATE: "invalidate",
   COMPILED: "compiled",
   COMPILE_FAILED: "compileFailed",
   APPLIED: "applied"
@@ -61,9 +62,14 @@ function createServerMessageSchema(z) {
       id,
       source: z.string()
     }),
-    // The boundaries of an update go unread: no host module accepts one, so an edit reaches the entry
     z.object({
       type: z.literal(MESSAGE.UPDATE),
+      boundaries: z.array(
+        z.object({
+          id,
+          acceptedBy: id
+        })
+      ),
       invalidated,
       modules
     }),

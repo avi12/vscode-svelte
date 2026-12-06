@@ -11,6 +11,7 @@ const { isBuiltin } = require("node:module");
 const path = require("node:path");
 const { importFromFolder } = require("../../host/import-from-folder.cjs");
 const { VSCODE_SPECIFIER } = require("../options.cjs");
+const { createDevServer } = require("./dev-server.cjs");
 
 const STUB_SUFFIX = ".vite-virtual";
 const STUB_NAME_LENGTH = 16;
@@ -73,6 +74,10 @@ async function openContainer({ vite, config, names }) {
   const environment = new vite.DevEnvironment(ENVIRONMENT, resolved, { hot: false });
   const plugins = /** @type {import("vite").Plugin[]} */ (environment.plugins);
   plugins.splice(0, plugins.length, ...plugins.filter(({ name }) => names.has(name)));
+  // Vite runs the start and end hooks for its client environment alone, and this one is the only one here
+  for (const plugin of plugins) {
+    plugin.perEnvironmentStartEndDuringDev = true;
+  }
   await environment.init();
   await environment.pluginContainer.buildStart();
   return environment;
@@ -95,9 +100,19 @@ async function pluginNames(written) {
 
 /**
  * Compiles host modules with the plugins of the config.
- * @param {SidecarParts} parts
+ * @param {SidecarParts & {
+ *   send?: (payload: import("./messages.cjs").HotPayload) => void,
+ *   watch?: (file: string) => void
+ * }} parts
  */
-async function createPluginCompiler({ root, packageFolder, configFile, stubFolder }) {
+async function createPluginCompiler({
+  root,
+  packageFolder,
+  configFile,
+  stubFolder,
+  send = () => {},
+  watch = () => {}
+}) {
   /** @type {Vite} */
   const vite = await importFromFolder({
     specifier: "vite",
@@ -153,21 +168,45 @@ async function createPluginCompiler({ root, packageFolder, configFile, stubFolde
     }
   }
   container.watchFiles = new Recorded();
+  const server = await createDevServer({
+    plugins: /** @type {import("vite").Plugin[]} */ (withPlugins.plugins).filter(({ name }) => own.includes(name)),
+    environment: withPlugins,
+    watch,
+    send
+  });
 
   /** @type {Map<string, string[]>} */
   const inputsOf = new Map();
   /** @type {Map<string, string>} */
   const seen = new Map();
 
-  /** Tells the plugins of the inputs of a module that changed, as Vite's watcher would. @param {string} moduleId */
+  /**
+   * Tells the plugins of the files of a module that changed, as Vite's watcher would: `watchChange`, then the hooks of
+   * an edit.
+   * @param {string} moduleId
+   * @returns {Promise<boolean>} Whether files changed and a plugin took every change on itself
+   */
   async function announceChanges(moduleId) {
-    for (const file of inputsOf.get(moduleId) ?? []) {
+    const [own = ""] = splitQuery(moduleId);
+    const known = [...(isFile(own) ? [slashed(own)] : []), ...(inputsOf.get(moduleId) ?? [])];
+    /** @type {boolean[]} */
+    const handled = [];
+    for (const file of new Set(known)) {
       const digest = await digestOf(file);
-      if (seen.get(file) !== digest) {
-        seen.set(file, digest);
+      const before = seen.get(file);
+      seen.set(file, digest);
+      const isChanged = before !== undefined && before !== digest;
+      if (isChanged) {
         await container.watchChange(file, { event: "update" });
+        handled.push(
+          await server.hotUpdate({
+            file,
+            read: () => readFile(file, "utf8")
+          })
+        );
       }
     }
+    return handled.length > 0 && handled.every(Boolean);
   }
 
   /** @param {string} id */
@@ -195,7 +234,8 @@ async function createPluginCompiler({ root, packageFolder, configFile, stubFolde
 
     const [, query = ""] = splitQuery(specifier);
     if (SERVER_QUERIES.has(query)) {
-      return undefined;
+      // The server answers these itself, unless a plugin has something to say of one
+      return (await isAnswered(found.id)) ? stubOf(found.id) : undefined;
     }
 
     // From a stub's folder nothing resolves, so each of its imports names its file
@@ -208,6 +248,27 @@ async function createPluginCompiler({ root, packageFolder, configFile, stubFolde
     const [file = ""] = splitQuery(found.id);
     const isOwnFile = query === "" && isFile(file);
     return isOwnFile ? slashed(file) : stubOf(found.id);
+  }
+
+  /** The ESM of a `?raw` import, before the plugins transform it. @param {string} file */
+  async function rawModule(file) {
+    return `export default ${JSON.stringify(await readFile(file, "utf8"))};`;
+  }
+
+  /** Whether the plugins load a `?raw` or `?url` id, or transform what it would be. @param {string} id */
+  async function isAnswered(id) {
+    if (await container.load(id)) {
+      return true;
+    }
+
+    const [file = "", query = ""] = splitQuery(id);
+    const isRawFile = query === "raw" && isFile(file);
+    if (!isRawFile) {
+      return false;
+    }
+
+    const written = await rawModule(file);
+    return (await container.transform(written, id)).code !== written;
   }
 
   /** @param {{ code: string, importer: string, isStubbed: boolean }} parts */
@@ -250,14 +311,13 @@ async function createPluginCompiler({ root, packageFolder, configFile, stubFolde
   async function transform({ id, source }) {
     const isStubbed = id.endsWith(STUB_SUFFIX);
     const moduleId = isStubbed ? source : id;
-    await announceChanges(moduleId);
     const result = await container.load(moduleId);
     const given = typeof result === "string" ? { code: result } : result;
     let text = given?.code ?? source;
     if (isStubbed && !given) {
-      const [file = ""] = splitQuery(moduleId);
+      const [file = "", query] = splitQuery(moduleId);
       recording.getStore()?.add(file);
-      text = await readFile(file, "utf8");
+      text = query === "raw" ? await rawModule(file) : await readFile(file, "utf8");
     }
 
     const { code, map } = await container.transform(text, moduleId);
@@ -288,7 +348,9 @@ async function createPluginCompiler({ root, packageFolder, configFile, stubFolde
     const recorded = new Set();
     /** @type {{ code: string | null, error?: string }} */
     let made;
+    let isHandled = false;
     try {
+      isHandled = await announceChanges(module.id.endsWith(STUB_SUFFIX) ? module.source : module.id);
       made = {
         code: await recording.run(recorded, () => transform(module))
       };
@@ -306,7 +368,8 @@ async function createPluginCompiler({ root, packageFolder, configFile, stubFolde
     await Promise.all(inputs.map(async file => seen.set(file, await digestOf(file))));
     return {
       ...made,
-      inputs
+      inputs,
+      isHandled
     };
   }
 
@@ -314,6 +377,8 @@ async function createPluginCompiler({ root, packageFolder, configFile, stubFolde
     compile,
     /** The config file and what it imports. */
     configFiles: [configFile, ...(loaded?.dependencies ?? []).map(file => path.resolve(root, file))],
+    receive: server.receive,
+    // Closing the environment runs the plugins' `buildEnd` and `closeBundle`
     close: () => Promise.all([withPlugins.close(), plain.close()])
   };
 }

@@ -8,9 +8,11 @@ const { registerHooks } = require("node:module");
 const { tmpdir } = require("node:os");
 const path = require("node:path");
 const { importFromFolder } = require("../host/import-from-folder.cjs");
+const { createHotContexts } = require("./hot-context.cjs");
 const { createModuleGraph } = require("./module-graph.cjs");
 const { startPluginSidecar } = require("./plugins/link.cjs");
 const { ENTRY_FILE, entrySource, serverArguments } = require("./server-command.cjs");
+const { MESSAGE } = require("./protocol.cjs");
 const { createServerSession } = require("./server-session.cjs");
 
 const TOKEN_LENGTH = 8;
@@ -57,7 +59,13 @@ async function createNativeRunner({ options, api, fetch: ownFetch, log, onEdited
       });
   }
 
+  const hot = createHotContexts({
+    accepts: accepted => session.accepts(accepted),
+    invalidate: id => session.invalidate(id),
+    send: payload => plugins?.send(payload)
+  });
   const graph = createModuleGraph({
+    hot,
     fetchCode,
     staticOf: specifiers(false),
     dynamicOf: specifiers(true),
@@ -81,7 +89,8 @@ async function createNativeRunner({ options, api, fetch: ownFetch, log, onEdited
         configFile: options.pluginConfig,
         stubFolder: scratch,
         log,
-        onReconfigured
+        onReconfigured,
+        onHot: hot.emit
       })
     : undefined;
 
@@ -89,6 +98,18 @@ async function createNativeRunner({ options, api, fetch: ownFetch, log, onEdited
   async function apply(/** @type {import("./server-session.cjs").Command} */ command) {
     const entryId = entry.replaceAll("\\", "/");
     graph.supply(command.modules.filter(({ id }) => id !== entryId));
+    const isAccepted = command.type === MESSAGE.UPDATE && command.boundaries.length > 0;
+    if (isAccepted) {
+      try {
+        await graph.accept(command);
+        graph.discardSupplied();
+        return;
+      } catch (error) {
+        // Whoever imports it starts anew instead
+        log(`Could not apply an accepted update: ${Object(error).stack ?? error}`);
+      }
+    }
+
     // The entry alone changes when an entrypoint was added or removed, which the swapper reads from the folder
     await onEdited(command.invalidated.filter(id => id !== entryId));
     graph.discardSupplied();

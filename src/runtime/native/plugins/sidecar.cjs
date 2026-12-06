@@ -6,7 +6,7 @@ const { readFileSync, watch } = require("node:fs");
 const path = require("node:path");
 const { createPluginCompiler } = require("./compiler.cjs");
 
-/** @typedef {import("./messages.cjs").Compile} Compile */
+/** @typedef {import("./messages.cjs").LoaderMessage} LoaderMessage */
 /** @typedef {import("./messages.cjs").SidecarMessage} SidecarMessage */
 
 /** @type {import("./messages.cjs").SidecarParts} */
@@ -60,14 +60,36 @@ function watchFiles(/** @type {string[]} */ files) {
 
 // Watched before the config loads, so one that does not load is seen mended
 watchFiles([parts.configFile]);
-const compiling = createPluginCompiler(parts);
+/** The plugins' own watcher requests: an edit of one starts the host modules anew, as one of the config does. */
+const compiling = createPluginCompiler({
+  ...parts,
+  send: hot => send({ hot }),
+  watch: file => watchFiles([path.resolve(parts.root, file)])
+});
 compiling.then(
   ({ configFiles }) => watchFiles(configFiles),
   // Each module says why
   () => {}
 );
 
-process.on("message", async (/** @type {Compile} */ { requestId, id, source }) => {
+async function close() {
+  const compiler = await compiling.catch(() => undefined);
+  await compiler?.close();
+  process.exit();
+}
+
+process.on("message", async (/** @type {LoaderMessage} */ message) => {
+  if ("isClosing" in message) {
+    await close();
+    return;
+  }
+
+  if ("hot" in message) {
+    (await compiling).receive(message.hot);
+    return;
+  }
+
+  const { requestId, id, source } = message;
   try {
     const { compile } = await compiling;
     send({

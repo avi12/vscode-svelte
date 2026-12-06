@@ -6,6 +6,7 @@
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { fetches, fetchPreamble } = require("./fetch-preamble.cjs");
+const { hotPreamble, hotRegistry } = require("./hot-context.cjs");
 const { forgetModules, isMapping, markRun, traceModule } = require("./stack-traces.cjs");
 
 /** Marks the URL of a module version; followed by the graph's token and the version's number. */
@@ -37,6 +38,7 @@ const API_REGISTRY = "vscodeHotApis";
  * @property {string} preamble Runs before each module, on its first line, so line numbers stay the server's.
  * @property {typeof globalThis.fetch | undefined} [fetch] What a module's bare `fetch` is; Node's own when none is given.
  * @property {string} token Tells this graph's URLs from those of every other one in the process.
+ * @property {ReturnType<typeof import("./hot-context.cjs").createHotContexts>} [hot] The modules' `import.meta.hot`.
  */
 
 /** The APIs of the graphs in this process, by token. @returns {Map<string, unknown>} */
@@ -52,7 +54,7 @@ function isProject(specifier) {
 }
 
 /** @param {GraphParts} parts */
-function createModuleGraph({ fetchCode, staticOf, dynamicOf, fileOf, api, fetch: ownFetch, preamble, token }) {
+function createModuleGraph({ fetchCode, staticOf, dynamicOf, fileOf, api, fetch: ownFetch, preamble, token, hot }) {
   const ownMark = `${VERSION_QUERY}${token}-`;
   const apiUrl = `${API_SCHEME}${token}`;
   /** @type {Map<string, Version>} */
@@ -70,6 +72,10 @@ function createModuleGraph({ fetchCode, staticOf, dynamicOf, fileOf, api, fetch:
   let versionCount = 0;
 
   apis().set(token, api);
+
+  if (hot) {
+    hotRegistry().set(token, hot.contextOf);
+  }
 
   if (ownFetch) {
     fetches().set(token, ownFetch);
@@ -126,13 +132,22 @@ function createModuleGraph({ fetchCode, staticOf, dynamicOf, fileOf, api, fetch:
     for (const { id: imported } of version.imports) {
       importersOf(imported).add(id);
     }
-    const lead = ownFetch
-      ? preamble +
-        fetchPreamble({
-          code,
-          token
-        })
-      : preamble;
+    const isHot = hot !== undefined && code.includes("import.meta.hot");
+    const lead = [
+      preamble,
+      ownFetch
+        ? fetchPreamble({
+            code,
+            token
+          })
+        : "",
+      isHot
+        ? hotPreamble({
+            token,
+            id
+          })
+        : ""
+    ].join("");
     const source = lead + code;
     unloaded.set(url, source);
     traceModule({
@@ -295,6 +310,31 @@ function createModuleGraph({ fetchCode, staticOf, dynamicOf, fileOf, api, fetch:
       getModuleById: (/** @type {string} */ id) => versions.get(id),
       invalidateModule: (/** @type {HostModule} */ module) => invalidate(module.id)
     },
+    /**
+     * Applies an update whose changes stop at modules that accept them: what changed is disposed, the boundaries are
+     * imported again, and the callbacks of those that accept take the new versions. No entrypoint starts anew.
+     * @param {{ invalidated: string[], boundaries: { id: string, acceptedBy: string }[] }} update
+     */
+    async accept({ invalidated, boundaries }) {
+      if (!hot) {
+        return;
+      }
+
+      const accepting = boundaries.map(boundary => ({
+        id: boundary.id,
+        callbacks: hot.callbacksOf(boundary)
+      }));
+      for (const id of invalidated) {
+        await hot.dispose(id);
+        invalidate(id);
+      }
+      for (const { id, callbacks } of accepting) {
+        const updated = await this.load(id);
+        for (const callback of callbacks) {
+          await callback(updated);
+        }
+      }
+    },
     /** Takes the code of a command, which spares fetching it. @param {PushedModule[]} modules */
     supply(modules) {
       for (const { id, code } of modules) {
@@ -339,6 +379,7 @@ function createModuleGraph({ fetchCode, staticOf, dynamicOf, fileOf, api, fetch:
     close() {
       apis().delete(token);
       fetches().delete(token);
+      hotRegistry().delete(token);
       forgetModules(ownMark);
       versions.clear();
       unloaded.clear();

@@ -13,8 +13,11 @@
  * @property {string | null} code ESM JavaScript, or none for a file no plugin touched that is no script.
  * @property {string[]} inputs The other files it was made from, as absolute paths.
  * @property {string} [error] Why there is no code.
+ * @property {boolean} [isHandled] Whether a plugin's hook of an edit took the change on itself.
  */
-/** @typedef {(Compiled & { requestId: number }) | { isConfigChanged: true }} SidecarMessage */
+/** @typedef {{ event: string, data?: unknown }} HotPayload A custom event of `import.meta.hot`. */
+/** @typedef {(Compiled & { requestId: number }) | { isConfigChanged: true } | { hot: HotPayload }} SidecarMessage */
+/** @typedef {Compile | { hot: HotPayload } | { isClosing: true }} LoaderMessage */
 /**
  * @typedef {object} SidecarParts What the sidecar is started with.
  * @property {string} root The extension folder.
