@@ -6,6 +6,7 @@ import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
+import { text } from "node:stream/consumers";
 import { fileURLToPath } from "node:url";
 
 import { bundleDependency, bundleLoader, bundleRuntime } from "#commands/web-dev/bundles.ts";
@@ -13,6 +14,8 @@ import { startHot } from "#commands/web-dev/hot.ts";
 import type { Hot } from "#commands/web-dev/hot.ts";
 import { WEB_LIMITS } from "#commands/web-dev/limits.ts";
 import { watchRuntime } from "#commands/web-dev/runtime-changes.ts";
+import { companionRoutes } from "#commands/web-dev/staged.ts";
+import type { Stage } from "#commands/web-dev/staged.ts";
 import { discoverEntrypoints } from "#runtime/entrypoints/discover.cjs";
 import type * as runner from "#runtime/native/options.cjs";
 import { EVENT, ROUTE } from "#runtime/web/protocol.cjs";
@@ -34,6 +37,13 @@ const STATUS = {
   FAILED: 500
 } as const;
 
+interface Asked {
+  route: string;
+  query: URLSearchParams;
+  method: string;
+  body: string;
+}
+
 function portable(file: string) {
   return realpathSync.native(file).replaceAll("\\", "/");
 }
@@ -51,9 +61,13 @@ function describe(error: unknown) {
 }
 
 /** Starts the server for the extension of `options`, and writes the loader to its manifest's `browser`. */
-export async function startBridge(first: runner.LoaderOptions) {
+export async function startBridge({ options: first, staged }: { options: runner.LoaderOptions; staged: Stage }) {
   let options = first;
-  const loaderFiles = webEntryFiles(options.root);
+  let stage = staged;
+  const companions = companionRoutes(() => stage);
+  let plan = companions.plan();
+  let isPlanChanged = false;
+  const loaderFiles = webEntryFiles(stage.folder);
   const [loaderFile] = loaderFiles;
   const vite = await importHostVite();
   const written = readWritten(loaderFile);
@@ -154,6 +168,16 @@ export async function startBridge(first: runner.LoaderOptions) {
   });
 
   function eventNow() {
+    if (isPlanChanged) {
+      isPlanChanged = false;
+      return {
+        type: EVENT.PLAN,
+        epoch,
+        ids: [],
+        entrypoints: []
+      };
+    }
+
     if (runtimeChanges.size > 0) {
       const ids = [...runtimeChanges];
       runtimeChanges.clear();
@@ -231,7 +255,7 @@ export async function startBridge(first: runner.LoaderOptions) {
     return known;
   }
 
-  async function answer({ route, query }: { route: string; query: URLSearchParams }) {
+  async function answer({ route, query, method, body }: Asked) {
     await restarting;
     switch (route) {
       case ROUTE.HELLO:
@@ -257,6 +281,12 @@ export async function startBridge(first: runner.LoaderOptions) {
 
           return hot.module(query.get("id") ?? "");
         });
+      case ROUTE.PLAN:
+        return { text: companions.plan() };
+      case ROUTE.LIST:
+        return method === "POST" ? companions.writeList(body) : companions.readList();
+      case ROUTE.TOUCH:
+        return companions.touch(body);
       case ROUTE.RUNTIME:
         return code(runtimeBundle);
       case ROUTE.DEPENDENCY:
@@ -286,7 +316,9 @@ export async function startBridge(first: runner.LoaderOptions) {
     seenAt = Date.now();
     const answered = await answer({
       route,
-      query: searchParams
+      query: searchParams,
+      method: request.method ?? "GET",
+      body: await text(request)
     });
     seenAt = Date.now();
     const status = answered === undefined ? STATUS.NOT_FOUND : STATUS.OK;
@@ -327,7 +359,7 @@ export async function startBridge(first: runner.LoaderOptions) {
   }
   log(
     [
-      `Web extension: run VS Code with --extensionDevelopmentPath=${options.root} --extensionDevelopmentKind=web`,
+      `Web extension: run VS Code with --extensionDevelopmentPath=${stage.folder} --extensionDevelopmentKind=web`,
       "Does not work in a web extension host:",
       ...WEB_LIMITS.map(limit => `  ${limit}`)
     ].join("\n")
@@ -335,7 +367,23 @@ export async function startBridge(first: runner.LoaderOptions) {
 
   return {
     /** Takes what the dev loop worked out; the server starts anew when it differs or `isRestartNeeded`. */
-    async update({ next: given, isRestartNeeded }: { next: runner.LoaderOptions; isRestartNeeded: boolean }) {
+    async update({
+      next: given,
+      isRestartNeeded,
+      staged: nextStage
+    }: {
+      next: runner.LoaderOptions;
+      isRestartNeeded: boolean;
+      staged: Stage;
+    }) {
+      stage = nextStage;
+      const nextPlan = companions.plan();
+      if (nextPlan !== plan) {
+        plan = nextPlan;
+        isPlanChanged = true;
+        waiting?.();
+      }
+
       const isDifferent = isRestartNeeded || JSON.stringify(given) !== JSON.stringify(options);
       if (isDifferent) {
         await restart(given);

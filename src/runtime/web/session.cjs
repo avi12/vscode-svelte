@@ -4,6 +4,7 @@
 // companions. `loader.cjs` replaces this with the bridge's newer bundle when the runtime changes
 "use strict";
 const vscode = require("vscode");
+const { createPlanApplier } = require("../companions/apply.cjs");
 const { createGenerations } = require("../host/generations.cjs");
 const { describeError, logDisposeErrors } = require("../host/log.cjs");
 const { createOwnerLookup } = require("../host/module-graph.cjs");
@@ -16,6 +17,8 @@ const { createWebRelay } = require("./relay.cjs");
 const { createWebRunner } = require("./runner.cjs");
 
 const RETRY_MILLISECONDS = 1000;
+/** A web extension host's `getExtension` sees no companion, so VS Code is given this long to follow its list. */
+const FOLLOW_MILLISECONDS = 1000;
 
 /** @typedef {import("./protocol.cjs").Hello} Hello */
 /** @typedef {import("./protocol.cjs").BridgeEvent} BridgeEvent */
@@ -29,10 +32,15 @@ function delay(milliseconds) {
 
 /** @param {string} url The bridge's address, with its secret path. */
 function createBridge(url) {
-  /** @param {{ route: string, query?: Record<string, string>, method?: string }} request */
-  async function ask({ route, query = {}, method = "GET" }) {
+  /** @param {{ route: string, query?: Record<string, string>, method?: string, body?: unknown }} request */
+  async function ask({ route, query = {}, method = "GET", body }) {
     const search = new URLSearchParams(query).toString();
-    const response = await fetch(`${url}/${route}?${search}`, { method });
+    const response = await fetch(`${url}/${route}?${search}`, {
+      method,
+      ...(body !== undefined && {
+        body: JSON.stringify(body)
+      })
+    });
     if (!response.ok) {
       throw new Error(`The dev bridge answered ${response.status} to ${route}`);
     }
@@ -65,6 +73,28 @@ function createBridge(url) {
           epoch: String(epoch)
         }
       }),
+    /** @returns {Promise<{ text: string }>} */
+    plan: () => ask({ route: ROUTE.PLAN }),
+    /** @type {import("../companions/reconcile.cjs").CompanionIo} */
+    companions: {
+      readList: () => ask({ route: ROUTE.LIST }),
+      changeList: async change =>
+        ask({
+          route: ROUTE.LIST,
+          method: "POST",
+          body: change(await ask({ route: ROUTE.LIST }))
+        }),
+      touch: async files =>
+        files.length > 0 &&
+        ask({
+          route: ROUTE.TOUCH,
+          method: "POST",
+          body: files
+        }),
+      followMilliseconds: FOLLOW_MILLISECONDS,
+      // A web worker's `Uri.file` takes no `\`
+      locate: location => location.replaceAll("\\", "/")
+    },
     applied: () =>
       ask({
         route: ROUTE.APPLIED,
@@ -183,7 +213,20 @@ async function start({ url, context, exports, log, replace, handed }) {
     fetchAs: relay.fetchAs,
     state: core.generations
   });
+  let planText = (await bridge.plan()).text;
+  const applyPlan = createPlanApplier({
+    vscode,
+    context,
+    visibleViews: live.visibleViews,
+    log,
+    onAdded(views) {
+      swapper.restart(() => live.forgetViews(views));
+    },
+    readPlan: () => planText,
+    io: bridge.companions
+  });
   const swapper = createSwapper({
+    beforeStart: applyPlan,
     runner,
     async replaceRunner() {
       hello = await bridge.hello();
@@ -197,6 +240,8 @@ async function start({ url, context, exports, log, replace, handed }) {
     discover: () => hello.entrypoints,
     state: core.swapper
   });
+  await applyPlan();
+
   if (!handed) {
     await swapper.start();
     await live.closeOrphanPanels();
@@ -214,6 +259,12 @@ async function start({ url, context, exports, log, replace, handed }) {
     if (event.type === EVENT.RESET) {
       core.epoch = event.epoch;
       swapper.reconfigure();
+      return;
+    }
+
+    if (event.type === EVENT.PLAN) {
+      planText = (await bridge.plan()).text;
+      await applyPlan();
       return;
     }
 

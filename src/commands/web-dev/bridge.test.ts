@@ -96,7 +96,13 @@ test("the web loader runs the entrypoints from the bridge and swaps an edit", as
     root,
     config
   });
-  const bridge = await startBridge(options);
+  const bridge = await startBridge({
+    options,
+    staged: {
+      folder: root,
+      extensionsDir: root
+    }
+  });
   const { vscode, said, logged } = fakeVscode();
   const module: { exports: Record<string, unknown> } = {
     exports: {}

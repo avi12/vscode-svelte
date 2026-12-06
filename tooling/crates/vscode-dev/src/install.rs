@@ -23,10 +23,12 @@ mod manifest;
 mod outputs;
 mod paths;
 mod runtime;
+mod stage;
 #[cfg(test)]
 mod tests;
 
 pub(crate) use outputs::{announce, place};
+pub(crate) use stage::{stage, Staged};
 
 /// The runtime module the installed entry requires.
 const LOADER_FILE: &str = "loader.cjs";

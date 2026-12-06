@@ -9,7 +9,13 @@ const ROUTE = Object.freeze({
   APPLIED: "applied",
   MODULE: "module",
   DEPENDENCY: "dependency",
-  RUNTIME: "runtime"
+  RUNTIME: "runtime",
+  /** The plan of the companions, empty when there is none. */
+  PLAN: "plan",
+  /** The profile's list of installed extensions: read by GET, replaced by POST. */
+  LIST: "list",
+  /** Sets the change time of the theme files named by the POST body. */
+  TOUCH: "touch"
 });
 
 /** The `type` of what `next` answers. */
@@ -17,6 +23,8 @@ const EVENT = Object.freeze({
   /** Nothing changed while the request was held; ask again. */
   IDLE: "idle",
   UPDATE: "update",
+  /** The companions' plan differs. */
+  PLAN: "plan",
   /** The web runtime's own modules changed; `ids` names them from the runtime's folder. */
   RUNTIME: "runtime",
   /** The bridge started its server anew, so every module is stale. */

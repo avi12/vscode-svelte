@@ -7,6 +7,7 @@ use notify::{RecommendedWatcher, RecursiveMode};
 use serde_json::Value;
 
 use crate::command::Options;
+use crate::install::{stage, Install, Staged};
 use crate::servers::native::{watch_servers, Built};
 use crate::servers::pages::PagesServers;
 use crate::support::error::{Error, Result};
@@ -34,7 +35,7 @@ use gate::{entrypoints, SyncGate};
 use inputs::{dependencies, fingerprint, lockfile_folder, Fingerprint};
 use side::SideBuilds;
 use sync::Sync;
-use web::WebBridge;
+use web::{Stage, WebBridge};
 
 /// vscode-svelte's sources that the dev tasks run, so their edits apply with the next task.
 const TASK_SOURCES: [&str; 3] = ["src/cli.ts", "src/commands", "src/shared"];
@@ -145,11 +146,31 @@ impl Session {
         let Some(loader) = &answer.loader else {
             return false;
         };
-        let sent = self.web.send(
-            &self.options.root,
-            &loader.options,
-            wanted.is_restart_needed,
-        );
+        let staged = stage(&Install {
+            root: &self.options.root,
+            extensions_dir: &self.options.extensions_dir,
+            loader,
+            runtime_folder: &answer.settings.runtime_folder,
+        });
+        let sent = staged.and_then(|staged: Staged| {
+            if staged.is_contributions_changed {
+                println!("Swapping the changed contributions");
+            }
+            if staged.is_manifest_changed {
+                println!(
+                    "Pending until you reload the window: the changed manifest of the extension"
+                );
+            }
+            self.web.send(
+                &self.options.root,
+                &loader.options,
+                wanted.is_restart_needed,
+                Stage {
+                    folder: &staged.folder,
+                    extensions_dir: &self.options.extensions_dir,
+                },
+            )
+        });
         sent.inspect_err(|error| eprintln!("{error}")).is_ok()
     }
 

@@ -1,6 +1,6 @@
 /** What `dev --web` cannot do, said as it starts. */
 export const WEB_LIMITS = [
-  "Contributions, manifest edits and `_locales` translations: pending until you reload the window (swapping them here is not built yet)",
+  "Contributions and their `package.nls` translations swap, unverified (this host cannot see companions), in the default profile only",
   "Node builtins other than `events` and `path`: an import of one fails with its name (a web worker has no files, processes or sockets)",
   "`chrome.downloads` and `devicePage`: not in a web worker, which has no Downloads folder and cannot listen on a port",
   "A request whose body is a stream or over 8 MiB is not handed to the next version",

@@ -20,6 +20,15 @@ const BRIDGE_COMMAND: &str = "web-bridge";
 struct Line<'a> {
     options: &'a Value,
     is_restart_needed: bool,
+    staged: Stage<'a>,
+}
+
+/// Where the extension is staged, and the folder of the installed extensions.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct Stage<'a> {
+    pub(super) folder: &'a Path,
+    pub(super) extensions_dir: &'a Path,
 }
 
 /// The bridge process, started with the first options.
@@ -51,10 +60,12 @@ impl WebBridge {
         root: &Path,
         options: &Value,
         is_restart_needed: bool,
+        staged: Stage<'_>,
     ) -> Result<()> {
         let mut line = serde_json::to_vec(&Line {
             options,
             is_restart_needed,
+            staged,
         })
         .map_err(Error::Encode)?;
         line.push(b'\n');
