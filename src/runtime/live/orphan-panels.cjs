@@ -2,6 +2,7 @@
 // An extension host restart leaves the panels the extension opened as dead tabs, which the new host cannot reach:
 // the loader remembers their view types and closes the tabs left behind
 "use strict";
+const { createStore } = require("../swap/kernel.cjs");
 
 /** Where the view types of the opened panels are kept, in the workspace's state. */
 const STATE_KEY = "vscodeSvelte.panelViewTypes";
@@ -28,37 +29,48 @@ function viewTypeOf(input) {
  * @param {object} parts
  * @param {Partial<PanelWindow>} parts.window The real `vscode.window`.
  * @param {{ get(key: string): unknown, update(key: string, value: string[]): unknown } | undefined} parts.state
+ * @param {import("../swap/kernel.cjs").Store} [parts.store]
  */
-function createOrphanPanels({ window, state }) {
-  const kept = state?.get(STATE_KEY);
-  const opened = new Set(Array.isArray(kept) ? kept.map(String) : []);
-  const leftBehind = window.tabGroups?.all.flatMap(group => group.tabs) ?? [];
-  /** Restored by VS Code through their serializer, so not dead. @type {Set<string>} */
-  const restored = new Set();
+function createOrphanPanels({ window, state, store = createStore() }) {
+  const { opened, leftBehind, restored } = store.state({
+    name: "orphanPanels",
+    create() {
+      const kept = state?.get(STATE_KEY);
+      return {
+        opened: new Set(Array.isArray(kept) ? kept.map(String) : []),
+        leftBehind: window.tabGroups?.all.flatMap(group => group.tabs) ?? [],
+        /** Restored by VS Code through their serializer, so not dead. */
+        restored: /** @type {Set<string>} */ (new Set())
+      };
+    }
+  });
   return {
     /** The members of `window` that take note of view types. */
-    overrides: {
-      /**
-       * @param {string} viewType
-       * @param {...any} rest
-       */
-      createWebviewPanel(viewType, ...rest) {
-        if (!opened.has(viewType)) {
-          opened.add(viewType);
-          state?.update(STATE_KEY, [...opened]);
-        }
+    overrides: store.escape({
+      prefix: "orphanPanels",
+      functions: {
+        /**
+         * @param {string} viewType
+         * @param {...any} rest
+         */
+        createWebviewPanel(/** @type {string} */ viewType, /** @type {any[]} */ ...rest) {
+          if (!opened.has(viewType)) {
+            opened.add(viewType);
+            state?.update(STATE_KEY, [...opened]);
+          }
 
-        return window.createWebviewPanel?.(viewType, ...rest);
-      },
-      /**
-       * @param {string} viewType
-       * @param {any} serializer
-       */
-      registerWebviewPanelSerializer(viewType, serializer) {
-        restored.add(viewType);
-        return window.registerWebviewPanelSerializer?.(viewType, serializer);
+          return window.createWebviewPanel?.(viewType, ...rest);
+        },
+        /**
+         * @param {string} viewType
+         * @param {any} serializer
+         */
+        registerWebviewPanelSerializer(/** @type {string} */ viewType, /** @type {any} */ serializer) {
+          restored.add(viewType);
+          return window.registerWebviewPanelSerializer?.(viewType, serializer);
+        }
       }
-    },
+    }),
     /** Closes the dead tabs, of the panels this extension opened before that no serializer restores. */
     async close() {
       const dead = leftBehind.filter(({ input }) => {

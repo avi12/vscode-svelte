@@ -67,63 +67,86 @@ function handOff({ previous, next, dimensions }) {
 }
 
 /**
- * @param {object} parts
- * @param {Pty} parts.pty  The first generation's
- * @param {new () => Emitter} parts.emitterClass  VS Code's event emitter class
+ * What one relay holds.
+ * @typedef {object} Relay
+ * @property {Pty} current  The newest generation's
+ * @property {Dimensions | null | undefined} dimensions  The size VS Code opened the terminal with, or last set; `null`
+ *   before it opens
+ * @property {Record<string, Emitter>} emitters  What VS Code listens to, by event
+ * @property {{ dispose(): unknown }[]} subscriptions  To the newest one's events
  */
-function createPtyRelay({ pty, emitterClass }) {
-  let current = pty;
-  /** The size VS Code opened the terminal with, or last set; `null` before it opens. @type {Dimensions | null | undefined} */
-  let dimensions = null;
-  const emitters = Object.fromEntries(EVENTS.map(event => [event, new emitterClass()]));
-  /** @type {{ dispose(): unknown }[]} */
-  let subscriptions = [];
 
-  function listen() {
-    subscriptions = EVENTS.flatMap(event => {
-      const subscription = current[event]?.((/** @type {any} */ value) => emitters[event]?.fire(value));
+/**
+ * @param {object} parts
+ * @param {new () => Emitter} parts.emitterClass  VS Code's event emitter class
+ * @param {import("../../swap/kernel.cjs").Store} parts.store
+ */
+function createPtyRelays({ emitterClass, store }) {
+  const fire = store.delegating({
+    name: "pty.fire",
+    implementation: (/** @type {Emitter} */ emitter, value) => emitter.fire(value)
+  });
+  const standIns = store.facading({
+    name: "pty",
+    call: {
+      open(/** @type {Relay} */ relay, initial) {
+        relay.dimensions = initial;
+        relay.current.open(initial);
+      },
+      close: (/** @type {Relay} */ relay) => relay.current.close(),
+      handleInput: (/** @type {Relay} */ relay, data) => relay.current.handleInput?.(data),
+      setDimensions(/** @type {Relay} */ relay, next) {
+        relay.dimensions = next;
+        relay.current.setDimensions?.(next);
+      }
+    }
+  });
+
+  /** @param {Relay} relay */
+  function listen(relay) {
+    relay.subscriptions = EVENTS.flatMap(event => {
+      const emitter = /** @type {Emitter} */ (relay.emitters[event]);
+      const subscription = relay.current[event]?.(fire(emitter));
       return subscription ? [subscription] : [];
     });
   }
-  listen();
-
-  /** @type {Pty} */
-  const relay = {
-    ...Object.fromEntries(EVENTS.map(event => [event, emitters[event]?.event])),
-    onDidWrite: /** @type {Emitter} */ (emitters["onDidWrite"]).event,
-    open(initial) {
-      dimensions = initial;
-      current.open(initial);
-    },
-    close: () => current.close(),
-    handleInput: data => current.handleInput?.(data),
-    setDimensions(next) {
-      dimensions = next;
-      current.setDimensions?.(next);
-    }
-  };
 
   return {
-    pty: relay,
+    /** @param {Pty} pty  The first generation's */
+    create(pty) {
+      /** @type {Relay} */
+      const relay = {
+        current: pty,
+        dimensions: null,
+        emitters: Object.fromEntries(EVENTS.map(event => [event, new emitterClass()])),
+        subscriptions: []
+      };
+      listen(relay);
+      const events = Object.fromEntries(EVENTS.map(event => [event, relay.emitters[event]?.event]));
+      return {
+        relay,
+        pty: /** @type {Pty} */ (Object.assign(standIns(relay), events))
+      };
+    },
     /**
      * Puts the next pseudoterminal in the same terminal: it adopts what the one in use hands off, or else the one in use
      * is closed, so it lets go of what it started, and the next one is opened.
-     * @param {Pty} next
+     * @param {{ relay: Relay, next: Pty }} parts
      */
-    swap(next) {
-      if (next === current) {
+    swap({ relay, next }) {
+      const previous = relay.current;
+      if (next === previous) {
         return;
       }
 
-      for (const subscription of subscriptions.splice(0)) {
+      for (const subscription of relay.subscriptions.splice(0)) {
         subscription.dispose();
       }
 
-      const previous = current;
-      current = next;
+      relay.current = next;
       // Before the handoff, so that nothing the next one writes while adopting is lost
-      listen();
-
+      listen(relay);
+      const { dimensions } = relay;
       if (dimensions === null) {
         return;
       }
@@ -141,4 +164,4 @@ function createPtyRelay({ pty, emitterClass }) {
   };
 }
 
-module.exports = { createPtyRelay };
+module.exports = { createPtyRelays };

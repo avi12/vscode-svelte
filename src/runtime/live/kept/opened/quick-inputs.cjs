@@ -4,8 +4,9 @@
 // code. One the code disposes during a swap is remembered, and the new code opens it again: by running the command that
 // opened it, or, for one opened by `activate`, as the new `activate` shows its own.
 "use strict";
+const { createStore } = require("../../../swap/kernel.cjs");
 const { disposeAll } = require("../../disposables.cjs");
-const { createBoxView, initialStateOf, resetState } = require("./defined-box.cjs");
+const { createBoxViews, initialStateOf, resetState } = require("./box-view.cjs");
 const { restoreRows, shownIn } = require("./shown.cjs");
 
 /** @typedef {import("./shown.cjs").Box} Box */
@@ -20,7 +21,7 @@ const { restoreRows, shownIn } = require("./shown.cjs");
  * What a rerun puts back: into the box that is still open, if the new code asks for one of its kind.
  * @typedef {{ shown: Shown, held: Held | undefined }} Restoring
  */
-/** @typedef {{ run: Run | undefined, scope: string | undefined, isOpen: boolean, close: () => void }} Opened */
+/** @typedef {{ run: Run | undefined, scope: string | undefined, isOpen: boolean, dispose: () => void }} Opened */
 /**
  * A box that was open when its code ended it.
  * @typedef {object} Interrupted
@@ -35,14 +36,20 @@ const { restoreRows, shownIn } = require("./shown.cjs");
  * @param {object} parts
  * @param {import("./command-runs.cjs").CommandRuns} parts.commandRuns
  * @param {import("../../generation.cjs").Generation} parts.generation
+ * @param {import("../../../swap/kernel.cjs").Store} [parts.store]
  */
-function createQuickInputs({ commandRuns, generation }) {
-  /** By the command, or the entrypoint for a box no command opened. @type {Map<string, Interrupted>} */
-  const interrupted = new Map();
-  /** The open boxes no command opened. @type {Map<Box, { scope: string | undefined, isStale: boolean }>} */
-  const standing = new Map();
-  /** @type {WeakMap<Box, Opened>} */
-  const records = new WeakMap();
+function createQuickInputs({ commandRuns, generation, store = createStore() }) {
+  const { interrupted, standing, records } = store.state({
+    name: "boxes",
+    create: () => ({
+      /** By the command, or the entrypoint for a box no command opened. */
+      interrupted: /** @type {Map<string, Interrupted>} */ (new Map()),
+      /** The open boxes no command opened. */
+      standing: /** @type {Map<Box, { scope: string | undefined, isStale: boolean }>} */ (new Map()),
+      records: /** @type {WeakMap<Box, Opened>} */ (new WeakMap())
+    })
+  });
+  const { createBoxView, revoke } = createBoxViews(store);
 
   /** @param {{ run: Run | undefined, scope: string | undefined }} parts */
   function keyOf({ run, scope }) {
@@ -84,6 +91,18 @@ function createQuickInputs({ commandRuns, generation }) {
     return left.shown;
   }
 
+  /** @param {Box} box */
+  function closeBox(box) {
+    const record = records.get(box);
+    if (!record) {
+      return;
+    }
+
+    record.isOpen = false;
+    standing.delete(box);
+    record.dispose();
+  }
+
   /** @param {string} key  An interrupted box that no code is going to take */
   function drop(key) {
     const left = interrupted.get(key);
@@ -95,9 +114,14 @@ function createQuickInputs({ commandRuns, generation }) {
     clearImmediate(left.forgetting);
 
     if (left.held) {
-      records.get(left.held.box)?.close();
+      closeBox(left.held.box);
     }
   }
+
+  const forgetting = store.delegating({
+    name: "boxes.forget",
+    implementation: drop
+  });
 
   /**
    * Remembers an open box its code ends, until the end of this turn unless a swap releases it.
@@ -117,9 +141,61 @@ function createQuickInputs({ commandRuns, generation }) {
       scope: record.scope,
       shown: shownIn(box),
       held,
-      forgetting: setImmediate(() => drop(key))
+      forgetting: setImmediate(forgetting(key))
     });
   }
+
+  const hidden = store.delegating({
+    name: "boxes.hidden",
+    implementation(/** @type {{ box: Box, record: Opened }} */ { box, record }) {
+      record.isOpen = false;
+      standing.delete(box);
+    }
+  });
+
+  const showing = store.delegating({
+    name: "boxes.show",
+    implementation(/** @type {{ box: any, record: Opened, show: (() => void) | undefined }} */ { box, record, show }) {
+      const { run, scope } = record;
+      const shown = claimShown({
+        box,
+        run,
+        scope
+      });
+      if (shown) {
+        if (shown.value !== undefined) {
+          box.value = shown.value;
+        }
+
+        restoreRows({
+          box,
+          shown
+        });
+      }
+
+      record.isOpen = true;
+
+      if (!run) {
+        standing.set(box, {
+          scope,
+          isStale: false
+        });
+      }
+
+      show?.();
+    }
+  });
+
+  const disposing = store.delegating({
+    name: "boxes.dispose",
+    implementation(/** @type {{ box: Box, record: Opened }} */ { box, record }) {
+      if (record.isOpen) {
+        interrupt({ box });
+      }
+
+      closeBox(box);
+    }
+  });
 
   /**
    * @template {Box} T
@@ -134,59 +210,30 @@ function createQuickInputs({ commandRuns, generation }) {
       run: commandRuns.current(),
       scope: generation.currentScope(),
       isOpen: false,
-      close() {
-        record.isOpen = false;
-        standing.delete(box);
-        dispose();
-      }
+      dispose
     };
     records.set(box, record);
-    box.onDidHide?.(() => {
-      record.isOpen = false;
-      standing.delete(box);
-    });
+    box.onDidHide?.(
+      hidden({
+        box,
+        record
+      })
+    );
     Object.defineProperties(box, {
       show: {
         configurable: true,
-        value() {
-          const { run, scope } = record;
-          const shown = claimShown({
-            box,
-            run,
-            scope
-          });
-          if (shown) {
-            if (shown.value !== undefined) {
-              box.value = shown.value;
-            }
-
-            restoreRows({
-              box,
-              shown
-            });
-          }
-
-          record.isOpen = true;
-
-          if (!run) {
-            standing.set(box, {
-              scope,
-              isStale: false
-            });
-          }
-
-          show?.();
-        }
+        value: showing({
+          box,
+          record,
+          show
+        })
       },
       dispose: {
         configurable: true,
-        value() {
-          if (record.isOpen) {
-            interrupt({ box });
-          }
-
-          record.close();
-        }
+        value: disposing({
+          box,
+          record
+        })
       }
     });
     return box;
@@ -217,6 +264,30 @@ function createQuickInputs({ commandRuns, generation }) {
     return held;
   }
 
+  const withdrawing = store.delegating({
+    name: "boxes.withdraw",
+    implementation(
+      /** @type {{ run: Run | undefined, held: Held, view: import("./box-view.cjs").View }} */ { run, held, view }
+    ) {
+      const { box } = held;
+      const isKeepable = run !== undefined && records.get(box)?.isOpen === true;
+      if (!isKeepable) {
+        box.dispose();
+        return;
+      }
+
+      const errors = revoke(view);
+      interrupt({
+        box,
+        held
+      });
+
+      if (errors.length > 0) {
+        throw new AggregateError(errors, "Removing the listeners of an open box failed");
+      }
+    }
+  });
+
   /**
    * A box for a `define*` command: the one still open from before a swap, or a new one.
    * @param {{ kind: BoxKind, create: () => Box }} parts
@@ -234,29 +305,17 @@ function createQuickInputs({ commandRuns, generation }) {
       box,
       initial: initialStateOf(box)
     };
-    const { view, revoke } = createBoxView({
+    const { view, record } = createBoxView({
       box,
       isKept: adopted !== undefined
     });
     return {
       box: view,
-      withdraw() {
-        const isKeepable = run !== undefined && records.get(box)?.isOpen === true;
-        if (!isKeepable) {
-          box.dispose();
-          return;
-        }
-
-        const errors = revoke();
-        interrupt({
-          box,
-          held
-        });
-
-        if (errors.length > 0) {
-          throw new AggregateError(errors, "Removing the listeners of an open box failed");
-        }
-      }
+      withdraw: withdrawing({
+        run,
+        held,
+        view: record
+      })
     };
   }
 
@@ -333,7 +392,7 @@ function createQuickInputs({ commandRuns, generation }) {
       } finally {
         // Still there if the new code did not take it
         if (isDismissed || restoring.held) {
-          record?.close();
+          closeBox(/** @type {Held} */ (held).box);
         }
       }
     }

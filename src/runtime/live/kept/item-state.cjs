@@ -4,6 +4,7 @@
 // from how the previous code did: new code wins, also when it no longer sets a field.
 "use strict";
 const { isDeepStrictEqual } = require("node:util");
+const { createStore } = require("../../swap/kernel.cjs");
 
 /** Stands for `show()` and `hide()`, which have no property to read. */
 const IS_SHOWN = "isShown";
@@ -23,12 +24,18 @@ const IS_SHOWN = "isShown";
  * @property {boolean} isVisible  Whether VS Code shows it
  */
 
-function createItemStates() {
-  /** @type {WeakMap<Item, Record_>} */
-  const records = new WeakMap();
-  /** The items being set up. @type {Set<Item>} */
-  const pending = new Set();
-  let isSwapping = true;
+/** @param {import("../../swap/kernel.cjs").Store} [store] */
+function createItemStates(store = createStore()) {
+  const state = store.state({
+    name: "items",
+    create: () => ({
+      records: /** @type {WeakMap<Item, Record_>} */ (new WeakMap()),
+      /** The items being set up. */
+      pending: /** @type {Set<Item>} */ (new Set()),
+      isSwapping: true
+    })
+  });
+  const { records, pending } = state;
 
   /**
    * @param {{ item: Item, record: Record_ }} parts
@@ -95,6 +102,21 @@ function createItemStates() {
     }
   }
 
+  const later = store.escape({
+    prefix: "items",
+    functions: {
+      settle
+    }
+  });
+  const shownAs = store.delegating({
+    name: "items.show",
+    implementation(/** @type {{ record: Record_, isShown: boolean, real: () => void }} */ { record, isShown, real }) {
+      record.isShown = isShown;
+      record.isVisible = isShown;
+      real();
+    }
+  });
+
   /**
    * Settles the item once its setup, which is synchronous outside a swap, has run.
    * @param {Item} item
@@ -102,8 +124,8 @@ function createItemStates() {
   function queue(item) {
     pending.add(item);
 
-    if (!isSwapping) {
-      setImmediate(settle, item);
+    if (!state.isSwapping) {
+      setImmediate(later.settle, item);
     }
   }
 
@@ -138,11 +160,11 @@ function createItemStates() {
       if (real) {
         Object.defineProperty(item, method, {
           configurable: true,
-          value() {
-            record.isShown = isShown;
-            record.isVisible = isShown;
-            real();
-          }
+          value: shownAs({
+            record,
+            isShown,
+            real
+          })
         });
       }
     }
@@ -182,10 +204,10 @@ function createItemStates() {
     track,
     adopt,
     beginSwap() {
-      isSwapping = true;
+      state.isSwapping = true;
     },
     endSwap() {
-      isSwapping = false;
+      state.isSwapping = false;
       for (const item of pending) {
         settle(item);
       }

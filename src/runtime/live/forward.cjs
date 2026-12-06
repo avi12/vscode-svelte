@@ -6,57 +6,77 @@
 const EVENT_NAME = /^on[A-Z]/;
 
 /**
- * A proxy answering for `real` from an empty target: VS Code freezes its namespaces, and the proxy invariants forbid
- * a proxy over a frozen object from answering anything but that object's own values.
- * @template {object} T
- * @template {Readonly<Record<PropertyKey, unknown>>} E
- * @param {object} parts
- * @param {T} parts.real
- * @param {E} parts.extra  Properties answered in place of the real ones
- * @param {(value: unknown) => unknown} parts.answer  What a read of a real property answers, given the real value
- * @returns {T & E}
+ * What a proxy answers from; a later version may replace `extra`.
+ * @typedef {object} Forwarded
+ * @property {object} real  The object answered for
+ * @property {Readonly<Record<PropertyKey, unknown>>} extra  Properties answered in place of the real ones
+ * @property {(value: unknown) => unknown} answer  What a read of a real property answers, given the real value
  */
-function forward({ real, extra, answer }) {
-  const properties = propertiesOf(real);
 
-  /** @param {string | symbol} key */
-  function read(key) {
-    return Object.hasOwn(extra, key) ? extra[key] : answer(properties[key]);
+/** @param {{ record: Forwarded, key: string | symbol }} parts */
+function read({ record: { real, extra, answer }, key }) {
+  return Object.hasOwn(extra, key) ? extra[key] : answer(propertiesOf(real)[key]);
+}
+
+/** @param {import("../swap/kernel.cjs").Store} store */
+function createForward(store) {
+  const keyOf = store.delegating({
+    name: "forward.property",
+    implementation: read
+  });
+  const proxied = store.proxying({
+    name: "forward",
+    traps: {
+      get: (/** @type {Forwarded} */ record, key) =>
+        read({
+          record,
+          key
+        }),
+      // On the real object, the only `this` that reaches its #private fields, unless `extra` has its own setter
+      set(/** @type {Forwarded} */ { real, extra }, key, value) {
+        const setter = Object.getOwnPropertyDescriptor(extra, key)?.set;
+        if (setter) {
+          setter(value);
+        } else {
+          propertiesOf(real)[key] = value;
+        }
+
+        return true;
+      },
+      has: (/** @type {Forwarded} */ { real, extra }, key) => key in extra || key in propertiesOf(real),
+      ownKeys: (/** @type {Forwarded} */ { real, extra }) => [
+        ...new Set([...ownKeysOf(extra), ...ownKeysOf(propertiesOf(real))])
+      ],
+      getOwnPropertyDescriptor(/** @type {Forwarded} */ record, key) {
+        const descriptor =
+          Object.getOwnPropertyDescriptor(record.extra, key) ??
+          Object.getOwnPropertyDescriptor(propertiesOf(record.real), key);
+        // Configurable, as the empty target lacks the key; an accessor, so listing keys runs no real getter
+        return (
+          descriptor && {
+            configurable: true,
+            enumerable: descriptor.enumerable ?? false,
+            get: keyOf({
+              record,
+              key
+            })
+          }
+        );
+      }
+    }
+  });
+
+  /**
+   * A proxy answering for `real` from an empty target: VS Code freezes its namespaces, and the proxy invariants forbid
+   * a proxy over a frozen object from answering anything but that object's own values.
+   * @param {Forwarded} record
+   * @returns {any}
+   */
+  function forward(record) {
+    return proxied(record);
   }
 
-  return /** @type {T & E} */ (
-    new Proxy(
-      {},
-      {
-        get: (_target, key) => read(key),
-        // On the real object, the only `this` that reaches its #private fields, unless `extra` has its own setter
-        set(_target, key, value) {
-          const setter = Object.getOwnPropertyDescriptor(extra, key)?.set;
-          if (setter) {
-            setter(value);
-          } else {
-            properties[key] = value;
-          }
-
-          return true;
-        },
-        has: (_target, key) => key in extra || key in properties,
-        ownKeys: () => [...new Set([...ownKeysOf(extra), ...ownKeysOf(properties)])],
-        getOwnPropertyDescriptor(_target, key) {
-          const descriptor =
-            Object.getOwnPropertyDescriptor(extra, key) ?? Object.getOwnPropertyDescriptor(properties, key);
-          // Configurable, as the empty target lacks the key; an accessor, so listing keys runs no real getter
-          return (
-            descriptor && {
-              configurable: true,
-              enumerable: descriptor.enumerable ?? false,
-              get: () => read(key)
-            }
-          );
-        }
-      }
-    )
-  );
+  return forward;
 }
 
 /**
@@ -136,7 +156,7 @@ function isEventSource(value) {
 
 module.exports = {
   EVENT_NAME,
-  forward,
+  createForward,
   isNamespace,
   isEventSource
 };

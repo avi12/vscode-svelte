@@ -1,5 +1,6 @@
 // @ts-check
 "use strict";
+const { createStore } = require("../../swap/kernel.cjs");
 
 /** @typedef {import("../disposables.cjs").Disposable} Disposable */
 
@@ -11,10 +12,20 @@ function ignoreDispose() {}
  * @param {object} parts
  * @param {{ createOutputChannel(name: string, ...rest: unknown[]): Disposable }} parts.window
  * @param {import("../generation.cjs").Generation} parts.generation
+ * @param {import("../../swap/kernel.cjs").Store} [parts.store]
  */
-function createOutputChannels({ window, generation }) {
-  /** Output channels by name and options. @type {Map<string, { real: Disposable, wrapped: Disposable }>} */
-  const channels = new Map();
+function createOutputChannels({ window, generation, store = createStore() }) {
+  /** Output channels by name and options. */
+  const channels = store.state({
+    name: "outputChannels",
+    create: () => /** @type {Map<string, { real: Disposable, wrapped: Disposable }>} */ (new Map())
+  });
+  const ignored = store.escape({
+    prefix: "outputChannels",
+    functions: {
+      dispose: ignoreDispose
+    }
+  });
 
   /** Forgets every channel, handing over the real ones to dispose. */
   function release() {
@@ -42,9 +53,7 @@ function createOutputChannels({ window, generation }) {
         real,
         wrapped: generation.wrap({
           real,
-          overrides: {
-            dispose: ignoreDispose
-          }
+          overrides: ignored
         })
       };
       channels.set(key, channel);

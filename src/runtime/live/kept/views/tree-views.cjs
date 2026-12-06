@@ -2,6 +2,7 @@
 // Tree views stay registered across generations, so what the user expanded and selected stays; VS Code asks a relay,
 // which passes everything to the newest data provider.
 "use strict";
+const { createStore } = require("../../../swap/kernel.cjs");
 const { createKeptResources } = require("../resources.cjs");
 
 /** @typedef {import("vscode").TreeDataProvider<any>} Provider */
@@ -12,62 +13,84 @@ const { createKeptResources } = require("../resources.cjs");
 /** The fields of a tree view that the user sees. */
 const VIEW_FIELDS = /** @type {const} */ (["title", "message", "description", "badge"]);
 
-/** @param {new () => import("vscode").EventEmitter<any>} emitterClass */
-function createRelay(emitterClass) {
-  const changed = new emitterClass();
-  /** @type {{ provider?: Provider, dragAndDrop?: DragAndDrop | undefined, subscription?: Disposable | undefined }} */
-  const current = {};
+/**
+ * What one relay passes things to.
+ * @typedef {object} Relay
+ * @property {import("vscode").EventEmitter<any>} changed  What VS Code listens to
+ * @property {Provider} [provider]  The newest generation's
+ * @property {DragAndDrop | undefined} [dragAndDrop]  The newest generation's
+ * @property {Disposable | undefined} [subscription]  To the newest provider's changes
+ */
 
-  /** @type {Provider} */
-  const provider = {
-    onDidChangeTreeData: changed.event,
-    getTreeItem: element => /** @type {Provider} */ (current.provider).getTreeItem(element),
-    getChildren: element => current.provider?.getChildren(element),
-    getParent: element => current.provider?.getParent?.(element),
-    resolveTreeItem: (item, element, token) => current.provider?.resolveTreeItem?.(item, element, token) ?? item
-  };
-
-  /**
-   * @param {Options} options  A generation's
-   * @returns {Options} What VS Code is given
-   */
-  function relayed(options) {
-    const { dragAndDropController } = options;
-    return {
-      ...options,
-      treeDataProvider: provider,
-      ...(dragAndDropController && {
-        dragAndDropController: {
-          dragMimeTypes: dragAndDropController.dragMimeTypes,
-          dropMimeTypes: dragAndDropController.dropMimeTypes,
-          handleDrag: (source, data, token) => current.dragAndDrop?.handleDrag?.(source, data, token),
-          handleDrop: (target, data, token) => current.dragAndDrop?.handleDrop?.(target, data, token)
-        }
-      })
-    };
-  }
-
-  /** @param {Options} options  The newest generation's */
-  function bind({ treeDataProvider, dragAndDropController }) {
-    current.dragAndDrop = dragAndDropController;
-
-    if (current.provider === treeDataProvider) {
-      return;
+/**
+ * @param {object} parts
+ * @param {new () => import("vscode").EventEmitter<any>} parts.emitterClass
+ * @param {import("../../../swap/kernel.cjs").Store} parts.store
+ */
+function createRelays({ emitterClass, store }) {
+  const providers = store.facading({
+    name: "tree.provider",
+    call: {
+      getTreeItem: (/** @type {Relay} */ relay, element) =>
+        /** @type {Provider} */ (relay.provider).getTreeItem(element),
+      getChildren: (/** @type {Relay} */ relay, element) => relay.provider?.getChildren(element),
+      getParent: (/** @type {Relay} */ relay, element) => relay.provider?.getParent?.(element),
+      resolveTreeItem: (/** @type {Relay} */ relay, item, element, token) =>
+        relay.provider?.resolveTreeItem?.(item, element, token) ?? item
     }
-
-    const isFirst = current.provider === undefined;
-    current.subscription?.dispose();
-    current.provider = treeDataProvider;
-    current.subscription = treeDataProvider.onDidChangeTreeData?.(element => changed.fire(element));
-
-    if (!isFirst) {
-      changed.fire(undefined);
+  });
+  const controllers = store.facading({
+    name: "tree.dragAndDrop",
+    call: {
+      handleDrag: (/** @type {Relay} */ relay, source, data, token) =>
+        relay.dragAndDrop?.handleDrag?.(source, data, token),
+      handleDrop: (/** @type {Relay} */ relay, target, data, token) =>
+        relay.dragAndDrop?.handleDrop?.(target, data, token)
     }
-  }
+  });
+  const changing = store.delegating({
+    name: "tree.changed",
+    implementation: (/** @type {Relay} */ relay, element) => relay.changed.fire(element)
+  });
 
   return {
-    relayed,
-    bind
+    /** @returns {Relay} */
+    create: () => ({ changed: new emitterClass() }),
+    /**
+     * @param {{ relay: Relay, options: Options }} parts  A generation's options
+     * @returns {Options} What VS Code is given
+     */
+    relayed({ relay, options }) {
+      const { dragAndDropController } = options;
+      return {
+        ...options,
+        treeDataProvider: Object.assign(providers(relay), { onDidChangeTreeData: relay.changed.event }),
+        ...(dragAndDropController && {
+          dragAndDropController: {
+            dragMimeTypes: dragAndDropController.dragMimeTypes,
+            dropMimeTypes: dragAndDropController.dropMimeTypes,
+            ...controllers(relay)
+          }
+        })
+      };
+    },
+    /** @param {{ relay: Relay, options: Options }} parts  The newest generation's options */
+    bind({ relay, options: { treeDataProvider, dragAndDropController } }) {
+      relay.dragAndDrop = dragAndDropController;
+
+      if (relay.provider === treeDataProvider) {
+        return;
+      }
+
+      const isFirst = relay.provider === undefined;
+      relay.subscription?.dispose();
+      relay.provider = treeDataProvider;
+      relay.subscription = treeDataProvider.onDidChangeTreeData?.(changing(relay));
+
+      if (!isFirst) {
+        relay.changed.fire(undefined);
+      }
+    }
   };
 }
 
@@ -85,11 +108,25 @@ function fixedOptions({ treeDataProvider: _provider, dragAndDropController, ...o
  * @param {new () => import("vscode").EventEmitter<any>} parts.emitterClass
  * @param {import("../../generation.cjs").Generation} parts.generation
  * @param {ReturnType<typeof import("../item-state.cjs").createItemStates>} parts.items
+ * @param {import("../../../swap/kernel.cjs").Store} [parts.store]
  */
-function createTreeViews({ window, emitterClass, generation, items }) {
-  const kept = createKeptResources({ scopeOf: generation.currentScope });
-  /** @type {WeakMap<Disposable, ReturnType<typeof createRelay>>} */
-  const relays = new WeakMap();
+function createTreeViews({ window, emitterClass, generation, items, store = createStore() }) {
+  const { entries, relays } = store.state({
+    name: "treeViews",
+    create: () => ({
+      entries: new Set(),
+      relays: /** @type {WeakMap<Disposable, Relay>} */ (new WeakMap())
+    })
+  });
+  const kept = createKeptResources({
+    scopeOf: generation.currentScope,
+    store,
+    entries
+  });
+  const relaying = createRelays({
+    emitterClass,
+    store
+  });
 
   /**
    * @param {object} parts
@@ -104,9 +141,15 @@ function createTreeViews({ window, emitterClass, generation, items }) {
     const view = kept.claim({
       key,
       create() {
-        const relay = createRelay(emitterClass);
-        relay.bind(options);
-        const given = relay.relayed(options);
+        const relay = relaying.create();
+        relaying.bind({
+          relay,
+          options
+        });
+        const given = relaying.relayed({
+          relay,
+          options
+        });
         const created =
           method === "createTreeView"
             ? items.track({
@@ -118,7 +161,14 @@ function createTreeViews({ window, emitterClass, generation, items }) {
         return created;
       },
       adopt(real) {
-        relays.get(real)?.bind(options);
+        const relay = relays.get(real);
+        if (relay) {
+          relaying.bind({
+            relay,
+            options
+          });
+        }
+
         items.adopt(real);
       }
     });

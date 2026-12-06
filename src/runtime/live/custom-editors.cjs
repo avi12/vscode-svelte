@@ -2,8 +2,8 @@
 // Custom editors, kept like views: VS Code holds one stand-in provider per view type, which forwards to the running
 // generation's provider.
 "use strict";
+const { createStore } = require("../swap/kernel.cjs");
 const { createCustomDocuments } = require("./custom-documents.cjs");
-const { NEVER_CANCELLED } = require("./surfaces.cjs");
 
 /** @typedef {import("vscode").CustomTextEditorProvider} TextProvider */
 /** @typedef {import("vscode").CustomReadonlyEditorProvider} ReadonlyProvider */
@@ -17,6 +17,7 @@ const { NEVER_CANCELLED } = require("./surfaces.cjs");
 /** @typedef {import("./surfaces.cjs").Surfaces} Surfaces */
 /** @typedef {ReturnType<typeof createCustomDocuments>} Documents */
 /** @typedef {import("vscode").EventEmitter<any>} ChangeEmitter */
+/** @typedef {import("../swap/kernel.cjs").Store} Store */
 /**
  * @template P
  * @typedef {import("./surfaces.cjs").KeptType<P>} KeptType
@@ -31,6 +32,14 @@ const EditorKind = Object.freeze(
   })
 );
 /** @typedef {(typeof EditorKind)[keyof typeof EditorKind]} EditorKind */
+
+/** Names how each stand-in's webview is resolved. */
+const Resolver = Object.freeze(
+  /** @type {const} */ ({
+    TEXT: "textEditor",
+    DOCUMENT: "documentEditor"
+  })
+);
 
 /** @param {Provider} provider */
 function kindOf(provider) {
@@ -49,13 +58,45 @@ function kindOf(provider) {
  * @param {new () => ChangeEmitter} parts.vscode.EventEmitter
  * @param {import("./generation.cjs").Generation} parts.generation
  * @param {Surfaces} parts.surfaces
+ * @param {Store} [parts.store]
  */
-function createCustomEditorRegistrar({ vscode, generation, surfaces }) {
-  /** @type {unknown[]} */
-  let errors = [];
-  const documents = createCustomDocuments({ onError: error => errors.push(error) });
-  /** @type {Map<string, { kind: EditorKind, kept: KeptType<any>, changes: ChangeEmitter | undefined }>} */
-  const viewTypes = new Map();
+function createCustomEditorRegistrar({ vscode, generation, surfaces, store = createStore() }) {
+  const state = store.state({
+    name: "editors",
+    create: () => ({
+      errors: /** @type {unknown[]} */ ([]),
+      viewTypes:
+        /** @type {Map<string, { kind: EditorKind, kept: KeptType<any>, changes: ChangeEmitter | undefined }>} */ (
+          new Map()
+        )
+    })
+  });
+  const { viewTypes } = state;
+  const documents = createCustomDocuments({
+    onError: error => state.errors.push(error),
+    store
+  });
+  const textStandIn = textStandIns({
+    surfaces,
+    store
+  });
+  const documentStandIn = documentStandIns({
+    surfaces,
+    documents,
+    store
+  });
+  const changed = store.delegating({
+    name: "editors.changed",
+    implementation(
+      /** @type {ChangeEmitter} */ changes,
+      /** @type {import("./custom-documents.cjs").ChangeEvent} */ event
+    ) {
+      const change = documents.changeOf(event);
+      if (change !== undefined) {
+        changes.fire(change);
+      }
+    }
+  });
 
   /**
    * @param {{ viewType: string, kind: EditorKind, options: EditorOptions }} parts
@@ -65,14 +106,9 @@ function createCustomEditorRegistrar({ vscode, generation, surfaces }) {
     const kept = surfaces.keep(type => {
       const standIn =
         kind === EditorKind.TEXT
-          ? textStandIn({
-              kept: type,
-              surfaces
-            })
+          ? textStandIn(type)
           : documentStandIn({
               kept: type,
-              surfaces,
-              documents,
               changes
             });
       const registration = vscode.window.registerCustomEditorProvider(viewType, standIn, options);
@@ -89,92 +125,101 @@ function createCustomEditorRegistrar({ vscode, generation, surfaces }) {
 
   /** @returns {unknown[]} What went wrong since the last call */
   function takeErrors() {
-    const taken = errors;
-    errors = [];
+    const taken = state.errors;
+    state.errors = [];
     return taken;
   }
 
-  return {
-    /**
-     * Registers a view type with VS Code once for the loader's lifetime; each generation rebinds the provider the
-     * registration forwards to. The options are the first registration's. A provider of another kind registers the view
-     * type afresh, since VS Code fixes the kind at registration.
-     * @param {string} viewType
-     * @param {any} provider
-     * @param {EditorOptions} [options]
-     */
-    register(viewType, provider, options) {
-      const kind = kindOf(provider);
-      let entry = viewTypes.get(viewType);
-      if (entry !== undefined && entry.kind !== kind) {
-        errors.push(...surfaces.retire(entry.kept));
-        entry = undefined;
-      }
+  return store.escape({
+    prefix: "editors",
+    functions: {
+      /**
+       * Registers a view type with VS Code once for the loader's lifetime; each generation rebinds the provider the
+       * registration forwards to. The options are the first registration's. A provider of another kind registers the view
+       * type afresh, since VS Code fixes the kind at registration.
+       * @param {string} viewType
+       * @param {any} provider
+       * @param {EditorOptions} [options]
+       */
+      register(/** @type {string} */ viewType, /** @type {any} */ provider, /** @type {EditorOptions} */ options) {
+        const kind = kindOf(provider);
+        let entry = viewTypes.get(viewType);
+        if (entry !== undefined && entry.kind !== kind) {
+          state.errors.push(...surfaces.retire(entry.kept));
+          entry = undefined;
+        }
 
-      entry ??= keepViewType({
-        viewType,
-        kind,
-        options
-      });
-      const binding = surfaces.bind({
-        kept: entry.kept,
-        provider
-      });
-      const { changes } = entry;
-      if (changes !== undefined) {
-        generation.track(
-          provider.onDidChangeCustomDocument(
-            /** @param {import("./custom-documents.cjs").ChangeEvent} event */ event => {
-              const change = documents.changeOf(event);
-              if (change !== undefined) {
-                changes.fire(change);
-              }
-            }
-          )
-        );
-      }
+        entry ??= keepViewType({
+          viewType,
+          kind,
+          options
+        });
+        const binding = surfaces.bind({
+          kept: entry.kept,
+          provider
+        });
+        const { changes } = entry;
+        if (changes !== undefined) {
+          generation.track(provider.onDidChangeCustomDocument(changed(changes)));
+        }
 
-      return binding;
-    },
-    takeErrors
-  };
+        return binding;
+      },
+      takeErrors
+    }
+  });
 }
 
 /**
  * The provider VS Code holds for a text editor: VS Code owns the document, so only the webview moves.
- * @param {{ kept: KeptType<TextProvider>, surfaces: Surfaces }} parts
- * @returns {TextProvider}
+ * @param {{ surfaces: Surfaces, store: Store }} parts
  */
-function textStandIn({ kept, surfaces }) {
-  return {
-    resolveCustomTextEditor: (document, panel, token) =>
+function textStandIns({ surfaces, store }) {
+  surfaces.resolving({
+    resolver: Resolver.TEXT,
+    resolve: ({ provider, wrapped, request, token }) => provider.resolveCustomTextEditor(request, wrapped, token)
+  });
+  const resolve = store.delegating({
+    name: "editors.text.resolve",
+    implementation: (
+      /** @type {KeptType<TextProvider>} */ kept,
+      /** @type {import("vscode").TextDocument} */ document,
+      /** @type {import("vscode").WebviewPanel} */ panel,
+      /** @type {Token} */ token
+    ) =>
       surfaces.open({
         kept,
         real: panel,
-        first: ({ provider, wrapped }) => provider.resolveCustomTextEditor(document, wrapped, token),
-        again: ({ provider, wrapped }) => provider.resolveCustomTextEditor(document, wrapped, NEVER_CANCELLED)
+        resolver: Resolver.TEXT,
+        request: document,
+        token
       })
-  };
+  });
+  /**
+   * @param {KeptType<TextProvider>} kept
+   * @returns {TextProvider}
+   */
+  return kept => ({ resolveCustomTextEditor: resolve(kept) });
 }
 
 /**
- * The provider VS Code holds for an editor with its own documents; with `changes` it can also save them.
+ * The providers VS Code holds for editors with their own documents; with `changes` one can also save them.
  * @param {object} parts
- * @param {KeptType<any>} parts.kept
  * @param {Surfaces} parts.surfaces
  * @param {Documents} parts.documents
- * @param {ChangeEmitter | undefined} parts.changes
+ * @param {Store} parts.store
  */
-function documentStandIn({ kept, surfaces, documents, changes }) {
+function documentStandIns({ surfaces, documents, store }) {
   /**
    * Runs `call` with the running provider and its document for `handle`.
    * @template T
    * @param {object} parts
+   * @param {KeptType<any>} parts.kept
    * @param {CustomDocument} parts.handle
    * @param {Token} parts.token
    * @param {(parts: { provider: EditableProvider, document: CustomDocument }) => T | PromiseLike<T>} parts.call
    */
-  async function onDocument({ handle, token, call }) {
+  async function onDocument({ kept, handle, token, call }) {
     const { provider } = kept;
     if (provider === undefined) {
       throw new Error(`The extension's new version has no editor for ${handle.uri} yet`);
@@ -191,9 +236,26 @@ function documentStandIn({ kept, surfaces, documents, changes }) {
     });
   }
 
-  /** @type {ReadonlyProvider} */
-  const readonly = {
-    async openCustomDocument(uri, openContext, token) {
+  surfaces.resolving({
+    resolver: Resolver.DOCUMENT,
+    async resolve({ provider, wrapped, request, token }) {
+      const document = await documents.documentFor({
+        record: request,
+        provider,
+        token
+      });
+      await provider.resolveCustomEditor(document, wrapped, token);
+    }
+  });
+
+  const openDocument = store.delegating({
+    name: "editors.document.open",
+    async implementation(
+      /** @type {KeptType<any>} */ kept,
+      /** @type {import("vscode").Uri} */ uri,
+      /** @type {import("vscode").CustomDocumentOpenContext} */ openContext,
+      /** @type {Token} */ token
+    ) {
       const record = documents.add({
         uri,
         openContext
@@ -208,66 +270,108 @@ function documentStandIn({ kept, surfaces, documents, changes }) {
       }
 
       return record.handle;
-    },
-    resolveCustomEditor(handle, panel, token) {
-      const record = documents.recordOf(handle);
-
-      /** @param {Token} resolveToken */
-      function resolveWith(resolveToken) {
-        /** @param {{ provider: ReadonlyProvider, wrapped: import("vscode").WebviewPanel }} parts */
-        async function resolve({ provider, wrapped }) {
-          const document = await documents.documentFor({
-            record,
-            provider,
-            token: resolveToken
-          });
-          await provider.resolveCustomEditor(document, wrapped, resolveToken);
-        }
-        return resolve;
-      }
-
-      return surfaces.open({
+    }
+  });
+  const resolveEditor = store.delegating({
+    name: "editors.document.resolve",
+    implementation: (
+      /** @type {KeptType<any>} */ kept,
+      /** @type {CustomDocument} */ handle,
+      /** @type {import("vscode").WebviewPanel} */ panel,
+      /** @type {Token} */ token
+    ) =>
+      surfaces.open({
         kept,
         real: panel,
-        first: resolveWith(token),
-        again: resolveWith(NEVER_CANCELLED)
-      });
-    }
-  };
-  if (changes === undefined) {
-    return readonly;
-  }
-
-  /** @type {EditableProvider} */
-  const editable = {
-    ...readonly,
-    onDidChangeCustomDocument: changes.event,
-    saveCustomDocument: (handle, token) =>
+        resolver: Resolver.DOCUMENT,
+        request: documents.recordOf(handle),
+        token
+      })
+  });
+  const save = store.delegating({
+    name: "editors.document.save",
+    implementation: (
+      /** @type {KeptType<any>} */ kept,
+      /** @type {CustomDocument} */ handle,
+      /** @type {Token} */ token
+    ) =>
       onDocument({
+        kept,
         handle,
         token,
         call: ({ provider, document }) => provider.saveCustomDocument(document, token)
-      }),
-    saveCustomDocumentAs: (handle, destination, token) =>
+      })
+  });
+  const saveAs = store.delegating({
+    name: "editors.document.saveAs",
+    implementation: (
+      /** @type {KeptType<any>} */ kept,
+      /** @type {CustomDocument} */ handle,
+      /** @type {import("vscode").Uri} */ destination,
+      /** @type {Token} */ token
+    ) =>
       onDocument({
+        kept,
         handle,
         token,
         call: ({ provider, document }) => provider.saveCustomDocumentAs(document, destination, token)
-      }),
-    revertCustomDocument: (handle, token) =>
+      })
+  });
+  const revert = store.delegating({
+    name: "editors.document.revert",
+    implementation: (
+      /** @type {KeptType<any>} */ kept,
+      /** @type {CustomDocument} */ handle,
+      /** @type {Token} */ token
+    ) =>
       onDocument({
+        kept,
         handle,
         token,
         call: ({ provider, document }) => provider.revertCustomDocument(document, token)
-      }),
-    backupCustomDocument: (handle, context, token) =>
+      })
+  });
+  const backup = store.delegating({
+    name: "editors.document.backup",
+    implementation: (
+      /** @type {KeptType<any>} */ kept,
+      /** @type {CustomDocument} */ handle,
+      /** @type {import("vscode").CustomDocumentBackupContext} */ context,
+      /** @type {Token} */ token
+    ) =>
       onDocument({
+        kept,
         handle,
         token,
         call: ({ provider, document }) => provider.backupCustomDocument(document, context, token)
       })
+  });
+
+  /**
+   * @param {{ kept: KeptType<any>, changes: ChangeEmitter | undefined }} parts
+   * @returns {ReadonlyProvider | EditableProvider}
+   */
+  return ({ kept, changes }) => {
+    /** @type {ReadonlyProvider} */
+    const readonly = {
+      openCustomDocument: openDocument(kept),
+      resolveCustomEditor: resolveEditor(kept)
+    };
+    if (changes === undefined) {
+      return readonly;
+    }
+
+    /** @type {EditableProvider} */
+    const editable = {
+      ...readonly,
+      onDidChangeCustomDocument: changes.event,
+      saveCustomDocument: save(kept),
+      saveCustomDocumentAs: saveAs(kept),
+      revertCustomDocument: revert(kept),
+      backupCustomDocument: backup(kept)
+    };
+    return editable;
   };
-  return editable;
 }
 
 module.exports = { createCustomEditorRegistrar };

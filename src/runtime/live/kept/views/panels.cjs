@@ -2,6 +2,7 @@
 // Webview panels, which stay open across generations with their pages. The new code gets the open one when it creates a
 // panel of that view type; one it does not create is handed to it by the command that opened it, or its serializer.
 "use strict";
+const { createStore } = require("../../../swap/kernel.cjs");
 const { createKeptResources } = require("../resources.cjs");
 
 /** @typedef {import("vscode").WebviewPanel} Panel */
@@ -14,18 +15,29 @@ const { createKeptResources } = require("../resources.cjs");
  * @param {import("../../surfaces.cjs").Surfaces} parts.surfaces
  * @param {import("../../generation.cjs").Generation} parts.generation
  * @param {import("../opened/command-runs.cjs").CommandRuns} parts.commandRuns
+ * @param {import("../../../swap/kernel.cjs").Store} [parts.store]
  */
-function createPanels({ createPanel, surfaces, generation, commandRuns }) {
-  /** @type {WeakSet<Panel>} */
-  const closed = new WeakSet();
+function createPanels({ createPanel, surfaces, generation, commandRuns, store = createStore() }) {
+  const { closed, entries, openings, serializers } = store.state({
+    name: "panels",
+    create: () => ({
+      closed: /** @type {WeakSet<Panel>} */ (new WeakSet()),
+      entries: new Set(),
+      openings: /** @type {WeakMap<Panel, { viewType: string, origin: Run | undefined }>} */ (new WeakMap()),
+      /** By view type. */
+      serializers: /** @type {Map<string, Serializer>} */ (new Map())
+    })
+  });
   const kept = createKeptResources({
     scopeOf: generation.currentScope,
-    isGone: (/** @type {Panel} */ panel) => closed.has(panel)
+    isGone: (/** @type {Panel} */ panel) => closed.has(panel),
+    store,
+    entries
   });
-  /** @type {WeakMap<Panel, { viewType: string, origin: Run | undefined }>} */
-  const openings = new WeakMap();
-  /** By view type. @type {Map<string, Serializer>} */
-  const serializers = new Map();
+  const markClosed = store.delegating({
+    name: "panels.closed",
+    implementation: (/** @type {Panel} */ panel) => closed.add(panel)
+  });
 
   /** @param {any[]} args  `window.createWebviewPanel`'s */
   function create(...args) {
@@ -38,7 +50,7 @@ function createPanels({ createPanel, surfaces, generation, commandRuns }) {
           viewType,
           origin: commandRuns.current()
         });
-        real.onDidDispose?.(() => closed.add(real));
+        real.onDidDispose?.(markClosed(real));
         return real;
       },
       adopt(real) {

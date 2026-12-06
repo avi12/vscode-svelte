@@ -2,6 +2,7 @@
 // Test, comment, source control and notebook controllers, which stay across generations with what they hold: test items
 // and runs, comment threads, the commit message and resource groups, the picked kernel.
 "use strict";
+const { createStore } = require("../../swap/kernel.cjs");
 const { createKeptResources } = require("./resources.cjs");
 
 /** @typedef {import("../disposables.cjs").Disposable & Record<string, any>} Controller */
@@ -80,41 +81,76 @@ const KINDS = [
  * @param {object} parts
  * @param {Record<string, any>} parts.vscode  The real module
  * @param {import("../generation.cjs").Generation} parts.generation
+ * @param {import("../../swap/kernel.cjs").Store} [parts.store]
  */
-function createControllers({ vscode, generation }) {
-  const controllers = createKeptResources({ scopeOf: generation.currentScope });
+function createControllers({ vscode, generation, store = createStore() }) {
   /**
    * The kept children of each controller.
-   * @typedef {{ scope: string | undefined, child: Child, kept: ReturnType<typeof createKeptResources> }} Family
-   * @type {Map<Controller, Family>}
+   * @typedef {{ scope: string | undefined, namespace: string, entries: Set<any> }} Family
    */
-  const families = new Map();
+  const { entries, families } = store.state({
+    name: "controllers",
+    create: () => ({
+      entries: new Set(),
+      families: /** @type {Map<Controller, Family>} */ (new Map())
+    })
+  });
+  const controllers = createKeptResources({
+    scopeOf: generation.currentScope,
+    store,
+    entries
+  });
+
+  /** @param {Family} family */
+  function childrenOf({ namespace, entries: children }) {
+    const child = /** @type {Child} */ (KINDS.find(kind => kind.namespace === namespace)?.child);
+    return {
+      child,
+      kept: createKeptResources({
+        scopeOf: () => undefined,
+        store,
+        entries: children
+      })
+    };
+  }
+
+  const createChild = store.delegating({
+    name: "controllers.child",
+    implementation(
+      /** @type {{ controller: Controller, family: Family }} */ { controller, family },
+      /** @type {any[]} */ ...args
+    ) {
+      const { child, kept } = childrenOf(family);
+      return kept.claim({
+        key: child.keyOf(args),
+        create: () => controller[child.method](...args),
+        adopt: made => child.adopt?.(made, args)
+      });
+    }
+  });
 
   /**
    * What the extension gets: the controller, whose child factory hands over what an ended generation made.
-   * @param {{ controller: Controller, child: Child | undefined }} parts
+   * @param {{ controller: Controller, namespace: string, child: Child | undefined }} parts
    */
-  function wrapped({ controller, child }) {
+  function wrapped({ controller, namespace, child }) {
     if (!child) {
       return generation.wrap({ real: controller });
     }
 
     const family = families.get(controller) ?? {
       scope: generation.currentScope(),
-      child,
-      kept: createKeptResources({ scopeOf: () => undefined })
+      namespace,
+      entries: new Set()
     };
     families.set(controller, family);
     return generation.wrap({
       real: controller,
       overrides: {
-        /** @param {...any} args */
-        [child.method]: (...args) =>
-          family.kept.claim({
-            key: child.keyOf(args),
-            create: () => controller[child.method](...args),
-            adopt: made => child.adopt?.(made, args)
-          })
+        [child.method]: createChild({
+          controller,
+          family
+        })
       }
     });
   }
@@ -133,6 +169,7 @@ function createControllers({ vscode, generation }) {
         });
         return wrapped({
           controller: /** @type {Controller} */ (controller),
+          namespace,
           child
         });
       };
@@ -146,7 +183,7 @@ function createControllers({ vscode, generation }) {
     for (const family of families.values()) {
       const isEnded = scope === undefined || family.scope === scope;
       if (isEnded) {
-        family.kept.release();
+        childrenOf(family).kept.release();
       }
     }
   }
@@ -156,7 +193,9 @@ function createControllers({ vscode, generation }) {
     release,
     /** @returns {unknown[]} What disposing what the new code did not create again threw */
     dropUnclaimed: () => [
-      ...[...families.values()].flatMap(({ child, kept }) => (child.isDropped ? kept.dropUnclaimed() : [])),
+      ...[...families.values()]
+        .map(childrenOf)
+        .flatMap(({ child, kept }) => (child.isDropped ? kept.dropUnclaimed() : [])),
       ...controllers.dropUnclaimed()
     ],
     dropAll: controllers.dropAll

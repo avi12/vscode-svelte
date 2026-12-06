@@ -1,12 +1,13 @@
 // @ts-check
 // The `window` and `languages` functions whose results outlive generations, and what ends them.
 "use strict";
+const { createStore } = require("../../swap/kernel.cjs");
 const { disposeAll } = require("../disposables.cjs");
 const { createControllers } = require("./controllers.cjs");
 const { createItemStates } = require("./item-state.cjs");
 const { terminalKey } = require("./keys.cjs");
 const { createOutputChannels } = require("./output-channels.cjs");
-const { createPtyRelay } = require("./pty-relay.cjs");
+const { createPtyRelays } = require("./pty-relay.cjs");
 const { createCommandRuns } = require("./opened/command-runs.cjs");
 const { DEFINED_BOX } = require("./opened/defined-box.cjs");
 const { createQuickInputs } = require("./opened/quick-inputs.cjs");
@@ -59,52 +60,85 @@ const LANGUAGE_STATUS_FIELDS = /** @type {const} */ ([
  * @param {import("../surfaces.cjs").Surfaces} parts.surfaces
  * @param {Parameters<typeof createPanels>[0]["createPanel"]} parts.createPanel
  * @param {(viewType: string, serializer: any) => unknown} parts.registerSerializer
+ * @param {import("../../swap/kernel.cjs").Store} [parts.store]
  */
-function createKept({ vscode, generation, surfaces, createPanel, registerSerializer }) {
+function createKept({ vscode, generation, surfaces, createPanel, registerSerializer, store = createStore() }) {
   const { window, languages = {}, commands, EventEmitter: emitterClass } = vscode;
   const scopeOf = generation.currentScope;
   const channels = createOutputChannels({
     window,
-    generation
+    generation,
+    store
   });
   const commandRuns = createCommandRuns({
     commands,
-    generation
+    generation,
+    store
   });
   const boxes = createQuickInputs({
     commandRuns,
-    generation
+    generation,
+    store
   });
   const panels = createPanels({
     createPanel,
     surfaces,
     generation,
-    commandRuns
+    commandRuns,
+    store
   });
   const controllers = createControllers({
     vscode,
-    generation
+    generation,
+    store
   });
-  const items = createItemStates();
+  const items = createItemStates(store);
   const treeViews = createTreeViews({
     window,
     emitterClass,
     generation,
-    items
+    items,
+    store
   });
-  /** The pseudoterminal each terminal runs. @type {WeakMap<Resource, ReturnType<typeof createPtyRelay>>} */
-  const relays = new WeakMap();
+  const ptys = createPtyRelays({
+    emitterClass,
+    store
+  });
+  const { relays, entries } = store.state({
+    name: "kept",
+    create: () => ({
+      /** The pseudoterminal each terminal runs. */
+      relays: /** @type {WeakMap<Resource, import("./pty-relay.cjs").Relay>} */ (new WeakMap()),
+      entries: {
+        terminals: new Set(),
+        collections: new Set(),
+        statusBarItems: new Set(),
+        languageStatusItems: new Set(),
+        decorationTypes: new Set()
+      }
+    })
+  });
+  /** @param {keyof typeof entries} name */
+  function keptAs(name) {
+    return createKeptResources({
+      scopeOf,
+      store,
+      entries: entries[name]
+    });
+  }
   /** Never disposed for the extension: the user may be using them. */
   const terminals = createKeptResources({
     scopeOf,
-    isGone: (/** @type {Resource} */ terminal) => terminal.exitStatus !== undefined
+    isGone: (/** @type {Resource} */ terminal) => terminal.exitStatus !== undefined,
+    store,
+    entries: entries.terminals
   });
   /** Disposed once a swap is over and the new generation did not ask for them. */
   const redrawn = {
-    collections: createKeptResources({ scopeOf }),
-    statusBarItems: createKeptResources({ scopeOf }),
-    languageStatusItems: createKeptResources({ scopeOf }),
-    decorationTypes: createKeptResources({ scopeOf })
+    collections: keptAs("collections"),
+    statusBarItems: keptAs("statusBarItems"),
+    languageStatusItems: keptAs("languageStatusItems"),
+    decorationTypes: keptAs("decorationTypes")
   };
 
   /** @param {unknown[]} parts */
@@ -143,30 +177,32 @@ function createKept({ vscode, generation, surfaces, createPanel, registerSeriali
           })(...args);
         }
 
-        const relay = createPtyRelay({
-          pty,
-          emitterClass
-        });
+        const relayed = ptys.create(pty);
         const terminal = required({
           namespace: window,
           name: "createTerminal"
         })({
           ...args[0],
-          pty: relay.pty
+          pty: relayed.pty
         });
-        relays.set(terminal, relay);
+        relays.set(terminal, relayed.relay);
         return terminal;
       },
       adopt(terminal) {
-        if (pty) {
-          relays.get(terminal)?.swap(pty);
+        const relay = relays.get(terminal);
+        const isRelayed = pty && relay;
+        if (isRelayed) {
+          ptys.swap({
+            relay,
+            next: pty
+          });
         }
       }
     });
   }
 
   /** What replaces VS Code's own functions, by namespace. */
-  const namespaces = {
+  const replaced = {
     ...controllers.factories,
     commands: {
       registerCommand: commandRuns.registerCommand
@@ -279,6 +315,18 @@ function createKept({ vscode, generation, surfaces, createPanel, registerSeriali
         })
     }
   };
+
+  const namespaces = /** @type {typeof replaced} */ (
+    Object.fromEntries(
+      Object.entries(replaced).map(([name, functions]) => [
+        name,
+        store.escape({
+          prefix: `kept.${name}`,
+          functions
+        })
+      ])
+    )
+  );
 
   /** @param {string} [scope]  The entrypoint whose generation ended, or every one */
   function release(scope) {

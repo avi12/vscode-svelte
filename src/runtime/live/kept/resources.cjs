@@ -2,8 +2,9 @@
 // Resources a generation can leave behind for the next one, because disposing them would take something off the
 // screen: a terminal and what runs in it, the Problems panel's entries, status items, decorations.
 "use strict";
+const { createStore } = require("../../swap/kernel.cjs");
 const { disposeAll } = require("../disposables.cjs");
-const { forward } = require("../forward.cjs");
+const { createForward } = require("../forward.cjs");
 
 /** @typedef {import("../disposables.cjs").Disposable} Disposable */
 /**
@@ -19,6 +20,32 @@ const { forward } = require("../forward.cjs");
  */
 
 /**
+ * An entry and the set it is in.
+ * @typedef {{ entry: Entry<any>, entries: Set<Entry<any>> }} Owned
+ */
+
+/** @param {Owned} owned */
+function close({ entry, entries }) {
+  clearImmediate(entry.closing);
+  entries.delete(entry);
+  entry.dispose();
+}
+
+/** @param {import("../../swap/kernel.cjs").Store} store */
+function disposers(store) {
+  const closeLater = store.delegating({
+    name: "resources.close",
+    implementation: close
+  });
+  return store.delegating({
+    name: "resources.dispose",
+    implementation(/** @type {Owned} */ owned) {
+      owned.entry.closing ??= setImmediate(closeLater(owned));
+    }
+  });
+}
+
+/**
  * Keeps one kind of resource across generations.
  *
  * A host swap disposes a generation's subscriptions through the very `dispose` the extension calls itself, and ends the
@@ -28,16 +55,25 @@ const { forward } = require("../forward.cjs");
  * @param {object} parts
  * @param {() => string | undefined} parts.scopeOf  The entrypoint whose code is running
  * @param {(resource: T) => boolean} [parts.isGone]  Whether it ended on its own, such as a terminal the user closed
+ * @param {import("../../swap/kernel.cjs").Store} [parts.store]
+ * @param {Set<Entry<T>>} [parts.entries]  Those of the version before, oldest first
  */
-function createKeptResources({ scopeOf, isGone = () => false }) {
-  /** Oldest first. @type {Set<Entry<T>>} */
-  const entries = new Set();
+function createKeptResources({ scopeOf, isGone = () => false, store = createStore(), entries = new Set() }) {
+  const disposeFor = disposers(store);
+  const forward = createForward(store);
+  const { untouched } = store.escape({
+    prefix: "resources",
+    functions: {
+      untouched: (/** @type {unknown} */ value) => value
+    }
+  });
 
   /** @param {Entry<T>} entry */
-  function close(entry) {
-    clearImmediate(entry.closing);
-    entries.delete(entry);
-    entry.dispose();
+  function closeNow(entry) {
+    close({
+      entry,
+      entries
+    });
   }
 
   /**
@@ -57,10 +93,10 @@ function createKeptResources({ scopeOf, isGone = () => false }) {
       isHeld: true,
       closing: undefined
     };
-    function dispose() {
-      entry.closing ??= setImmediate(close, entry);
-    }
-
+    const dispose = disposeFor({
+      entry,
+      entries
+    });
     // Replaced on the object itself, so it still equals what VS Code's events and lists answer. A frozen one, such as
     // a decoration type, takes a stand-in
     if (Object.isFrozen(resource)) {
@@ -69,7 +105,7 @@ function createKeptResources({ scopeOf, isGone = () => false }) {
         extra: {
           dispose
         },
-        answer: value => value
+        answer: untouched
       });
     } else {
       Object.defineProperty(resource, "dispose", {
@@ -101,7 +137,7 @@ function createKeptResources({ scopeOf, isGone = () => false }) {
       }
 
       if (entry.closing !== undefined) {
-        close(entry);
+        closeNow(entry);
       } else if (!entry.isHeld) {
         return entry;
       }
@@ -151,7 +187,7 @@ function createKeptResources({ scopeOf, isGone = () => false }) {
   /** @param {(entry: Entry<T>) => boolean} isDropped */
   function drop(isDropped) {
     const dropped = [...entries].filter(isDropped);
-    return disposeAll(dropped.map(entry => ({ dispose: () => close(entry) })));
+    return disposeAll(dropped.map(entry => ({ dispose: () => closeNow(entry) })));
   }
 
   /** @returns {T[]} The resources no running generation asked for */

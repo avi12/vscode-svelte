@@ -5,13 +5,14 @@
 // are resolved again by the new generation's provider (their pages keep their state), and `live/kept/` keeps the rest.
 "use strict";
 const { createCustomEditorRegistrar } = require("./live/custom-editors.cjs");
-const { forward, isNamespace } = require("./live/forward.cjs");
+const { createForward, isNamespace } = require("./live/forward.cjs");
 const { createGeneration } = require("./live/generation.cjs");
 const { createInsetKeeper } = require("./live/insets.cjs");
 const { createKept } = require("./live/kept/index.cjs");
 const { createOrphanPanels } = require("./live/orphan-panels.cjs");
 const { createSurfaces } = require("./live/surfaces.cjs");
 const { createViewRegistrar } = require("./live/views.cjs");
+const { createStore } = require("./swap/kernel.cjs");
 
 /** @typedef {import("./live/disposables.cjs").Disposable} Disposable */
 /**
@@ -37,28 +38,41 @@ const { createViewRegistrar } = require("./live/views.cjs");
  * @param {Parameters<typeof createOrphanPanels>[0]["state"]} [parts.panelState]  Remembers the opened panels
  * @param {() => string | undefined} [parts.ownerOf]  The entrypoint the running code serves, outside its async context
  * @param {object} [parts.l10n]  Answers `vscode.l10n` in place of VS Code's, which never rereads its bundle
+ * @param {import("./swap/kernel.cjs").Store} [parts.store]  That of the version this one takes over from
  */
-function createLiveApi({ vscode, swapMessage, ownerOf, panelState, l10n }) {
-  const generation = createGeneration(ownerOf);
+function createLiveApi({ vscode, swapMessage, ownerOf, panelState, l10n, store = createStore() }) {
+  const generation = createGeneration({
+    ...(ownerOf && {
+      ownerOf
+    }),
+    store
+  });
   const surfaces = createSurfaces({
     vscode,
     generation,
-    swapMessage
+    swapMessage,
+    store
   });
   const views = createViewRegistrar({
     window: vscode.window,
-    surfaces
+    surfaces,
+    store
   });
   const customEditors = createCustomEditorRegistrar({
     vscode,
     generation,
-    surfaces
+    surfaces,
+    store
   });
-  const insets = createInsetKeeper({ window: vscode.window });
+  const insets = createInsetKeeper({
+    window: vscode.window,
+    store
+  });
 
   const panels = createOrphanPanels({
     window: vscode.window,
-    state: panelState
+    state: panelState,
+    store
   });
 
   const kept = createKept({
@@ -66,7 +80,8 @@ function createLiveApi({ vscode, swapMessage, ownerOf, panelState, l10n }) {
     generation,
     surfaces,
     createPanel: panels.overrides.createWebviewPanel,
-    registerSerializer: panels.overrides.registerWebviewPanelSerializer
+    registerSerializer: panels.overrides.registerWebviewPanelSerializer,
+    store
   });
 
   // Wrapped first, so the cached `window` wrapper is the one carrying the overrides. They take VS Code's own
@@ -77,11 +92,16 @@ function createLiveApi({ vscode, swapMessage, ownerOf, panelState, l10n }) {
       registerWebviewViewProvider: views.registerWebviewViewProvider,
       registerCustomEditorProvider: customEditors.register,
       ...kept.namespaces.window,
-      /**
-       * @param {any} editor
-       * @param {...any} rest
-       */
-      createWebviewTextEditorInset: (editor, ...rest) => generation.adopt(insets.create(editor, ...rest))
+      ...store.escape({
+        prefix: "api.window",
+        functions: {
+          /**
+           * @param {any} editor
+           * @param {...any} rest
+           */
+          createWebviewTextEditorInset: (editor, ...rest) => generation.adopt(insets.create(editor, ...rest))
+        }
+      })
     }
   });
 
@@ -96,21 +116,39 @@ function createLiveApi({ vscode, swapMessage, ownerOf, panelState, l10n }) {
     }
   }
 
-  /** @type {M & { readonly default: M }} */
-  const api = forward({
-    real: vscode,
-    // `import vscode from "vscode"` reads `default`, which the CommonJS module itself lacks
-    extra: {
-      ...(l10n && {
-        l10n
-      }),
-      get default() {
-        return api;
-      }
-    },
-    // Classes, enums and `version` pass through untouched, so `new api.EventEmitter()` stays VS Code's own
-    answer: value => (isNamespace(value) ? generation.wrap({ real: value }) : value)
+  const forward = createForward(store);
+  const answers = store.escape({
+    prefix: "api",
+    functions: {
+      // Classes, enums and `version` pass through untouched, so `new api.EventEmitter()` stays VS Code's own
+      namespaced: (/** @type {unknown} */ value) => (isNamespace(value) ? generation.wrap({ real: value }) : value),
+      untouched: (/** @type {unknown} */ value) => value
+    }
   });
+  const root = store.state({
+    name: "api",
+    create() {
+      /** @type {import("./live/forward.cjs").Forwarded} */
+      const record = {
+        real: vscode,
+        extra: {},
+        answer: answers.namespaced
+      };
+      return {
+        record,
+        proxy: forward(record)
+      };
+    }
+  });
+  /** @type {M & { readonly default: M }} */
+  const api = root.proxy;
+  root.record.extra = {
+    ...(l10n && {
+      l10n
+    }),
+    // `import vscode from "vscode"` reads `default`, which the CommonJS module itself lacks
+    default: api
+  };
 
   /**
    * The extension context as an entrypoint's `activate` gets it: subscriptions to its events, such as
@@ -128,7 +166,7 @@ function createLiveApi({ vscode, swapMessage, ownerOf, panelState, l10n }) {
           extra: {
             subscriptions
           },
-          answer: value => value
+          answer: answers.untouched
         });
   }
 

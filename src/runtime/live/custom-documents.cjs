@@ -4,6 +4,7 @@
 // that was never edited is opened again by the new code; an edited one is kept as it is, since its unsaved changes and
 // the undo history VS Code holds live in it.
 "use strict";
+const { createStore } = require("../swap/kernel.cjs");
 
 /** @typedef {import("vscode").CustomDocument} CustomDocument */
 /** @typedef {import("vscode").CustomDocumentOpenContext} OpenContext */
@@ -24,12 +25,31 @@ const FROM_FILE = Object.freeze({
   untitledDocumentData: undefined
 });
 
-/** @param {{ onError: (error: unknown) => void }} parts  Told when disposing a replaced document throws */
-function createCustomDocuments({ onError }) {
-  /** @type {WeakMap<CustomDocument, DocumentRecord>} */
-  const byHandle = new WeakMap();
-  /** @type {WeakMap<CustomDocument, DocumentRecord>} */
-  const byReal = new WeakMap();
+/**
+ * @param {object} parts
+ * @param {(error: unknown) => void} parts.onError  Told when disposing a replaced document throws
+ * @param {import("../swap/kernel.cjs").Store} [parts.store]
+ */
+function createCustomDocuments({ onError, store = createStore() }) {
+  const { byHandle, byReal } = store.state({
+    name: "documents",
+    create: () => ({
+      byHandle: /** @type {WeakMap<CustomDocument, DocumentRecord>} */ (new WeakMap()),
+      byReal: /** @type {WeakMap<CustomDocument, DocumentRecord>} */ (new WeakMap())
+    })
+  });
+  const disposeReal = store.delegating({
+    name: "documents.dispose",
+    implementation: (/** @type {DocumentRecord} */ record) => record.real?.then(document => document.dispose())
+  });
+  const undo = store.delegating({
+    name: "documents.undo",
+    implementation: (/** @type {import("vscode").CustomDocumentEditEvent} */ event) => event.undo()
+  });
+  const redo = store.delegating({
+    name: "documents.redo",
+    implementation: (/** @type {import("vscode").CustomDocumentEditEvent} */ event) => event.redo()
+  });
 
   /** @param {{ uri: import("vscode").Uri, openContext: OpenContext }} parts */
   function add({ uri, openContext }) {
@@ -37,13 +57,14 @@ function createCustomDocuments({ onError }) {
     const record = {
       handle: {
         uri,
-        dispose: () => record.real?.then(document => document.dispose())
+        dispose: () => undefined
       },
       openContext,
       openedBy: undefined,
       real: undefined,
       isEdited: openContext.backupId !== undefined || openContext.untitledDocumentData !== undefined
     };
+    record.handle.dispose = disposeReal(record);
     byHandle.set(record.handle, record);
     return record;
   }
@@ -134,8 +155,8 @@ function createCustomDocuments({ onError }) {
       ...(label !== undefined && {
         label
       }),
-      undo: () => event.undo(),
-      redo: () => event.redo()
+      undo: undo(event),
+      redo: redo(event)
     };
   }
 

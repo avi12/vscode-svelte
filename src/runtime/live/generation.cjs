@@ -2,22 +2,37 @@
 // What each entrypoint created in its running generation, and the wrappers that record it.
 "use strict";
 const { AsyncLocalStorage } = require("node:async_hooks");
+const { createStore } = require("../swap/kernel.cjs");
 const { disposeAll, isDisposable } = require("./disposables.cjs");
-const { forward, isEventSource } = require("./forward.cjs");
+const { createForward, isEventSource } = require("./forward.cjs");
 
 /** @typedef {import("./disposables.cjs").Disposable} Disposable */
 /** @typedef {ReturnType<typeof createGeneration>} Generation */
 
 /**
- * @param {() => string | undefined} [ownerOf]  The entrypoint the running code serves, asked outside any scope
+ * A wrapper's record, with one caller per real function so a wrapped function keeps one identity too.
+ * @typedef {import("./forward.cjs").Forwarded & { callers: WeakMap<Function, Function> }} Wrapped
  */
-function createGeneration(ownerOf = () => undefined) {
-  /** Everything created, oldest first, with the entrypoint it belongs to. */
-  let created = /** @type {{ scope: string | undefined, value: Disposable }[]} */ ([]);
-  /** The entrypoint whose code is running; it follows its promises and timers. */
-  const storage = /** @type {AsyncLocalStorage<string | undefined>} */ (new AsyncLocalStorage());
-  /** Wrappers by the real object they forward to, so each keeps one identity. @type {WeakMap<object, object>} */
-  const wrappers = new WeakMap();
+
+/**
+ * @param {object} [parts]
+ * @param {() => string | undefined} [parts.ownerOf]  The entrypoint the running code serves, asked outside any scope
+ * @param {import("../swap/kernel.cjs").Store} [parts.store]
+ */
+function createGeneration({ ownerOf = () => undefined, store = createStore() } = {}) {
+  const state = store.state({
+    name: "generation",
+    create: () => ({
+      /** Everything created, oldest first, with the entrypoint it belongs to. */
+      created: /** @type {{ scope: string | undefined, value: Disposable }[]} */ ([]),
+      /** The entrypoint whose code is running; it follows its promises and timers. */
+      storage: /** @type {AsyncLocalStorage<string | undefined>} */ (new AsyncLocalStorage()),
+      /** Wrappers by the real object they forward to, so each keeps one identity. */
+      wrappers: /** @type {WeakMap<object, { record: Wrapped, proxy: any }>} */ (new WeakMap())
+    })
+  });
+  const forward = createForward(store);
+  const { storage, wrappers } = state;
 
   function currentScope() {
     return storage.getStore() ?? ownerOf();
@@ -40,7 +55,7 @@ function createGeneration(ownerOf = () => undefined) {
    */
   function track(value) {
     if (isDisposable(value)) {
-      created.push({
+      state.created.push({
         scope: currentScope(),
         value
       });
@@ -87,17 +102,46 @@ function createGeneration(ownerOf = () => undefined) {
     );
   }
 
-  /** @param {{ scope: string, callback: Function }} parts */
-  function bind({ scope, callback }) {
+  const bind = store.delegating({
+    name: "generation.bound",
     /**
      * @this {unknown}
+     * @param {{ scope: string, callback: Function }} parts
      * @param {...unknown} args
      */
-    function bound(...args) {
+    implementation({ scope, callback }, ...args) {
       return storage.run(scope, () => callback.apply(this, args));
     }
-    return bound;
-  }
+  });
+
+  const callerFor = store.delegating({
+    name: "generation.call",
+    implementation: (
+      /** @type {{ real: object, method: Function }} */ { real, method },
+      /** @type {unknown[]} */ ...args
+    ) => adoptResult(method.apply(real, scoped(args)))
+  });
+
+  const answerFor = store.delegating({
+    name: "generation.answer",
+    implementation(/** @type {Wrapped} */ { real, callers }, value) {
+      if (typeof value === "function") {
+        let caller = callers.get(value);
+        if (!caller) {
+          caller = callerFor({
+            real,
+            method: value
+          });
+          callers.set(value, caller);
+        }
+
+        return caller;
+      }
+
+      // Such as `window.tabGroups` or `context.secrets`, whose subscriptions must not outlive the generation either
+      return isEventSource(value) ? wrap({ real: value }) : value;
+    }
+  });
 
   /**
    * A stand-in for `real` that calls its functions, getters and setters on `real` itself (VS Code's objects keep
@@ -105,46 +149,31 @@ function createGeneration(ownerOf = () => undefined) {
    * @template {object} T
    * @param {object} parts
    * @param {T} parts.real
-   * @param {Readonly<Record<PropertyKey, unknown>>} [parts.overrides]  Properties answered in place of the real ones
+   * @param {Readonly<Record<PropertyKey, unknown>>} [parts.overrides]  Properties answered in place of the real ones,
+   *   which replace those an earlier call gave
    * @returns {T}
    */
-  function wrap({ real, overrides = {} }) {
+  function wrap({ real, overrides }) {
     const known = wrappers.get(real);
     if (known !== undefined) {
-      return /** @type {T} */ (known);
+      known.record.extra = overrides ?? known.record.extra;
+      return known.proxy;
     }
 
-    /** One caller per real function, so a wrapped function keeps one identity too. @type {WeakMap<Function, Function>} */
-    const callers = new WeakMap();
-    /** @param {Function} method */
-    function callerOf(method) {
-      const knownCaller = callers.get(method);
-      if (knownCaller !== undefined) {
-        return knownCaller;
-      }
-
-      /** @param {...unknown} args */
-      function caller(...args) {
-        return adoptResult(method.apply(real, scoped(args)));
-      }
-      callers.set(method, caller);
-      return caller;
-    }
-
-    const wrapper = forward({
+    /** @type {Wrapped} */
+    const record = {
       real,
-      extra: overrides,
-      answer(value) {
-        if (typeof value === "function") {
-          return callerOf(value);
-        }
-
-        // Such as `window.tabGroups` or `context.secrets`, whose subscriptions must not outlive the generation either
-        return isEventSource(value) ? wrap({ real: value }) : value;
-      }
+      extra: overrides ?? {},
+      callers: new WeakMap(),
+      answer: value => value
+    };
+    record.answer = answerFor(record);
+    const proxy = forward(record);
+    wrappers.set(real, {
+      record,
+      proxy
     });
-    wrappers.set(real, wrapper);
-    return wrapper;
+    return proxy;
   }
 
   /**
@@ -158,19 +187,22 @@ function createGeneration(ownerOf = () => undefined) {
     function isDisposed(entry) {
       return scope === undefined || entry.scope === scope;
     }
-    const disposables = created.filter(isDisposed).map(({ value }) => value);
-    created = created.filter(entry => !isDisposed(entry));
+    const disposables = state.created.filter(isDisposed).map(({ value }) => value);
+    state.created = state.created.filter(entry => !isDisposed(entry));
     return disposeAll(disposables.reverse());
   }
 
-  return {
-    currentScope,
-    run,
-    track,
-    adopt: adoptResult,
-    wrap,
-    dispose
-  };
+  return store.escape({
+    prefix: "generation",
+    functions: {
+      currentScope,
+      run,
+      track,
+      adopt: adoptResult,
+      wrap,
+      dispose
+    }
+  });
 }
 
 module.exports = { createGeneration };

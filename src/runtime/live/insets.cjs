@@ -2,6 +2,7 @@
 // The pages shown between editor lines outlive a swap: one the stopping generation disposes is held for a while, and the
 // next generation asking for the same place gets it back, with its page as it was
 "use strict";
+const { createStore } = require("../swap/kernel.cjs");
 
 /** How long the next generation has to ask for an inset again; it may open its editor first. */
 const HELD_MILLISECONDS = 3000;
@@ -17,46 +18,65 @@ const HELD_MILLISECONDS = 3000;
 /**
  * @param {object} parts
  * @param {any} parts.window VS Code's `window`.
+ * @param {import("../swap/kernel.cjs").Store} [parts.store]
  */
-function createInsetKeeper({ window }) {
-  /** @type {Map<string, Held>} */
-  const insets = new Map();
-  let isSwapping = false;
-  /** @type {ReturnType<typeof setTimeout> | undefined} */
-  let timer;
+function createInsetKeeper({ window, store = createStore() }) {
+  const state = store.state({
+    name: "insets",
+    create: () => ({
+      insets: /** @type {Map<string, Held>} */ (new Map()),
+      isSwapping: false,
+      timer: /** @type {ReturnType<typeof setTimeout> | undefined} */ (undefined)
+    })
+  });
+  const { insets } = state;
 
-  /**
-   * The inset's webview, whose shown page stays: new HTML would load it again.
-   * @param {any} webview
-   */
-  function keepingShownPage(webview) {
-    return {
-      get html() {
-        return webview.html;
-      },
-      set html(html) {
+  /** The inset's webview, whose shown page stays: new HTML would load it again. */
+  const keepingShownPage = store.facading({
+    name: "insets.page",
+    get: {
+      html: (/** @type {any} */ webview) => webview.html,
+      options: (/** @type {any} */ webview) => webview.options,
+      cspSource: (/** @type {any} */ webview) => webview.cspSource,
+      onDidReceiveMessage: (/** @type {any} */ webview) => webview.onDidReceiveMessage
+    },
+    set: {
+      html(/** @type {any} */ webview, html) {
         if (webview.html === "") {
           webview.html = html;
         }
       },
-      get options() {
-        return webview.options;
-      },
-      set options(options) {
+      options(/** @type {any} */ webview, options) {
         webview.options = options;
-      },
-      get cspSource() {
-        return webview.cspSource;
-      },
-      get onDidReceiveMessage() {
-        return webview.onDidReceiveMessage;
-      },
-      /** @param {unknown} message */
-      postMessage: message => webview.postMessage(message),
-      /** @param {unknown} uri */
-      asWebviewUri: uri => webview.asWebviewUri(uri)
-    };
-  }
+      }
+    },
+    call: {
+      postMessage: (/** @type {any} */ webview, /** @type {unknown} */ message) => webview.postMessage(message),
+      asWebviewUri: (/** @type {any} */ webview, /** @type {unknown} */ uri) => webview.asWebviewUri(uri)
+    }
+  });
+
+  const letGo = store.delegating({
+    name: "insets.letGo",
+    implementation(/** @type {{ key: string, held: Held }} */ { key, held }) {
+      if (state.isSwapping) {
+        held.isReleased = true;
+        return;
+      }
+
+      insets.delete(key);
+      held.inset.dispose();
+    }
+  });
+
+  const forget = store.delegating({
+    name: "insets.forget",
+    implementation(/** @type {{ key: string, held: Held }} */ { key, held }) {
+      if (insets.get(key) === held) {
+        insets.delete(key);
+      }
+    }
+  });
 
   /**
    * What a generation gets: disposing it during a swap only lets go.
@@ -70,15 +90,10 @@ function createInsetKeeper({ window }) {
       height: inset.height,
       webview: keepingShownPage(inset.webview),
       onDidDispose: inset.onDidDispose,
-      dispose() {
-        if (isSwapping) {
-          held.isReleased = true;
-          return;
-        }
-
-        insets.delete(key);
-        inset.dispose();
-      }
+      dispose: letGo({
+        key,
+        held
+      })
     };
   }
 
@@ -105,45 +120,51 @@ function createInsetKeeper({ window }) {
       isReleased: false
     };
     insets.set(key, held);
-    inset.onDidDispose(() => {
-      if (insets.get(key) === held) {
-        insets.delete(key);
-      }
-    });
+    inset.onDidDispose(
+      forget({
+        key,
+        held
+      })
+    );
     return lend({
       key,
       held
     });
   }
 
-  function disposeReleased() {
-    for (const [key, held] of insets) {
-      if (held.isReleased) {
-        insets.delete(key);
-        held.inset.dispose();
+  const { disposeReleased } = store.escape({
+    prefix: "insets",
+    functions: {
+      disposeReleased() {
+        for (const [key, held] of insets) {
+          if (held.isReleased) {
+            insets.delete(key);
+            held.inset.dispose();
+          }
+        }
       }
     }
-  }
+  });
 
   return {
     create,
     beginSwap() {
-      isSwapping = true;
+      state.isSwapping = true;
     },
     /** The next generation runs: what it does not ask for soon goes. */
     endSwap() {
-      if (!isSwapping) {
+      if (!state.isSwapping) {
         return;
       }
 
-      isSwapping = false;
-      clearTimeout(timer);
-      timer = setTimeout(disposeReleased, HELD_MILLISECONDS);
+      state.isSwapping = false;
+      clearTimeout(state.timer);
+      state.timer = setTimeout(disposeReleased, HELD_MILLISECONDS);
     },
     /** Loader shutdown. */
     dispose() {
-      clearTimeout(timer);
-      isSwapping = false;
+      clearTimeout(state.timer);
+      state.isSwapping = false;
       disposeReleased();
     }
   };

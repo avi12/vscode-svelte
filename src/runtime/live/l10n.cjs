@@ -7,6 +7,7 @@
 const { readFileSync, unwatchFile, watchFile } = require("node:fs");
 const path = require("node:path");
 const { POLL_MILLISECONDS } = require("../host/signals.cjs");
+const { createStore } = require("../swap/kernel.cjs");
 
 /** The display language VS Code loads no bundle for. */
 const DEFAULT_LANGUAGE = "en";
@@ -53,18 +54,23 @@ function readIfPresent(file) {
  * @param {L10nModule} parts.vscode  The real module
  * @param {string} parts.root  The extension's source folder
  * @param {(message: string) => void} parts.log
+ * @param {import("../swap/kernel.cjs").Store} [parts.store]
  */
-function createL10n({ vscode, root, log }) {
+function createL10n({ vscode, root, log, store = createStore() }) {
   const language = vscode.env?.language;
   if (language === undefined || language === DEFAULT_LANGUAGE) {
     return undefined;
   }
 
   const manifest = path.join(root, MANIFEST_FILE);
-  /** Where the manifest says the bundle is, read or not. @type {string | undefined} */
-  let location;
-  /** @type {Bundle | undefined} */
-  let bundle;
+  const state = store.state({
+    name: "l10n",
+    create: () => ({
+      /** Where the manifest says the bundle is, read or not. */
+      location: /** @type {string | undefined} */ (undefined),
+      bundle: /** @type {Bundle | undefined} */ (undefined)
+    })
+  });
 
   function locate() {
     const text = readIfPresent(manifest);
@@ -74,6 +80,7 @@ function createL10n({ vscode, root, log }) {
 
   /** @returns {Bundle | undefined} */
   function load() {
+    const { location } = state;
     const text = location === undefined ? undefined : readIfPresent(location);
     if (location === undefined || text === undefined) {
       return undefined;
@@ -92,8 +99,8 @@ function createL10n({ vscode, root, log }) {
   /** Reads anew; a file that cannot be read, such as a half written one, leaves what was loaded. */
   function reread() {
     try {
-      location = locate();
-      bundle = load();
+      state.location = locate();
+      state.bundle = load();
     } catch (error) {
       log(`Could not load the translations of ${language}\n${Object(error).message}`);
     }
@@ -107,7 +114,7 @@ function createL10n({ vscode, root, log }) {
     const hasComment = comment !== undefined && comment.length > 0;
     const key = hasComment ? `${message}/${Array.isArray(comment) ? comment.join("") : comment}` : message;
     return format({
-      message: bundle?.contents[key] ?? message,
+      message: state.bundle?.contents[key] ?? message,
       values: args ?? {}
     });
   }
@@ -128,17 +135,20 @@ function createL10n({ vscode, root, log }) {
     });
   }
 
+  const namespace = store.facading({
+    name: "l10n",
+    get: {
+      bundle: () => state.bundle?.contents,
+      uri: () => state.bundle && vscode.Uri.file(state.bundle.file)
+    },
+    call: {
+      t: (/** @type {undefined} */ _record, /** @type {any[]} */ ...params) => localize(...params)
+    }
+  });
+
   reread();
   return {
-    api: {
-      t: localize,
-      get bundle() {
-        return bundle?.contents;
-      },
-      get uri() {
-        return bundle && vscode.Uri.file(bundle.file);
-      }
-    },
+    api: namespace(undefined),
     /**
      * Rereads on every change of the bundle, or of the manifest, which names its folder.
      * @param {() => void} onChange  Called when what `t` answers from changed
@@ -148,17 +158,17 @@ function createL10n({ vscode, root, log }) {
       /** @type {string | undefined} */
       let watched;
       function listener() {
-        const previous = bundle;
+        const previous = state.bundle;
         reread();
         follow();
 
-        if (previous?.text !== bundle?.text) {
+        if (previous?.text !== state.bundle?.text) {
           onChange();
         }
       }
       /** Moves the watch to where the bundle is now. */
       function follow() {
-        if (watched === location) {
+        if (watched === state.location) {
           return;
         }
 
@@ -166,7 +176,7 @@ function createL10n({ vscode, root, log }) {
           unwatchFile(watched, listener);
         }
 
-        watched = location;
+        watched = state.location;
 
         if (watched !== undefined) {
           watchFile(watched, { interval: POLL_MILLISECONDS }, listener);
