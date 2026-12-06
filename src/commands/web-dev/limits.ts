@@ -5,8 +5,9 @@ export const WEB_LIMITS = [
   "`chrome.downloads` and `devicePage`: not in a web worker, which has no Downloads folder and cannot listen on a port",
   "A request whose body is a stream or over 8 MiB is not handed to the next version",
   "Each dependency is bundled alone, so two that share a third get a copy each",
-  "Workers, language servers and TypeScript server plugins: not run or swapped by `dev --web` yet",
+  "A changed worker or server restarts every entrypoint; language servers must be web workers",
+  "TypeScript server plugins load into desktop VS Code's tsserver; a browser-hosted VS Code is untested",
   "Debug adapter executables and servers: impossible, as a web extension host starts no process (only inline adapters)",
-  "Remote browsers: not served. Both dev servers are plain HTTP on 127.0.0.1 and the pages' server asks no token, " +
-    "so exposing them would publish your sources"
+  "Remote browsers: nothing listens beyond 127.0.0.1, and the pages' server asks no token; reach both ports only " +
+    "through an authenticated tunnel such as `ssh -L`"
 ] as const;

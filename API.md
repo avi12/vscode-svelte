@@ -743,10 +743,27 @@ Not there, as `dev --web` says when it starts:
   is not verified, and only the default profile is covered. Other manifest edits are pending until you reload
 - An import of any Node builtin but `events` and `path` fails with its name, and the running version stays
 - Each dependency is bundled alone, so two that share a third get a copy each
-- Workers, language servers and TypeScript server plugins are not run or swapped. Debug adapter executables and servers
-  cannot run in a web extension host at all; only inline adapters
-- A browser on another machine is not served: both dev servers are plain HTTP on the loopback address and the pages'
-  server asks no token, so exposing them would publish your sources
+- Debug adapter executables and servers cannot run in a web extension host at all; only inline adapters
+
+`<name>.worker.ts` and `<name>.server.ts` are bundled as one script for a web worker, under `dev --web` or when the
+manifest has `browser` and no `main`. VS Code serves it as a script only under its `.js` copy:
+
+```ts
+new Worker(vscode.Uri.joinPath(context.extensionUri, "out/workers/echo.cjs.js").toString(true));
+```
+
+A changed one restarts every entrypoint. TypeScript server plugins swap as on the desktop (verified in desktop VS Code
+running the web extension host, not in a browser-hosted VS Code).
+
+### From another machine
+
+Both dev servers listen on `127.0.0.1` alone, and there is no option to expose them: the bridge asks its secret token on
+every route, but the pages' server asks none, so it must only be reached through a tunnel that authenticates and
+encrypts. `dev --web` prints the command:
+
+```sh
+ssh -L <bridge port>:127.0.0.1:<bridge port> -L <pages port>:127.0.0.1:<pages port> <dev machine>
+```
 
 ## Accessibility
 
