@@ -21,6 +21,7 @@ import type { SideEntry } from "#shared/side-entries.ts";
 import { PLUGIN_MARKER, PluginFile, pluginManifest } from "#shared/typescript-plugin.ts";
 import { importHostVite, importOwnVite } from "#shared/vite/own-vite.ts";
 
+import { packageFolderPlugin } from "./package-folder.ts";
 import {
   hashOf,
   noStylesheetPlugin,
@@ -199,7 +200,15 @@ async function buildRenderer(build: EntryBuild) {
     input: entry.file,
     fileName: bundle,
     format: ModuleFormat.ES,
-    plugins: [noStylesheetPlugin(entry.file)]
+    plugins: [
+      noStylesheetPlugin(entry.file),
+      packageFolderPlugin({
+        root,
+        folder: path.posix.dirname(entry.output),
+        format: ModuleFormat.ES,
+        record: build.record
+      })
+    ]
   });
 
   if (!isSwapped) {
@@ -273,8 +282,15 @@ async function buildPreview(build: EntryBuild) {
     input: isDev ? PREVIEW_ENTRY_ID : entry.file,
     fileName: path.posix.basename(entry.output),
     format: ModuleFormat.IIFE,
-    plugins: isDev
-      ? [
+    plugins: [
+      packageFolderPlugin({
+        root,
+        folder: path.posix.dirname(entry.output),
+        format: ModuleFormat.IIFE,
+        record: build.record
+      }),
+      ...(isDev
+        ? [
           virtualPlugin(previewModules(entry)),
           {
             name: "vscode-svelte:preview-version",
@@ -284,7 +300,8 @@ async function buildPreview(build: EntryBuild) {
             }
           }
         ]
-      : []
+        : [])
+    ]
   });
   const styles = entry.output.replace(/js$/u, "css");
   const hasStyles = build.record.outputs.has(styles) && existsSync(path.join(root, styles));

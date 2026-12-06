@@ -204,3 +204,42 @@ test("dev's preview script loads its new version and ends the old one first", as
   run("math.js");
   assert.deepEqual(log, ["run first", "dispose first", "run second"]);
 });
+
+test("a renderer and a preview take the files of a package from beside their bundle", async context => {
+  const read = 'import { folder } from "words?folder";\n';
+  const root = fixture({
+    context,
+    files: {
+      ...FIXTURE,
+      "node_modules/words/package.json": JSON.stringify({ name: "words" }),
+      "node_modules/words/data/list.txt": "one",
+      "entrypoints/chart.renderer.ts": `${read}export const activate = () => folder;\n`,
+      "entrypoints/math.preview.ts": `${read}Object(globalThis).log.push(folder);\n`
+    }
+  });
+  const { outputs } = await bundleSideEntries({
+    root,
+    config,
+    entries: sideEntrypointsOf(root),
+    isDev: false
+  });
+  assert.ok(outputs.includes("out/renderers/node_modules/words/data/list.txt"));
+  const module = await import(pathToFileURL(path.join(root, "out/renderers/chart.js")).href);
+  const folder = pathToFileURL(path.join(root, "out/renderers/node_modules/words/")).href;
+  assert.equal(module.activate().toLowerCase(), folder.toLowerCase());
+  const log: string[] = [];
+  const document = {
+     currentScript: {
+     src: "https://host/out/preview/math.js?version=1" 
+  } 
+  };
+  runInContext(
+    readFileSync(path.join(root, "out/preview/math.js"), "utf8"),
+    createContext({
+      log,
+      document,
+      URL
+    })
+  );
+  assert.deepEqual(log, ["https://host/out/preview/node_modules/words/"]);
+});
