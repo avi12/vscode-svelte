@@ -1,0 +1,83 @@
+# The hot matrix (scripts/hot-matrix) is not run here: it drives a real VS Code desktop window
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# The package builds against two repositories checked out beside it: the dev server core (a Cargo path dependency) and
+# pade (a `file:` dependency). SIBLING_TOKEN reads them when they are private
+env:
+  SIBLINGS_OWNER: avi12
+
+jobs:
+  javascript:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: vscode-svelte
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.SIBLINGS_OWNER }}/pade
+          path: pade
+          token: ${{ secrets.SIBLING_TOKEN || github.token }}
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: bun install --frozen-lockfile
+        working-directory: vscode-svelte
+      - run: bun run check
+        working-directory: vscode-svelte
+      - run: bun run test
+        working-directory: vscode-svelte
+      - run: bun run lint
+        working-directory: vscode-svelte
+      - run: bun run fallow
+        working-directory: vscode-svelte
+      - run: bun run pack
+        working-directory: vscode-svelte
+
+  rust:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: vscode-svelte
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.SIBLINGS_OWNER }}/intellij-svelte
+          path: intellij-svelte
+          token: ${{ secrets.SIBLING_TOKEN || github.token }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: vscode-svelte/tooling
+      - run: cargo fmt --check
+        working-directory: vscode-svelte/tooling
+      - run: cargo clippy --all-targets --locked -- -D warnings
+        working-directory: vscode-svelte/tooling
+      - run: cargo test --locked
+        working-directory: vscode-svelte/tooling
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          manifest-path: vscode-svelte/tooling/Cargo.toml
+          command: check

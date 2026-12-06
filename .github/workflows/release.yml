@@ -1,0 +1,100 @@
+# Pushing a tag `v<version>` builds the four dev servers per platform, publishes one optional package per platform
+# (@vscode-svelte/bin-<platform>-<arch>), then the main package, all with npm provenance
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+env:
+  SIBLINGS_OWNER: avi12
+
+jobs:
+  build:
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { os: windows-latest, platform: win32, arch: x64, target: x86_64-pc-windows-msvc }
+          - { os: windows-11-arm, platform: win32, arch: arm64, target: aarch64-pc-windows-msvc }
+          - { os: macos-13, platform: darwin, arch: x64, target: x86_64-apple-darwin }
+          - { os: macos-latest, platform: darwin, arch: arm64, target: aarch64-apple-darwin }
+          - { os: ubuntu-latest, platform: linux, arch: x64, target: x86_64-unknown-linux-gnu }
+          - { os: ubuntu-24.04-arm, platform: linux, arch: arm64, target: aarch64-unknown-linux-gnu }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: vscode-svelte
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.SIBLINGS_OWNER }}/intellij-svelte
+          path: intellij-svelte
+          token: ${{ secrets.SIBLING_TOKEN || github.token }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: vscode-svelte/tooling
+          key: ${{ matrix.target }}
+      - run: cargo build --release --locked --target ${{ matrix.target }}
+        working-directory: vscode-svelte/tooling
+      - name: Make the platform package
+        shell: bash
+        working-directory: vscode-svelte
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          node scripts/release/platform-package.ts ${{ matrix.platform }} ${{ matrix.arch }} \
+            tooling/target/${{ matrix.target }}/release "$RUNNER_TEMP/package" "$VERSION"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bin-${{ matrix.platform }}-${{ matrix.arch }}
+          path: ${{ runner.temp }}/package
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: vscode-svelte
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.SIBLINGS_OWNER }}/pade
+          path: pade
+          token: ${{ secrets.SIBLING_TOKEN || github.token }}
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - uses: actions/download-artifact@v4
+        with:
+          path: packages
+      - run: bun install --frozen-lockfile
+        working-directory: vscode-svelte
+      - name: Version the package and its platform packages from the tag
+        working-directory: vscode-svelte
+        run: node scripts/release/set-version.ts "${GITHUB_REF_NAME#v}"
+      - run: bun run pack
+        working-directory: vscode-svelte
+      - name: Publish the platform packages, then the main package
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          for folder in packages/bin-*; do
+            npm publish "$folder" --provenance --access public
+          done
+          npm publish ./vscode-svelte --provenance --access public
