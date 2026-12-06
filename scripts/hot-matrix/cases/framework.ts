@@ -8,21 +8,64 @@ import { until } from "#matrix/lib/wait.ts";
 
 import type { Case, Context } from "./context.ts";
 import { run } from "./host/shared.ts";
-import { HOVER } from "./reads.ts";
+import { element, HOVER } from "./reads.ts";
+import { inPage, openPage } from "./webview.ts";
 
 const REPOSITORY = path.resolve(import.meta.dirname, "..", "..", "..");
 const BUILD_PATIENCE_MILLISECONDS = 180_000;
 
-/** Runs `check` while the repository's `file` ends with `added`. */
-async function whileAppended({ file, added, check }: { file: string; added: string; check: () => Promise<void> }) {
+/** Runs `check` while the repository's `file` is `change` of what it holds. */
+async function whileEdited({
+  file,
+  change,
+  check
+}: {
+  file: string;
+  change: (text: string) => string;
+  check: () => Promise<void>;
+}) {
   const target = path.join(REPOSITORY, file);
   const original = await readFile(target);
-  await writeFile(target, Buffer.concat([original, Buffer.from(added)]));
+  await writeFile(target, change(original.toString()));
   try {
     await check();
   } finally {
     await writeFile(target, original);
   }
+}
+
+/** Runs `check` while the repository's `file` ends with `added`. */
+function whileAppended({ file, added, check }: { file: string; added: string; check: () => Promise<void> }) {
+  return whileEdited({
+    file,
+    change: text => text + added,
+    check
+  });
+}
+
+/** Runs `check` while the repository's `file` holds `to` in place of `from`, which it must hold. */
+function whileReplaced({
+  file,
+  from,
+  to,
+  check
+}: {
+  file: string;
+  from: string;
+  to: string;
+  check: () => Promise<void>;
+}) {
+  return whileEdited({
+    file,
+    change(text) {
+      if (!text.includes(from)) {
+        throw new Error(`${file} does not hold ${from}`);
+      }
+
+      return text.replace(from, () => to);
+    },
+    check
+  });
 }
 
 /** A loader module edit, seen by the global it sets once the module is required anew. */
@@ -88,6 +131,32 @@ async function takenOver(context: Context) {
   await context.fixture.remove(name);
 }
 
+/**
+ * A live module edited under an open view and a registered command: nothing restarts, the view keeps its page, and the
+ * command VS Code registered before the edit runs the edited code.
+ */
+async function liveModuleTakenOver(context: Context) {
+  await openPage(context);
+  const marker = "matrix-perform";
+  const from = "function perform({ registered: { scope, callback, thisArg }, run }) {";
+  await whileReplaced({
+    file: "src/runtime/live/kept/opened/command-runs.cjs",
+    from,
+    to: `${from} globalThis["${marker}"] = run.command;`,
+    async check() {
+      await context.host({
+        code: `await vscode.commands.executeCommand("${COMMAND.HELLO}"); return globalThis["${marker}"]`,
+        expected: COMMAND.HELLO
+      });
+    }
+  });
+  await inPage({
+    context,
+    code: element("count"),
+    expected: "3"
+  });
+}
+
 async function rebuilt(context: Context) {
   await until({
     read: async () => context.said(),
@@ -122,10 +191,10 @@ export const frameworkCases: Case[] = [
     change: "loader runtime: a module without state (entrypoints/)",
     file: "src/runtime/entrypoints/lifecycle.cjs"
   }),
-  runtimeModule({
-    change: "loader runtime: a module that holds what is on screen (live/)",
-    file: "src/runtime/live/views.cjs"
-  }),
+  {
+    change: "loader runtime: a module that holds what is on screen (live/), its open view and command kept",
+    run: liveModuleTakenOver
+  },
   {
     change: "loader runtime: modules taken over under the running entrypoints (host/, relay/)",
     run: takenOver
