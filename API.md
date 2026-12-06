@@ -67,8 +67,12 @@ beside the bundle (`out/node_modules` for `out/extension.cjs`, `out/servers` and
   it: `vsce package --target win32-x64`, `vscode-svelte publish -- --target win32-x64`. Nothing checks that the target
   matches what is installed
 - A shipped package is required when the bundle loads, so one that fails to load stops the whole extension
-- Not covered: a web extension (`browser`) and renderer or preview scripts, which can load no file of a package; addons
-  built for Node's ABI rather than Node-API, which VS Code's Electron refuses; files of the extension's own sources
+- A renderer or preview script takes a package's files by URL: `import { folder } from "some-package?folder"` copies the
+  package (without its `node_modules`) beside the bundle and answers the URL of that folder, ending in `/`, in `build`
+  and `dev`; add `/// <reference types="vscode-svelte/package-files" />` for its type. An edit inside the package is
+  copied at the next build of the script. VS Code's Markdown preview allows no `fetch` under its default security
+  level: images, fonts and scripts load there, requests do not
+- Not covered: a web extension (`browser`); addons built for Node's ABI rather than Node-API, which VS Code's Electron refuses; files of the extension's own sources
   (use `public/`). While `dev` runs, server and worker bundles require such a package from where it is installed
 
 Also, for tooling: `devConfigSchema` (the Zod schema), the type `DevConfig`, `CONFIG_FILE` (the file's name),
