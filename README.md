@@ -56,14 +56,20 @@ Each change takes the least disruptive way VS Code has for it
 | The pages' port                                                  | New pages use it; open ones stay on the old server              |
 | `vscode-svelte.config.ts`                                        | Applied live: the host modules and the pages' server restart    |
 | The loader's options, `runtime/entrypoints` and `runtime/native` | The host modules restart on a new module runner                 |
-| The rest of the loader (`runtime`), which holds what is shown    | The loader starts anew in the same extension host (see below)   |
+| The rest of the loader (`runtime`), `runtime/live` included      | Swapped in place: entrypoints, views and registrations stay     |
+| The loader's kernel (`runtime/swap/kernel.cjs`), its web relay   | The loader starts anew in the same extension host (see below)   |
 | vscode-svelte's dev tasks (`src/commands`, `src/shared`)         | The next task runs them                                         |
 | `vscode-dev`'s own sources                                       | It builds itself again and hands the extension to the new build |
 | A server or worker entrypoint                                    | Only the entrypoints whose modules name its bundle restart      |
 | The manifest's other keys (`displayName`, `icon`, …)             | The running extension takes them; VS Code's own UI does not     |
 
-A loader that starts anew ends what it registered and registers it again: open panels, views, terminals and output
-channels of your extension start afresh. A change that does not load leaves what runs as it is
+A loader module that changes is swapped in place. What it keeps (the views, panels, terminals and registrations on
+screen, and the counters and scopes behind them) lives in a store, and every function VS Code or your entrypoints hold
+is a stand-in that looks up the newest code by name, so the next call, from an open view or a registered command
+included, runs the edited module. The loader's kernel, which makes the stand-ins, and its web relay are the parts that
+cannot be swapped under what holds them. A loader that starts anew instead ends what it registered and registers it
+again: open panels, views, terminals and output channels of your extension start afresh. The same happens when a change
+to what the store holds raises its version (`CORE_VERSION`). A change that does not load leaves what runs as it is
 
 All of these need `vscode-svelte dev`, which an extension without webviews runs too, and an extension without code,
 such as a theme: its installed copy gets the loader as its `main`. Reload the window once after the first run. A changed
