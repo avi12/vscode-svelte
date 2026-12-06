@@ -54,6 +54,7 @@ Each change takes the least disruptive way VS Code has for it
 | `package.json` contributions and the files they name             | VS Code swaps the changed ones in place (see below)             |
 | The pages' Vite or Svelte config                                 | The pages' server starts anew; open pages keep running          |
 | The pages' port                                                  | New pages use it; open ones stay on the old server              |
+| The pages' `remote` access (API.md)                              | The pages' server starts anew; open pages keep running          |
 | `vscode-svelte.config.ts`                                        | Applied live: the host modules and the pages' server restart    |
 | The loader's options, `runtime/entrypoints` and `runtime/native` | The host modules restart on a new module runner                 |
 | The rest of the loader (`runtime`), `runtime/live` included      | Swapped in place: entrypoints, views and registrations stay     |

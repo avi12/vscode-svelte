@@ -4248,6 +4248,8 @@ dependencies = [
 name = "web-hot"
 version = "0.0.1"
 dependencies = [
+ "constant_time_eq",
+ "getrandom 0.4.3",
  "hot-core",
  "percent-encoding",
  "rolldown",

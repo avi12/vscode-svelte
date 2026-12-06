@@ -24,7 +24,20 @@ export const devConfigSchema = z
      */
     shippedDependencies: z.array(z.string().min(1)).readonly().default([]),
     /** The port the webviews are served from; give each extension you develop at once its own. */
-    port: z.int().min(1).max(MAX_PORT).default(DEFAULT_PORT)
+    port: z.int().min(1).max(MAX_PORT).default(DEFAULT_PORT),
+    /**
+     * Opens the webviews' server to other machines, which it is closed to by default (loopback only). Every request then
+     * needs a token: yours, or a random one the server prints once.
+     */
+    remote: z
+      .strictObject({
+        /** The address to listen on; every interface by default. */
+        bind: z.string().min(1).optional(),
+        /** Letters, digits and `-._~`; random when omitted. */
+        token: z.string().min(1).optional()
+      })
+      .readonly()
+      .optional()
   })
   .readonly();
 

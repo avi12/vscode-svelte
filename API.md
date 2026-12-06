@@ -49,7 +49,19 @@ export const config = defineConfig({
 ```
 
 Keys, all optional: `port` (5173, up to 65535), `pagesConfigFile`, `hostConfigFile`, `rootAlias` (`true`),
-`shippedDependencies` (`[]`); an unknown key is an error. The export is the named `config`
+`shippedDependencies` (`[]`), `remote` (off); an unknown key is an error. The export is the named `config`
+
+### Remote access to the dev servers
+
+The webviews' server (`vscode-web`) listens on the loopback only. `remote: { bind?, token? }` opens it to other
+machines: it listens on `bind` (default `0.0.0.0`) and answers 401 to every request without the token, the pages, modules,
+event stream and reports included. The token is `token` (letters, digits, `-._~`) or a random one, printed once on stderr.
+Send it as `?token=`, `Authorization: Bearer` or `X-Web-Hot-Token`; the first answer sets an HttpOnly, SameSite=Strict
+cookie, so open the page once as `http://host:port/<page>.html?token=...` and its modules, event stream and reports follow
+without a reload. The compare is constant-time. The token travels in clear over HTTP: put TLS in front (a reverse proxy
+or tunnel) off a trusted network. A proxy must strip its base path before forwarding; the server has no base of its own.
+Changing `remote` restarts that server; open pages reconnect without reloading. The host server (`vscode-hot`) and the
+relay talk over pipes only and listen on no port.
 
 ### Dependencies that need their own files
 

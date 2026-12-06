@@ -6,7 +6,7 @@ import { loadDevSettings } from "#commands/vite-config.ts";
 import { rootAliases } from "#runtime/host/root-alias.cjs";
 import { runnableCopy } from "#runtime/native/runnable-copy.cjs";
 import { pagesConfigFile } from "#shared/config.ts";
-import type { ConfiguredExtension } from "#shared/config.ts";
+import type { ConfiguredExtension, DevConfig } from "#shared/config.ts";
 import { entrypointsOf } from "#shared/entrypoints.ts";
 import { Binary, ensureServerBinary } from "#shared/native/native-binary.ts";
 import { PUBLIC_FOLDER } from "#shared/protocol.ts";
@@ -60,8 +60,22 @@ export async function pagesCommand({ root, config }: ConfiguredExtension) {
       ["--public", path.join(root, PUBLIC_FOLDER)],
       ["--node", process.execPath],
       [...aliases, ...own].flatMap(([find, replacement]) => ["--alias", `${find}=${replacement}`]),
-      defines.flatMap(([name, value]) => ["--define", `${name}=${value}`])
+      defines.flatMap(([name, value]) => ["--define", `${name}=${value}`]),
+      remoteArguments(config.remote)
     ].flat(),
     port: config.port
   };
+}
+
+/** The flags that open the pages' server to other machines, or none while it stays on the loopback. */
+function remoteArguments(remote: DevConfig["remote"]) {
+  if (remote === undefined) {
+    return [];
+  }
+
+  return [
+    "--remote",
+    ...(remote.bind === undefined ? [] : ["--bind", remote.bind]),
+    ...(remote.token === undefined ? [] : ["--token", remote.token])
+  ];
 }
