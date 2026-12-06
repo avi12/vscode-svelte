@@ -8,6 +8,8 @@ import { element } from "./reads.ts";
 import { inPage, openPage } from "./webview.ts";
 
 const HOST_CONFIG = "vite.host.ts";
+const OUTSIDE_INPUT = "../matrix-outside-input.txt";
+const HOT_MODULE = "utils/hot-value.ts";
 const CONFIG_FILE = "vscode-svelte.config.ts";
 const PLUGIN_ENTRY = "entrypoints/vite-plugged.ts";
 const PLUGIN_INPUT = "utils/plugin-input.txt";
@@ -59,9 +61,12 @@ import { fileURLToPath } from "node:url";
 const input = fileURLToPath(new URL("./${PLUGIN_INPUT}", import.meta.url));
 const read = () => JSON.stringify(readFileSync(input, "utf8").trim());
 
+const outside = fileURLToPath(new URL("./${OUTSIDE_INPUT}", import.meta.url));
+
 export default {
   plugins: [{
     name: "matrix-plugin",
+    config: () => ({ define: { __FROM_PLUGIN__: JSON.stringify("plugin-define") } }),
     resolveId: (id: string) => (id === "virtual:matrix-word" ? "\\0virtual:matrix-word" : undefined),
     load(id: string) {
       if (id !== "\\0virtual:matrix-word") return;
@@ -71,6 +76,8 @@ export default {
     transform(code: string) {
       if (!code.includes("__MARK__")) return;
       this.addWatchFile(input);
+      this.addWatchFile(outside);
+      code = code.replaceAll("__OUTSIDE__", JSON.stringify(readFileSync(outside, "utf8").trim()));
       return code.replaceAll("__MARK__", JSON.stringify("${mark}")).replaceAll("__INPUT__", read());
     }
   }]
@@ -82,6 +89,10 @@ async function plugins(context: Context) {
   await context.fixture.write({
     name: PLUGIN_INPUT,
     text: "input-v1\n"
+  });
+  await context.fixture.write({
+    name: OUTSIDE_INPUT,
+    text: "outside-v1\n"
   });
   await context.fixture.write({
     name: HOST_CONFIG,
@@ -126,7 +137,60 @@ export default defineCommand({ command: "${COMMAND.ADDED}", callback: () => \`\$
     code: run(COMMAND.ADDED),
     expected: "edited+input-v2+mark-v2+input-v2"
   });
+  await context.fixture.edit({
+    name: PLUGIN_ENTRY,
+    from: "edited+",
+    to: "${__FROM_PLUGIN__}+${__OUTSIDE__}+"
+  });
+  await context.host({
+    code: run(COMMAND.ADDED),
+    expected: "plugin-define+outside-v1+input-v2+mark-v2+input-v2"
+  });
+  await context.fixture.write({
+    name: OUTSIDE_INPUT,
+    text: "outside-v2\n"
+  });
+  await context.host({
+    code: run(COMMAND.ADDED),
+    expected: "plugin-define+outside-v2+input-v2+mark-v2+input-v2"
+  });
+  await context.fixture.remove(OUTSIDE_INPUT);
   await context.fixture.remove(PLUGIN_ENTRY);
+}
+
+/** A module that accepts its own updates takes an edit with no entrypoint starting anew. */
+async function hotAccept(context: Context) {
+  await context.fixture.write({
+    name: HOT_MODULE,
+    text: `export const HOT_VALUE = "hot-v1";
+
+Reflect.set(globalThis, "matrixHotValue", HOT_VALUE);
+import.meta.hot?.accept();
+`
+  });
+  await context.fixture.write({
+    name: HOST_ENTRY,
+    text: `import { defineCommand } from "vscode-svelte/entrypoint";
+
+import "../utils/hot-value.ts";
+
+export default defineCommand({ command: "${COMMAND.ADDED}", callback: () => String(Reflect.get(globalThis, "matrixHotValue")) });
+`
+  });
+  await context.host({
+    code: run(COMMAND.ADDED),
+    expected: "hot-v1"
+  });
+  await context.fixture.edit({
+    name: HOT_MODULE,
+    from: "hot-v1",
+    to: "hot-v2"
+  });
+  await context.host({
+    code: run(COMMAND.ADDED),
+    expected: "hot-v2"
+  });
+  await context.fixture.remove(HOST_ENTRY);
 }
 
 async function hostSide(context: Context) {
@@ -236,5 +300,9 @@ export const viteConfigCases: Case[] = [
     change: "Vite plugins in host modules",
     isRestartingAll: true,
     run: plugins
+  },
+  {
+    change: "import.meta.hot.accept in a host module",
+    run: hotAccept
   }
 ];
