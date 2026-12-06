@@ -53,6 +53,9 @@ function clicked(id: string) {
   })()`;
 }
 
+/** The first row of the open quick pick. */
+const PICKER_ROW = `document.querySelector(".quick-input-widget:not([style*='display: none']) .monaco-list-row")?.textContent`;
+
 export const bridgeCases: Case[] = [
   {
     change: "page-bridge env, theme, file write, stat, watch and setting update in real VS Code",
@@ -72,7 +75,15 @@ export const bridgeCases: Case[] = [
     change: "page-bridge workspace folder pick answered in VS Code",
     async run(context) {
       await shown(context);
-      await context.tools.webviews(clicked("pick"));
+      // A click before the page listens is lost, and the picker opens only once the call has reached the host
+      await context.webview({
+        code: clicked("pick"),
+        expected: "asking"
+      });
+      await context.workbench({
+        code: PICKER_ROW,
+        expected: "fixture"
+      });
       await context.ask(`await vscode.commands.executeCommand("workbench.action.acceptSelectedQuickOpenItem")`);
       await context.webview({
         code: clicked("pick"),
