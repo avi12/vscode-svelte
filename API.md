@@ -729,10 +729,11 @@ Host entrypoints swap with no reload by the same generations as on the desktop, 
 vscode-svelte's web runtime: `browser` holds only a bootstrap, which fetches the runtime from the dev server and hands
 what runs to the new one (an edit of the bootstrap itself is pending until you reload).
 
-- A GET or HEAD request without a `signal` that is in flight during a swap is handed to the new generation, not sent
-  again
+- A request in flight during a swap is handed to the new generation that asks it again (same method, URL, headers and
+  body, or `init.identity`), not sent again; the retired generation's abort leaves it running. Not a stream body or one
+  over 8 MiB
 - What code registers after an `await` belongs to its entrypoint, also from modules several entrypoints share: the dev
-  server carries the scope over each `await` (not `for await` or async generators)
+  server carries the scope over each `await`, `yield` and `for await`
 
 Not there, as `dev --web` says when it starts:
 
