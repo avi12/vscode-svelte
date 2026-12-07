@@ -127,6 +127,9 @@ Each `create…` function gets the `context` and answers what the VS Code functi
 names is hand-written in `package.json` (a view can be declared, below), and `dev` says which one is missing (see
 [The manifest](#the-manifest))
 
+`<name>.node.ts` and `<name>.web.ts` (or `<name>/index.node.ts`, `index.web.ts`) run only in the desktop or remote
+extension host, or only in the web one; one of each may share a name. `build` and `dev` leave it out of the other host.
+
 ### Shortcuts, settings, views and menus
 
 These are the exception: declare them in code, and `build` and `dev` write them into `package.json`.

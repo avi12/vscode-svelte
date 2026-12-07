@@ -392,6 +392,10 @@ Snippets, grammars, themes, icon themes, product icon themes, walkthroughs, keyb
   Node builtins (`build` stops at an import of one and names the module), files through `workspace.fs`, network by
   `fetch`. `vscode-svelte dev --web` develops it with hot swapping; `API.md`, "Web extensions", says what it cannot do.
   [Web extensions guide](https://code.visualstudio.com/api/extension-guides/web-extensions)
+- An entrypoint for one of the two hosts is `<name>.node.ts` (desktop and remote) or `<name>.web.ts`, or
+  `<name>/index.node.ts` and `<name>/index.web.ts`; one of each may share a name. `build`, `dev` and `dev --web` leave
+  it out of the other host, and renaming it hot swaps. Contributions are one manifest for both: what only one host
+  registers still shows in the other, unless a `when` clause such as `!isWeb` hides it
 - `"extensionKind": ["workspace", "ui"]` says where the extension host runs, and `capabilities.virtualWorkspaces` and
   `capabilities.untrustedWorkspaces` what the extension does in a virtual or restricted workspace; the framework
   validates their shape. `dev --extensions-dir <folder>` points at a remote's extensions folder, such as

@@ -44,7 +44,7 @@ export function nodeBuiltinsPlugin(root: string) {
       const from = importer === undefined ? "the entry" : path.relative(root, importer).replaceAll("\\", "/");
       return this.error(
         `${from} imports the Node builtin "${source}", which the web extension host (a web worker) does not have: ` +
-          "use `vscode.workspace.fs`, `fetch` or a browser package, or import it only from code `browser` never reaches"
+          "use `vscode.workspace.fs`, `fetch` or a browser package, or import it only from code `browser` never reaches, such as an entrypoint named `<name>.node.ts`"
       );
     }
   } satisfies Plugin;

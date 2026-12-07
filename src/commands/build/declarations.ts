@@ -84,6 +84,7 @@ async function loadDefinitions({ root, config }: ConfiguredExtension) {
   if (modules.length === 0) {
     return {
       outcomes: [],
+      names: [],
       pluginNames: [],
       inputs: sourceFiles({
         root,
@@ -162,6 +163,7 @@ async function loadDefinitions({ root, config }: ConfiguredExtension) {
   const { entrypoints } = z.object({ entrypoints: z.array(z.custom<() => Promise<unknown>>()) }).parse(bundle.exports);
   return {
     outcomes: await Promise.allSettled(entrypoints.map(withinTimeout)),
+    names: modules.map(({ name }) => name),
     // In the order of the outcomes, after the host modules'
     pluginNames: [...hosts.map(() => undefined), ...plugins.map(({ name }) => name)],
     inputs: sourceFiles({
@@ -185,6 +187,14 @@ async function withinTimeout(load: () => Promise<unknown>) {
   }
 }
 
+/** `<name>.node.ts` and `<name>.web.ts` are one entrypoint for two hosts, so what both declare alike counts once. */
+function oncePerName({ definitions, names }: { definitions: readonly unknown[]; names: readonly string[] }) {
+  const unique = new Map(
+    definitions.map((definition, index) => [JSON.stringify([names[index], definition]), definition])
+  );
+  return [...unique.values()];
+}
+
 /** The definition of the plugin `name`, with the name. */
 function pluginDefinition({ name, definition }: { name: string; definition: unknown }) {
   if (Object(definition).kind !== TYPESCRIPT_PLUGIN_KIND) {
@@ -203,7 +213,7 @@ function pluginDefinition({ name, definition }: { name: string; definition: unkn
  */
 export async function syncDeclarations(extension: ConfiguredExtension) {
   // Without host entrypoints, what was declared before still has to leave
-  const { outcomes, pluginNames, inputs } = await loadDefinitions(extension);
+  const { outcomes, names, pluginNames, inputs } = await loadDefinitions(extension);
   const failed = outcomes.find(outcome => outcome.status === "rejected");
   if (failed !== undefined) {
     return {
@@ -230,7 +240,12 @@ export async function syncDeclarations(extension: ConfiguredExtension) {
   });
   writeDeclarations({
     root: extension.root,
-    declared: declarationsOf(definitions)
+    declared: declarationsOf(
+      oncePerName({
+        definitions,
+        names
+      })
+    )
   });
   return {
     inputs,

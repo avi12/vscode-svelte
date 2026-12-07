@@ -63,11 +63,12 @@ async function start({ options, context, exports, replace, handed: released }) {
   ports.log = log;
   function discover() {
     // Required here, so it is the version on disk after a change
-    const { discoverEntrypoints } = require("../entrypoints/discover.cjs");
-    return discoverEntrypoints({
+    const discovery = require("../entrypoints/discover.cjs");
+    return discovery.discoverEntrypoints({
       root: options.root,
       folder: options.entrypointsFolder,
-      pageEntry: options.pageEntry
+      pageEntry: options.pageEntry,
+      host: discovery.HostTarget.NODE
     }).hosts;
   }
   const unhookRequire = hookRequire({

@@ -3,6 +3,7 @@
 "use strict";
 const { realpathSync } = require("node:fs");
 const path = require("node:path");
+const { HostTarget } = require("../../entrypoints/discover.cjs");
 const { PROTOCOL_FLAG, PROTOCOL_VERSION, SETTINGS_CHANGED } = require("./protocol.cjs");
 
 /** @typedef {import("../options.cjs").RunnerParts} RunnerParts */
@@ -14,8 +15,15 @@ const ENTRY_FILE = "entry.mjs";
  * @param {string} folder The entrypoints folder, relative to the extension folder.
  */
 function entrySource(folder) {
-  const patterns = [`/${folder}/*.ts`, `!/${folder}/*.*.ts`, `/${folder}/*/index.ts`];
-  return `export const entrypoints = import.meta.glob(${JSON.stringify(patterns)});\n`;
+  const shared = [`/${folder}/*.ts`, `!/${folder}/*.*.ts`, `/${folder}/*/index.ts`];
+  // A glob of their own, as the exclusion of the other dot names would take them too
+  const limited = Object.values(HostTarget).flatMap(target => [
+    `/${folder}/*.${target}.ts`,
+    `/${folder}/*/index.${target}.ts`
+  ]);
+  return `export const entrypoints = import.meta.glob(${JSON.stringify(shared)});
+export const limited = import.meta.glob(${JSON.stringify(limited)});
+`;
 }
 
 /** @param {{ options: RunnerParts["options"], root: string, entry: string }} parts */

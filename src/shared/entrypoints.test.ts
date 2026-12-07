@@ -5,6 +5,8 @@ import path from "node:path";
 import { test } from "node:test";
 import type { TestContext } from "node:test";
 
+import { discoverEntrypoints, HostTarget } from "#runtime/entrypoints/discover.cjs";
+
 import { entrypointsOf } from "./entrypoints.ts";
 
 function extensionWith({ context, files }: { context: TestContext; files: readonly string[] }) {
@@ -65,4 +67,37 @@ test("a file and a folder of one name are reported", context => {
     files: ["entrypoints/view.ts", "entrypoints/view/index.ts"]
   });
   assert.throws(() => entrypointsOf(root), /Two entrypoints are named view/);
+});
+
+test("`.node.ts` and `.web.ts` limit an entrypoint to that extension host", context => {
+  const root = extensionWith({
+    context,
+    files: [
+      "entrypoints/both.ts",
+      "entrypoints/debug.node.ts",
+      "entrypoints/files.node.ts",
+      "entrypoints/files.web.ts",
+      "entrypoints/panel/index.web.ts",
+      "entrypoints/debug.node.test.ts"
+    ]
+  });
+  function filesOf(host: (typeof HostTarget)[keyof typeof HostTarget] | undefined) {
+    return discoverEntrypoints({
+      root,
+      folder: "entrypoints",
+      pageEntry: "main.ts",
+      host
+    }).hosts.map(({ file }) => path.relative(path.join(root, "entrypoints"), file).replaceAll("\\", "/"));
+  }
+  assert.deepEqual(filesOf(HostTarget.NODE), ["both.ts", "debug.node.ts", "files.node.ts"]);
+  assert.deepEqual(filesOf(HostTarget.WEB), ["both.ts", "files.web.ts", "panel/index.web.ts"]);
+  assert.equal(filesOf(undefined).length, 5);
+});
+
+test("an entrypoint for both hosts takes its name from one for a single host", context => {
+  const root = extensionWith({
+    context,
+    files: ["entrypoints/files.ts", "entrypoints/files.web.ts"]
+  });
+  assert.throws(() => entrypointsOf(root), /Two entrypoints are named files/);
 });

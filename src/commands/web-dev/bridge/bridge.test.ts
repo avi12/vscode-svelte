@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -140,6 +140,37 @@ test("the web loader runs the entrypoints from the bridge and swaps an edit", as
   writeFileSync(path.join(root, "utils/greeting.ts"), greetingModule("second"));
   await eventually({
     isMet: () => said.includes("second"),
+    what: logs
+  });
+
+  // Changing an entrypoint's host target starts or stops it in the running worker
+  function entrypoint(target: string) {
+    return path.join(root, `entrypoints/side.${target}.ts`);
+  }
+  writeFileSync(
+    entrypoint("node"),
+    [
+      'import * as vscode from "vscode";',
+      'export default { kind: "extension",',
+      '  activate() { vscode.window.showInformationMessage("side on"); },',
+      '  deactivate() { vscode.window.showInformationMessage("side off"); } };',
+      ""
+    ].join(String.fromCharCode(10))
+  );
+  writeFileSync(path.join(root, "utils/greeting.ts"), greetingModule("third"));
+  await eventually({
+    isMet: () => said.includes("third"),
+    what: logs
+  });
+  assert.ok(!said.includes("side on"), "a desktop-only entrypoint ran on the web");
+  renameSync(entrypoint("node"), entrypoint("web"));
+  await eventually({
+    isMet: () => said.includes("side on"),
+    what: logs
+  });
+  renameSync(entrypoint("web"), entrypoint("node"));
+  await eventually({
+    isMet: () => said.includes("side off"),
     what: logs
   });
 
