@@ -2,6 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::check::imports;
 use crate::servers::native::Built;
 use crate::session::deliver::sync::Sync;
 use crate::session::deliver::{assets, successor};
@@ -104,6 +105,12 @@ impl Session {
         let is_nothing = changed.is_empty() && !is_dependency_change && !batch.is_unknown;
         if is_nothing {
             return Ok(());
+        }
+        // The pages keep running; the server itself would only hand them a URL
+        if self.pages.is_serving() {
+            for refused in imports::refused(&self.options.root, &changed) {
+                eprintln!("{refused}");
+            }
         }
         // Copied before what swaps the host modules, so what runs again reads the new content
         assets::deliver(&self.options, &self.settings, &changed);

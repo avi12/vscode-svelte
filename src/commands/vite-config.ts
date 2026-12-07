@@ -39,6 +39,16 @@ const configSchema = z.strictObject({
 
 const pluginSchema = z.looseObject({ name: z.string() });
 
+/** The options an issue of the config is about, as dotted paths. */
+function optionsOf(issue: z.core.$ZodIssue) {
+  const written = issue.path.map(String);
+  if (issue.code !== "unrecognized_keys") {
+    return [written.join(".")];
+  }
+
+  return issue.keys.map(key => [...written, key].join("."));
+}
+
 /** The names of the plugins, which Vite takes nested to any depth. */
 function pluginNames(plugins: unknown) {
   return [plugins].flat(Number.POSITIVE_INFINITY).flatMap(written => {
@@ -69,9 +79,9 @@ interface Written {
 export function devSettingsOf({ file, root, written, isRunningPlugins = false }: Written) {
   const parsed = configSchema.safeParse(written);
   if (!parsed.success) {
+    const refused = parsed.error.issues.flatMap(optionsOf).join(", ");
     throw new Error(
-      `${file}: dev honours only resolve.alias (strings), define and plugins; ` +
-        `remove what it cannot:\n${z.prettifyError(parsed.error)}`
+      `${file}: dev runs without Vite and cannot honour ${refused}; it takes resolve.alias (strings) and define`
     );
   }
 

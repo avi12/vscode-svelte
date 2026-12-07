@@ -224,6 +224,13 @@ showPage({
 - VS Code loads a new document for an edit of either, so under `dev` an open page keeps what it had: the edit applies
   once you close the page and open it again, and `dev` says what is pending
 
+## Page imports and Vite plugins in `dev`
+
+The pages' dev server runs without Vite, so a pages' Vite plugin (Tailwind, UnoCSS, MDX) and the `css` option are
+refused, naming them, and a PostCSS config is not applied. Pages import Svelte, TypeScript, JavaScript, plain CSS and
+JSON. An import `dev` cannot compile (`.scss`, `.less`, `.tsx`, `.vue`, CSS modules and the like) is reported instead of
+quietly becoming a URL. For Sass in a component, use `<style lang="scss">` with `preprocess` in `svelte.config.js`.
+
 ## State across hot swaps
 
 A swap never loads a new document into an open view, editor, panel or inset: a new version's different HTML, `csp` or

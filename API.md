@@ -908,6 +908,10 @@ never reloads an open page. Vite only builds. What differs from the build:
 - A pages' Vite config may set `resolve.alias` (strings and `{ find, replacement }` with a string `find`), `define`,
   `dedupe`, `tsconfigPaths`, `build` and the Svelte plugin;
   anything else is an error. Options passed to the plugin itself are not read: put them in `svelte.config.js`
+- No other Vite plugin (Tailwind, UnoCSS, MDX), no `css` option and no PostCSS config applies to pages in `dev`. Pages
+  compile Svelte, TypeScript, JavaScript, plain CSS and JSON: an import of `.scss`, `.sass`, `.less`, `.styl`, `.pcss`,
+  `.module.css`, `.tsx`, `.jsx`, `.vue`, `.astro` or `.mdx` stops `dev` at its start, and one added later is reported
+  while the pages keep running. `<style lang="scss">` works through `preprocess` in `svelte.config.js`
 - Pages import `?raw` and `?url`; other Vite queries and a named import of a `CommonJS`
   dependency do not work, nor does a dependency that ships `.svelte` sources unless it is linked
 - An edit of the pages' Vite or Svelte config starts the pages' server anew; open pages take it without a reload

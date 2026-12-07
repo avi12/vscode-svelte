@@ -6,6 +6,7 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use notify::{RecommendedWatcher, RecursiveMode};
 use serde_json::Value;
 
+use crate::check::imports;
 use crate::command::Options;
 use crate::servers::native::watch_servers;
 use crate::servers::pages::PagesServers;
@@ -101,6 +102,19 @@ pub(crate) fn develop(options: Options) -> Result<()> {
     let answer = ask_task(&options, None, first)?;
     if answer.pages.is_none() {
         return Err(Error::Failed("reading the pages' settings"));
+    }
+    let is_serving_pages = answer
+        .pages
+        .as_ref()
+        .is_some_and(|pages| pages.command.is_some());
+    if is_serving_pages {
+        let refused = imports::refused(&options.root, &files_under(&options.root));
+        for found in &refused {
+            eprintln!("{found}");
+        }
+        if !refused.is_empty() {
+            return Err(Error::PageImports);
+        }
     }
     let settings = answer.settings.clone();
     let print = fingerprint(&options.root, &settings.config_file, Fingerprint(None));

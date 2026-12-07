@@ -91,6 +91,23 @@ test("names what it cannot honour", () => {
     /alias/u
   );
   assert.throws(() => read({ plugins: [{ name: "other" }] }), /cannot run the plugin other/u);
+  assert.throws(
+    () =>
+      read({
+        css: {},
+        resolve: {
+          conditions: []
+        }
+      }),
+    /^Error: vite\.config\.ts: .*cannot honour .*resolve\.conditions.*$/u
+  );
+  assert.throws(
+    () =>
+      read({
+        css: {}
+      }),
+    /cannot honour css;/u
+  );
 });
 
 test("the host modules' config may have plugins, which the Svelte plugin is not counted as", () => {
