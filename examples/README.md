@@ -38,6 +38,7 @@ updates it in its page, and an edit to a contributed theme reloads the theme
 | `graphics`        | A WebGL cube (shaders as `?raw`, a texture as `?url`) and a 2D canvas chart that keep running while their drawing code, data and shaders are edited                             |
 | `markdown-badges` | An ES module extension: a Markdown preview plugin, a public API, `lazyActivation` and TypeScript integration tests with a workspace                                             |
 | `notebook-lab`    | A notebook and a read-only editor whose contributions come from code, and `.node.ts` and `.web.ts` entrypoints                                                                  |
+| `repo-radar`      | Web requests and timers that survive swaps, a page's own `csp` and `options`, and a template file the host reads                                                                |
 
 ## Shared by the examples
 
@@ -58,4 +59,4 @@ updates it in its page, and an edit to a contributed theme reloads the theme
 | `vite.config.ts`                           | The pages' Vite config, with webviews; vscode-svelte sets its root         |
 | `vscode-svelte.config.ts`                  | With webviews, the port they are served from; the other examples have none |
 
-The pages are served on port 5174 (`counter-view`), 5175 (`theme-lab`), 5176 (`editor-tabs`) and 5177 (`ui-kit`), so all can run at once
+The pages are served on port 5174 (`counter-view`), 5175 (`theme-lab`), 5176 (`editor-tabs`), 5177 (`ui-kit`) and 5178 (`repo-radar`), so all can run at once

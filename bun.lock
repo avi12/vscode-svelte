@@ -172,6 +172,22 @@
         "zod": "4.6.7",
       },
     },
+    "examples/repo-radar": {
+      "name": "repo-radar",
+      "version": "0.0.1",
+      "devDependencies": {
+        "@sveltejs/vite-plugin-svelte": "^7.3.3",
+        "@types/node": "^24.19.4",
+        "@types/vscode": "~1.105.0",
+        "@types/vscode-webview": "^1.57.5",
+        "svelte": "^5.60.2",
+        "svelte-check": "^4.7.9",
+        "typescript": "^6.0.3",
+        "vite": "^8.4.1",
+        "vscode-svelte": "workspace:*",
+        "zod": "4.6.7",
+      },
+    },
     "examples/theme-lab": {
       "name": "theme-lab",
       "version": "0.0.1",
@@ -1150,6 +1166,8 @@
     "readable-stream": ["readable-stream@2.3.8", "", { "dependencies": { "core-util-is": "~1.0.0", "inherits": "~2.0.3", "isarray": "~1.0.0", "process-nextick-args": "~2.0.0", "safe-buffer": "~5.1.1", "string_decoder": "~1.1.1", "util-deprecate": "~1.0.1" } }, "sha512-8p0AUk4XODgIewSi0l8Epjs+EVnWiK7NoDIEGU0HhE7+ZyY8D1IMY7odu5lRrFXGg71L15KG8QrPmum45RTtdA=="],
 
     "readdirp": ["readdirp@4.1.2", "", {}, "sha512-GDhwkLfywWL2s6vEjyhri+eXmfH6j1L7JE27WhqLeYzoh/A3DBaYGEj2H/HFZCn/kMfim73FXxEJTw06WtxQwg=="],
+
+    "repo-radar": ["repo-radar@workspace:examples/repo-radar"],
 
     "require-directory": ["require-directory@2.1.1", "", {}, "sha512-fGxEI7+wsG9xrvdjsrlmL22OMTTiHRwAMroiEeMgq8gzoLC/PQr7RsRDSTLUg/bZAZtF+TVIkHc6/4RIKrui+Q=="],
 
