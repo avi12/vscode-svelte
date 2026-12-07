@@ -7,6 +7,11 @@ use std::process::Command;
 /// The environment variable that names the Node the tasks run on, which the command line sets.
 const NODE_ENV: &str = "VSCODE_SVELTE_NODE";
 const DEFAULT_NODE: &str = "node";
+/// The Cargo workspace of vscode-svelte, from its folder.
+pub(crate) const TOOLING_FOLDER: &str = "tooling";
+/// The folder cargo builds into, in a workspace.
+pub(crate) const BUILD_OUTPUT: &str = "target";
+pub(crate) const CANNOT_START_NODE: &str = "cannot start node";
 /// This crate's folder, from vscode-svelte's.
 const OWN_CRATE: &str = "tooling/crates/vscode-dev";
 
@@ -47,4 +52,14 @@ pub(crate) fn background(program: impl AsRef<OsStr>) -> Command {
 /// Node, at below normal priority.
 pub(crate) fn node() -> Command {
     background(std::env::var_os(NODE_ENV).unwrap_or_else(|| DEFAULT_NODE.into()))
+}
+
+/// A release build in the Cargo workspace `workspace`, to which the packages are added.
+pub(crate) fn cargo_release_build(workspace: &Path) -> Command {
+    let mut command = background("cargo");
+    command
+        .args(["build", "--release", "--target-dir"])
+        .arg(workspace.join(BUILD_OUTPUT))
+        .current_dir(workspace);
+    command
 }

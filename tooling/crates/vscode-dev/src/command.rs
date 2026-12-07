@@ -3,7 +3,7 @@
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 
-use vscode_sources::MANIFEST_FILE;
+use vscode_sources::{MANIFEST_FILE, WEB_FLAG};
 
 use crate::check::Kind;
 use crate::support::error::{Error, Result};
@@ -14,7 +14,6 @@ const INSTALL: &str = "install";
 const CHECK: &str = "check";
 const EXTENSIONS_DIR: &str = "--extensions-dir";
 const ENTRYPOINTS: &str = "--entrypoints";
-const WEB: &str = "--web";
 const EXAMPLES: &str = "examples";
 const SETUP_SCRIPT: &str = "scripts/start.ts";
 const HOME_VARIABLE: &str = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
@@ -72,7 +71,7 @@ fn given(arguments: impl IntoIterator<Item = OsString>) -> Result<Given> {
             continue;
         }
         let is_develop = given.mode == Mode::Develop;
-        if is_develop && argument == WEB {
+        if is_develop && argument == WEB_FLAG {
             given.is_web = true;
             continue;
         }
@@ -124,7 +123,7 @@ fn set_up(options: &Options) -> Result<()> {
         .arg(&options.extensions_dir)
         .current_dir(framework::folder())
         .status()
-        .map_err(Error::context("cannot start node"))?;
+        .map_err(Error::context(framework::CANNOT_START_NODE))?;
     status
         .success()
         .then_some(())

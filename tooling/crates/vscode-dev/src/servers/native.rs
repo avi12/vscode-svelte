@@ -8,7 +8,7 @@ use std::time::SystemTime;
 
 use notify::{RecommendedWatcher, RecursiveMode};
 
-use crate::support::framework;
+use crate::support::framework::{self, BUILD_OUTPUT, TOOLING_FOLDER};
 use crate::tasks::answer::Servers;
 use crate::watching::contents::Contents;
 use crate::watching::debounce::{gather, SETTLE};
@@ -16,11 +16,11 @@ use crate::watching::folders::{watch, Seen};
 
 mod sources;
 
-use sources::{server_sources, setting_folders, BUILD_OUTPUT, CARGO_FOLDER};
+use sources::{server_sources, setting_folders, CARGO_FOLDER};
 
 /// The Cargo workspaces the servers are built from, seen from vscode-svelte's folder: its own, and
 /// the shared crates beside the repository.
-const WORKSPACES: [&str; 2] = ["tooling", "../intellij-svelte/tooling"];
+const WORKSPACES: [&str; 2] = [TOOLING_FOLDER, "../intellij-svelte/tooling"];
 
 /// Which servers a build made anew.
 #[derive(Debug, Clone, Copy, Default)]
@@ -36,15 +36,11 @@ fn built_at(file: &Path) -> Option<SystemTime> {
 fn build(workspace: &Path, servers: &Servers) -> Option<Built> {
     let times = || [&servers.host, &servers.pages].map(|server| built_at(&server.file));
     let [host, pages] = times();
-    let status = framework::background("cargo")
-        .args(["build", "--release"])
+    let status = framework::cargo_release_build(workspace)
         .args(["--package", &servers.host.name])
         .args(["--package", &servers.pages.name])
         // The running loader takes a rebuilt relay by itself, once it holds nothing
         .args(["--package", &servers.relay.name])
-        .arg("--target-dir")
-        .arg(workspace.join(BUILD_OUTPUT))
-        .current_dir(workspace)
         .status();
     if !status.is_ok_and(|found| found.success()) {
         eprintln!("The dev servers did not build, so the running ones stay");
@@ -97,7 +93,7 @@ pub(crate) fn watch_servers<T: Send + 'static>(
             found.inspect_err(|error| eprintln!("{error}")).ok()
         })
         .collect();
-    let own = framework::folder().join("tooling");
+    let own = framework::folder().join(TOOLING_FOLDER);
     let mut contents = Contents::snapshot(server_sources(&workspaces));
     thread::spawn(move || {
         while gather(&edited, SETTLE).is_some() {

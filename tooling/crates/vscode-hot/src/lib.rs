@@ -16,7 +16,7 @@ pub use profile::{compiling_scripts, extension_host, web_extension_host};
 /// When a source cannot be read or does not parse.
 pub fn config_fingerprint(root: &Path, config: &Path) -> hot_core::Result<u64> {
     let arguments = [
-        OsString::from("--root"),
+        OsString::from(vscode_sources::ROOT_FLAG),
         root.into(),
         OsString::from("--entry"),
         config.into(),

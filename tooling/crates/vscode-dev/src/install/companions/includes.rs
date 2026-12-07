@@ -11,6 +11,7 @@ use xxhash_rust::xxh3::Xxh3;
 
 use crate::support::contributions::ThemeContribution;
 use crate::support::error::{Error, Result};
+use crate::support::names::key;
 
 /// What the included files held at the last look, in the companions' folder.
 const SEEN_FILE: &str = "included.json";
@@ -69,7 +70,7 @@ pub(super) fn touch_changed(
     for path in themes
         .into_iter()
         .flatten()
-        .filter_map(|theme| theme.get("path")?.as_str())
+        .filter_map(|theme| theme.get(key::PATH)?.as_str())
     {
         let theme = normalize(&root.join(path));
         let files = included(&theme);

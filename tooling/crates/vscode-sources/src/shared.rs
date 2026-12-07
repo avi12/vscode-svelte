@@ -9,6 +9,11 @@ pub const MANIFEST_FILE: &str = "package.json";
 /// The folder dependencies are installed in.
 pub const NODE_MODULES: &str = "node_modules";
 
+/// The flag of the servers' command lines that names the extension folder.
+pub const ROOT_FLAG: &str = "--root";
+/// The flag that asks for a web extension host.
+pub const WEB_FLAG: &str = "--web";
+
 /// `path` with every `.` and `..` resolved by its text alone, as Node's `path.resolve` does.
 pub fn normalize(path: &Path) -> PathBuf {
     let mut normalized = PathBuf::new();

@@ -64,7 +64,7 @@ fn ask<Question: Serialize, Answered: DeserializeOwned>(
         .current_dir(root)
         .stdin(Stdio::piped())
         .spawn()
-        .map_err(Error::context("cannot start node"))?;
+        .map_err(Error::context(framework::CANNOT_START_NODE))?;
     if let Some(mut input) = node.stdin.take() {
         input
             .write_all(&sent)

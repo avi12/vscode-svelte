@@ -9,10 +9,8 @@ use rayon::prelude::*;
 
 use crate::install::files::copy_if_different;
 use crate::support::error::{Error, Result};
+use crate::support::names::COMMON_JS_EXTENSION;
 use crate::watching::contents::files_under;
-
-/// A runtime module's extension: the tests and their helpers beside the modules stay behind.
-const MODULE_EXTENSION: &str = "cjs";
 
 /// The files under `folder`, relative to it.
 fn relative_files(folder: &Path) -> impl Iterator<Item = PathBuf> + '_ {
@@ -26,10 +24,11 @@ fn relative_files(folder: &Path) -> impl Iterator<Item = PathBuf> + '_ {
 ///
 /// Returns the modules written or removed, relative to `target`.
 pub(super) fn copy(source: &Path, target: &Path) -> Result<Vec<PathBuf>> {
+    // The tests and their helpers beside the modules stay behind
     let modules: BTreeSet<PathBuf> = relative_files(source)
         .filter(|name| {
             name.extension()
-                .is_some_and(|found| found == MODULE_EXTENSION)
+                .is_some_and(|found| found == COMMON_JS_EXTENSION)
         })
         .collect();
     let stale: Vec<PathBuf> = relative_files(target)

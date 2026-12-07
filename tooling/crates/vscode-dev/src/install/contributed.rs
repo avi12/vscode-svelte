@@ -15,11 +15,11 @@ use crate::install::files::copy_if_different;
 use crate::install::manifest::Manifest;
 use crate::support::contributions::ThemeContribution;
 use crate::support::error::{Error, Result};
+use crate::support::names::{key, TRANSLATION_PREFIX};
 use crate::support::schema;
 use crate::watching::contents::files_under;
 
 /// The translations of the manifest's texts: `package.nls.json` and `package.nls.<locale>.json`.
-const TRANSLATION_PREFIX: &str = "package.nls";
 const TRANSLATION_SUFFIX: &str = ".json";
 
 /// What names files: the icon, the translations' folder, and the contributions, whose shapes are
@@ -131,7 +131,7 @@ pub(super) fn sync(folder: &Path, root: &Path, source: &Manifest) -> Result<bool
     }
     let is_own_translated = source
         .iter()
-        .filter(|(key, _)| *key != "contributes")
+        .filter(|(name, _)| *name != key::CONTRIBUTES)
         .any(|(_, value)| names_translation(value));
     let mut own: Vec<PathBuf> = icon.into_iter().map(PathBuf::from).collect();
     let mut others: Vec<PathBuf> = named.into_iter().map(PathBuf::from).collect();

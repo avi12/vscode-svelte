@@ -15,7 +15,6 @@ mod settings;
 /// The core's flag that names vscode-svelte's own sources, watched when they are linked.
 const FRAMEWORK: &str = "--framework";
 const COMPILE_SCRIPTS: &str = "--compile-scripts";
-const WEB: &str = "--web";
 
 /// Takes `flag` out of `arguments`; whether it was there.
 fn take(arguments: &mut Vec<std::ffi::OsString>, flag: &str) -> bool {
@@ -30,7 +29,7 @@ fn main() -> ExitCode {
     let mut arguments: Vec<_> = std::env::args_os().skip(1).collect();
     // Alive as long as the server, which is what keeps it watching
     let _settings = settings::take(&mut arguments);
-    let mut profile = if take(&mut arguments, WEB) {
+    let mut profile = if take(&mut arguments, vscode_sources::WEB_FLAG) {
         vscode_hot::web_extension_host()
     } else {
         vscode_hot::extension_host()

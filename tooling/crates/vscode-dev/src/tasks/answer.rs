@@ -5,6 +5,8 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 use serde_json::Value;
 
+use crate::support::names::COMMON_JS_EXTENSION;
+
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Answer {
@@ -37,7 +39,7 @@ impl TryFrom<String> for CommonJsEntry {
     fn try_from(path: String) -> Result<Self, Self::Error> {
         let is_common_js = Path::new(&path)
             .extension()
-            .is_some_and(|found| found == "cjs");
+            .is_some_and(|found| found == COMMON_JS_EXTENSION);
         is_common_js
             .then_some(Self(path))
             .ok_or("`main` in package.json must name a .cjs file")

@@ -9,8 +9,10 @@ use rayon::prelude::*;
 use vscode_sources::NODE_MODULES;
 use xxhash_rust::xxh3::Xxh3;
 
+use crate::support::names::GIT_FOLDER;
+
 /// Folders whose changes are no change of the extension's sources.
-const IGNORED_FOLDERS: [&str; 2] = [".git", NODE_MODULES];
+const IGNORED_FOLDERS: [&str; 2] = [GIT_FOLDER, NODE_MODULES];
 
 /// Whether a path below a watched folder lies in one that is not looked at.
 pub(crate) fn is_ignored(relative: &Path) -> bool {
