@@ -9,9 +9,9 @@ import { compileFunction } from "node:vm";
 
 import { loadConfig } from "#commands/load-config.ts";
 import { loaderFor } from "#commands/tasks/loader-options.ts";
-import { startBridge } from "#commands/web-dev/bridge.ts";
+import { startBridge } from "#commands/web-dev/bridge/bridge.ts";
 
-const MODULES = fileURLToPath(new URL("../../../node_modules", import.meta.url));
+const MODULES = fileURLToPath(new URL("../../../../node_modules", import.meta.url));
 const PATIENCE_MILLISECONDS = 30_000;
 
 function greetingModule(greeting: string) {

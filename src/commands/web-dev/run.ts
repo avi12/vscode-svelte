@@ -4,7 +4,7 @@ import { createInterface } from "node:readline";
 
 import * as z from "zod";
 
-import { startBridge } from "#commands/web-dev/bridge.ts";
+import { startBridge } from "#commands/web-dev/bridge/bridge.ts";
 import { stageSchema } from "#commands/web-dev/staged.ts";
 import type * as runner from "#runtime/native/options.cjs";
 
