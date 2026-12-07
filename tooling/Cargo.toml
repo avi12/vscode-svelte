@@ -22,7 +22,7 @@ reqwest = { version = "=0.13.5", default-features = false, features = [
   "gzip",
   "zstd"
 ] }
-sha2 = "=0.11.1"
+sha2 = "=0.11.3"
 tokio = { version = "=1.54.1", features = ["io-std", "io-util", "macros", "rt", "sync", "time"] }
 notify = "=8.2.0"
 # Data-parallel file work: hashing the watched files, installing the runtime and contributed files
@@ -32,7 +32,7 @@ serde_path_to_error = "=0.1.20"
 serde = { version = "=1.0.229", features = ["derive"] }
 # The installed manifest keeps the key order of the source one
 serde_json = { version = "=1.0.157", features = ["preserve_order"] }
-tempfile = "=3.23.0"
+tempfile = "=3.27.0"
 thiserror = "=2.0.21"
 # A fast non-cryptographic hash of the watched files' contents, streamed
 xxhash-rust = { version = "=0.8.21", features = ["xxh3"] }
