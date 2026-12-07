@@ -138,6 +138,17 @@
         "vscode-svelte": "workspace:*",
       },
     },
+    "examples/markdown-badges": {
+      "name": "markdown-badges",
+      "version": "0.0.1",
+      "devDependencies": {
+        "@types/node": "^24.19.4",
+        "@types/vscode": "~1.105.0",
+        "typescript": "^6.0.3",
+        "vite": "^8.4.1",
+        "vscode-svelte": "workspace:*",
+      },
+    },
     "examples/platform-apis": {
       "name": "platform-apis",
       "version": "0.0.1",
@@ -982,6 +993,8 @@
     "lru-cache": ["lru-cache@6.0.0", "", { "dependencies": { "yallist": "^4.0.0" } }, "sha512-Jo6dJ04CmSjuznwJSS3pUeWmd/H0ffTlkXXgwZi+eq1UCmqQwCh+eLsYOYCwY991i2Fah4h1BEMCx4qThGbsiA=="],
 
     "magic-string": ["magic-string@0.30.21", "", { "dependencies": { "@jridgewell/sourcemap-codec": "^1.5.5" } }, "sha512-vd2F4YUyEXKGcLHoq+TEyCjxueSeHnFxyyjNp80yg0XV4vUhnDer/lvvlqM/arB5bXQN5K2/3oinyCRyx8T2CQ=="],
+
+    "markdown-badges": ["markdown-badges@workspace:examples/markdown-badges"],
 
     "marked": ["marked@18.4.0", "", { "bin": { "marked": "bin/marked.js" } }, "sha512-evbvoaiBPFO2lk2kSkIbrwjPMuX/HjKyefPdZbtwccsJWY91xlLF/SzB5hRsAOwStztmKC09i+IGsUcTYMt//A=="],
 

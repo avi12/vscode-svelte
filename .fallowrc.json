@@ -23,7 +23,9 @@
     "examples/*/vscode-svelte.config.ts",
     "examples/*/entrypoints/*.ts",
     "examples/*/entrypoints/*/index.ts",
-    "examples/*/entrypoints/*/main.ts"
+    "examples/*/entrypoints/*/main.ts",
+    // `vscode-svelte test` compiles and runs this by convention
+    "examples/*/test/index.ts"
   ],
   // Members extensions and pages call through the web's own interfaces, which this package never does itself
   "usedClassMembers": [
