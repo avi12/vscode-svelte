@@ -98,6 +98,8 @@ pub(crate) struct CompanionFiles {
     pub(crate) plan: String,
     /// Among the companions, names the bundles the host modules run, once they differ.
     pub(crate) bundles: String,
+    /// Among the companions, names the files the host modules may read, once they differ.
+    pub(crate) assets: String,
     /// VS Code's list of the installed extensions, whose change time dates its cache of manifests.
     pub(crate) list: String,
 }
@@ -109,6 +111,7 @@ impl CompanionFiles {
             folder: "hot".to_owned(),
             plan: "plan".to_owned(),
             bundles: "bundles".to_owned(),
+            assets: "assets".to_owned(),
             list: "list".to_owned(),
         }
     }

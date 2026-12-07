@@ -824,6 +824,8 @@ navigation, ARIA labels, contrast and themeable elements)
 ## Rules
 
 - Register everything in `activate` and push it to `context.subscriptions`: a swap disposes it and activates anew
+- A file the host reads from the extension's folder goes in `public/`, `assets/`, `icons/`, `media/`, `resources/` or
+  `templates/` (or any folder the VSIX has): `dev` copies it in and restarts the entrypoints that name it
 - Anything held only in a module is lost in a swap. Keep it with `swapMemory`, `workspaceState` or a custom document
 - Validate every message on the receiving side; both directions carry untyped data
 - A page calls `getWebviewApi()` or `linkToHost`, never `acquireVsCodeApi()`

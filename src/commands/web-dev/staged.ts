@@ -7,7 +7,7 @@ import path from "node:path";
 import * as z from "zod";
 
 import { changeList, readList } from "#runtime/companions/extensions-list.cjs";
-import { BUNDLES_FILE, HOT_FOLDER, LIST_FILE, PLAN_PATH } from "#runtime/companions/files.cjs";
+import { ASSETS_FILE, BUNDLES_FILE, HOT_FOLDER, LIST_FILE, PLAN_PATH } from "#runtime/companions/files.cjs";
 import { POLL_MILLISECONDS } from "#runtime/host/signals.cjs";
 
 /** Where `vscode-dev` staged the extension, and the folder of the installed extensions. */
@@ -21,20 +21,44 @@ export type Stage = z.infer<typeof stageSchema>;
 const entriesSchema = z.array(z.looseObject({ identifier: z.looseObject({ id: z.string() }) }));
 const filesSchema = z.array(z.string());
 
-const bundlesSchema = z.object({ files: z.array(z.string()) });
+const announcedSchema = z.object({ files: z.array(z.string()) });
 
-/** Calls `onBundles` with the bundles `vscode-dev` names as new; returns what stops that. */
-export function watchBundles({ stage, onBundles }: { stage: Stage; onBundles: (files: string[]) => void }) {
-  const file = path.join(stage.folder, HOT_FOLDER, BUNDLES_FILE);
+function watchAnnounced({ file, onFiles }: { file: string; onFiles: (files: string[]) => void }) {
   function listener() {
     try {
-      onBundles(bundlesSchema.parse(JSON.parse(readFileSync(file, "utf8"))).files);
+      onFiles(announcedSchema.parse(JSON.parse(readFileSync(file, "utf8"))).files);
     } catch {
       // Not there yet, or half written, which a later look reads whole
     }
   }
   watchFile(file, { interval: POLL_MILLISECONDS }, listener);
   return () => unwatchFile(file, listener);
+}
+
+/**
+ * Calls `onBundles` with the bundles `vscode-dev` names as new, and `onAssets` with the files the host modules may
+ * read that it copied; returns what stops that.
+ */
+export function watchStaged({
+  stage,
+  onBundles,
+  onAssets
+}: {
+  stage: Stage;
+  onBundles: (files: string[]) => void;
+  onAssets: (files: string[]) => void;
+}) {
+  const stops = [[BUNDLES_FILE, onBundles] as const, [ASSETS_FILE, onAssets] as const].map(([name, onFiles]) =>
+    watchAnnounced({
+      file: path.join(stage.folder, HOT_FOLDER, name),
+      onFiles
+    })
+  );
+  return () => {
+    for (const stop of stops) {
+      stop();
+    }
+  };
 }
 
 /** Answers the loader's requests about the companions of `stage`. */

@@ -54,7 +54,7 @@ fn names_translation(value: &Value) -> bool {
         .any(|text| text.len() > 2 && text.starts_with('%') && text.ends_with('%'))
 }
 
-fn is_manifest_translation(name: &str) -> bool {
+pub(super) fn is_manifest_translation(name: &str) -> bool {
     let middle = name
         .strip_prefix(TRANSLATION_PREFIX)
         .and_then(|rest| rest.strip_suffix(TRANSLATION_SUFFIX));

@@ -38,6 +38,8 @@ const EVENT = Object.freeze({
   PLAN: "plan",
   /** Workers or servers the host modules run were bundled anew; `ids` names them. */
   BUNDLES: "bundles",
+  /** Files the host modules may read from the extension's folder differ; `ids` names them. */
+  ASSETS: "assets",
   /** The web runtime's own modules changed; `ids` names them from the runtime's folder. */
   RUNTIME: "runtime",
   /** The bridge started its server anew, so every module is stale. */

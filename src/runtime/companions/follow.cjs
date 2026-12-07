@@ -8,7 +8,7 @@ const path = require("node:path");
 const { POLL_MILLISECONDS } = require("../host/signals.cjs");
 const { createPlanApplier } = require("./apply.cjs");
 const { changeList, listFile, readList } = require("./extensions-list.cjs");
-const { BUNDLES_FILE, PLAN_PATH } = require("./files.cjs");
+const { ASSETS_FILE, BUNDLES_FILE, PLAN_PATH } = require("./files.cjs");
 
 /** What `file` holds, nothing while it does not exist. @param {string} file */
 function readText(file) {
@@ -71,24 +71,40 @@ function followCompanions({ vscode, context, visibleViews, log, onAdded, timeout
     })
   });
 
+  /**
+   * Calls `onFiles` with the files each new announcement `name` beside the plan holds.
+   * @param {{ name: string, onFiles: (files: string[]) => void }} parts
+   */
+  function watchAnnounced({ name, onFiles }) {
+    const announced = path.join(path.dirname(file), name);
+    let last = readText(announced);
+    function listener() {
+      const text = readText(announced);
+      // A half written one is read whole by a later look
+      const isNew = text !== last && text.endsWith("}");
+      if (isNew) {
+        last = text;
+        onFiles(JSON.parse(text).files);
+      }
+    }
+    watchFile(announced, { interval: POLL_MILLISECONDS }, listener);
+    return () => unwatchFile(announced, listener);
+  }
+
   return {
     reconcile,
     /** @param {(files: string[]) => void} onBundles  Called with the new bundles the host modules run */
-    watchBundles(onBundles) {
-      const bundles = path.join(path.dirname(file), BUNDLES_FILE);
-      let last = readText(bundles);
-      function listener() {
-        const text = readText(bundles);
-        // A half written one is read whole by a later look
-        const isNew = text !== last && text.endsWith("}");
-        if (isNew) {
-          last = text;
-          onBundles(JSON.parse(text).files);
-        }
-      }
-      watchFile(bundles, { interval: POLL_MILLISECONDS }, listener);
-      return () => unwatchFile(bundles, listener);
-    },
+    watchBundles: onBundles =>
+      watchAnnounced({
+        name: BUNDLES_FILE,
+        onFiles: onBundles
+      }),
+    /** @param {(files: string[]) => void} onAssets  Called with the files the host modules may read that differ */
+    watchAssets: onAssets =>
+      watchAnnounced({
+        name: ASSETS_FILE,
+        onFiles: onAssets
+      }),
     /** @param {() => void} onChange  Called for each new plan */
     watch(onChange) {
       function listener() {

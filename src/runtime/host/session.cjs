@@ -195,6 +195,7 @@ async function start({ options, context, exports, replace, handed: released }) {
     });
     const stopFollowing = companions.watch(companions.reconcile);
     const stopBundles = companions.watchBundles(swapper.recordUsers);
+    const stopAssets = companions.watchAssets(swapper.recordReaders);
     // Strings are already on screen, so a changed translation starts every entrypoint anew
     const stopTranslations = l10n?.watch(() => swapper.restart(() => discover().map(({ name }) => name)));
     if (handed) {
@@ -215,6 +216,7 @@ async function start({ options, context, exports, replace, handed: released }) {
       core.seenSignal = stopListening();
       stopFollowing();
       stopBundles();
+      stopAssets();
       stopTranslations?.();
       await swapper.close();
     }

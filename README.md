@@ -47,6 +47,7 @@ Each change takes the least disruptive way VS Code has for it
 | A Svelte component, a style                                      | Svelte's hot update swaps it in the page, which keeps its state |
 | Any other module a page's mounting module imports                | That module unmounts and mounts again, in the same page         |
 | A public file                                                    | Open pages fetch it again where they show it; no reload         |
+| A file the host reads from the extension's folder                | Copied in; the entrypoints that name it restart                 |
 | A contributed theme file, and the files it includes or names     | VS Code reloads the theme                                       |
 | A `.env` file, `tsconfig.json` and the files it extends          | Every entrypoint restarts on a new module runner                |
 | A lockfile                                                       | Entrypoints restart, and so does the pages' server              |
@@ -313,6 +314,18 @@ from the server's root, and `build` copies it into `out/pages`, which is emptied
 | A stylesheet    | `url("/logo.svg")`                                                                    |
 | The host        | `publicUrl({ webview, extensionUri, file: "logo.svg" })` from `vscode-svelte/webview` |
 | `package.json`  | Its own path, `public/logo.svg`, which `.vscodeignore` must then keep                 |
+
+### Files the host reads from the extension's folder
+
+`context.asAbsolutePath("templates/row.html")` and `Uri.joinPath(context.extensionUri, "public", "icon.svg")` read the
+installed copy, so `dev` mirrors what you add, change, rename and delete into it: everything in `public/`, `assets/`,
+`icons/`, `media/`, `resources/` and `templates/`, and elsewhere what is no code and sits in a folder the installed VSIX
+has (`--web` has no VSIX, so only those folders and what the manifest names). Keep those files out of `.vscodeignore`
+for the published extension.
+
+After the copy, the entrypoints whose modules name the file, or else its folder, restart; a file nothing names is read as
+it is on its next read, and nothing restarts for it. VS Code may keep showing an icon it already loaded from the same
+URI: rename the file, or add a query to the URI (`uri.with({ query: "2" })`).
 
 ### How each kind maps to VS Code's documentation
 

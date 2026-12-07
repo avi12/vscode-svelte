@@ -97,7 +97,7 @@ impl SideBuilds {
             .filter(|entry| entry.kind == EntryKind::TypeScriptPlugin);
         self.plugin_entries = plugins.map(|entry| entry.output.clone()).collect();
         if !found.host_run.is_empty() {
-            install::announce(&folder, &found.host_run, names)?;
+            install::announce(&folder, &found.host_run, names, &names.bundles)?;
         }
         Ok(found)
     }

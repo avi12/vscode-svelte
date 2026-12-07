@@ -51,14 +51,20 @@ pub(crate) fn place(
     Ok(copied.into_iter().flatten().collect())
 }
 
-/// Tells the running loader of the new `files` its host modules run, so what runs them restarts.
-pub(crate) fn announce(folder: &Path, files: &[String], names: &CompanionFiles) -> Result<()> {
+/// Tells the running loader, by the file `name` among the companions, of the new `files` its host
+/// modules run or read, so what names them restarts.
+pub(crate) fn announce(
+    folder: &Path,
+    files: &[String],
+    names: &CompanionFiles,
+    name: &str,
+) -> Result<()> {
     let hot = folder.join(&names.folder);
     let since = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |since| since.as_nanos());
     let text = serde_json::json!({ "at": since.to_string(), "files": files }).to_string();
-    let file = hot.join(&names.bundles);
+    let file = hot.join(name);
     fs::create_dir_all(&hot).map_err(Error::on("cannot create", &hot))?;
     fs::write(&file, text).map_err(Error::on("cannot write", &file))
 }

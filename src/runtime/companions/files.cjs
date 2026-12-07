@@ -10,6 +10,8 @@ const PLAN_FILE = "plan.json";
 const PLAN_PATH = /** @type {const} */ ([HOT_FOLDER, PLAN_FILE]);
 /** Beside the plan: the new bundles the host modules run. */
 const BUNDLES_FILE = "bundles.json";
+/** Beside the plan: the new, changed and removed files the host modules may read from the extension's folder. */
+const ASSETS_FILE = "assets.json";
 /** The profile's list of installed extensions. */
 const LIST_FILE = "extensions.json";
 
@@ -18,5 +20,6 @@ module.exports = {
   PLAN_FILE,
   PLAN_PATH,
   BUNDLES_FILE,
+  ASSETS_FILE,
   LIST_FILE
 };

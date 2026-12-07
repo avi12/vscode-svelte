@@ -6,7 +6,7 @@ import path from "node:path";
 import { bundleLoader } from "#commands/web-dev/bundles.ts";
 import { WEB_LIMITS } from "#commands/web-dev/limits.ts";
 import { watchRuntime } from "#commands/web-dev/runtime-changes.ts";
-import { companionRoutes, watchBundles } from "#commands/web-dev/staged.ts";
+import { companionRoutes, watchStaged } from "#commands/web-dev/staged.ts";
 import type { Stage } from "#commands/web-dev/staged.ts";
 import type * as runner from "#runtime/native/options.cjs";
 import { webEntryFiles } from "#shared/manifest/manifest.ts";
@@ -45,9 +45,10 @@ export async function startBridge({ options, staged }: { options: runner.LoaderO
       events.runtimeChanged(modules);
     }
   });
-  const stopWatchingBundles = watchBundles({
+  const stopWatchingBundles = watchStaged({
     stage,
-    onBundles: events.bundled
+    onBundles: events.bundled,
+    onAssets: events.assetsChanged
   });
 
   const { server, port } = await listen({

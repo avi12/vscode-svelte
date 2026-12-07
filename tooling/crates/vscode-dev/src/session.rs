@@ -20,6 +20,7 @@ mod detect;
 mod edits;
 mod task;
 
+use deliver::assets;
 use deliver::side::SideBuilds;
 use deliver::successor;
 use deliver::sync::Sync;
@@ -126,6 +127,9 @@ pub(crate) fn develop(options: Options) -> Result<()> {
     // Bundled before the install, which copies the ones the manifest names
     session.bundle_side(&[], false);
     session.take(answer, first)?;
+    // What changed since the install, once there is a running folder
+    let files = files_under(&session.options.root);
+    assets::deliver(&session.options, &session.settings, &files);
     let program = serve(session, &messages)?;
     drop((extension, servers));
     successor::run(&program)

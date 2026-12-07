@@ -29,6 +29,7 @@ export function createEventQueue({
   let waiting: (() => void) | undefined;
   const runtimeChanges = new Set<string>();
   const bundles = new Set<string>();
+  const assets = new Set<string>();
 
   function wake() {
     waiting?.();
@@ -54,6 +55,15 @@ export function createEventQueue({
       bundles.clear();
       return {
         ...emptyEvent(EVENT.BUNDLES),
+        ids
+      };
+    }
+
+    if (assets.size > 0) {
+      const ids = [...assets];
+      assets.clear();
+      return {
+        ...emptyEvent(EVENT.ASSETS),
         ids
       };
     }
@@ -128,6 +138,12 @@ export function createEventQueue({
     bundled(files: readonly string[]) {
       for (const file of files) {
         bundles.add(file);
+      }
+      wake();
+    },
+    assetsChanged(files: readonly string[]) {
+      for (const file of files) {
+        assets.add(file);
       }
       wake();
     },
