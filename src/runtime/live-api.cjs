@@ -85,6 +85,7 @@ function createLiveApi({ vscode, swapMessage, ownerOf, panelState, l10n, note, s
     generation,
     surfaces,
     registrations,
+    note,
     store
   });
   const insets = createInsetKeeper({
@@ -105,6 +106,7 @@ function createLiveApi({ vscode, swapMessage, ownerOf, panelState, l10n, note, s
     surfaces,
     createPanel: panels.overrides.createWebviewPanel,
     registerSerializer: panels.overrides.registerWebviewPanelSerializer,
+    swapMessage,
     store
   });
 
@@ -241,6 +243,7 @@ function createLiveApi({ vscode, swapMessage, ownerOf, panelState, l10n, note, s
     const errors = await surfaces.adopt();
     handles.resetContexts();
     insets.endSwap();
+    await kept.readPageStates();
     return [...errors, ...customEditors.takeErrors(), ...kept.endSwap()];
   }
 

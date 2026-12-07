@@ -12,6 +12,7 @@ const { createCommandRuns } = require("./opened/command-runs.cjs");
 const { DEFINED_BOX } = require("./opened/defined-box.cjs");
 const { createQuickInputs } = require("./opened/quick-inputs.cjs");
 const { createKeptResources } = require("./resources.cjs");
+const { createPageStateReader } = require("./views/page-state.cjs");
 const { createPanels } = require("./views/panels.cjs");
 const { createTreeViews } = require("./views/tree-views.cjs");
 
@@ -60,9 +61,11 @@ const LANGUAGE_STATUS_FIELDS = /** @type {const} */ ([
  * @param {import("../surfaces.cjs").Surfaces} parts.surfaces
  * @param {Parameters<typeof createPanels>[0]["createPanel"]} parts.createPanel
  * @param {(viewType: string, serializer: any) => unknown} parts.registerSerializer
+ * @param {string} parts.swapMessage  Keys what a swap says to a page
  * @param {import("../../swap/kernel.cjs").Store} [parts.store]
  */
-function createKept({ vscode, generation, surfaces, createPanel, registerSerializer, store = createStore() }) {
+function createKept(parts) {
+  const { vscode, generation, surfaces, createPanel, registerSerializer, swapMessage, store = createStore() } = parts;
   const { window, languages = {}, commands, EventEmitter: emitterClass } = vscode;
   const scopeOf = generation.currentScope;
   const channels = createOutputChannels({
@@ -85,6 +88,7 @@ function createKept({ vscode, generation, surfaces, createPanel, registerSeriali
     surfaces,
     generation,
     commandRuns,
+    readPageState: createPageStateReader(swapMessage),
     store
   });
   const controllers = createControllers({
@@ -360,6 +364,7 @@ function createKept({ vscode, generation, surfaces, createPanel, registerSeriali
     forgetViews: treeViews.forget,
     namespaces,
     release,
+    readPageStates: panels.readPageStates,
     endSwap,
     dispose
   };

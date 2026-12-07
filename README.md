@@ -767,7 +767,7 @@ if (result?.status === PadeSendStatus.FAILED) window.showWarningMessage(result.m
 | Webview views                                         | Kept: the new provider resolves each open one, and its page stays as it is          |
 | Custom text editors                                   | Kept: the new provider resolves each open one on the same document                  |
 | Custom editors with their own documents, never edited | Kept: the new provider opens the document again and resolves the open editor        |
-| Custom documents that were edited                     | Kept as they are, with their unsaved changes and undo history, until closed         |
+| Custom documents that were edited                     | Kept with their changes and undo history; move to the new code by handoff (below)   |
 | Output channels                                       | Kept, with their logs; `dispose()` on one is ignored                                |
 | Webview panels the extension opened                   | Kept with their pages and handed to the new code                                    |
 | Tree views                                            | Kept; the new data provider answers                                                 |
@@ -783,13 +783,19 @@ if (result?.status === PadeSendStatus.FAILED) window.showWarningMessage(result.m
   make both a `HandoffPseudoterminal` from `vscode-svelte/entrypoint` with the same `handoffVersion`: the old one's
   `handoff()` detaches its listeners and returns its state, such as the child process, and the new one's
   `adopt(state, dimensions)` takes it. Either happens when the new code creates the terminal again
+- An edited custom document keeps the code that opened it until you close it, and `dev` says so. To move it to the new
+  code, make both providers a `HandoffCustomEditorProvider` with the same `handoffVersion`, and give every edit it fires
+  an `edit` (a `HandoffEditEvent`): `handoff(document)` returns the unsaved state as data, `adopt(uri, state)` makes the
+  new document from it, and `undoEdit` and `redoEdit` apply the history made before the swap. If any of that is missing
+  or throws, the document stays as it was
 - What the new code does not create again in `activate` is disposed, except terminals. Your own `dispose()` on a kept
   resource applies a moment later
 - A box opened without `define*`, a pending `showQuickPick` or `showInputBox` and a test run in progress finish with the
   old code. An open `define*` box stays: the new command sets that same box up, so a multi-step flow restarts. What you
   typed and the rows you were on stay, and `onDidChangeValue` does not fire for them. If the new command makes the other
   kind of box, a new one opens with what you typed
-- A webview panel handed to a serializer gets no state; one with neither a command nor a serializer stays unanswered
+- A webview panel handed to a serializer gets the state its page saved with `setState`, if the page got its API from
+  `vscode-svelte/page` and is alive (shown, or `retainContextWhenHidden`); otherwise `undefined`. One with neither a command nor a serializer stays unanswered
   until code creates that view type
 - Other options of a webview view or custom editor registration (`retainContextWhenHidden`, `enableFindWidget`,
   `supportsMultipleEditorsPerDocument`) apply without a window reload: at once when nothing of that type is open,

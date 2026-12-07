@@ -1,8 +1,13 @@
 import type {
+  CancellationToken,
   commands,
+  CustomDocument,
+  CustomDocumentEditEvent,
+  CustomEditorProvider,
   CustomReadonlyEditorProvider,
   CustomTextEditorProvider,
   ExtensionContext,
+  Uri,
   WebviewPanelOptions,
   window
 } from "vscode";
@@ -122,6 +127,36 @@ export function defineCustomEditorProvider(registration: CustomEditorRegistratio
     ...registration,
     kind: EntrypointKind.CUSTOM_EDITOR_PROVIDER
   } as const;
+}
+
+/** An edit that is data, so that code other than the one which made it can undo and redo it. */
+export interface HandoffEditEvent<
+  Document extends CustomDocument = CustomDocument,
+  Edit = unknown
+> extends CustomDocumentEditEvent<Document> {
+  edit: Edit;
+}
+
+/**
+ * An editable provider whose documents move to new code on a hot swap with their unsaved changes and undo history.
+ * That needs the same `handoffVersion` in the old and new provider, and an `edit` on every edit the document fired;
+ * otherwise the document keeps the old code until closed.
+ */
+export interface HandoffCustomEditorProvider<
+  Document extends CustomDocument = CustomDocument,
+  State = unknown,
+  Edit = unknown
+> extends CustomEditorProvider<Document> {
+  /** The shape of `State` and `Edit`; change it when either changes. */
+  handoffVersion: number;
+  /** The document's unsaved state as data, changing nothing: the document is disposed only once it is adopted. */
+  handoff(document: Document): State;
+  /** Makes this code's document from what `handoff` returned, in place of `openCustomDocument`. */
+  adopt(uri: Uri, state: State, token: CancellationToken): Document | Thenable<Document>;
+  /** Undoes an edit of a document that was adopted. */
+  undoEdit(document: Document, edit: Edit): void | Thenable<void>;
+  /** Redoes an edit of a document that was adopted. */
+  redoEdit(document: Document, edit: Edit): void | Thenable<void>;
 }
 
 /** The arguments of `window.registerCustomEditorProvider` for an editor over a text document the editor owns. */

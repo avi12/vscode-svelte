@@ -254,6 +254,11 @@ A hot swap closes a kept terminal's old `pty` and opens the new one, unless both
 (`{ handoffVersion, handoff(), adopt(state, dimensions) }` on top of `Pseudoterminal`) of one version: then the running
 process moves to the new code
 
+An edited custom document likewise keeps the old code until closed, unless both editable providers are a
+`HandoffCustomEditorProvider<Document, State, Edit>` (`{ handoffVersion, handoff(document), adopt(uri, state, token),
+undoEdit(document, edit), redoEdit(document, edit) }` on top of `CustomEditorProvider`) of one version and every edit
+the document fired was a `HandoffEditEvent` (it has `edit`): then it moves with its unsaved changes and undo history
+
 ```ts
 import { workspace } from "vscode";
 import { defineEventListener } from "vscode-svelte/entrypoint";

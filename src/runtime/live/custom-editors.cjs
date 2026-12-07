@@ -67,9 +67,11 @@ function kindOf(provider) {
  * @param {import("./generation.cjs").Generation} parts.generation
  * @param {Surfaces} parts.surfaces
  * @param {import("./webviews/registration-options.cjs").RegistrationOptions} parts.registrations
+ * @param {(line: string) => void} [parts.note]  Says what a swap left pending
  * @param {Store} [parts.store]
  */
-function createCustomEditorRegistrar({ vscode, generation, surfaces, registrations, store = createStore() }) {
+function createCustomEditorRegistrar(parts) {
+  const { vscode, generation, surfaces, registrations, note, store = createStore() } = parts;
   const state = store.state({
     name: "editors",
     create: () => ({
@@ -80,6 +82,7 @@ function createCustomEditorRegistrar({ vscode, generation, surfaces, registratio
   const { viewTypes } = state;
   const documents = createCustomDocuments({
     onError: error => state.errors.push(error),
+    note,
     store
   });
   const textStandIn = textStandIns({

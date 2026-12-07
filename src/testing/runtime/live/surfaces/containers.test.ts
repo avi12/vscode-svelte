@@ -115,6 +115,44 @@ test("a panel nothing asks for again goes to its serializer", async () => {
   assert.deepEqual(restored, [PAGE]);
 });
 
+test("a serializer gets the state the panel's page answers with", async () => {
+  const { fake, api, run, swap } = setUp();
+  const restored: unknown[] = [];
+  run(() =>
+    openPanel({
+      api,
+      heard: []
+    })
+  );
+  const [panel] = fake.panels;
+  assert.ok(panel);
+  const { webview } = panel;
+  const post = webview.postMessage.bind(webview);
+  webview.postMessage = message => {
+    const isQuestion = JSON.stringify(message) === JSON.stringify({ liveSwap: false });
+    if (isQuestion) {
+      const answer = {
+        state: {
+          page: 2
+        }
+      };
+      queueMicrotask(() => webview.receive({ liveSwap: answer }));
+    }
+
+    return post(message);
+  };
+  await swap(() =>
+    api.window.registerWebviewPanelSerializer(VIEW_TYPE, {
+      async deserializeWebviewPanel(_panel, state) {
+        restored.push(state);
+      }
+    })
+  );
+
+  assert.deepEqual(restored, [{ page: 2 }]);
+  assert.equal(webview.messageListeners, 0);
+});
+
 test("a tree view stays, answered by the new data provider and refreshed", async () => {
   const { fake, api, run, swap } = setUp();
   function activate(version: string) {

@@ -1,8 +1,9 @@
 // @ts-check
 // The custom documents VS Code holds. VS Code keeps one document object per open file for as long as it is open, so
 // it gets a stable handle, and the handle stands for the document of whichever generation opened it last. A document
-// that was never edited is opened again by the new code; an edited one is kept as it is, since its unsaved changes and
-// the undo history VS Code holds live in it.
+// that was never edited is opened again by the new code. An edited one moves to the new code only when both providers
+// agree on a handoff and every edit is data the new code can undo; otherwise it is kept as it is, since its unsaved
+// changes and the undo history VS Code holds live in it.
 "use strict";
 const { createStore } = require("../swap/kernel.cjs");
 
@@ -10,6 +11,8 @@ const { createStore } = require("../swap/kernel.cjs");
 /** @typedef {import("vscode").CustomDocumentOpenContext} OpenContext */
 /** @typedef {import("vscode").CustomReadonlyEditorProvider} Provider */
 /** @typedef {import("vscode").CustomDocumentEditEvent | import("vscode").CustomDocumentContentChangeEvent} ChangeEvent */
+/** @typedef {import("vscode").CustomDocumentEditEvent & { edit?: unknown }} EditEvent */
+/** @typedef {import("#entrypoint/define.ts").HandoffCustomEditorProvider} HandoffProvider */
 /**
  * @typedef {object} DocumentRecord
  * @property {CustomDocument} handle  What VS Code holds
@@ -17,6 +20,10 @@ const { createStore } = require("../swap/kernel.cjs");
  * @property {Provider | undefined} openedBy  The provider that opened `real`
  * @property {Promise<CustomDocument> | undefined} real  The extension's own document
  * @property {boolean} isEdited  Whether it holds changes no new generation can read back from the file
+ * @property {boolean} isPortable  Whether every edit VS Code can undo is data another provider can apply
+ * @property {boolean} isAdopting  Whether a handoff is under way
+ * @property {boolean} isAdopted  Whether `real` was made from another document's handoff
+ * @property {Provider | undefined} refusedBy  The provider the document was already found not to move to
  */
 
 /** A document opened again reads the file: it has no backup and no untitled content. @type {OpenContext} */
@@ -26,11 +33,41 @@ const FROM_FILE = Object.freeze({
 });
 
 /**
+ * @param {Provider} provider
+ * @returns {provider is HandoffProvider}
+ */
+function canHandOff(provider) {
+  const { handoffVersion, handoff, adopt, undoEdit, redoEdit } = /** @type {Partial<HandoffProvider>} */ (provider);
+  const hasVersion = typeof handoffVersion === "number";
+  return hasVersion && [handoff, adopt, undoEdit, redoEdit].every(member => typeof member === "function");
+}
+
+/**
+ * Both providers when the record's edited document can move from one to the other.
+ * @param {{ record: DocumentRecord, previous: Provider, next: Provider }} parts
+ * @returns {{ from: HandoffProvider, to: HandoffProvider } | undefined}
+ */
+function handoffBetween({ record, previous, next }) {
+  const canBothHandOff = canHandOff(previous) && canHandOff(next);
+  if (!record.isPortable || !canBothHandOff) {
+    return undefined;
+  }
+
+  return previous.handoffVersion === next.handoffVersion
+    ? {
+        from: previous,
+        to: next
+      }
+    : undefined;
+}
+
+/**
  * @param {object} parts
- * @param {(error: unknown) => void} parts.onError  Told when disposing a replaced document throws
+ * @param {(error: unknown) => void} parts.onError  Told when a handoff or disposing a replaced document throws
+ * @param {(line: string) => void} [parts.note]  Says what a swap left pending
  * @param {import("../swap/kernel.cjs").Store} [parts.store]
  */
-function createCustomDocuments({ onError, store = createStore() }) {
+function createCustomDocuments({ onError, note = () => {}, store = createStore() }) {
   const { byHandle, byReal } = store.state({
     name: "documents",
     create: () => ({
@@ -44,12 +81,47 @@ function createCustomDocuments({ onError, store = createStore() }) {
   });
   const undo = store.delegating({
     name: "documents.undo",
-    implementation: (/** @type {import("vscode").CustomDocumentEditEvent} */ event) => event.undo()
+    implementation: (/** @type {EditEvent} */ event) =>
+      replay({
+        event,
+        own: () => event.undo(),
+        handedOff: ({ provider, document }) => provider.undoEdit(document, event.edit)
+      })
   });
   const redo = store.delegating({
     name: "documents.redo",
-    implementation: (/** @type {import("vscode").CustomDocumentEditEvent} */ event) => event.redo()
+    implementation: (/** @type {EditEvent} */ event) =>
+      replay({
+        event,
+        own: () => event.redo(),
+        handedOff: ({ provider, document }) => provider.redoEdit(document, event.edit)
+      })
   });
+
+  /**
+   * Undoes or redoes an edit: with the code that made it, unless its document has since been handed off, which leaves
+   * that code's closures on a disposed document.
+   * @param {object} parts
+   * @param {EditEvent} parts.event
+   * @param {() => void | Thenable<void>} parts.own
+   * @param {(parts: { provider: HandoffProvider, document: CustomDocument }) => void | Thenable<void>} parts.handedOff
+   */
+  function replay({ event, own, handedOff }) {
+    const record = byReal.get(event.document);
+    const isMoved = "edit" in event && (record?.isAdopting || record?.isAdopted);
+    if (!record || !isMoved) {
+      return own();
+    }
+
+    return record.real?.then(document =>
+      record.isAdopted
+        ? handedOff({
+            provider: /** @type {HandoffProvider} */ (record.openedBy),
+            document
+          })
+        : own()
+    );
+  }
 
   /** @param {{ uri: import("vscode").Uri, openContext: OpenContext }} parts */
   function add({ uri, openContext }) {
@@ -62,7 +134,11 @@ function createCustomDocuments({ onError, store = createStore() }) {
       openContext,
       openedBy: undefined,
       real: undefined,
-      isEdited: openContext.backupId !== undefined || openContext.untitledDocumentData !== undefined
+      isEdited: openContext.backupId !== undefined || openContext.untitledDocumentData !== undefined,
+      isPortable: true,
+      isAdopting: false,
+      isAdopted: false,
+      refusedBy: undefined
     };
     record.handle.dispose = disposeReal(record);
     byHandle.set(record.handle, record);
@@ -79,16 +155,87 @@ function createCustomDocuments({ onError, store = createStore() }) {
     return record;
   }
 
+  /** Leaves the document on the code that has it, saying so once per new provider. */
+  function keepFrom(/** @type {{ record: DocumentRecord, provider: Provider }} */ { record, provider }) {
+    record.refusedBy = provider;
+    note(`Pending: ${record.handle.uri} has edits, so its document keeps the old code until you close it`);
+  }
+
   /**
-   * The document `provider` works on: one it opened, unless the record's is edited.
+   * Moves an edited document to `provider`; on a failure the old document stays, untouched.
+   * @param {object} parts
+   * @param {DocumentRecord} parts.record
+   * @param {{ from: HandoffProvider, to: HandoffProvider }} parts.handoff
+   * @param {import("vscode").CancellationToken} parts.token
+   */
+  function moveDocument({ record, handoff: { from, to }, token }) {
+    const current = /** @type {Promise<CustomDocument>} */ (record.real);
+
+    async function move() {
+      const previous = await current;
+      try {
+        const state = from.handoff(previous);
+        const document = await to.adopt(record.handle.uri, state, token);
+        byReal.set(document, record);
+        record.isAdopted = true;
+        await disposeReplaced({
+          previous: current,
+          next: document
+        });
+        return document;
+      } catch (error) {
+        onError(error);
+        record.openedBy = from;
+        record.real = current;
+        keepFrom({
+          record,
+          provider: to
+        });
+        return previous;
+      } finally {
+        record.isAdopting = false;
+      }
+    }
+
+    record.isAdopting = true;
+    record.openedBy = to;
+    record.real = move();
+    return record.real;
+  }
+
+  /**
+   * The document `provider` works on: one it opened or adopted, unless the record's is edited and cannot move.
    * @param {{ record: DocumentRecord, provider: Provider, token: import("vscode").CancellationToken }} parts
    * @returns {Promise<CustomDocument>}
    */
   function documentFor({ record, provider, token }) {
     const { real: current, openedBy } = record;
-    const isUsable = current !== undefined && (openedBy === provider || record.isEdited);
-    if (isUsable) {
-      return current;
+    if (current !== undefined) {
+      const isSettled = openedBy === provider || (record.isEdited && record.refusedBy === provider);
+      if (isSettled) {
+        return current;
+      }
+
+      if (record.isEdited) {
+        const handoff = handoffBetween({
+          record,
+          previous: /** @type {Provider} */ (openedBy),
+          next: provider
+        });
+        if (handoff) {
+          return moveDocument({
+            record,
+            handoff,
+            token
+          });
+        }
+
+        keepFrom({
+          record,
+          provider
+        });
+        return current;
+      }
     }
 
     const openContext = current === undefined ? record.openContext : FROM_FILE;
@@ -149,6 +296,7 @@ function createCustomDocuments({ onError, store = createStore() }) {
       return { document };
     }
 
+    record.isPortable &&= "edit" in event;
     const { label } = event;
     return {
       document,
