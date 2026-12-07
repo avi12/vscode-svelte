@@ -5,14 +5,10 @@
 const { readFileSync, unwatchFile, watchFile } = require("node:fs");
 const { utimes } = require("node:fs/promises");
 const path = require("node:path");
+const { POLL_MILLISECONDS } = require("../host/signals.cjs");
 const { createPlanApplier } = require("./apply.cjs");
 const { changeList, listFile, readList } = require("./extensions-list.cjs");
-
-/** In the installed extension's folder. Must match `vscode-dev`. */
-const PLAN_PATH = ["vscode-svelte-hot", "plan.json"];
-const POLL_MILLISECONDS = 300;
-/** Beside the plan: the new bundles the host modules run. Must match `vscode-dev`. */
-const BUNDLES_FILE = "bundles.json";
+const { BUNDLES_FILE, PLAN_PATH } = require("./files.cjs");
 
 /** What `file` holds, nothing while it does not exist. @param {string} file */
 function readText(file) {

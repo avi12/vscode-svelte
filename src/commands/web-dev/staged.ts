@@ -7,10 +7,8 @@ import path from "node:path";
 import * as z from "zod";
 
 import { changeList, readList } from "#runtime/companions/extensions-list.cjs";
-
-/** In the staged folder. Must match `vscode-dev`. */
-const PLAN_PATH = ["vscode-svelte-hot", "plan.json"] as const;
-const LIST_FILE = "extensions.json";
+import { BUNDLES_FILE, LIST_FILE, PLAN_PATH } from "#runtime/companions/files.cjs";
+import { POLL_MILLISECONDS } from "#runtime/host/signals.cjs";
 
 /** Where `vscode-dev` staged the extension, and the folder of the installed extensions. */
 export const stageSchema = z.object({
@@ -23,8 +21,6 @@ export type Stage = z.infer<typeof stageSchema>;
 const entriesSchema = z.array(z.looseObject({ identifier: z.looseObject({ id: z.string() }) }));
 const filesSchema = z.array(z.string());
 
-const BUNDLES_FILE = "bundles.json";
-const POLL_MILLISECONDS = 300;
 const bundlesSchema = z.object({ files: z.array(z.string()) });
 
 /** Calls `onBundles` with the bundles `vscode-dev` names as new; returns what stops that. */
