@@ -37,6 +37,7 @@ updates it in its page, and an edit to a contributed theme reloads the theme
 | `ui-kit`          | The components of `vscode-svelte/components` and the native UI a page calls through `vscode-svelte/window` and the host makes with `vscode-svelte/native`                       |
 | `graphics`        | A WebGL cube (shaders as `?raw`, a texture as `?url`) and a 2D canvas chart that keep running while their drawing code, data and shaders are edited                             |
 | `markdown-badges` | An ES module extension: a Markdown preview plugin, a public API, `lazyActivation` and TypeScript integration tests with a workspace                                             |
+| `notebook-lab`    | A notebook and a read-only editor whose contributions come from code, and `.node.ts` and `.web.ts` entrypoints                                                                  |
 
 ## Shared by the examples
 

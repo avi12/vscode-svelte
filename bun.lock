@@ -149,6 +149,17 @@
         "vscode-svelte": "workspace:*",
       },
     },
+    "examples/notebook-lab": {
+      "name": "notebook-lab",
+      "version": "0.0.1",
+      "devDependencies": {
+        "@types/node": "^24.19.4",
+        "@types/vscode": "~1.105.0",
+        "typescript": "^6.0.3",
+        "vite": "^8.4.1",
+        "vscode-svelte": "workspace:*",
+      },
+    },
     "examples/platform-apis": {
       "name": "platform-apis",
       "version": "0.0.1",
@@ -1037,6 +1048,8 @@
     "node-releases": ["node-releases@2.0.67", "", {}, "sha512-qgSZT38oj+YV4qyFmdPQEGRFQRP1l8a0wccOECrcrdGl9KldZlCXrEz7uOviThiOWR1KyqiQYeLrf7M9xRi1bg=="],
 
     "normalize-path": ["normalize-path@3.0.0", "", {}, "sha512-6eZs5Ls3WtCisHWp9S2GUy8dqkpGi4BVSz3GaqiE6ezub0512ESztXUwUB6C6IKbQkY2Pnb/mD4WYojCRwcwLA=="],
+
+    "notebook-lab": ["notebook-lab@workspace:examples/notebook-lab"],
 
     "object-deep-merge": ["object-deep-merge@2.0.1", "", {}, "sha512-aKttDKcU3pyZqKcCkDhsMn70WmZFG2JGDQLP9EcLyTSIFQRCPWLAmBZRLJnrVUrhPG1jETEEbfdgbNtJf1LyMg=="],
 
