@@ -106,10 +106,20 @@ page shown by `showPage`, or with a `createWindowBridge` that receives its messa
 
 ## Integration tests, publishing and stack traces
 
-`vscode-svelte test [--tests <file>] [--vscode-version <version>]` builds the extension and runs your tests in a
-downloaded VS Code with temporary user data and extensions folders, so your own VS Code is never touched. The tests file
-(default `test/index.cjs`) exports `run()`, which throws when a test fails. Keep `test/` out of the package with
-`.vscodeignore`
+`vscode-svelte test [--tests <file>] [--vscode-version <version>] [--workspace <folder>] [--web] [-- <arguments>]`
+builds the extension and runs your tests:
+
+- By default in a downloaded VS Code with temporary user data and extensions folders, so your own VS Code is never
+  touched. The tests file (`test/index.cjs`, else `test/index.ts`) exports `run()`, which throws when a test fails; a
+  TypeScript one is compiled with the host modules' aliases. `--workspace` opens a folder or `.code-workspace` file, the
+  extensions in `extensionDependencies` are installed first, and what follows `--` goes to VS Code
+- With a `.vscode-test.*` file and no `--tests`, in [`@vscode/test-cli`](https://github.com/microsoft/vscode-test-cli)
+  (install it), which runs each of its configurations; what follows `--` goes to it, such as `--label unit`
+- With `--web`, in a headless browser with [`@vscode/test-web`](https://github.com/microsoft/vscode-test-web) (install
+  it); the manifest needs `browser`, the tests are bundled for a web worker, `--vscode-version` is `stable` or
+  `insiders`, `--workspace` is a folder, and what follows `--` goes to `vscode-test-web`
+
+Keep `test/` out of the package with `.vscodeignore`
 
 `vscode-svelte publish [-- <vsce arguments>]` builds, then runs `vsce publish --no-dependencies`; authentication is
 `vsce`'s own (`vsce login` or `VSCE_PAT`)

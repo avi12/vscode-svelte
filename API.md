@@ -671,11 +671,15 @@ locale. A webview's layout and motion are plain browser CSS (`transition`, `anim
 
 ## Command line
 
-| Command                 | Options                                                                   | Does                                               |
-| ----------------------- | ------------------------------------------------------------------------- | -------------------------------------------------- |
-| `vscode-svelte test`    | `--tests <file>` (default `test/index.cjs`), `--vscode-version <version>` | Builds, then runs the tests in an isolated VS Code |
-| `vscode-svelte package` | `-- <vsce package arguments>`                                             | Builds, then runs `vsce package --no-dependencies` |
-| `vscode-svelte publish` | `-- <vsce publish arguments>`                                             | Builds, then runs `vsce publish --no-dependencies` |
+| Command                 | Options                                                                                           | Does                                               |
+| ----------------------- | ------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| `vscode-svelte test`    | `--tests <file>`, `--vscode-version <version>`, `--workspace <folder>`, `--web`, `-- <arguments>` | Builds, then runs the tests in an isolated VS Code |
+| `vscode-svelte package` | `-- <vsce package arguments>`                                                                     | Builds, then runs `vsce package --no-dependencies` |
+| `vscode-svelte publish` | `-- <vsce publish arguments>`                                                                     | Builds, then runs `vsce publish --no-dependencies` |
+
+`test` runs `test/index.cjs`, else `test/index.ts` (compiled), which exports `run()`; `extensionDependencies` are
+installed first, and what follows `--` goes to the runner. With a `.vscode-test.*` file and no `--tests` it runs
+`@vscode/test-cli`, and with `--web` it runs `@vscode/test-web`; install the one you use.
 
 ## File-name entrypoints
 
