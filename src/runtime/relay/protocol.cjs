@@ -42,7 +42,7 @@ const OnAbort = Object.freeze(
 
 /**
  * The schema of a line the relay wrote, parsed to its kind and fields.
- * @param {import("../native/protocol.cjs").Zod} z
+ * @param {import("../native/server/protocol.cjs").Zod} z
  */
 function createAnswerSchema(z) {
   const id = z.number();

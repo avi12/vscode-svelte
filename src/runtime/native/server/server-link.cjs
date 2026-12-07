@@ -6,7 +6,7 @@ const { createInterface } = require("node:readline");
 const { SETTINGS_CHANGED } = require("./protocol.cjs");
 
 /** @typedef {import("./protocol.cjs").ServerMessage} ServerMessage */
-/** @typedef {import("../host/log.cjs").Log} Log */
+/** @typedef {import("../../host/log.cjs").Log} Log */
 
 /**
  * @typedef {object} ServerLinkParts

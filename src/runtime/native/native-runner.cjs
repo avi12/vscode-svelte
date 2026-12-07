@@ -8,12 +8,12 @@ const { registerHooks } = require("node:module");
 const { tmpdir } = require("node:os");
 const path = require("node:path");
 const { importFromFolder } = require("../host/import-from-folder.cjs");
-const { createHotContexts } = require("./hot-context.cjs");
-const { createModuleGraph } = require("./module-graph.cjs");
+const { createHotContexts } = require("./modules/hot-context.cjs");
+const { createModuleGraph } = require("./modules/module-graph.cjs");
 const { startPluginSidecar } = require("./plugins/link.cjs");
-const { ENTRY_FILE, entrySource, serverArguments } = require("./server-command.cjs");
-const { MESSAGE } = require("./protocol.cjs");
-const { createServerSession } = require("./server-session.cjs");
+const { ENTRY_FILE, entrySource, serverArguments } = require("./server/server-command.cjs");
+const { MESSAGE } = require("./server/protocol.cjs");
+const { createServerSession } = require("./server/server-session.cjs");
 
 const TOKEN_LENGTH = 8;
 
@@ -24,7 +24,7 @@ const TOKEN_LENGTH = 8;
  * @param {RunnerParts} parts
  */
 async function createNativeRunner({ options, api, fetch: ownFetch, log, onEdited, onReconfigured }) {
-  /** @type {import("./protocol.cjs").Zod} */
+  /** @type {import("./server/protocol.cjs").Zod} */
   const z = await importFromFolder({
     specifier: "zod/mini",
     folder: options.packageFolder
@@ -95,7 +95,7 @@ async function createNativeRunner({ options, api, fetch: ownFetch, log, onEdited
     : undefined;
 
   /** Hands the edited modules to the swapper; the server holds further changes until they are applied. */
-  async function apply(/** @type {import("./server-session.cjs").Command} */ command) {
+  async function apply(/** @type {import("./server/server-session.cjs").Command} */ command) {
     const entryId = entry.replaceAll("\\", "/");
     graph.supply(command.modules.filter(({ id }) => id !== entryId));
     const isAccepted = command.type === MESSAGE.UPDATE && command.boundaries.length > 0;

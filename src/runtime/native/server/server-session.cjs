@@ -2,13 +2,13 @@
 // A running `vscode-hot` as both extension hosts talk to it: code asked for and answered, files compiled for it, and
 // its commands handed on
 "use strict";
-const { compileModule } = require("./compile.cjs");
+const { compileModule } = require("../modules/compile.cjs");
 const { createServerMessageSchema, MESSAGE } = require("./protocol.cjs");
-const { runnableCopy } = require("./runnable-copy.cjs");
+const { runnableCopy } = require("../runnable-copy.cjs");
 const { startServer } = require("./server-link.cjs");
 
 /** @typedef {import("./protocol.cjs").ServerMessage} ServerMessage */
-/** @typedef {Extract<ServerMessage, { type: "update" | "restart" }>} Command */
+/** @typedef {Extract<ServerMessage, { type: typeof MESSAGE.UPDATE | typeof MESSAGE.RESTART }>} Command */
 /** @typedef {ReturnType<typeof createServerSession>} ServerSession */
 
 /**
@@ -17,9 +17,9 @@ const { startServer } = require("./server-link.cjs");
  * @property {string[]} args Its command line.
  * @property {string} root The extension folder.
  * @property {import("./protocol.cjs").Zod} z Checks what the server sends.
- * @property {Awaited<ReturnType<typeof import("./plugins/link.cjs").startPluginSidecar>> | undefined} plugins The
+ * @property {Awaited<ReturnType<typeof import("../plugins/link.cjs").startPluginSidecar>> | undefined} plugins The
  *   host config's plugins, which compile first.
- * @property {import("../host/log.cjs").Log} log Writes what the server and this say.
+ * @property {import("../../host/log.cjs").Log} log Writes what the server and this say.
  * @property {(entry: string) => Promise<void>} onStart Called once the server serves, with its entry module.
  * @property {(command: Command) => Promise<void>} onCommand Applies an edit; the server holds further ones meanwhile.
  * @property {() => void} onSettingsChanged Called once the extension's settings differ.

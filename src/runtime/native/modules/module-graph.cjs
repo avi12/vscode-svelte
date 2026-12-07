@@ -5,6 +5,7 @@
 "use strict";
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
+const { VSCODE_SPECIFIER } = require("../options.cjs");
 const { fetches, fetchPreamble } = require("./fetch-preamble.cjs");
 const { hotPreamble, hotRegistry } = require("./hot-context.cjs");
 const { forgetModules, isMapping, markRun, traceModule } = require("./stack-traces.cjs");
@@ -15,12 +16,11 @@ const VERSION_QUERY = "?vscode-hot=";
 const EXTERNAL_PREFIX = "external:";
 /** The URL scheme of the module that stands for `vscode`. */
 const API_SCHEME = "vscode-hot-api:";
-const VSCODE_SPECIFIER = "vscode";
 /** The global by which each graph's module that stands for `vscode` reaches its API. */
 const API_REGISTRY = "vscodeHotApis";
 
-/** @typedef {import("./protocol.cjs").PushedModule} PushedModule */
-/** @typedef {import("../host/module-graph.cjs").HostModule} HostModule */
+/** @typedef {import("../server/protocol.cjs").PushedModule} PushedModule */
+/** @typedef {import("../../host/module-graph.cjs").HostModule} HostModule */
 /**
  * One version of one module. A stale one is no longer served, but still tells who imports what, as an invalidated
  * module of Vite's does.

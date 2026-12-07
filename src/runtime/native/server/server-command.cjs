@@ -5,7 +5,7 @@ const { realpathSync } = require("node:fs");
 const path = require("node:path");
 const { SETTINGS_CHANGED } = require("./protocol.cjs");
 
-/** @typedef {import("./options.cjs").RunnerParts} RunnerParts */
+/** @typedef {import("../options.cjs").RunnerParts} RunnerParts */
 
 const ENTRY_FILE = "entry.mjs";
 

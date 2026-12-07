@@ -10,14 +10,14 @@ import * as z from "zod/mini";
 import { keepScopeOverAwaits } from "#commands/web-dev/awaits.ts";
 import type * as runner from "#runtime/native/options.cjs";
 import { startPluginSidecar } from "#runtime/native/plugins/link.cjs";
-import { ENTRY_FILE, entrySource, serverArguments } from "#runtime/native/server-command.cjs";
-import { createServerSession } from "#runtime/native/server-session.cjs";
+import { ENTRY_FILE, entrySource, serverArguments } from "#runtime/native/server/server-command.cjs";
+import { createServerSession } from "#runtime/native/server/server-session.cjs";
 
 /** The flag with which `vscode-hot` resolves dependencies for a web worker. */
 const WEB_FLAG = "--web";
 
 /** What {@link startHot} works with. */
-export interface HotParts {
+interface HotParts {
   options: runner.LoaderOptions;
   log: (message: string) => void;
   /** The edited modules of a command; resolves once they are applied. */
