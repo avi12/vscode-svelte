@@ -131,7 +131,7 @@ describe("entrypoints", () => {
       })
     );
     writeFileSync(entry("broken"), 'throw new Error("broken on load");\n');
-    exported = await extension.activate(context);
+    exported = Object(await extension.activate(context));
   });
 
   after(async () => {
@@ -146,10 +146,14 @@ describe("entrypoints", () => {
   it("starts every entrypoint, whatever another one throws, and merges their exports", async () => {
     assert.deepEqual(await eventsUntil("activate beta 1 1"), ["activate alpha 1 1", "activate beta 1 1"]);
     assert.deepEqual(commandNames(), ["alpha", "beta"]);
-    assert.deepEqual(exported, {
-      alphaVersion: 1,
-      betaVersion: 1
-    });
+    // Spread: assert compares a proxy's target, not what it forwards to
+    assert.deepEqual(
+      { ...exported },
+      {
+        alphaVersion: 1,
+        betaVersion: 1
+      }
+    );
   });
 
   it("restarts only the edited entrypoint, disposing what it registered later too", async () => {

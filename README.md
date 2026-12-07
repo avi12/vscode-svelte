@@ -126,6 +126,16 @@ Keep `test/` out of the package with `.vscodeignore`
 
 In development, errors from host modules name the source file, line and column
 
+### Public API
+
+When one entrypoint's `activate` returns a value, that very value is the extension's [`exports`][extensions-api]: a
+class instance with its methods, a function or a primitive. When several do, each must return a plain object, and their
+properties are merged; a key two of them export is an error.
+
+Under `dev`, other extensions get a stand-in that forwards to what the newest version returned. A method they stored in
+a variable keeps running the old code, and the stand-in cannot be cloned or sent as it is. A primitive, or a change between a function and an object, reaches them after a
+window reload.
+
 ## Renderers, previews, servers and workers
 
 | File in `entrypoints/` | Bundle                    | Wire it up                                                                 |
@@ -455,8 +465,7 @@ export default defineCommand({
   does not stop the others
 - An entrypoint's `context.subscriptions` is disposed after its `deactivate`. Under the loader it is its own array; in
   the built extension it is VS Code's, which disposes it on shutdown
-- The properties of the objects the `activate` functions return make up the extension's [`exports`][extensions-api]; a
-  returned value that is not an object is dropped, and of two properties with one name only one stays
+- What `activate` returns is the extension's [`exports`][extensions-api]; see [Public API](#public-api)
 - What an entrypoint registers later, in a callback it passed to VS Code or in a module only it imports, is its own.
   A registration made from a provider method in a module several entrypoints share belongs to the nearest caller only
   one of them imports, and otherwise lasts until the extension stops

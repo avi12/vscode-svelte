@@ -26,7 +26,7 @@ const { staleUnits } = require("./units.cjs");
  * @typedef {object} Startup
  * @property {import("../native/options.cjs").LoaderOptions} options  As the installed entry or the last signal gave them
  * @property {import("./generations.cjs").ExtensionContext} context  The one VS Code activated the extension with
- * @property {Record<string, unknown>} exports  The extension's `exports`, which VS Code holds for its whole life
+ * @property {import("../swap/public-api.cjs").ApiSlot} exports  Where the extension's `exports` live
  * @property {(change: Change) => void} replace  Hands over to the session of the modules as they are on disk now
  * @property {Core | undefined} [handed]  What the previous session left running
  */
@@ -171,6 +171,8 @@ async function start({ options, context, exports, replace, handed: released }) {
       await swapper.start();
       await live.closeOrphanPanels();
     }
+
+    generations.handOut();
 
     refresh = views => {
       swapper.restart(() => live.forgetViews(views));

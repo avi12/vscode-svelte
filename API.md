@@ -127,6 +127,11 @@ Each `create…` function gets the `context` and answers what the VS Code functi
 names is hand-written in `package.json` (a view can be declared, below), and `dev` says which one is missing (see
 [The manifest](#the-manifest))
 
+What `defineExtension`'s `activate` returns is the extension's `exports`, as it is when only one entrypoint returns a
+value; several must each return a plain object, and a key two of them export is an error. In `dev` other extensions get a
+stand-in that forwards to the newest version (a stored method keeps the old code; a primitive, or a change between a
+function and an object, waits for a window reload).
+
 `<name>.node.ts` and `<name>.web.ts` (or `<name>/index.node.ts`, `index.web.ts`) run only in the desktop or remote
 extension host, or only in the web one; one of each may share a name. `build` and `dev` leave it out of the other host.
 

@@ -251,6 +251,7 @@ async function start({ url, context, exports, log, replace, handed: released }) 
     log("Took over the changed web runtime");
   }
 
+  generations.handOut();
   let isStopped = false;
 
   /** @param {BridgeEvent} event */

@@ -59,13 +59,59 @@ async function deactivateEntrypoint(definition) {
   }
 }
 
+/** Every own key of `value`, symbols too. @param {object} value */
+function keysOf(value) {
+  return [...Object.getOwnPropertyNames(value), ...Object.getOwnPropertySymbols(value)];
+}
+
+/** @param {unknown} value */
+function isPlainObject(value) {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+
+  // Not compared with `Object.prototype`: a module may be evaluated in another realm, which has its own
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === null || Object.getPrototypeOf(prototype) === null;
+}
+
 /**
- * The properties of what an `activate` returned, which join the extension's `exports`.
- * @param {unknown} returned
- * @returns {Record<string, unknown>}
+ * The extension's `exports`: the very value of the one `activate` that returned one, else the properties of the objects
+ * they returned.
+ * @param {{ name: string, value: unknown }[]} returns What each entrypoint's `activate` returned.
+ * @returns {unknown}
+ * @throws When several return a value and one is no plain object, or two have one key.
  */
-function exportsOf(returned) {
-  return typeof returned === "object" && returned !== null ? { ...returned } : {};
+function publicApiOf(returns) {
+  const given = returns.filter(({ value }) => value !== undefined);
+  const [first] = given;
+  if (first && given.length === 1) {
+    return first.value;
+  }
+
+  const api = {};
+  /** @type {Map<string | symbol, string>} */
+  const owners = new Map();
+  for (const { name, value } of given) {
+    if (!isPlainObject(value)) {
+      const names = given.map(one => one.name).join(", ");
+      throw new Error(
+        `The entrypoints ${names} each return a value, so each must be a plain object, which that of ${name} is not`
+      );
+    }
+
+    const descriptors = Object.getOwnPropertyDescriptors(value);
+    for (const key of keysOf(descriptors)) {
+      const owner = owners.get(key);
+      if (owner !== undefined) {
+        throw new Error(`The entrypoints ${owner} and ${name} both export ${String(key)}`);
+      }
+
+      owners.set(key, name);
+    }
+    Object.defineProperties(api, descriptors);
+  }
+  return api;
 }
 
 /**
@@ -81,7 +127,7 @@ function createExtension({ vscode, entrypoints }) {
 
   /**
    * @param {{ name: string, load: () => Promise<unknown>, context: ExtensionContext }} parts
-   * @returns {Promise<Record<string, unknown>>}
+   * @returns {Promise<{ name: string, value: unknown }>}
    */
   async function start({ name, load, context }) {
     try {
@@ -90,23 +136,27 @@ function createExtension({ vscode, entrypoints }) {
         exported: await load()
       });
       started.push(definition);
-      return exportsOf(
-        await activateEntrypoint({
+      return {
+        name,
+        value: await activateEntrypoint({
           vscode,
           definition,
           context
         })
-      );
+      };
     } catch (error) {
       console.error(`The entrypoint ${name} failed to activate`, error);
-      return {};
+      return {
+        name,
+        value: undefined
+      };
     }
   }
 
   return {
     /** @param {ExtensionContext} context */
     async activate(context) {
-      const exported = await Promise.all(
+      const returns = await Promise.all(
         entrypoints.map(({ name, load }) =>
           start({
             name,
@@ -115,7 +165,7 @@ function createExtension({ vscode, entrypoints }) {
           })
         )
       );
-      return Object.assign({}, ...exported);
+      return publicApiOf(returns);
     },
     async deactivate() {
       const stopping = started;
@@ -134,6 +184,7 @@ module.exports = {
   definitionOf,
   activateEntrypoint,
   deactivateEntrypoint,
-  exportsOf,
+  publicApiOf,
+  keysOf,
   createExtension
 };
