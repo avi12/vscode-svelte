@@ -31,7 +31,7 @@ rayon = "=1.12.0"
 serde_path_to_error = "=0.1.20"
 serde = { version = "=1.0.229", features = ["derive"] }
 # The installed manifest keeps the key order of the source one
-serde_json = { version = "=1.0.154", features = ["preserve_order"] }
+serde_json = { version = "=1.0.157", features = ["preserve_order"] }
 tempfile = "=3.23.0"
 thiserror = "=2.0.21"
 # A fast non-cryptographic hash of the watched files' contents, streamed
