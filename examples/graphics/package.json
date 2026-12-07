@@ -22,12 +22,12 @@
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "@types/node": "^24.19.4",
-    "@types/three": "0.181.0",
+    "@types/three": "0.187.0",
     "@types/vscode": "~1.105.0",
     "@types/vscode-webview": "^1.57.5",
     "svelte": "^5.60.2",
     "svelte-check": "^4.7.9",
-    "three": "0.181.0",
+    "three": "0.187.0",
     "typescript": "^6.0.3",
     "vite": "^8.4.1",
     "vscode-svelte": "workspace:*"
