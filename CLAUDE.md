@@ -39,6 +39,8 @@ Exemptions live in config with a reason, never as a disable comment:
   - `src/typescript-hook.mjs` turns `house/positional-parameters` off: Node's `load(url, context, next)` hook signature
   - `src/i18n/messages.ts` turns `house/positional-parameters` off: `getMessage(name, substitutions)` mirrors
     `chrome.i18n.getMessage`'s positional signature
+- `.fallowrc.json`, `.oxlintrc.json` and `.oxfmtrc.json` re-include `src/commands/build/`: it is source, which the shared
+  `**/build/**` ignore would hide
 - `.stylelintrc.json` lets `custom-property-pattern` accept `--vscode-*`: VS Code names its theme variables in
   camelCase
 - `.fallowrc.json` names the entries the framework loads by convention (`vscode-svelte.config.ts`,
