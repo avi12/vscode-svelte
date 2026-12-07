@@ -164,12 +164,12 @@ function handOver(args: string[]) {
 
 /** The dev loop. A package script can name `vscode-dev` itself, which keeps no Node process alive. */
 function dev({ extensionsDir, isWeb }: CommandOptions) {
-  handOver(["--extensions-dir", extensionsDir, ...(isWeb ? ["--web"] : [])]);
+  handOver([`--${OPTION.EXTENSIONS_DIR}`, extensionsDir, ...(isWeb ? [`--${OPTION.WEB}`] : [])]);
 }
 
 /** Points the installed copy at the sources once, which `vscode-dev` does in Rust. */
 function install({ extensionsDir }: CommandOptions) {
-  handOver(["install", "--extensions-dir", extensionsDir]);
+  handOver(["install", `--${OPTION.EXTENSIONS_DIR}`, extensionsDir]);
 }
 
 /** Runs the integration tests against a fresh build. */
