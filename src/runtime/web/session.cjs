@@ -14,7 +14,7 @@ const { createLiveApi } = require("../live-api.cjs");
 const { createGenerationClock } = require("../relay/generation-clock.cjs");
 const { CORE_VERSION, takeOver } = require("../swap/handover.cjs");
 const { createStore } = require("../swap/kernel.cjs");
-const { EVENT, planKey, ROUTE } = require("./protocol.cjs");
+const { EVENT, planKey, POST, QUERY, ROUTE } = require("./protocol.cjs");
 const { createWebRelay } = require("./relay.cjs");
 const { createWebRunner } = require("./runner.cjs");
 
@@ -72,8 +72,8 @@ function createBridge(url) {
       ask({
         route: ROUTE.NEXT,
         query: {
-          epoch: String(epoch),
-          plan: planKey(plan)
+          [QUERY.EPOCH]: String(epoch),
+          [QUERY.PLAN]: planKey(plan)
         }
       }),
     /** @returns {Promise<{ text: string }>} */
@@ -84,14 +84,14 @@ function createBridge(url) {
       changeList: async change =>
         ask({
           route: ROUTE.LIST,
-          method: "POST",
+          method: POST,
           body: change(await ask({ route: ROUTE.LIST }))
         }),
       touch: async files =>
         files.length > 0 &&
         ask({
           route: ROUTE.TOUCH,
-          method: "POST",
+          method: POST,
           body: files
         }),
       followMilliseconds: FOLLOW_MILLISECONDS,
@@ -101,20 +101,20 @@ function createBridge(url) {
     applied: () =>
       ask({
         route: ROUTE.APPLIED,
-        method: "POST"
+        method: POST
       }),
     module: (/** @type {string} */ id) =>
       code({
         route: ROUTE.MODULE,
         query: {
-          id
+          [QUERY.ID]: id
         }
       }),
     dependency: (/** @type {string} */ file) =>
       code({
         route: ROUTE.DEPENDENCY,
         query: {
-          url: file
+          [QUERY.URL]: file
         }
       })
   };

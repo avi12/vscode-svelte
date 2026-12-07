@@ -18,6 +18,17 @@ const ROUTE = Object.freeze({
   TOUCH: "touch"
 });
 
+/** The parameters of the routes' query strings. */
+const QUERY = Object.freeze({
+  EPOCH: "epoch",
+  PLAN: "plan",
+  ID: "id",
+  URL: "url"
+});
+
+/** The method of a request that sends something; the rest are GETs. */
+const POST = "POST";
+
 /** The `type` of what `next` answers. */
 const EVENT = Object.freeze({
   /** Nothing changed while the request was held; ask again. */
@@ -81,5 +92,7 @@ module.exports = {
   planKey,
   AWAIT_HOOKS,
   ROUTE,
+  QUERY,
+  POST,
   EVENT
 };
