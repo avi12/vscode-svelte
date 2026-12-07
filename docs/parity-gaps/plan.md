@@ -30,6 +30,7 @@ flag, the `loader.cjs` bootstrap and the web worker host's lack of Node and ESM.
 - A compile error in a file you do not own is someone else's unfinished work
 - Never launch an editor, never kill a process you did not start
 - Never edit `../intellij-svelte` (another session works there); report what you would need from `hot-core`/`web-hot`
+- Clean up your build output and test profiles when done; never source
 - Bun only; follow `CLAUDE.md`; never weaken a lint rule or test, no disable comments
 - Every feature must hot swap; test each swap path. Report: files, tests and results, each hot-swap path and its test,
   what is unverified
