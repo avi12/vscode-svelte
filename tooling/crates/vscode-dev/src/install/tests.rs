@@ -160,6 +160,31 @@ fn leaves_the_contributions_to_companions_and_activates_the_extension(
 }
 
 #[test]
+fn keeps_the_markdown_plugin_flag_and_asks_for_a_reload_only_when_it_comes_or_goes(
+) -> Result<(), Box<dyn std::error::Error>> {
+    let fixture = fixture(&sample())?;
+    fixture.install()?;
+    let mut manifest = sample();
+    manifest["contributes"] = json!({
+        "markdown.markdownItPlugins": true,
+        "commands": [{ "command": "sample.run" }]
+    });
+    fixture.write_source(&manifest)?;
+    assert!(fixture.install()?.is_manifest_changed);
+    assert_eq!(
+        fixture.manifest()?["contributes"],
+        json!({ "markdown.markdownItPlugins": true })
+    );
+    manifest["contributes"]["commands"] = json!([]);
+    fixture.write_source(&manifest)?;
+    assert!(!fixture.install()?.is_manifest_changed);
+    fixture.write_source(&sample())?;
+    assert!(fixture.install()?.is_manifest_changed);
+    assert_eq!(fixture.manifest()?.get("contributes"), None);
+    Ok(())
+}
+
+#[test]
 fn keeps_the_installed_version_and_what_vs_code_added() -> Result<(), Box<dyn std::error::Error>> {
     let fixture = fixture(&sample())?;
     let mut installed = sample();

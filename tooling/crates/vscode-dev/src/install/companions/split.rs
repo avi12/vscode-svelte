@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 
 use serde_json::{Map, Value};
 
+use crate::install::manifest::OWN_CONTRIBUTIONS;
 use crate::support::contributions::ContributionKind;
 use crate::support::names::key;
 
@@ -115,7 +116,10 @@ pub(super) fn split(contributes: &Map<String, Value>) -> Vec<Part> {
     if let Some(value) = contributes.get(ContributionKind::ViewsContainers.key()) {
         parts.containers(value);
     }
-    for (key, value) in contributes {
+    let held_by_companions = contributes
+        .iter()
+        .filter(|(key, _)| !OWN_CONTRIBUTIONS.contains(&key.as_str()));
+    for (key, value) in held_by_companions {
         match ContributionKind::named(key) {
             Some(ContributionKind::ViewsContainers) => {}
             Some(ContributionKind::Views) => parts.views(value),
@@ -167,6 +171,7 @@ mod tests {
             "submenus": [],
             "viewsContainers": { "activitybar": [{ "id": "box" }] },
             "views": { "box": [{ "id": "one" }], "explorer": [{ "id": "two" }] },
+            "markdown.markdownItPlugins": true,
             "themes": [{ "label": "Night" }, { "label": "Day" }]
         });
         let Value::Object(contributes) = contributes else {

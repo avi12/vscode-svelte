@@ -1,5 +1,6 @@
 //! The installed manifest: the extension folder's, with the installed version and what VS Code
-//! added, the loader as its `main`, and no contributions, which its companions hold.
+//! added, the loader as its `main`, and no contributions but those only the extension itself can
+//! serve: its companions hold the others.
 
 use std::fs;
 use std::path::Path;
@@ -16,6 +17,9 @@ pub(crate) type Manifest = Map<String, Value>;
 
 /// What names the extension, which stays as installed: a rename takes a reinstall.
 const IDENTITY_KEYS: [&str; 2] = [key::PUBLISHER, key::NAME];
+/// The contributions VS Code reads together with the extension's `exports`, which a companion,
+/// having no code, cannot answer for: Markdown calls `extendMarkdownIt` of whoever contributes it.
+pub(super) const OWN_CONTRIBUTIONS: [&str; 1] = ["markdown.markdownItPlugins"];
 /// Activates the extension in every window: what it contributes is its companions', so VS Code
 /// would not know to activate it for them.
 const STARTUP: &str = "onStartupFinished";
@@ -98,6 +102,15 @@ fn activation_events(source: &Manifest) -> Value {
     Value::Array(events)
 }
 
+/// The part of the source's contributions the installed manifest holds itself.
+fn own_contributions(source: &Manifest) -> Manifest {
+    let contributes = source.get(key::CONTRIBUTES).and_then(Value::as_object);
+    OWN_CONTRIBUTIONS
+        .into_iter()
+        .filter_map(|name| Some((name.to_owned(), contributes?.get(name)?.clone())))
+        .collect()
+}
+
 /// Writes `source` into the installed copy `folder` where it differs, with `main`, the loader's
 /// entry; returns whether what VS Code reads of it changed, which takes a window reload.
 pub(super) fn sync(folder: &Path, source: &Manifest, main: &str) -> Result<bool> {
@@ -106,6 +119,10 @@ pub(super) fn sync(folder: &Path, source: &Manifest, main: &str) -> Result<bool>
     let Versioned { version } = view(Value::Object(installed.clone()), &file)?;
     let mut next = source.clone();
     next.shift_remove(key::CONTRIBUTES);
+    let own = own_contributions(source);
+    if !own.is_empty() {
+        next.insert(key::CONTRIBUTES.into(), Value::Object(own));
+    }
     next.insert(key::MAIN.into(), main.into());
     next.insert(key::ACTIVATION_EVENTS.into(), activation_events(source));
     next.insert(key::VERSION.into(), version.into());

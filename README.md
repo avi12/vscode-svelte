@@ -136,6 +136,19 @@ Under `dev`, other extensions get a stand-in that forwards to what the newest ve
 a variable keeps running the old code, and the stand-in cannot be cloned or sent as it is. A primitive, or a change between a function and an object, reaches them after a
 window reload.
 
+### Markdown preview plugins
+
+Contribute `"markdown.markdownItPlugins": true` in `package.json` and return the plugin:
+
+```ts
+export default defineExtension({
+  activate: () => ({ extendMarkdownIt: md => md.use(plugin) })
+});
+```
+
+`dev` swaps an edited plugin and refreshes the open previews. Adding or removing the contribution takes one window
+reload.
+
 ## Renderers, previews, servers and workers
 
 | File in `entrypoints/` | Bundle                    | Wire it up                                                                 |
