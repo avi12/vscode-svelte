@@ -15,15 +15,16 @@ use xxhash_rust::xxh3::Xxh3;
 
 use crate::install::files::{copy_if_different, write_if_different};
 use crate::install::manifest::{Identity, Manifest};
-use crate::install::paths::uri_relative;
 use crate::support::contributions::{ContributionKind, ThemeContribution};
 use crate::support::error::{Error, Result};
+use uri::uri_relative;
 
 mod assets;
 mod includes;
 mod split;
 #[cfg(test)]
 mod tests;
+mod uri;
 
 use assets::{assets, copied_themes, Assets, Reach};
 use split::{split, view_ids, Part};

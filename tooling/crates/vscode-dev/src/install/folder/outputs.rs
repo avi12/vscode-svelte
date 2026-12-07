@@ -10,7 +10,9 @@ use vscode_sources::normalize;
 
 use crate::install::companions::{holders, HOT_FOLDER};
 use crate::install::files::copy_if_different;
-use crate::install::{find_installed, manifest, stage};
+use crate::install::folder::find_installed;
+use crate::install::folder::stage::folder_of;
+use crate::install::manifest;
 use crate::support::error::{Error, Result};
 
 /// The file, among the companions, that names the bundles the host modules run, once they differ.
@@ -23,7 +25,7 @@ pub(crate) fn running_folder(root: &Path, extensions_dir: &Path, is_web: bool) -
     let root = normalize(root);
     let identity = manifest::identity(&manifest::read(&root)?, &root)?;
     if is_web {
-        return Ok(stage::folder_of(extensions_dir, &identity));
+        return Ok(folder_of(extensions_dir, &identity));
     }
     find_installed(&identity, extensions_dir)
 }

@@ -38,7 +38,7 @@ mod tests {
 
     use vscode_sources::normalize;
 
-    use crate::install::paths::uri_relative;
+    use crate::install::companions::uri::uri_relative;
 
     #[test]
     fn resolves_dots_and_walks_between_folders() {
