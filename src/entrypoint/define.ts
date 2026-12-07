@@ -7,6 +7,7 @@ import type {
   window
 } from "vscode";
 
+import type { EditorContribution } from "./declared/editors.ts";
 import type { CommandIcon, Menus } from "./declared/menus.ts";
 import type { SettingsEntrypoint } from "./declared/settings.ts";
 import type { defineViewContainer, View } from "./declared/views.ts";
@@ -24,6 +25,7 @@ export * from "./listener-registrations.ts";
 export * from "./platform-registrations.ts";
 export * from "./registrations.ts";
 export * from "./requests.ts";
+export * from "./declared/editors.ts";
 export * from "./declared/menus.ts";
 export * from "./declared/settings.ts";
 export * from "./declared/views.ts";
@@ -83,6 +85,8 @@ export interface WebviewViewRegistration {
 export interface CustomEditorRegistration {
   /** The editor's `viewType` in `contributes.customEditors`. */
   viewType: string;
+  /** Its `contributes.customEditors` entry, which `build` and `dev` then write. */
+  editor?: EditorContribution;
   /** Creates the provider on activation. */
   createProvider(context: ExtensionContext): Parameters<typeof window.registerCustomEditorProvider>[1];
   options?: Parameters<typeof window.registerCustomEditorProvider>[2];
@@ -124,6 +128,8 @@ export function defineCustomEditorProvider(registration: CustomEditorRegistratio
 export interface CustomTextEditorRegistration {
   /** The editor's `viewType` in `contributes.customEditors`. */
   viewType: string;
+  /** Its `contributes.customEditors` entry, which `build` and `dev` then write. */
+  editor?: EditorContribution;
   createProvider(context: ExtensionContext): CustomTextEditorProvider;
   options?: {
     readonly webviewOptions?: WebviewPanelOptions;
@@ -135,6 +141,8 @@ export interface CustomTextEditorRegistration {
 export interface CustomReadonlyEditorRegistration {
   /** The editor's `viewType` in `contributes.customEditors`. */
   viewType: string;
+  /** Its `contributes.customEditors` entry, which `build` and `dev` then write. */
+  editor?: EditorContribution;
   createProvider(context: ExtensionContext): CustomReadonlyEditorProvider;
   options?: {
     readonly webviewOptions?: WebviewPanelOptions;

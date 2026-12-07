@@ -5,6 +5,9 @@ import path from "node:path";
 
 import * as z from "zod";
 
+import { runBundle, standInPlugin } from "#commands/build/evaluate/bundle.ts";
+import { externalsPlugin } from "#commands/build/externals/plugin.ts";
+import { nodeFormatOf } from "#commands/build/format.ts";
 import { TYPESCRIPT_PLUGIN_KIND } from "#entrypoint/kinds.ts";
 import { rootAliases } from "#runtime/host/root-alias.cjs";
 import { hostConfigFile } from "#shared/config.ts";
@@ -15,10 +18,7 @@ import { MANIFEST_FILE, readManifest } from "#shared/manifest/manifest.ts";
 import { sideEntrypointsOf, SideKind } from "#shared/side-entries.ts";
 import { importHostVite } from "#shared/vite/own-vite.ts";
 
-import { declarationsOf } from "./declared-entries.ts";
-import { runBundle, standInPlugin } from "./evaluate/bundle.ts";
-import { externalsPlugin } from "./externals/plugin.ts";
-import { nodeFormatOf } from "./format.ts";
+import { declarationsOf } from "./entries.ts";
 
 /** The configuration `tsconfigPaths` resolves by, which is no module of the bundle. */
 const TSCONFIG_FILE = "tsconfig.json";

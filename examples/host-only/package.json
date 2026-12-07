@@ -120,6 +120,9 @@
     "menus": [
       "view/title | hostOnly.nextTodo | view == hostOnly.todos | navigation"
     ],
-    "typescriptServerPlugins": []
+    "typescriptServerPlugins": [],
+    "customEditors": [],
+    "notebooks": [],
+    "activationEvents": []
   }
 }

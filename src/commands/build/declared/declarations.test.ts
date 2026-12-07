@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { devConfigSchema } from "#shared/config.ts";
 
 import { syncDeclarations } from "./declarations.ts";
-import { declarationsOf } from "./declared-entries.ts";
+import { declarationsOf } from "./entries.ts";
 
 test("an entrypoint that uses vscode while loading still declares its contributions", async context => {
   const root = mkdtempSync(path.join(tmpdir(), "declarations-"));
@@ -207,4 +207,41 @@ test("a view, a container or a menu entry declared twice stops the build", () =>
       }
     ])
   );
+});
+
+test("editors, notebooks and the events VS Code makes none for come from the entrypoints", () => {
+  const editor = {
+    displayName: "Sample",
+    selector: [{ filenamePattern: "*.sample" }]
+  };
+  const declared = declarationsOf([
+    {
+      kind: "customEditorProvider",
+      viewType: "sample.editor",
+      editor
+    },
+    {
+      kind: "notebookSerializer",
+      notebookType: "sample",
+      notebook: editor
+    },
+    { kind: "uriHandler" },
+    {
+      kind: "fileSystemProvider",
+      scheme: "mem"
+    }
+  ]);
+  assert.deepEqual(declared.customEditors, [
+    {
+      viewType: "sample.editor",
+      ...editor
+    }
+  ]);
+  assert.deepEqual(declared.notebooks, [
+    {
+      type: "sample",
+      ...editor
+    }
+  ]);
+  assert.deepEqual(declared.activationEvents, ["onUri", "onFileSystem:mem"]);
 });

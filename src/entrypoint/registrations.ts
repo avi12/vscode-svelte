@@ -12,6 +12,7 @@ import type {
   workspace
 } from "vscode";
 
+import type { EditorContribution } from "./declared/editors.ts";
 import type { View } from "./declared/views.ts";
 import { EntrypointKind } from "./kinds.ts";
 
@@ -58,6 +59,8 @@ export interface FileSystemRegistration {
 export interface NotebookSerializerRegistration {
   /** The `type` in `contributes.notebooks`. */
   notebookType: string;
+  /** Its `contributes.notebooks` entry, which `build` and `dev` then write. */
+  notebook?: EditorContribution;
   createSerializer(context: ExtensionContext): Parameters<typeof workspace.registerNotebookSerializer>[1];
   options?: Parameters<typeof workspace.registerNotebookSerializer>[2];
 }

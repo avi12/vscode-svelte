@@ -8,7 +8,7 @@ import { text } from "node:stream/consumers";
 
 import * as z from "zod";
 
-import { syncDeclarations } from "#commands/build/declarations.ts";
+import { syncDeclarations } from "#commands/build/declared/declarations.ts";
 import { loadConfig } from "#commands/load-config.ts";
 import { pagesCommand } from "#commands/pages/command.ts";
 import { loaderFor } from "#commands/tasks/loader-options.ts";

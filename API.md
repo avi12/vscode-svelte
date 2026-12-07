@@ -110,13 +110,13 @@ export default defineCommand({
 | `defineExtension`                   | `{ activate(context), deactivate?() }`                     |
 | `defineCommand`                     | `{ command, callback, thisArg?, title?, … }`               |
 | `defineWebviewViewProvider`         | `{ viewId, createProvider(context), options?, view? }`     |
-| `defineCustomEditorProvider`        | `{ viewType, createProvider(context), options? }`          |
+| `defineCustomEditorProvider`        | `{ viewType, createProvider(context), options?, editor? }` |
 | `defineTreeDataProvider`            | `{ viewId, createProvider, options?, onTreeView?, view? }` |
 | `defineWebviewPanelSerializer`      | `{ viewType, createSerializer }`                           |
 | `defineUriHandler`                  | `{ createHandler }`                                        |
 | `defineTextDocumentContentProvider` | `{ scheme, createProvider }`                               |
 | `defineFileSystemProvider`          | `{ scheme, createProvider, options? }`                     |
-| `defineNotebookSerializer`          | `{ notebookType, createSerializer, options? }`             |
+| `defineNotebookSerializer`          | `{ notebookType, createSerializer, options?, notebook? }`  |
 | `defineTaskProvider`                | `{ type, createProvider }`                                 |
 | `defineTerminalProfileProvider`     | `{ id, createProvider }`                                   |
 | `defineAuthenticationProvider`      | `{ id, label, createProvider, options? }`                  |
@@ -124,7 +124,7 @@ export default defineCommand({
 | `defineChatParticipant`             | `{ id, createHandler, onParticipant? }`                    |
 
 Each `create…` function gets the `context` and answers what the VS Code function takes; the contribution it
-names is hand-written in `package.json` (a view can be declared, below), and `dev` says which one is missing (see
+names is hand-written in `package.json` unless it is declared in code (below), and `dev` says which one is missing (see
 [The manifest](#the-manifest))
 
 What `defineExtension`'s `activate` returns is the extension's `exports`, as it is when only one entrypoint returns a
@@ -139,7 +139,7 @@ extension host, or only in the web one; one of each may share a name. `build` an
 
 ### Shortcuts, settings, views and menus
 
-These are the exception: declare them in code, and `build` and `dev` write them into `package.json`.
+Declare these in code, and `build` and `dev` write them into `package.json`.
 
 ```ts
 // entrypoints/greet.ts
@@ -182,6 +182,11 @@ export default defineSettings({
   `type: "webview"`. VS Code's own containers (`BuiltInViewContainer`: `explorer`, `scm`, `debug`, `test`, `remote`)
   need no declaration; `defineViewContainer({ id, title, icon, location })` (`ViewContainerLocation`: `activitybar`,
   `panel`, `secondarySidebar`) writes `contributes.viewsContainers` and registers nothing
+- `editor` on the three custom editor functions and `notebook` on `defineNotebookSerializer` (`{ displayName,
+  selector: [{ filenamePattern }], priority? }`, the type `EditorContribution`; `EditorPriority`: `default`, `option`)
+  write `contributes.customEditors` and `contributes.notebooks`
+- A webview panel serializer, URI handler, file system provider and terminal profile provider write their
+  `activationEvents` (`onWebviewPanel:<viewType>`, `onUri`, `onFileSystem:<scheme>`, `onTerminalProfile:<id>`)
 - Types: `CommandIcon`, `Menus`, `MenuPlacement`, `View`, `ViewContainer`, `ViewContainerId`, `ViewVisibility`
 - `defineSettings({ section, shape })` writes `contributes.configuration`; each Zod schema needs a default. Read with
   `settings.read(workspace.getConfiguration(settings.section))`: a refused value reads as the default
@@ -203,7 +208,7 @@ More kinds, each the VS Code function it is named after (arguments as in the REA
 | `defineDebugAdapterDescriptorFactory`, `defineDebugConfigurationProvider`, `defineDebugAdapterTrackerFactory`      | `{ debugType, createFactory \| createProvider, triggerKind? }`                             |
 | `defineLanguageClient`                                                                                             | `{ createClient(context) }`: anything with `start()` and `stop()`                          |
 | `defineMcpServerDefinitionProvider`, `defineLanguageModelChatProvider`                                             | `{ id \| vendor, createProvider }`                                                         |
-| `defineCustomTextEditorProvider`, `defineCustomReadonlyEditorProvider`                                             | `{ viewType, createProvider, options? }`                                                   |
+| `defineCustomTextEditorProvider`, `defineCustomReadonlyEditorProvider`                                             | `{ viewType, createProvider, options?, editor? }`                                          |
 
 The 31 language features, each `define<name>`, for the `languages.register<name>` of the same name:
 
@@ -734,7 +739,8 @@ export default defineTypeScriptPlugin({
 
 ## The manifest
 
-`package.json` is hand-written; `build` and `dev` check what they can read from it
+`package.json` is a committed file, hand-written but for what entrypoints declare; `build` and `dev` check what they can
+read from it
 
 - Files named by `snippets`, `grammars`, `themes`, `iconThemes`, `productIconThemes` and walkthrough media must exist
   (an error stops `build`); `extensionKind` is `ui`, `workspace` or `web`; `enabledApiProposals` are names (the Marketplace
@@ -843,8 +849,8 @@ navigation, ARIA labels, contrast and themeable elements)
 - After `onHostSwap`, a page asks the host for its state again
 - Keep page state that must survive a component edit in a `.svelte.ts` module
 - Entrypoints may not depend on each other's activation order
-- `activationEvents` and contributions are hand-written in `package.json`; `dev` swaps contributions live. The other
-  manifest keys take a window reload
+- Hand-write in `package.json` only the contributions and `activationEvents` no entrypoint can declare; `dev` applies
+  manifest edits live ([The manifest](#the-manifest))
 - `dev` answers `vscode.l10n` (`t`, `bundle`, `uri`) from the source `l10n` bundle in a display language other than
   English, and an edit of it starts the entrypoints anew. `uri` names the source file. The icon and the manifest's own
   translated texts (`package.nls*.json`) still take a window reload

@@ -13,7 +13,7 @@ import { importHostVite, importOwnVite } from "#shared/vite/own-vite.ts";
 import type { Vite } from "#shared/vite/own-vite.ts";
 import { pagesViteOptions } from "#shared/vite/pages-vite.ts";
 
-import { syncDeclarations } from "./declarations.ts";
+import { syncDeclarations } from "./declared/declarations.ts";
 import { createShipment } from "./externals/shipment.ts";
 import type { Shipment, Shipped } from "./externals/shipment.ts";
 import { ModuleFormat } from "./format.ts";

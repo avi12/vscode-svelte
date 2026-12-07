@@ -2,77 +2,47 @@
 // build rather than losing its contribution
 import * as z from "zod";
 
-import { Menu } from "#entrypoint/declared/menus.ts";
-import { ViewContainerLocation, ViewVisibility } from "#entrypoint/declared/views.ts";
 import { EntrypointKind, TYPESCRIPT_PLUGIN_KIND } from "#entrypoint/kinds.ts";
-import { menuIdentity } from "#shared/manifest/declared.ts";
-import type { Declarations } from "#shared/manifest/declared.ts";
+import { menuIdentity } from "#shared/manifest/merge.ts";
+import type { Declarations } from "#shared/manifest/model.ts";
 
-const keybindingSchema = z.object({
-  key: z.string(),
-  mac: z.string().optional(),
-  linux: z.string().optional(),
-  win: z.string().optional(),
-  when: z.string().optional()
-});
-const placementSchema = z.object({
-  when: z.string().optional(),
-  group: z.string().optional()
-});
-/** Tells a definition's kind, before its fields are checked. */
-const kindSchema = z.object({ kind: z.string() });
-const commandSchema = z.object({
-  kind: z.literal(EntrypointKind.COMMAND),
-  command: z.string(),
-  title: z.string().optional(),
-  category: z.string().optional(),
-  icon: z
-    .union([
-      z.string(),
-      z.object({
-        light: z.string(),
-        dark: z.string()
-      })
-    ])
-    .optional(),
-  keybinding: z.union([z.string(), keybindingSchema]).optional(),
-  menus: z.partialRecord(z.enum(Menu), z.union([placementSchema, z.array(placementSchema)])).optional()
-});
-const settingsSchema = z.object({
-  kind: z.literal(EntrypointKind.SETTINGS),
-  section: z.string(),
-  shape: z.record(z.string(), z.custom<z.ZodType>())
-});
-const viewProviderSchema = z.object({
-  kind: z.enum([EntrypointKind.TREE_DATA_PROVIDER, EntrypointKind.WEBVIEW_VIEW_PROVIDER]),
-  viewId: z.string(),
-  view: z
-    .object({
-      name: z.string(),
-      container: z.string(),
-      icon: z.string().optional(),
-      when: z.string().optional(),
-      contextualTitle: z.string().optional(),
-      visibility: z.enum(ViewVisibility).optional()
-    })
-    .optional()
-});
-const viewContainerSchema = z.object({
-  kind: z.literal(EntrypointKind.VIEW_CONTAINER),
-  id: z.string(),
-  title: z.string(),
-  icon: z.string(),
-  location: z.enum(ViewContainerLocation)
-});
+import {
+  commandSchema,
+  customEditorSchema,
+  kindSchema,
+  notebookSchema,
+  settingsSchema,
+  typeScriptPluginSchema,
+  viewContainerSchema,
+  viewProviderSchema
+} from "./schemas.ts";
 
-const typeScriptPluginSchema = z.object({
-  kind: z.literal(TYPESCRIPT_PLUGIN_KIND),
-  /** The entry file's name, which the build adds. */
-  name: z.string(),
-  languages: z.array(z.string()).optional(),
-  enableForWorkspaceTypeScriptVersions: z.boolean().optional(),
-  configNamespace: z.string().optional()
-});
+/** The kinds VS Code activates for only when the manifest says so, with the event and the field that names it. */
+const ACTIVATIONS: readonly {
+  kind: string;
+  event: string;
+  field?: string;
+}[] = [
+  {
+    kind: EntrypointKind.WEBVIEW_PANEL_SERIALIZER,
+    event: "onWebviewPanel",
+    field: "viewType"
+  },
+  {
+    kind: EntrypointKind.URI_HANDLER,
+    event: "onUri"
+  },
+  {
+    kind: EntrypointKind.FILE_SYSTEM_PROVIDER,
+    event: "onFileSystem",
+    field: "scheme"
+  },
+  {
+    kind: EntrypointKind.TERMINAL_PROFILE_PROVIDER,
+    event: "onTerminalProfile",
+    field: "id"
+  }
+];
 
 /** A list of entries, each under the name of where it goes. */
 type Placed<Entry> = {
@@ -203,6 +173,60 @@ function viewDeclarations(definition: unknown) {
   ];
 }
 
+/** A custom editor's contribution, where its entrypoint declares one. */
+function customEditorDeclarations(definition: unknown) {
+  if (
+    !ofKind({
+      definition,
+      kinds: [EntrypointKind.CUSTOM_EDITOR_PROVIDER]
+    })
+  ) {
+    return [];
+  }
+
+  const { viewType, editor } = customEditorSchema.parse(definition);
+  return editor === undefined
+    ? []
+    : [
+        {
+          viewType,
+          ...editor
+        }
+      ];
+}
+
+/** A notebook type's contribution, where its serializer declares one. */
+function notebookDeclarations(definition: unknown) {
+  if (
+    !ofKind({
+      definition,
+      kinds: [EntrypointKind.NOTEBOOK_SERIALIZER]
+    })
+  ) {
+    return [];
+  }
+
+  const { notebookType, notebook } = notebookSchema.parse(definition);
+  return notebook === undefined
+    ? []
+    : [
+        {
+          type: notebookType,
+          ...notebook
+        }
+      ];
+}
+
+/** The activation events of what VS Code does not generate one for. */
+function activationDeclarations(definition: unknown) {
+  return ACTIVATIONS.filter(({ kind }) =>
+    ofKind({
+      definition,
+      kinds: [kind]
+    })
+  ).map(({ event, field }) => (field === undefined ? event : `${event}:${String(Object(definition)[field])}`));
+}
+
 /** A TypeScript server plugin's contribution. */
 function typeScriptPluginDeclarations(definition: unknown) {
   if (
@@ -295,8 +319,21 @@ export function declarationsOf(definitions: readonly unknown[]) {
     what: "menu entry",
     names: menus.map(menuIdentity)
   });
+  const customEditors = definitions.flatMap(customEditorDeclarations);
+  const notebooks = definitions.flatMap(notebookDeclarations);
+  assertUnique({
+    what: "custom editor",
+    names: customEditors.map(({ viewType }) => viewType)
+  });
+  assertUnique({
+    what: "notebook type",
+    names: notebooks.map(({ type }) => type)
+  });
   return {
     commands,
+    customEditors,
+    notebooks,
+    activationEvents: [...new Set(definitions.flatMap(activationDeclarations))],
     keybindings: declared.flatMap(entry => entry.keybindings),
     settings: Object.fromEntries(settings),
     views: grouped(views),

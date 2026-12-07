@@ -464,8 +464,10 @@ uses them all
 
 ### What the manifest must hold
 
-`package.json` stays hand-written, and `dev` swaps what it contributes in place. The framework reads it and says what is
-wrong, so a registration VS Code never calls is found before it is run
+`package.json` stays a committed file. Entrypoints that declare an `editor` (custom editors) or a `notebook` write their
+contribution into it, as do `onUri`, `onFileSystem`, `onWebviewPanel` and `onTerminalProfile` activation events.
+`dev` swaps what it contributes in place. The framework reads it and says what is wrong, so a registration VS Code never
+calls is found before it is run
 
 | Where                 | What it checks                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -542,9 +544,10 @@ export default defineCommand({
 
 ### Lifecycle
 
-- [Activation events][activation] and every contribution stay hand-written in `package.json`, though VS Code generates
-  `onCommand`, `onLanguage`, `onView`, `onCustomEditor` and `onAuthenticationRequest` from the contributions; they
-  activate the extension, and with it every entrypoint. An entrypoint cannot have activation events of its own
+- VS Code generates `onCommand`, `onLanguage`, `onView`, `onCustomEditor` and `onAuthenticationRequest`
+  [activation events][activation] from the contributions, and some entrypoints declare theirs (see
+  [What the manifest must hold](#what-the-manifest-must-hold)); the rest are hand-written in `package.json`. Any of them
+  activates the extension, and with it every entrypoint
 - Entrypoints have no order among them, so none may rely on another having activated. One that throws is logged and
   does not stop the others
 - An entrypoint's `context.subscriptions` is disposed after its `deactivate`. Under the loader it is its own array; in
