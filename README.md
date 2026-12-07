@@ -173,9 +173,31 @@ extension host only. While `dev` runs:
 A webview is blank until its page's script has run. `showPage` and `showPageInset` take `preview`, HTML shown from the
 first paint; the page removes it with `removePreview` of `vscode-svelte/page` once it shows the real thing
 
+## What a page may load
+
+`showPage` and `showPageInset` give a page a strict Content Security Policy, and the built pages as its only local
+files. `csp` adds sources to the policy, in `dev` and in the build alike (`pageHtml` takes it too), and `options` adds
+[webview options](https://code.visualstudio.com/api/references/vscode-api#WebviewOptions):
+
+```ts
+showPage({
+  webview,
+  extensionUri,
+  page: "counter",
+  csp: { connect: ["https://api.example.com", "wss://api.example.com"], frame: ["https://example.com"] },
+  options: { localResourceRoots: [context.globalStorageUri], enableCommandUris: true }
+});
+```
+
+- `csp` takes `connect`, `img`, `font`, `media` and `frame`, one source in each entry
+- Options already set on the webview stay, and the built pages stay a local root. A file outside the local roots does
+  not load, so name its folder to show it through `webview.asWebviewUri` or to `fetch` it
+- An edit of either applies to open pages. VS Code needs a new document for it: what `setState` kept stays, and `dev`
+  puts back what was typed into fields, except passwords and files. Other state of the page starts over
+
 ## State across hot swaps
 
-A shown view keeps its page across a swap (a changed shell waits for the window's reload), an inset the next version
+A shown view keeps its page across a swap (a changed `csp` or `options` loads it anew, as above), an inset the next version
 asks for at the same place stays as it is, and a remounted page gets back what was typed in it.
 
 A swapped host module starts over. `swapMemory(name)` of `vscode-svelte/entrypoint` keeps plain data for the next

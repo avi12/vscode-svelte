@@ -171,13 +171,11 @@ export function vscodeHost(extensionUri: ExtensionContext["extensionUri"]) {
         cspSource: "'self'",
         asWebviewUri: (uri: Uri) => Uri.parse([base, posix.relative(pages, uri.path)].filter(Boolean).join("/"))
       };
-      const html = pageHtml({
+      return pageHtml({
         webview,
         extensionUri,
         page
       });
-      // The development shell connects to the pages' server alone; the page also talks to its host
-      return html.replace("connect-src ", "connect-src 'self' ");
     }
   } satisfies EditorHost;
 }

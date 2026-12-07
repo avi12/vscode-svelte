@@ -8,6 +8,7 @@ import type { TestContext } from "node:test";
 import type { Uri, Webview, WebviewOptions } from "vscode";
 
 import { DEV_ORIGIN_GLOBAL, PAGES_OUT_FOLDER, PUBLIC_BASE_META } from "#shared/protocol.ts";
+import { fakeUri } from "#testing/window/fake-uri.ts";
 import { useFakeVscode } from "#testing/window/fake-vscode-module.ts";
 
 useFakeVscode();
@@ -20,37 +21,6 @@ const PAGE = {
   page: "counter",
   cspSource: CSP_SOURCE
 };
-
-/** A file `Uri` as far as the page shell uses one; a webview resource prints with the `webview:` prefix. */
-class FakeUri implements Uri {
-  readonly scheme = "file";
-  readonly authority = "";
-  readonly query = "";
-  readonly fragment = "";
-  readonly path: string;
-  readonly #prefix: string;
-
-  constructor(filePath: string, prefix = "") {
-    this.path = filePath;
-    this.#prefix = prefix;
-  }
-
-  get fsPath() {
-    return path.normalize(this.path.replace(/^\/(?=[A-Za-z]:)/, ""));
-  }
-
-  with({ path: changed = this.path }: { path?: string }) {
-    return new FakeUri(changed, this.#prefix);
-  }
-
-  toString() {
-    return `${this.#prefix}${this.path}`;
-  }
-
-  toJSON() {
-    return this.toString();
-  }
-}
 
 /** A webview as far as a shown page uses one; it keeps the one message listener it is given. */
 class FakeWebview implements Webview {
@@ -69,7 +39,10 @@ class FakeWebview implements Webview {
   }
 
   asWebviewUri(uri: Uri) {
-    return new FakeUri(uri.path, "webview:");
+    return fakeUri({
+      filePath: uri.path,
+      prefix: "webview:"
+    });
   }
 
   async postMessage() {
@@ -100,7 +73,7 @@ function extensionFolder({ context, files = [] }: ExtensionFolder) {
   for (const file of files) {
     writeFileSync(path.join(root, PAGES_OUT_FOLDER, file), "");
   }
-  const uri = new FakeUri(`/${root.replaceAll("\\", "/")}`.replace(/^\/\//, "/"));
+  const uri = fakeUri({ filePath: `/${root.replaceAll("\\", "/")}`.replace(/^\/\//, "/") });
   return {
     uri,
     pages: `webview:${uri.path}/${PAGES_OUT_FOLDER}`
@@ -236,7 +209,7 @@ test("showPage keeps window messages from the extension and ends both with its s
   const seen: unknown[] = [];
   const subscription = showPage({
     webview,
-    extensionUri: new FakeUri("/extension"),
+    extensionUri: fakeUri({ filePath: "/extension" }),
     page: "counter",
     isMessage: (value: unknown): value is unknown => value !== undefined,
     onMessage: message => seen.push(message)
@@ -250,4 +223,25 @@ test("showPage keeps window messages from the extension and ends both with its s
   assert.deepEqual(seen, ["own"]);
   subscription.dispose();
   assert.equal(webview.listener, undefined);
+});
+
+test("a caller's sources reach the built and the development policy, which both let the page fetch its resources", context => {
+  const { uri } = extensionFolder({ context });
+  const page = {
+    webview: new FakeWebview(),
+    extensionUri: uri,
+    page: "counter",
+    csp: {
+      connect: ["wss://api.example.com"],
+      frame: ["https://example.com"]
+    }
+  };
+  const built = pageHtml(page);
+  GLOBALS[DEV_ORIGIN_GLOBAL] = PAGE.origin;
+  context.after(() => delete GLOBALS[DEV_ORIGIN_GLOBAL]);
+  const served = pageHtml(page);
+  assert.ok(built.includes(`connect-src ${CSP_SOURCE} wss://api.example.com; frame-src https://example.com`));
+  assert.ok(
+    served.includes(`connect-src ${PAGE.origin} ${CSP_SOURCE} wss://api.example.com; frame-src https://example.com`)
+  );
 });

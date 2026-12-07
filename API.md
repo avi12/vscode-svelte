@@ -351,15 +351,20 @@ Also: `preview` (HTML until the page calls `removePreview`), `pageHtml`, `pageOp
 `devPageHtml`, `devPagesOrigin`, and `createWindowBridge({ webview, allow })` for a shell of your own.
 `showPageInset` of `vscode-svelte/inset` returns `undefined` unless VS Code allows the `editorInsets` proposal
 
-| Type                 | Fields                                                                                               |
-| -------------------- | ---------------------------------------------------------------------------------------------------- |
-| `ShownPage<Message>` | `webview`, `extensionUri`, `page`, `preview?`, `isMessage?`, `onMessage?`, `allow?`, `onDidDispose?` |
-| `WindowAllowance`    | `methods?`, `commands?`, `externalSchemes?`; everything left out is refused                          |
-| `Page`               | `webview`, `extensionUri`, `page`, `preview?` (for `pageHtml`)                                       |
-| `DevPage`            | `origin`, `page`, `cspSource`, `preview?` (for `devPageHtml`)                                        |
-| `WebviewPublicFile`  | `webview`, `extensionUri`, `file` (for `publicUrl`)                                                  |
-| `InsetPage<Message>` | `ShownPage` without `webview` and `onDidDispose`, plus `editor`, `line`, `height`                    |
-| `PageInset`          | `editor`, `line`, `height`, `webview`, `onDidDispose`, `dispose()`                                   |
+A page gets a strict Content Security Policy and the built pages as its local files. `csp` (`PageCsp`: `connect?`,
+`img?`, `font?`, `media?`, `frame?`, one source in each entry) adds sources, and `options` (`PageOptions`: VS Code's
+`WebviewOptions` without `enableScripts`) adds to the webview's own; further `localResourceRoots` join the pages'. An edit
+of either gives open pages a new document: `setState` and typed fields stay, other page state starts over.
+
+| Type                 | Fields                                                                                                                   |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `ShownPage<Message>` | `webview`, `extensionUri`, `page`, `preview?`, `csp?`, `options?`, `isMessage?`, `onMessage?`, `allow?`, `onDidDispose?` |
+| `WindowAllowance`    | `methods?`, `commands?`, `externalSchemes?`; everything left out is refused                                              |
+| `Page`               | `webview`, `extensionUri`, `page`, `preview?`, `csp?` (for `pageHtml`)                                                   |
+| `DevPage`            | `origin`, `page`, `cspSource`, `preview?`, `csp?` (for `devPageHtml`)                                                    |
+| `WebviewPublicFile`  | `webview`, `extensionUri`, `file` (for `publicUrl`)                                                                      |
+| `InsetPage<Message>` | `ShownPage` without `webview` and `onDidDispose`, plus `editor`, `line`, `height`                                        |
+| `PageInset`          | `editor`, `line`, `height`, `webview`, `onDidDispose`, `dispose()`                                                       |
 
 `PAGES_OUT_FOLDER` (`out/pages`) is where `build` writes the pages
 

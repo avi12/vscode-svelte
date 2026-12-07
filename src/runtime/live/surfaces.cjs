@@ -312,5 +312,6 @@ function createSurfaces({ vscode, generation, swapMessage, store = createStore()
 
 module.exports = {
   createSurfaces,
-  NEVER_CANCELLED
+  NEVER_CANCELLED,
+  NONCES
 };

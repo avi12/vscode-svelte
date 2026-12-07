@@ -3,9 +3,18 @@
 // next generation asking for the same place gets it back, with its page as it was
 "use strict";
 const { createStore } = require("../swap/kernel.cjs");
+const { NONCES } = require("./surfaces.cjs");
 
 /** How long the next generation has to ask for an inset again; it may open its editor first. */
 const HELD_MILLISECONDS = 3000;
+
+/** What a shell allows and which options it was made for; only a new document applies a change of either. */
+const SHELL_RULES = /<meta (?:http-equiv="Content-Security-Policy"|name="vscode-svelte-options") [^>]*>/gu;
+
+/** @param {string} html */
+function rulesOf(html) {
+  return (html.match(SHELL_RULES) ?? []).join("").replace(NONCES, "");
+}
 
 /** @typedef {import("./disposables.cjs").Disposable} Disposable */
 /**
@@ -31,7 +40,7 @@ function createInsetKeeper({ window, store = createStore() }) {
   });
   const { insets } = state;
 
-  /** The inset's webview, whose shown page stays: new HTML would load it again. */
+  /** The inset's webview, whose shown page stays unless its rules changed: new HTML would load it again. */
   const keepingShownPage = store.facading({
     name: "insets.page",
     get: {
@@ -42,7 +51,8 @@ function createInsetKeeper({ window, store = createStore() }) {
     },
     set: {
       html(/** @type {any} */ webview, html) {
-        if (webview.html === "") {
+        const isNewShell = webview.html === "" || rulesOf(webview.html) !== rulesOf(html);
+        if (isNewShell) {
           webview.html = html;
         }
       },
