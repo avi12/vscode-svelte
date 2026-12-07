@@ -4,8 +4,8 @@ import { randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-import { webContext, webStarted, webSurvivors } from "#matrix/cases/web-extension.ts";
-import type { WebCase } from "#matrix/cases/web-extension.ts";
+import { webContext, webStarted, webSurvivors } from "#matrix/cases/web-extension/context.ts";
+import type { WebCase } from "#matrix/cases/web-extension/context.ts";
 import { writeWebExtension } from "#matrix/fixtures/web-extension.ts";
 
 import { devTools } from "./cdp.ts";
