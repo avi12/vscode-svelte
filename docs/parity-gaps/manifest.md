@@ -25,8 +25,8 @@ It derives no manifest itself: WXT builds it, the server diffs built vs loaded.
 ## 2. What vscode-svelte already does live
 
 - Contributions and their files: codeless companion extensions swapped through extensions.json (vsd/install/companions.rs:1-4, rt/companions/reconcile.cjs).
-- Extension-host description takes every source key except name, publisher, version, main, activationEvents, contributes, __metadata (companions.rs:46-54; rt/companions/apply.cjs `adopt`). So displayName etc. are already live for API calls (auth prompts, status bar names).
-- No pending notice for dependencies, devDependencies, peerDependencies, scripts, activationEvents, vscodeSvelte (vsd/install/manifest.rs:30-40).
+- Extension-host description takes every source key except name, publisher, version, main, activationEvents, contributes, __metadata (companions.rs:32-42; rt/companions/apply.cjs `adopt`). So displayName etc. are already live for API calls (auth prompts, status bar names).
+- No pending notice for dependencies, devDependencies, peerDependencies, scripts, activationEvents, vscodeSvelte (vsd/install/manifest.rs:25-33).
 - Live already: config, tsconfig, .env, lockfile, host/pages Vite config, l10n bundles, TS plugin code, entrypoint add/remove (README.md:43-67).
 - Derived from entrypoints: commands, command icons, keybindings, settings, views, viewsContainers, menus, typescriptServerPlugins (src/shared/manifest/declared.ts:19-31).
 
@@ -42,8 +42,8 @@ It derives no manifest itself: WXT builds it, the server diffs built vs loaded.
 
 ## 4. Bugs found on the way (verified by reading, not run)
 
-1. Companion folder/id hash covers only `contributes` + files (companions.rs:132-150). A changed displayName or enabledApiProposals rewrites the companion manifest in place under the same id: VS Code never rereads it.
-2. Companions omit `capabilities`, so `restrictedConfigurations` is not honoured under dev (companions.rs:215-233). A security-relevant difference from production.
+1. Companion folder/id hash covers only `contributes` + files (companions/source.rs:92-112). A changed displayName or enabledApiProposals rewrites the companion manifest in place under the same id: VS Code never rereads it.
+2. Companions omit `capabilities`, so `restrictedConfigurations` is not honoured under dev (companions/source.rs:177-196). A security-relevant difference from production.
 3. `displayName: "%key%"` becomes the literal `%key% (dev: part)` in companions (not a whole string; nls copied only if contributes mention `%`).
 4. `main` moved to another folder: signal file is written beside the new entry (vsd/session.rs / sync.rs), the running loader watches the old one (rt/host/signals.cjs:8). Dev signals get lost. (inferred)
 5. `adopt` copies source `enabledApiProposals` into the host description, so dev may allow proposals without `--enable-proposed-api`. (inferred)
