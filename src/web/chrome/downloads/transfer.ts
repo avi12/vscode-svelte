@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { open, rename, rm, stat } from "node:fs/promises";
 import path from "node:path";
 
+import { HttpStatus } from "#shared/http.ts";
 import type { EditorHost } from "#web/core/host.ts";
 
 import { isTaken, markFromWeb, moveToFree, prepareTarget, safeSegments, suggestedName } from "./filename.ts";
@@ -10,14 +11,10 @@ import { Intent, update } from "./record.ts";
 import type { DownloadRecord, DownloadsState } from "./record.ts";
 import { DownloadState, FilenameConflictAction, InterruptReason } from "./types.ts";
 
-const HTTP_PARTIAL = 206;
-const HTTP_UNAUTHORIZED = 401;
-const HTTP_FORBIDDEN = 403;
-const HTTP_SERVER_ERROR = 500;
 const OVERWRITE = "Overwrite";
 
 /** What one run of a download needs. */
-export interface TransferParts {
+interface TransferParts {
   state: DownloadsState;
   record: DownloadRecord;
   host: Pick<EditorHost, "confirm" | "pickSavePath">;
@@ -33,15 +30,15 @@ class Interruption extends Error {
 }
 
 function reasonOfStatus(status: number) {
-  if (status === HTTP_UNAUTHORIZED) {
+  if (status === HttpStatus.UNAUTHORIZED) {
     return InterruptReason.SERVER_UNAUTHORIZED;
   }
 
-  if (status === HTTP_FORBIDDEN) {
+  if (status === HttpStatus.FORBIDDEN) {
     return InterruptReason.SERVER_FORBIDDEN;
   }
 
-  return status >= HTTP_SERVER_ERROR ? InterruptReason.SERVER_FAILED : InterruptReason.SERVER_BAD_CONTENT;
+  return status >= HttpStatus.SERVER_ERROR ? InterruptReason.SERVER_FAILED : InterruptReason.SERVER_BAD_CONTENT;
 }
 
 async function request({ options, item, etag, partPath, controller, redirect }: DownloadRecord) {
@@ -103,7 +100,7 @@ async function decidePath({ parts, response }: { parts: TransferParts; response:
 
 async function receive({ parts, response }: { parts: TransferParts; response: Response }) {
   const { state, record } = parts;
-  const isResumed = response.status === HTTP_PARTIAL && record.item.bytesReceived > 0;
+  const isResumed = response.status === HttpStatus.PARTIAL_CONTENT && record.item.bytesReceived > 0;
   const length = Number(response.headers.get("content-length") ?? Number.NaN);
   const received = isResumed ? record.item.bytesReceived : 0;
   update({

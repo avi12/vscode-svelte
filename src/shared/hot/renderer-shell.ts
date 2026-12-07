@@ -1,8 +1,7 @@
 // In a `dev` bundle of a notebook renderer only: what the manifest names is this shell, which runs the renderer from a
 // bundle beside it and, once that differs, activates the new one and renders the shown outputs with it, in the
 // notebook that is open
-
-const POLL_MILLISECONDS = 1000;
+import { POLL_MILLISECONDS } from "./poll.ts";
 
 /** What a renderer is given for one output; only `id` is read here. */
 interface OutputItem {

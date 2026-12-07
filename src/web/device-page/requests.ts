@@ -2,6 +2,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
 
+import { HttpStatus } from "#shared/http.ts";
 import { PAGES_OUT_FOLDER } from "#shared/protocol.ts";
 import { publish } from "#web/core/channel.ts";
 import type { EditorHost } from "#web/core/host.ts";
@@ -15,15 +16,6 @@ import type { DeviceServer } from "./server.ts";
 export const FILES_PATH = "files";
 /** The most one message of a page may hold. */
 const BODY_LIMIT_BYTES = 67_108_864;
-
-const Status = {
-  OK: 200,
-  ACCEPTED: 204,
-  BAD_REQUEST: 400,
-  FORBIDDEN: 403,
-  NOT_FOUND: 404,
-  TOO_LARGE: 413
-} as const;
 
 const CONTENT_TYPES: Record<string, string> = {
   ".js": "text/javascript",
@@ -44,7 +36,7 @@ const CONTENT_TYPES: Record<string, string> = {
 };
 
 /** What a generation serves a page with. */
-export interface PageRequests {
+interface PageRequests {
   entry: DeviceServer;
   host: Pick<EditorHost, "files" | "joinExtensionUri">;
   allow: readonly DeviceFeature[];
@@ -64,7 +56,7 @@ function end({ response, status }: { response: ServerResponse; status: number })
 }
 
 function openStream({ entry, response }: Exchange) {
-  response.writeHead(Status.OK, { "Content-Type": "text/event-stream" });
+  response.writeHead(HttpStatus.OK, { "Content-Type": "text/event-stream" });
   response.write(":\n\n");
   entry.clients.add(response);
   response.on("close", () => entry.clients.delete(response));
@@ -75,7 +67,7 @@ async function receive({ entry, request, response, origins }: Exchange) {
   if (!origins.includes(request.headers.origin ?? "")) {
     end({
       response,
-      status: Status.FORBIDDEN
+      status: HttpStatus.FORBIDDEN
     });
     return;
   }
@@ -89,7 +81,7 @@ async function receive({ entry, request, response, origins }: Exchange) {
     if (length > BODY_LIMIT_BYTES) {
       end({
         response,
-        status: Status.TOO_LARGE
+        status: HttpStatus.TOO_LARGE
       });
       return;
     }
@@ -100,7 +92,7 @@ async function receive({ entry, request, response, origins }: Exchange) {
   const message = decodeMessage(Buffer.concat(chunks).toString("utf8"));
   end({
     response,
-    status: Status.ACCEPTED
+    status: HttpStatus.NO_CONTENT
   });
   publish({
     channel: entry.incoming,
@@ -113,13 +105,13 @@ async function sendFile({ host, response, file }: Exchange & { file: string }) {
   if (segments.some(segment => segment === "" || segment === "." || segment === ".." || /[\\%:]/.test(segment))) {
     end({
       response,
-      status: Status.NOT_FOUND
+      status: HttpStatus.NOT_FOUND
     });
     return;
   }
 
   const data = await host.files.read(host.joinExtensionUri(`${PAGES_OUT_FOLDER}/${file}`));
-  response.writeHead(Status.OK, {
+  response.writeHead(HttpStatus.OK, {
     "Content-Type": CONTENT_TYPES[path.posix.extname(file)] ?? "application/octet-stream"
   });
   response.end(data);
@@ -132,7 +124,7 @@ async function route(exchange: Exchange) {
   if (!isKnownHost) {
     end({
       response,
-      status: Status.FORBIDDEN
+      status: HttpStatus.FORBIDDEN
     });
     return;
   }
@@ -146,10 +138,10 @@ async function route(exchange: Exchange) {
   } else if (request.method !== "GET" || rest === undefined) {
     end({
       response,
-      status: Status.NOT_FOUND
+      status: HttpStatus.NOT_FOUND
     });
   } else if (rest === "") {
-    response.writeHead(Status.OK, { "Content-Type": CONTENT_TYPES[".html"] });
+    response.writeHead(HttpStatus.OK, { "Content-Type": CONTENT_TYPES[".html"] });
     response.end(shell());
   } else if (rest === DevicePath.EVENTS) {
     openStream(exchange);
@@ -161,7 +153,7 @@ async function route(exchange: Exchange) {
   } else {
     end({
       response,
-      status: Status.NOT_FOUND
+      status: HttpStatus.NOT_FOUND
     });
   }
 }
@@ -185,7 +177,7 @@ export function answerWith(requests: PageRequests) {
       if (!response.headersSent) {
         end({
           response,
-          status: Status.BAD_REQUEST
+          status: HttpStatus.BAD_REQUEST
         });
       }
     });
