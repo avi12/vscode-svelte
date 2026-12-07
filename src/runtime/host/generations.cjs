@@ -27,12 +27,15 @@ function lifecycle() {
  * @property {<T>(parts: { scope: string, task: () => T }) => T} runInScope Runs `task`, attributing what it registers to the entrypoint `scope`.
  * @property {(scope: string) => unknown[]} disposeGeneration Disposes what the entrypoint registered; returns what that threw.
  * @property {() => void} [beginSwap] A running generation is about to give way to the next.
+ * @property {Pick<import("../live/handles/registry.cjs").Handles, "release" | "releaseFile">} [handles] Ends what no
+ *   `subscriptions` holds.
  * @property {() => Promise<unknown[]>} adoptViews Moves the open views and editors to the new providers; returns the failures.
  */
 /**
  * One running entrypoint.
  * @typedef {object} Running
  * @property {string} file Its entry module.
+ * @property {number} generation Which one it is.
  * @property {unknown} exported Its module's exports.
  * @property {Entrypoint | undefined} definition What it exports by default, once validated.
  * @property {ExtensionContext["subscriptions"]} subscriptions Its own `context.subscriptions`.
@@ -135,6 +138,10 @@ function createGenerations({
         errors: live.disposeGeneration(name),
         log
       });
+      live.handles?.release({
+        scope: name,
+        generation: stopping.generation
+      });
     }
   }
 
@@ -164,6 +171,7 @@ function createGenerations({
     /** @type {Running} */
     const next = {
       file,
+      generation,
       exported,
       definition: undefined,
       subscriptions: [],
@@ -295,7 +303,12 @@ function createGenerations({
     switchTo,
     /** @param {string} name */
     async stop(name) {
+      const file = running.get(name)?.file;
       await stop(name);
+
+      if (file !== undefined) {
+        live.handles?.releaseFile(file);
+      }
 
       publish(combine());
     },

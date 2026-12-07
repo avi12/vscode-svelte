@@ -5,15 +5,15 @@
 "use strict";
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
-const { VSCODE_SPECIFIER } = require("../options.cjs");
-const { fetches, fetchPreamble } = require("./fetch-preamble.cjs");
+const { fetches, fetchPreamble } = require("./preambles/fetch-preamble.cjs");
 const { hotPreamble, hotRegistry } = require("./hot-context.cjs");
+const { graphHooks } = require("./hooks.cjs");
+const { handleRegistry } = require("./tracked/handle-registry.cjs");
 const { forgetModules, isMapping, markRun, traceModule } = require("./stack-traces.cjs");
+const { timersPreamble } = require("./preambles/timers-preamble.cjs");
 
 /** Marks the URL of a module version; followed by the graph's token and the version's number. */
 const VERSION_QUERY = "?vscode-hot=";
-/** The server's mark of a dependency, followed by its file URL. */
-const EXTERNAL_PREFIX = "external:";
 /** The URL scheme of the module that stands for `vscode`. */
 const API_SCHEME = "vscode-hot-api:";
 /** The global by which each graph's module that stands for `vscode` reaches its API. */
@@ -37,6 +37,8 @@ const API_REGISTRY = "vscodeHotApis";
  * @property {unknown} api What an import of `vscode` answers.
  * @property {string} preamble Runs before each module, on its first line, so line numbers stay the server's.
  * @property {typeof globalThis.fetch | undefined} [fetch] What a module's bare `fetch` is; Node's own when none is given.
+ * @property {import("../../live/handles/registry.cjs").Handles | undefined} [handles] Notes the modules' timers and
+ *   processes, which end with what made them.
  * @property {string} token Tells this graph's URLs from those of every other one in the process.
  * @property {ReturnType<typeof import("./hot-context.cjs").createHotContexts>} [hot] The modules' `import.meta.hot`.
  */
@@ -54,7 +56,8 @@ function isProject(specifier) {
 }
 
 /** @param {GraphParts} parts */
-function createModuleGraph({ fetchCode, staticOf, dynamicOf, fileOf, api, fetch: ownFetch, preamble, token, hot }) {
+function createModuleGraph(parts) {
+  const { fetchCode, staticOf, dynamicOf, fileOf, api, fetch: ownFetch, preamble, token, hot, handles } = parts;
   const ownMark = `${VERSION_QUERY}${token}-`;
   const apiUrl = `${API_SCHEME}${token}`;
   /** @type {Map<string, Version>} */
@@ -72,7 +75,12 @@ function createModuleGraph({ fetchCode, staticOf, dynamicOf, fileOf, api, fetch:
   let versionCount = 0;
 
   apis().set(token, api);
-
+  const tracked = handles
+    ? handleRegistry({
+        handles,
+        token
+      })
+    : undefined;
   if (hot) {
     hotRegistry().set(token, hot.contextOf);
   }
@@ -139,6 +147,15 @@ function createModuleGraph({ fetchCode, staticOf, dynamicOf, fileOf, api, fetch:
         ? fetchPreamble({
             code,
             token
+          })
+        : "",
+      tracked
+        ? timersPreamble({
+            code,
+            timers: tracked.timersOf({
+              url,
+              file: known
+            })
           })
         : "",
       isHot
@@ -217,90 +234,15 @@ function createModuleGraph({ fetchCode, staticOf, dynamicOf, fileOf, api, fetch:
     );
   }
 
-  /** The source of the module that stands for `vscode`, with an export per property of the API. */
-  function apiSource() {
-    const names = Object.getOwnPropertyNames(api).filter(name => name !== "default");
-    return [
-      `const api = globalThis.${API_REGISTRY}.get(${JSON.stringify(token)});`,
-      "export default api;",
-      ...names.flatMap((name, index) => [
-        `const named${index} = api[${JSON.stringify(name)}];`,
-        `export { named${index} as ${JSON.stringify(name)} };`
-      ])
-    ].join("\n");
-  }
-
-  /** @type {import("node:module").RegisterHooksOptions} */
-  const hooks = {
-    // Everything that is not this graph's goes on to the other hooks untouched: the extension host is shared
-    resolve(specifier, context, nextResolve) {
-      const isOwnParent = context.parentURL?.includes(ownMark) ?? false;
-      const isOwnUrl = specifier.includes(ownMark);
-      if (isOwnUrl) {
-        return {
-          url: specifier,
-          shortCircuit: true
-        };
-      }
-
-      if (!isOwnParent) {
-        return nextResolve(specifier, context);
-      }
-
-      if (specifier === VSCODE_SPECIFIER) {
-        return {
-          url: apiUrl,
-          shortCircuit: true
-        };
-      }
-
-      if (specifier.startsWith(EXTERNAL_PREFIX)) {
-        return {
-          url: specifier.slice(EXTERNAL_PREFIX.length),
-          shortCircuit: true
-        };
-      }
-
-      const version = currentVersionOf(specifier);
-      if (version) {
-        return {
-          url: version.url,
-          shortCircuit: true
-        };
-      }
-
-      if (path.isAbsolute(specifier)) {
-        throw new Error(`${specifier} could not be built; the log above says why`);
-      }
-
-      return nextResolve(specifier, context);
-    },
-    load(url, context, nextLoad) {
-      if (url === apiUrl) {
-        return {
-          format: "module",
-          source: apiSource(),
-          shortCircuit: true
-        };
-      }
-
-      if (!url.includes(ownMark)) {
-        return nextLoad(url, context);
-      }
-
-      const source = unloaded.get(url);
-      if (source === undefined) {
-        throw new Error(`No code for ${url}`);
-      }
-
-      unloaded.delete(url);
-      return {
-        format: "module",
-        source,
-        shortCircuit: true
-      };
-    }
-  };
+  const hooks = graphHooks({
+    ownMark,
+    apiUrl,
+    apiExpression: `globalThis.${API_REGISTRY}.get(${JSON.stringify(token)})`,
+    api,
+    tracked,
+    currentVersionOf,
+    unloaded
+  });
 
   return {
     hooks,
@@ -362,6 +304,7 @@ function createModuleGraph({ fetchCode, staticOf, dynamicOf, fileOf, api, fetch:
         for (const version of tree) {
           settled.add(version);
           markRun(version.url);
+          tracked?.ran(version);
         }
         return exported;
       } catch (error) {
@@ -371,6 +314,7 @@ function createModuleGraph({ fetchCode, staticOf, dynamicOf, fileOf, api, fetch:
           const isNeverRun = isCurrent && !settled.has(version);
           if (isNeverRun) {
             invalidate(version.id);
+            tracked?.dropped(version);
           }
         }
         throw error;
@@ -380,6 +324,7 @@ function createModuleGraph({ fetchCode, staticOf, dynamicOf, fileOf, api, fetch:
       apis().delete(token);
       fetches().delete(token);
       hotRegistry().delete(token);
+      tracked?.close();
       forgetModules(ownMark);
       versions.clear();
       unloaded.clear();

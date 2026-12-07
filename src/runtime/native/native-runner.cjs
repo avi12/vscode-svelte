@@ -23,7 +23,8 @@ const TOKEN_LENGTH = 8;
  * Starts `vscode-hot` for the extension, and a runner of what it serves.
  * @param {RunnerParts} parts
  */
-async function createNativeRunner({ options, api, fetch: ownFetch, log, onEdited, onReconfigured }) {
+async function createNativeRunner(parts) {
+  const { options, api, fetch: ownFetch, handles, log, onEdited, onReconfigured } = parts;
   /** @type {import("./server/protocol.cjs").Zod} */
   const z = await importFromFolder({
     specifier: "zod/mini",
@@ -76,6 +77,7 @@ async function createNativeRunner({ options, api, fetch: ownFetch, log, onEdited
     },
     api,
     fetch: ownFetch,
+    handles,
     // Where the webviews are served: a constant of each module, as one global would serve every extension
     preamble: `const ${options.originGlobal}=${JSON.stringify(options.origin)};`,
     token: randomUUID().slice(0, TOKEN_LENGTH)

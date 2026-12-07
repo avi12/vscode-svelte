@@ -7,11 +7,13 @@
 const { createCustomEditorRegistrar } = require("./live/custom-editors.cjs");
 const { createForward, isNamespace } = require("./live/forward.cjs");
 const { createGeneration } = require("./live/generation.cjs");
+const { createHandles, SET_CONTEXT } = require("./live/handles/registry.cjs");
 const { createInsetKeeper } = require("./live/insets.cjs");
 const { createKept } = require("./live/kept/index.cjs");
 const { createOrphanPanels } = require("./live/orphan-panels.cjs");
 const { createSurfaces } = require("./live/surfaces.cjs");
 const { createViewRegistrar } = require("./live/views.cjs");
+const { createGenerationClock } = require("./relay/generation-clock.cjs");
 const { createStore } = require("./swap/kernel.cjs");
 
 /** @typedef {import("./live/disposables.cjs").Disposable} Disposable */
@@ -20,6 +22,7 @@ const { createStore } = require("./swap/kernel.cjs");
  * @typedef {object} VscodeModule
  * @property {new (callOnDispose: () => unknown) => Disposable} Disposable  VS Code's disposable class
  * @property {new () => import("vscode").EventEmitter<any>} EventEmitter  VS Code's event emitter class
+ * @property {{ executeCommand?: (...args: any[]) => unknown, [name: string]: unknown }} [commands]  Whose `setContext` is noted
  * @property {{
  *   registerWebviewViewProvider: import("./live/views.cjs").Register,
  *   registerCustomEditorProvider: import("./live/custom-editors.cjs").Register
@@ -46,6 +49,12 @@ function createLiveApi({ vscode, swapMessage, ownerOf, panelState, l10n, store =
       ownerOf
     }),
     store
+  });
+  const handles = createHandles({
+    store,
+    clock: createGenerationClock(store),
+    currentScope: generation.currentScope,
+    resetContext: key => vscode.commands?.executeCommand?.(SET_CONTEXT, key, undefined)
   });
   const surfaces = createSurfaces({
     vscode,
@@ -106,7 +115,31 @@ function createLiveApi({ vscode, swapMessage, ownerOf, panelState, l10n, store =
   });
 
   const modules = /** @type {Record<string, object | undefined>} */ (/** @type {unknown} */ (vscode));
-  for (const [name, overrides] of Object.entries(kept.namespaces)) {
+  const { commands } = vscode;
+  const execute =
+    commands?.executeCommand &&
+    generation.caller({
+      real: commands,
+      method: commands.executeCommand
+    });
+  const namespaces = {
+    ...kept.namespaces,
+    commands: {
+      ...kept.namespaces.commands,
+      ...(execute &&
+        store.escape({
+          prefix: "api.commands",
+          functions: {
+            /** @param {...unknown} args */
+            executeCommand(...args) {
+              handles.noteCommand(args);
+              return execute(...args);
+            }
+          }
+        }))
+    }
+  };
+  for (const [name, overrides] of Object.entries(namespaces)) {
     const real = modules[name];
     if (real && name !== "window") {
       generation.wrap({
@@ -190,6 +223,7 @@ function createLiveApi({ vscode, swapMessage, ownerOf, panelState, l10n, store =
    */
   async function adoptViews() {
     const errors = await surfaces.adopt();
+    handles.resetContexts();
     insets.endSwap();
     return [...errors, ...customEditors.takeErrors(), ...kept.endSwap()];
   }
@@ -201,6 +235,7 @@ function createLiveApi({ vscode, swapMessage, ownerOf, panelState, l10n, store =
    */
   function dispose() {
     insets.dispose();
+    handles.dispose();
     return [...disposeGeneration(), ...surfaces.dispose(), ...kept.dispose()];
   }
 
@@ -210,6 +245,7 @@ function createLiveApi({ vscode, swapMessage, ownerOf, panelState, l10n, store =
     runInScope: generation.run,
     currentScope: generation.currentScope,
     disposeGeneration,
+    handles,
     beginSwap: insets.beginSwap,
     visibleViews: views.visibleViews,
     forgetViews: kept.forgetViews,

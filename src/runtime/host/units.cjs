@@ -18,6 +18,8 @@ const RUNNER = [
   "host/import-from-folder.cjs",
   // Its callers are the entrypoints' own registrations
   "live/kept/opened/defined-box.cjs",
+  // Bound into each module as it runs
+  "live/handles/timers.cjs",
   "web/runner.cjs",
   "web/builtins.cjs",
   "web/builtin-modules.cjs",

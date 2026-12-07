@@ -256,6 +256,24 @@ first request and keeps while it lives. A hot swap neither cancels nor resends a
   such a proxy set `http.fetchAdditionalSupport` as your built extension needs, or name the proxy in `http.proxy`
 - It listens on no port, writes no request or response to a log or disk, and ends with the extension host
 
+## Timers and processes across hot swaps
+
+A built extension loses its timers and child processes when it restarts. In `dev` a swapped-out entrypoint loses them
+too, even those no `context.subscriptions` holds:
+
+- `setTimeout`, `setInterval` and `setImmediate` by their bare names, those of `node:timers` and `node:timers/promises`,
+  and the processes `spawn`, `exec`, `execFile` and `fork` of `node:child_process` start (not `detached` ones). A wait of
+  `timers/promises` then neither resolves nor rejects, and what the old code starts afterwards ends at once
+- Context keys it set with `setContext` and the next version did not set again are reset
+- A timer a module starts while it is first evaluated lasts until an edit of that module, since an unchanged module is
+  not evaluated again. A lazily started one in an unchanged module ends with the generation that started it, so keep
+  what must last in `activate`
+
+Not tracked, so dispose of these through `context.subscriptions`: `globalThis.setTimeout` and the like, anything started
+by code in `node_modules` or through `require`, sockets, servers and ports, file watchers of `node:fs`, worker threads,
+`process.on` listeners, `AbortSignal.timeout`, the children a shell started, and in a web worker anything but timers and
+context keys. `build` changes none of this code.
+
 ## Pages between editor lines
 
 `showPageInset` of `vscode-svelte/inset` shows a page between the lines of an editor. It uses VS Code's proposed

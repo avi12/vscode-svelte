@@ -191,7 +191,8 @@ async function start({ url, context, exports, log, replace, handed: released }) 
       fetchDependency: bridge.dependency,
       api: live.api,
       preamble: `const ${hello.originGlobal}=${JSON.stringify(hello.origin)};`,
-      fetch: relay.fetch
+      fetch: relay.fetch,
+      handles: live.handles
     });
   }
   core.runner ??= createRunner();

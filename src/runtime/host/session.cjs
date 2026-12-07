@@ -133,6 +133,7 @@ async function start({ options, context, exports, replace, handed: released }) {
         options,
         api: live.api,
         fetch: (...args) => Object(core.relay).fetch(...args),
+        handles: live.handles,
         log: message => ports.log(message),
         async onEdited(ids) {
           await ports.recordEdits(ids);

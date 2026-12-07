@@ -199,6 +199,7 @@ function createGeneration({ ownerOf = () => undefined, store = createStore() } =
       run,
       track,
       adopt: adoptResult,
+      caller: callerFor,
       wrap,
       dispose
     }
