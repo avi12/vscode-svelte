@@ -2,6 +2,13 @@
 // The messages between the loader and `vscode-hot`: the server side and the contract are hot-core's `PROTOCOL.md`.
 "use strict";
 
+/**
+ * What the loader and `vscode-hot` must agree on: raised with each change of the messages or the command line. The loader
+ * passes it, and `vscode-hot` refuses another; its build reads it from this line.
+ */
+const PROTOCOL_VERSION = 1;
+const PROTOCOL_FLAG = "--protocol";
+
 /** The line `vscode-hot` prints on stderr once the extension's settings differ. */
 const SETTINGS_CHANGED = "vscode-hot: settings changed";
 
@@ -83,6 +90,8 @@ function createServerMessageSchema(z) {
 
 module.exports = {
   MESSAGE,
+  PROTOCOL_VERSION,
+  PROTOCOL_FLAG,
   createServerMessageSchema,
   SETTINGS_CHANGED
 };

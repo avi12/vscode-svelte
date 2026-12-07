@@ -31,7 +31,7 @@ const BINARY_VARIABLES = {
 } as const;
 
 /** Where the binary comes from, which tests replace. */
-export interface BinarySource {
+interface BinarySource {
   name?: (typeof Binary)[keyof typeof Binary];
   env?: NodeJS.ProcessEnv;
   workspace?: string;
@@ -101,6 +101,68 @@ export function serverBinaryPath({
   );
 }
 
+/** Builds `names` into the workspace's own target folder. */
+function buildInWorkspace({
+  names,
+  workspace,
+  cargo
+}: {
+  names: (typeof Binary)[keyof typeof Binary][];
+  workspace: string;
+  cargo: NonNullable<BinarySource["cargo"]>;
+}) {
+  const packages = names.flatMap(name => ["--package", name]);
+  const variables = names.map(name => BINARY_VARIABLES[name]).join(", ");
+  const { status, error } = cargo({
+    // The target folder is named, so a CARGO_TARGET_DIR of the environment does not move the binary elsewhere
+    args: ["build", "--release", "--locked", ...packages, "--target-dir", path.join(workspace, "target")],
+    cwd: workspace
+  });
+  if (error !== undefined) {
+    const fix = `install Rust from https://rustup.rs, or set ${variables}`;
+    throw new Error(`Cannot build ${names.join(", ")}: cargo did not start (${error.message}); ${fix}`);
+  }
+
+  if (status !== 0) {
+    const need = "it needs intellij-svelte checked out beside this repository";
+    throw new Error(`Cannot build ${names.join(", ")}: \`cargo build --release\` failed in ${workspace}; ${need}`);
+  }
+}
+
+/**
+ * Builds the binaries `ensureServerBinary` takes from this package's own workspace, a linked checkout's, so none is
+ * older than its sources; `cargo` does nothing for a current one. Those a variable or the platform's package names are
+ * left as they are.
+ *
+ * @throws {Error} When the build fails, rather than running a stale binary.
+ */
+export function refreshServerBinaries({
+  env = process.env,
+  workspace = NATIVE_WORKSPACE,
+  resolve = requireModule.resolve,
+  cargo = runCargo
+}: Omit<BinarySource, "name"> = {}) {
+  if (!existsSync(path.join(workspace, "Cargo.toml"))) {
+    return;
+  }
+
+  const names = Object.values(Binary).filter(
+    name =>
+      env[BINARY_VARIABLES[name]] === undefined &&
+      packagedBinary({
+        name,
+        resolve
+      }) === undefined
+  );
+  if (names.length > 0) {
+    buildInWorkspace({
+      names,
+      workspace,
+      cargo
+    });
+  }
+}
+
 /**
  * A dev server's binary, `vscode-hot` unless `name` says: the one its variable names, else the one in this platform's
  * package (`@vscode-svelte/bin-<platform>-<arch>`, an optional dependency), else the release build in this package,
@@ -147,20 +209,14 @@ export function ensureServerBinary({
   }
 
   console.log(`Building ${name}, a dev server, in ${workspace} (once)`);
-  const { status, error } = cargo({
-    // The target folder is named, so a CARGO_TARGET_DIR of the environment does not move the binary elsewhere
-    args: ["build", "--release", "--locked", "--package", name, "--target-dir", path.join(workspace, "target")],
-    cwd: workspace
+  buildInWorkspace({
+    names: [name],
+    workspace,
+    cargo
   });
-  if (error !== undefined) {
-    const fix = `install Rust from https://rustup.rs, or set ${variable}`;
-    throw new Error(`Cannot build ${name}: cargo did not start (${error.message}); ${fix}`);
-  }
 
-  const isBuilt = status === 0 && existsSync(binary);
-  if (!isBuilt) {
-    const need = "it needs intellij-svelte checked out beside this repository";
-    throw new Error(`Cannot build ${name}: \`cargo build --release\` failed in ${workspace}; ${need}`);
+  if (!existsSync(binary)) {
+    throw new Error(`Cannot build ${name}: cargo made no ${binary}`);
   }
 
   return binary;

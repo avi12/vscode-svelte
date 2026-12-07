@@ -16,7 +16,7 @@ import { packageExtension, publishExtension } from "./commands/publish/command.t
 import { serveWebBridge } from "./commands/web-dev/run.ts";
 import { runnableCopy } from "./runtime/native/runnable-copy.cjs";
 import { MANIFEST_FILE } from "./shared/manifest/manifest.ts";
-import { Binary, ensureServerBinary } from "./shared/native/native-binary.ts";
+import { Binary, ensureServerBinary, refreshServerBinaries } from "./shared/native/native-binary.ts";
 import { NODE_ENV } from "./shared/protocol.ts";
 import { SideKind } from "./shared/side-entries.ts";
 
@@ -164,6 +164,7 @@ function handOver(args: string[]) {
 
 /** The dev loop. A package script can name `vscode-dev` itself, which keeps no Node process alive. */
 function dev({ extensionsDir, isWeb }: CommandOptions) {
+  refreshServerBinaries();
   handOver([`--${OPTION.EXTENSIONS_DIR}`, extensionsDir, ...(isWeb ? [`--${OPTION.WEB}`] : [])]);
 }
 

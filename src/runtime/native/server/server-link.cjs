@@ -27,11 +27,14 @@ function startServer({ binary, args, cwd, receive, onLost, log, onSettingsChange
     windowsHide: true
   });
   let isClosing = false;
+  /** A server that never spoke was most likely refused, or refused what it was given. */
+  let hasSpoken = false;
   const ended = new Promise(resolve => {
     child.once("close", resolve);
   });
 
   createInterface({ input: child.stdout }).on("line", line => {
+    hasSpoken = true;
     try {
       receive(JSON.parse(line));
     } catch (error) {
@@ -51,7 +54,8 @@ function startServer({ binary, args, cwd, receive, onLost, log, onSettingsChange
   child.on("error", error => onLost(new Error(`vscode-hot did not start: ${error.message}`)));
   child.on("exit", code => {
     if (!isClosing) {
-      onLost(new Error(`vscode-hot stopped (exit ${code}): edits no longer apply`));
+      const hint = hasSpoken ? "" : `. If ${binary} is older than this loader, build or install it anew`;
+      onLost(new Error(`vscode-hot stopped (exit ${code}): edits no longer apply${hint}`));
     }
   });
 

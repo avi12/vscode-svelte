@@ -51,6 +51,7 @@ Each change takes the least disruptive way VS Code has for it
 | A `.env` file, `tsconfig.json` and the files it extends          | Every entrypoint restarts on a new module runner                |
 | A lockfile                                                       | Entrypoints restart, and so does the pages' server              |
 | The dev servers' Rust sources                                    | They are built again, and `dev` takes the new ones              |
+| Those sources, while `dev` was not running (a linked checkout)   | `dev` builds them first, and stops if it cannot                 |
 | `package.json` contributions and the files they name             | VS Code swaps the changed ones in place (see below)             |
 | The pages' Vite or Svelte config                                 | The pages' server starts anew; open pages keep running          |
 | The pages' port                                                  | New pages use it; open ones stay on the old server              |

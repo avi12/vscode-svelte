@@ -831,8 +831,10 @@ navigation, ARIA labels, contrast and themeable elements)
 
 ## The native programs
 
-Built with `cargo` from `native/` when missing; `bun run dev` rebuilds them after source changes. A binary from before
-an update is not rebuilt by `build`: run `cargo build --release --manifest-path tooling/Cargo.toml --target-dir tooling/target`
+Built with `cargo` from `tooling/` when missing. In a linked checkout `vscode-svelte dev` first builds them, so none is
+older than its sources, and stops if it cannot; `build` does not, so there run
+`cargo build --release --manifest-path tooling/Cargo.toml --target-dir tooling/target`. `vscode-hot` refuses a loader
+that speaks another protocol version
 
 | Program        | What it does                                        | Variable naming another binary |
 | -------------- | --------------------------------------------------- | ------------------------------ |

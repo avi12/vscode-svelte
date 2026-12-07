@@ -3,7 +3,7 @@
 "use strict";
 const { realpathSync } = require("node:fs");
 const path = require("node:path");
-const { SETTINGS_CHANGED } = require("./protocol.cjs");
+const { PROTOCOL_FLAG, PROTOCOL_VERSION, SETTINGS_CHANGED } = require("./protocol.cjs");
 
 /** @typedef {import("../options.cjs").RunnerParts} RunnerParts */
 
@@ -25,6 +25,8 @@ function serverArguments({ options, root, entry }) {
   const isOutside = path.relative(root, framework).startsWith("..");
   const isInstalled = framework.split(path.sep).includes("node_modules");
   return [
+    // First, so a binary too old to know it says so
+    [PROTOCOL_FLAG, String(PROTOCOL_VERSION)],
     ["--root", root],
     ["--entry", entry],
     (options.aliases ?? []).flatMap(([find, replacement]) => ["--alias", `${find}=${replacement}`]),
