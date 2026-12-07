@@ -66,7 +66,7 @@ export const SERVICE_AREAS: readonly Area[] = [
   },
   {
     title: "Credentials, passkeys and login",
-    globals: /^(Credential|CredentialsContainer|PublicKeyCredential|Authenticator.*|NavigatorLogin)$/,
+    globals: /^(Credential|CredentialsContainer|PublicKeyCredential|DigitalCredential|Authenticator.*|NavigatorLogin)$/,
     counterpart: Counterpart.VSCODE,
     members: "authentication.getSession ExtensionContext.secrets",
     note: "Only loosely comparable: VS Code hands out provider sessions"

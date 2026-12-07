@@ -33,6 +33,10 @@
       "browser": "./src/web/node-features/worker.ts",
       "default": "./src/web/node-features/node.ts"
     },
+    "#components/base.css": {
+      "types": "./src/components/base-css.d.ts",
+      "default": "./src/components/base.css"
+    },
     "#*": "./src/*"
   },
   "exports": {
@@ -103,12 +107,12 @@
     "svelte": "^5.60.2",
     "svelte-check": "^4.7.9",
     "svelte-eslint-parser": "1.13.0",
-    "typescript": "^5.9.0",
+    "typescript": "^6.0.3",
     "typescript-eslint": "^8.75.0"
   },
   "peerDependencies": {
     "svelte": "^5.0.0",
-    "typescript": "^5.0.0"
+    "typescript": "^5.0.0 || ^6.0.0"
   },
   "peerDependenciesMeta": {
     "svelte": {

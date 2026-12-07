@@ -34,7 +34,7 @@
         "svelte": "^5.60.2",
         "svelte-check": "^4.7.9",
         "svelte-eslint-parser": "1.13.0",
-        "typescript": "^5.9.0",
+        "typescript": "^6.0.3",
         "typescript-eslint": "^8.75.0",
       },
       "optionalDependencies": {
@@ -47,7 +47,7 @@
       },
       "peerDependencies": {
         "svelte": "^5.0.0",
-        "typescript": "^5.0.0",
+        "typescript": "^5.0.0 || ^6.0.0",
       },
       "optionalPeers": [
         "svelte",
@@ -60,7 +60,7 @@
       "devDependencies": {
         "@types/node": "^24.19.4",
         "@types/vscode": "~1.105.0",
-        "typescript": "^5.9.0",
+        "typescript": "^6.0.3",
         "vite": "^8.4.1",
         "vscode-svelte": "workspace:*",
         "zod": "4.6.7",
@@ -76,7 +76,7 @@
         "@types/vscode-webview": "^1.57.5",
         "svelte": "^5.60.2",
         "svelte-check": "^4.7.9",
-        "typescript": "^5.9.0",
+        "typescript": "^6.0.3",
         "vite": "^8.4.1",
         "vscode-svelte": "workspace:*",
         "zod": "4.6.7",
@@ -92,7 +92,7 @@
         "@types/vscode-webview": "^1.57.5",
         "svelte": "^5.60.2",
         "svelte-check": "^4.7.9",
-        "typescript": "^5.9.0",
+        "typescript": "^6.0.3",
         "vite": "^8.4.1",
         "vscode-svelte": "workspace:*",
         "zod": "4.6.7",
@@ -110,7 +110,7 @@
         "svelte": "^5.60.2",
         "svelte-check": "^4.7.9",
         "three": "0.181.0",
-        "typescript": "^5.9.0",
+        "typescript": "^6.0.3",
         "vite": "^8.4.1",
         "vscode-svelte": "workspace:*",
       },
@@ -121,7 +121,7 @@
       "devDependencies": {
         "@types/node": "^24.19.4",
         "@types/vscode": "~1.105.0",
-        "typescript": "^5.9.0",
+        "typescript": "^6.0.3",
         "vite": "^8.4.1",
         "vscode-svelte": "workspace:*",
         "zod": "4.6.7",
@@ -133,7 +133,7 @@
       "devDependencies": {
         "@types/node": "^24.19.4",
         "@types/vscode": "~1.105.0",
-        "typescript": "^5.9.0",
+        "typescript": "^6.0.3",
         "vite": "^8.4.1",
         "vscode-svelte": "workspace:*",
       },
@@ -144,7 +144,7 @@
       "devDependencies": {
         "@types/node": "^24.19.4",
         "@types/vscode": "~1.105.0",
-        "typescript": "^5.9.0",
+        "typescript": "^6.0.3",
         "vite": "^8.4.1",
         "vscode-svelte": "workspace:*",
         "zod": "4.6.7",
@@ -160,7 +160,7 @@
         "@types/vscode-webview": "^1.57.5",
         "svelte": "^5.60.2",
         "svelte-check": "^4.7.9",
-        "typescript": "^5.9.0",
+        "typescript": "^6.0.3",
         "vite": "^8.4.1",
         "vscode-svelte": "workspace:*",
         "zod": "4.6.7",
@@ -176,7 +176,7 @@
         "@types/vscode-webview": "^1.57.5",
         "svelte": "^5.60.2",
         "svelte-check": "^4.7.9",
-        "typescript": "^5.9.0",
+        "typescript": "^6.0.3",
         "vite": "^8.4.1",
         "vscode-svelte": "workspace:*",
       },
@@ -1283,7 +1283,7 @@
 
     "typed-rest-client": ["typed-rest-client@1.8.11", "", { "dependencies": { "qs": "^6.9.1", "tunnel": "0.0.6", "underscore": "^1.12.1" } }, "sha512-5UvfMpd1oelmUPRbbaVnq+rHP7ng2cE4qoQkQeAqxRL6PklkxsM0g32/HL0yfvruK6ojQ5x8EE+HF4YV6DtuCA=="],
 
-    "typescript": ["typescript@5.9.3", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw=="],
+    "typescript": ["typescript@6.0.3", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="],
 
     "typescript-eslint": ["typescript-eslint@8.75.0", "", { "dependencies": { "@typescript-eslint/eslint-plugin": "8.75.0", "@typescript-eslint/parser": "8.75.0", "@typescript-eslint/typescript-estree": "8.75.0", "@typescript-eslint/utils": "8.75.0" }, "peerDependencies": { "eslint": "^8.57.0 || ^9.0.0 || ^10.0.0", "typescript": ">=4.8.4 <6.1.0" } }, "sha512-78XFXqlBBqxVTIeaGGx4bRah1MR7c+QOofHwMYbb7stqu81k1ZN05e9/jF6LocJO79iYbh8omJieVyybXbYmzQ=="],
 

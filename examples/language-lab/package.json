@@ -22,7 +22,7 @@
   "devDependencies": {
     "@types/node": "^24.19.4",
     "@types/vscode": "~1.105.0",
-    "typescript": "^5.9.0",
+    "typescript": "^6.0.3",
     "vite": "^8.4.1",
     "vscode-svelte": "workspace:*"
   },

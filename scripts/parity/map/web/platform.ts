@@ -18,6 +18,12 @@ export const PLATFORM_AREAS: readonly Area[] = [
     members: "workspace.encode workspace.decode"
   },
   {
+    title: "Task scheduling",
+    globals: /^(Scheduler|scheduler|TaskController|TaskPriorityChangeEvent|TaskSignal)$/,
+    counterpart: Counterpart.WEBVIEW,
+    note: "Node has no global scheduler"
+  },
+  {
     title: "Streams and compression",
     globals:
       /^(Readable.*|Writable.*|TransformStream.*|ByteLengthQueuingStrategy|CountQueuingStrategy|CompressionStream|DecompressionStream)$/,
@@ -25,7 +31,7 @@ export const PLATFORM_AREAS: readonly Area[] = [
   },
   {
     title: "URLs, blobs and files in memory",
-    globals: /^(URL|URLSearchParams|Blob|File|FileList|FileReader|FileReaderSync)$/,
+    globals: /^(URL|URLPattern|URLSearchParams|Blob|File|FileList|FileReader|FileReaderSync)$/,
     counterpart: Counterpart.HOST,
     members: "Uri",
     note: "FileReader is in webviews, not in Node"

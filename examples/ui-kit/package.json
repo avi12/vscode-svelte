@@ -26,7 +26,7 @@
     "@types/vscode-webview": "^1.57.5",
     "svelte": "^5.60.2",
     "svelte-check": "^4.7.9",
-    "typescript": "^5.9.0",
+    "typescript": "^6.0.3",
     "vite": "^8.4.1",
     "vscode-svelte": "workspace:*"
   },
