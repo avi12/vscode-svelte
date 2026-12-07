@@ -82,7 +82,8 @@ async function start({ options, context, exports, replace, handed: released }) {
     packageFolder: options.packageFolder,
     log: message => ports.log(message),
     clock,
-    currentScope: live.currentScope
+    currentScope: live.currentScope,
+    httpSettings: () => vscode.workspace?.getConfiguration?.("http")
   });
   /** @type {((views: string[]) => void) | undefined} */
   let refresh;

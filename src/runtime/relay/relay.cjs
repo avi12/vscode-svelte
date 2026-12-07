@@ -8,6 +8,7 @@ const { runnableCopy } = require("../native/runnable-copy.cjs");
 const { createConnection } = require("./connection.cjs");
 const { createAnswerSchema, RelayCommand } = require("./protocol.cjs");
 const { receiveResponse } = require("./response.cjs");
+const { routeFor } = require("./route.cjs");
 
 /** The largest request body the relay takes; a larger one is not worth copying through a pipe. */
 const MAX_REQUEST_BYTES = 8 * 1024 * 1024;
@@ -28,6 +29,7 @@ const NODE_ONLY_OPTIONS = ["dispatcher", "integrity"];
  * @property {import("../host/log.cjs").Log} log Writes to the output channel.
  * @property {import("./generation-clock.cjs").GenerationClock} clock Tells the generations apart.
  * @property {() => string | undefined} currentScope The entrypoint the running code serves.
+ * @property {() => import("./route.cjs").HttpSettings | undefined} [httpSettings] VS Code's `http` settings as they are now.
  */
 
 /**
@@ -43,7 +45,7 @@ function isReplayable([input, init]) {
 }
 
 /** @param {RelayParts} parts */
-function createRelay({ binary, packageFolder, log, clock, currentScope }) {
+function createRelay({ binary, packageFolder, log, clock, currentScope, httpSettings = () => undefined }) {
   /** @type {Connection | undefined} */
   let connection;
   /** @type {Promise<ReturnType<typeof createAnswerSchema>> | undefined} */
@@ -110,7 +112,14 @@ function createRelay({ binary, packageFolder, log, clock, currentScope }) {
     const request = new Request(input, init);
     const url = new URL(request.url);
     const isRelayable = WEB_PROTOCOLS.has(url.protocol) && request.redirect === FOLLOW_REDIRECTS;
-    const running = isRelayable ? await connect() : undefined;
+    const route = isRelayable
+      ? routeFor({
+          url,
+          settings: httpSettings(),
+          env: process.env
+        })
+      : undefined;
+    const running = route === undefined ? undefined : await connect();
     if (!running) {
       return globalThis.fetch(input, init);
     }
@@ -140,7 +149,8 @@ function createRelay({ binary, packageFolder, log, clock, currentScope }) {
         url: request.url,
         headers: [...request.headers],
         body: body?.toString("base64") ?? null,
-        identity: init?.identity ?? null
+        identity: init?.identity ?? null,
+        route
       }
     });
     return response;

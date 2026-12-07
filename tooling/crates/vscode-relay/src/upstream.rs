@@ -1,18 +1,23 @@
 //! The connection to the server asked, which outlives the code that asked for it.
 
+use std::collections::HashMap;
 use std::error::Error as _;
+use std::ffi::OsStr;
 use std::sync::Arc;
 
+use reqwest::header::HeaderValue;
 use reqwest::redirect::Policy;
-use reqwest::{Client, RequestBuilder, Response, Url};
+use reqwest::{Certificate, Client, Proxy, RequestBuilder, Response, Url};
 
 use crate::body::Body;
-use crate::protocol::{Failure, Head, Request};
+use crate::protocol::{Failure, Head, Request, Route};
 
 /// As many redirects as `fetch` follows.
 const MAX_REDIRECTS: usize = 20;
 /// What Node's `fetch` calls itself.
 const USER_AGENT: &str = "node";
+/// The variable naming certificates Node trusts besides its own.
+const EXTRA_CERTIFICATES: &str = "NODE_EXTRA_CA_CERTS";
 
 /// A request ready to be sent.
 pub(crate) struct Outgoing {
@@ -20,14 +25,60 @@ pub(crate) struct Outgoing {
     asked: Url,
 }
 
-/// A client that trusts what the operating system does, and goes through the proxy that
-/// `HTTP_PROXY` and `HTTPS_PROXY` name for the hosts `NO_PROXY` does not.
-pub(crate) fn client() -> reqwest::Result<Client> {
-    Client::builder()
+/// The certificates of a PEM file; none, as in Node, when it cannot be read.
+fn certificates(file: Option<&OsStr>) -> Vec<Certificate> {
+    let Some(file) = file else {
+        return Vec::new();
+    };
+    let read = std::fs::read(file)
+        .ok()
+        .and_then(|bytes| Certificate::from_pem_bundle(&bytes).ok());
+    read.unwrap_or_else(|| {
+        eprintln!("vscode-relay: {EXTRA_CERTIFICATES} could not be read and is ignored");
+        Vec::new()
+    })
+}
+
+/// A client that trusts what the operating system does and `NODE_EXTRA_CA_CERTS`, and sends as
+/// `route` says.
+fn client(route: &Route) -> Result<Client, Failure> {
+    let extra = std::env::var_os(EXTRA_CERTIFICATES);
+    let builder = Client::builder()
         .redirect(Policy::limited(MAX_REDIRECTS))
         .referer(false)
         .user_agent(USER_AGENT)
-        .build()
+        .tls_certs_merge(certificates(extra.as_deref()));
+    let builder = match route {
+        Route::System => builder,
+        Route::Direct => builder.no_proxy(),
+        Route::Through { url, authorization } => {
+            // The error would repeat the address, which may hold a password
+            let refused =
+                || Failure::Upstream("the proxy in the settings could not be used".to_owned());
+            let mut proxy = Proxy::all(url).map_err(|_| refused())?;
+            if let Some(authorization) = authorization {
+                let value = HeaderValue::from_str(authorization).map_err(|_| refused())?;
+                proxy = proxy.custom_http_auth(value);
+            }
+            builder.proxy(proxy)
+        }
+    };
+    builder.build().map_err(describe)
+}
+
+/// One client for each way out that was asked for, so each keeps its connections.
+#[derive(Default)]
+pub(crate) struct Clients(HashMap<Route, Client>);
+
+impl Clients {
+    pub(crate) fn get(&mut self, route: &Route) -> Result<Client, Failure> {
+        if let Some(known) = self.0.get(route) {
+            return Ok(known.clone());
+        }
+        let made = client(route)?;
+        self.0.insert(route.clone(), made.clone());
+        Ok(made)
+    }
 }
 
 pub(crate) fn outgoing(client: &Client, request: Request) -> Outgoing {

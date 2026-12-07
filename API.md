@@ -319,6 +319,10 @@ export default defineRequest<{ title: string }>({
 Another module imports it and calls `summary.send({ input, init?, tag? })`, with the arguments of `fetch`. A failed
 request and a handler that throws go to `onError({ error, tag, context })`, or are logged; `send` does not reject.
 
+`dev` sends them the way VS Code would: the `http.proxy*` settings, the proxy variables, the system's proxy and
+`NODE_EXTRA_CA_CERTS` (no PAC script, Kerberos or NTLM). With `http.fetchAdditionalSupport` off, the extension host's
+own `fetch` sends and nothing outlives a swap.
+
 `init.identity` (`{ key?, principal? }`) says what identifies a request in `dev`; a build's `fetch` ignores it.
 
 Types: `RequestRegistration`, `RequestSend`, `RequestHandover`, `RequestFailure`, `RequestIdentity`, `RequestChannel`

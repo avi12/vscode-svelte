@@ -246,8 +246,14 @@ first request and keeps while it lives. A hot swap neither cancels nor resends a
   than `follow`, `dispatcher`, `integrity`, and URLs that are not `http` or `https`
 - A response over 8 MiB, or past 64 MiB held altogether, streams through to its latest reader and is held for no one
 - A response nothing claims is dropped after 2 minutes; a request nothing reads is cancelled after 10
-- The relay honors `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY` and trusts the operating system's certificates. It does
-  not read VS Code's proxy settings or `NODE_EXTRA_CA_CERTS`, and keeps no cookies
+- The relay decides the way out as VS Code does for the built extension, reading the `http` settings at every request:
+  `http.proxy`, `http.noProxy`, `http.proxyAuthorization` and `http.proxySupport`, then `HTTP_PROXY`, `HTTPS_PROXY` and
+  `NO_PROXY`, then the system's proxy; loopback addresses go direct. It trusts the operating system's certificates and
+  `NODE_EXTRA_CA_CERTS`. Neither it nor the built extension's `fetch` keeps cookies
+- With `http.fetchAdditionalSupport` or `http.systemCertificates` off, or `http.electronFetch` on, the extension host's
+  own `fetch` sends and nothing is held: turning the first off is how to leave the relay out
+- It runs no proxy auto-configuration (PAC) script and no Kerberos or NTLM proxy sign-in, which VS Code does; behind
+  such a proxy set `http.fetchAdditionalSupport` as your built extension needs, or name the proxy in `http.proxy`
 - It listens on no port, writes no request or response to a log or disk, and ends with the extension host
 
 ## Pages between editor lines
