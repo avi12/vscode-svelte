@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 #[derive(Debug, Default)]
-pub(super) struct DeclarationsGate {
+pub(in crate::session) struct DeclarationsGate {
     /// The files of the last bundle; `None` until one succeeds.
     inputs: Option<BTreeSet<PathBuf>>,
     entrypoints: Vec<PathBuf>,
@@ -15,7 +15,11 @@ pub(super) struct DeclarationsGate {
 impl DeclarationsGate {
     /// Whether the declarations are to be read after `changed`, with the entrypoints as they are.
     /// A yes stands until [`Self::record`] takes the files of a bundle.
-    pub(super) fn is_wanted(&mut self, changed: &[PathBuf], entrypoints: Vec<PathBuf>) -> bool {
+    pub(in crate::session) fn is_wanted(
+        &mut self,
+        changed: &[PathBuf],
+        entrypoints: Vec<PathBuf>,
+    ) -> bool {
         if entrypoints != self.entrypoints {
             self.entrypoints = entrypoints;
             self.forget();
@@ -31,12 +35,12 @@ impl DeclarationsGate {
     }
 
     /// Takes the files of the bundle just made, `None` when it failed.
-    pub(super) fn record(&mut self, inputs: Option<Vec<PathBuf>>) {
+    pub(in crate::session) fn record(&mut self, inputs: Option<Vec<PathBuf>>) {
         self.inputs = inputs.map(BTreeSet::from_iter);
     }
 
     /// For a change of what the bundle is made with, which no file of it shows.
-    pub(super) fn forget(&mut self) {
+    pub(in crate::session) fn forget(&mut self) {
         self.inputs = None;
     }
 }
@@ -45,7 +49,7 @@ impl DeclarationsGate {
 mod tests {
     use std::path::PathBuf;
 
-    use crate::session::declared::DeclarationsGate;
+    use crate::session::detect::declared::DeclarationsGate;
 
     fn files(names: &[&str]) -> Vec<PathBuf> {
         names.iter().map(PathBuf::from).collect()

@@ -7,4 +7,4 @@ mod stage;
 
 pub(super) use locate::{find_by_loader, find_installed};
 pub(crate) use outputs::{announce, place, running_folder};
-pub(crate) use stage::{stage, Staged};
+pub(crate) use stage::stage;

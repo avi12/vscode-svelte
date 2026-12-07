@@ -11,6 +11,8 @@ const DEFAULT_NODE: &str = "node";
 pub(crate) const TOOLING_FOLDER: &str = "tooling";
 /// The folder cargo builds into, in a workspace.
 pub(crate) const BUILD_OUTPUT: &str = "target";
+/// vscode-svelte's command line, from its folder.
+pub(crate) const CLI_SCRIPT: &str = "src/cli.ts";
 pub(crate) const CANNOT_START_NODE: &str = "cannot start node";
 /// This crate's folder, from vscode-svelte's.
 const OWN_CRATE: &str = "tooling/crates/vscode-dev";

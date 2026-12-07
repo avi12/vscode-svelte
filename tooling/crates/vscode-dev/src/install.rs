@@ -25,7 +25,7 @@ mod runtime;
 #[cfg(test)]
 mod tests;
 
-pub(crate) use folder::{announce, place, running_folder, stage, Staged};
+pub(crate) use folder::{announce, place, running_folder, stage};
 use folder::{find_by_loader, find_installed};
 
 /// The runtime module the installed entry requires.

@@ -60,7 +60,7 @@ fn outcome(placed: &[String], is_first: bool, loaded: &BTreeSet<String>) -> Outc
 }
 
 #[derive(Default)]
-pub(super) struct SideBuilds {
+pub(in crate::session) struct SideBuilds {
     entries: Vec<Entry>,
     inputs: BTreeSet<PathBuf>,
     /// Whether the last attempt failed, which the next change tries again.
@@ -73,7 +73,7 @@ pub(super) struct SideBuilds {
 
 impl SideBuilds {
     /// Whether `file` lies in a folder the bundles are written to.
-    pub(super) fn is_output(&self, root: &Path, file: &Path) -> bool {
+    pub(in crate::session) fn is_output(&self, root: &Path, file: &Path) -> bool {
         self.entries.iter().any(|entry| {
             let folder = Path::new(&entry.output).parent();
             folder.is_some_and(|folder| file.starts_with(root.join(folder)))
@@ -104,7 +104,7 @@ impl SideBuilds {
 
     /// Bundles again if the entrypoints differ, `changed` holds a source of one, or `is_forced`;
     /// and says what they reach.
-    pub(super) fn update(
+    pub(in crate::session) fn update(
         &mut self,
         options: &Options,
         settings: &Settings,
@@ -136,7 +136,7 @@ impl SideBuilds {
 mod tests {
     use std::collections::BTreeSet;
 
-    use crate::session::side::{outcome, Outcome};
+    use crate::session::deliver::side::{outcome, Outcome};
 
     #[test]
     fn names_what_the_host_runs_and_says_what_waits() {

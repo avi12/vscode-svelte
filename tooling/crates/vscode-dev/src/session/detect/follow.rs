@@ -92,7 +92,7 @@ mod tests {
     use std::fs;
     use std::path::Path;
 
-    use crate::session::follow::{Follow, Report};
+    use crate::session::detect::follow::{Follow, Report};
     use crate::tasks::answer::{Server, Servers, Settings};
 
     fn settings(root: &Path, host_config_file: Option<&str>) -> Settings {

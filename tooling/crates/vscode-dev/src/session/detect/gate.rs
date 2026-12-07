@@ -4,13 +4,13 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::support::names::TYPESCRIPT_EXTENSION;
 use crate::tasks::answer::Settings;
 
 /// What VS Code can contribute no file of: only the extension's own code, which the servers swap.
-const CODE_EXTENSIONS: [&str; 2] = ["ts", "svelte"];
+const CODE_EXTENSIONS: [&str; 2] = [TYPESCRIPT_EXTENSION, "svelte"];
 /// A folder entrypoint's module, besides its page's entry.
 const FOLDER_ENTRY: &str = "index.ts";
-const MODULE_EXTENSION: &str = "ts";
 
 fn is_code(file: &Path) -> bool {
     file.extension()
@@ -28,7 +28,7 @@ pub(crate) fn entrypoints(settings: &Settings) -> (Vec<PathBuf>, bool) {
         if !path.is_dir() {
             let is_module = path
                 .extension()
-                .is_some_and(|name| name == MODULE_EXTENSION);
+                .is_some_and(|name| name == TYPESCRIPT_EXTENSION);
             found.extend(is_module.then_some(path));
             continue;
         }
@@ -81,7 +81,7 @@ impl<Key: PartialEq> SyncGate<Key> {
 mod tests {
     use std::path::Path;
 
-    use crate::session::gate::SyncGate;
+    use crate::session::detect::gate::SyncGate;
 
     #[test]
     fn not_for_the_extensions_own_code() {

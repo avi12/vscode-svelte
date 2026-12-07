@@ -16,9 +16,9 @@ use crate::tasks::answer::{Answer, Loader, Settings};
 
 /// What a batch asks of the installed copy.
 #[derive(Debug, Clone, Copy)]
-pub(super) struct Sync {
+pub(in crate::session) struct Sync {
     /// Whether the host modules must start anew whatever changed.
-    pub(super) is_restart_needed: bool,
+    pub(in crate::session) is_restart_needed: bool,
 }
 
 /// What a signal says of a change of the runtime, besides the options.
@@ -53,13 +53,24 @@ fn signal(
     fs::write(&file, text).map_err(Error::on("cannot write", &file))
 }
 
-fn report(installed: &Installed, root: &Path, settings: &Settings) -> Result<()> {
-    if installed.is_contributions_changed {
+/// Says what a change of the installed or staged manifest comes to.
+pub(in crate::session) fn report_manifest(
+    is_contributions_changed: bool,
+    is_manifest_changed: bool,
+) {
+    if is_contributions_changed {
         println!("Swapping the changed contributions");
     }
-    if installed.is_manifest_changed {
+    if is_manifest_changed {
         println!("Pending until you reload the window: the changed manifest of the extension");
     }
+}
+
+fn report(installed: &Installed, root: &Path, settings: &Settings) -> Result<()> {
+    report_manifest(
+        installed.is_contributions_changed,
+        installed.is_manifest_changed,
+    );
     if installed.is_rename_pending {
         println!("Pending until you reinstall the extension: its new name or publisher");
     }
@@ -111,7 +122,7 @@ fn try_sync(options: &Options, answer: &Answer, sync: Sync) -> Result<bool> {
 
 /// Brings the installed copy up to date; returns whether it is, which a failure, such as an
 /// extension not installed yet, leaves to the next change to try again.
-pub(super) fn sync(options: &Options, answer: &Answer, sync: Sync) -> bool {
+pub(in crate::session) fn sync(options: &Options, answer: &Answer, sync: Sync) -> bool {
     try_sync(options, answer, sync).unwrap_or_else(|error| {
         eprintln!("{error}");
         false

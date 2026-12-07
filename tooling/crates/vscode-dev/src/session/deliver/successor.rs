@@ -6,11 +6,11 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::support::error::{Error, Result};
-use crate::support::framework;
+use crate::support::framework::{self, TOOLING_FOLDER};
 
-const PACKAGE: &str = "vscode-dev";
-const WORKSPACE: &str = "tooling";
-const TARGET: &str = "target";
+const PACKAGE: &str = env!("CARGO_PKG_NAME");
+/// Where cargo links a program before it copies it beside.
+const LINK_FOLDER: &str = "deps";
 /// What a running program is renamed to, so the build can write its name again.
 const REPLACED_EXTENSION: &str = "replaced";
 
@@ -21,7 +21,7 @@ fn names(running: &Path) -> Vec<PathBuf> {
         return vec![running.to_path_buf()];
     };
     let linked = folder
-        .join("deps")
+        .join(LINK_FOLDER)
         .join(PACKAGE.replace('-', "_"))
         .with_extension(extension);
     [running.to_path_buf(), linked]
@@ -35,7 +35,7 @@ fn clear_replaced(running: &Path) {
     let folders = running
         .parent()
         .into_iter()
-        .flat_map(|folder| [folder.to_path_buf(), folder.join("deps")]);
+        .flat_map(|folder| [folder.to_path_buf(), folder.join(LINK_FOLDER)]);
     for entry in folders.flat_map(fs::read_dir).flatten().flatten() {
         let file = entry.path();
         let is_replaced = file
@@ -51,7 +51,7 @@ fn clear_replaced(running: &Path) {
 
 /// Builds this program from its sources; returns it, or `None` when the build failed, which leaves
 /// everything as it was.
-pub(super) fn build() -> Result<Option<PathBuf>> {
+pub(in crate::session) fn build() -> Result<Option<PathBuf>> {
     let running = std::env::current_exe().map_err(Error::context("cannot find this program"))?;
     clear_replaced(&running);
     let mut renamed = Vec::new();
@@ -62,11 +62,9 @@ pub(super) fn build() -> Result<Option<PathBuf>> {
             renamed.push((name, aside));
         }
     }
-    let workspace = framework::folder().join(WORKSPACE);
-    let status = framework::background("cargo")
-        .args(["build", "--release", "--package", PACKAGE, "--target-dir"])
-        .arg(workspace.join(TARGET))
-        .current_dir(&workspace)
+    let workspace = framework::folder().join(TOOLING_FOLDER);
+    let status = framework::cargo_release_build(&workspace)
+        .args(["--package", PACKAGE])
         .status();
     let is_built = status.is_ok_and(|found| found.success()) && running.is_file();
     if is_built {
@@ -81,14 +79,11 @@ pub(super) fn build() -> Result<Option<PathBuf>> {
 }
 
 /// Runs `program` with the arguments this one was given, on this terminal, until it ends.
-pub(super) fn run(program: &Path) -> Result<()> {
+pub(in crate::session) fn run(program: &Path) -> Result<()> {
     let arguments: Vec<OsString> = std::env::args_os().skip(1).collect();
     let status = framework::background(program)
         .args(arguments)
         .status()
         .map_err(Error::context("cannot start the new vscode-dev"))?;
-    status
-        .success()
-        .then_some(())
-        .ok_or(Error::Failed("vscode-dev"))
+    status.success().then_some(()).ok_or(Error::Failed(PACKAGE))
 }

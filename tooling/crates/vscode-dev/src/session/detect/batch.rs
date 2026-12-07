@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 use crate::servers::native::Built;
-use crate::session::inputs::is_lockfile;
+use crate::session::detect::inputs::is_lockfile;
 use crate::watching::folders::Seen;
 
 #[derive(Debug)]
