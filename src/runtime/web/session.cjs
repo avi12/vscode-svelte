@@ -177,6 +177,7 @@ async function start({ url, context, exports, log, replace, handed: released }) 
     vscode,
     swapMessage: hello.swapMessage,
     ownerOf: () => ports.ownerOf(),
+    note: log,
     panelState: context.workspaceState,
     store
   });

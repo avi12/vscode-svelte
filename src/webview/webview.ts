@@ -6,10 +6,9 @@ import { PAGE_ENTRY, PAGES_OUT_FOLDER, PUBLIC_BASE_META } from "#shared/protocol
 import { PREVIEW_ATTRIBUTE } from "#shared/vite/preview.ts";
 import { publicHref } from "#shared/vite/public-url.ts";
 
-import { CARRY_SCRIPT, CARRY_SCRIPT_SOURCE, OPTIONS_META } from "./shell/carry.ts";
 import { policyText } from "./shell/csp.ts";
 import type { PageCsp } from "./shell/csp.ts";
-import { mergedOptions, optionsStamp } from "./shell/options.ts";
+import { mergedOptions } from "./shell/options.ts";
 import type { PageOptions } from "./shell/options.ts";
 import type { WindowAllowance } from "./window/host/allowance.ts";
 import { createWindowBridge } from "./window/host/bridge.ts";
@@ -119,28 +118,15 @@ interface Shell {
  * loader ({@link devPageHtml}), otherwise from the pages `vscode-svelte build` wrote, under a strict policy with a
  * fresh script nonce.
  */
-export function pageHtml(page: Page) {
-  return pageShell({ page });
-}
-
-/** A page, and what its development shell says of its webview's options ({@link optionsStamp}). */
-interface Rendering {
-  page: Page;
-  stamp?: string | undefined;
-}
-
-function pageShell({ page: { webview, extensionUri, page, preview, csp }, stamp }: Rendering) {
+export function pageHtml({ webview, extensionUri, page, preview, csp }: Page) {
   const origin = devPagesOrigin();
   if (origin !== undefined) {
-    return devShell({
-      page: {
-        origin,
-        page,
-        cspSource: webview.cspSource,
-        preview,
-        csp
-      },
-      stamp
+    return devPageHtml({
+      origin,
+      page,
+      cspSource: webview.cspSource,
+      preview,
+      csp
     });
   }
 
@@ -230,25 +216,14 @@ export function pageOptions(extensionUri: Uri) {
  * per-call nonce: a host swap re-resolves the view with the same HTML, which VS Code skips, so the page keeps its
  * state; scripts are trusted by the development server's origin instead.
  */
-export function devPageHtml(page: DevPage) {
-  return devShell({ page });
-}
-
-/** As {@link Rendering}, of a page the development server serves. */
-interface DevRendering {
-  page: DevPage;
-  stamp?: string | undefined;
-}
-
-function devShell({ page: { origin, page, cspSource, preview, csp }, stamp }: DevRendering) {
-  const options = stamp === undefined ? [] : [`<meta name="${OPTIONS_META}" content="${stamp}">`];
+export function devPageHtml({ origin, page, cspSource, preview, csp }: DevPage) {
   return shellHtml({
     policy: policyText({
       directives: {
         "default-src": ["'none'"],
         // VS Code injects its theme variables and default styles inline, and the dev server each component's styles
         "style-src": [cspSource, origin, "'unsafe-inline'"],
-        "script-src": [cspSource, origin, "blob:", "'wasm-unsafe-eval'", CARRY_SCRIPT_SOURCE],
+        "script-src": [cspSource, origin, "blob:", "'wasm-unsafe-eval'"],
         "img-src": [cspSource, origin, "data:", "blob:"],
         "font-src": [cspSource, origin],
         "media-src": [cspSource, origin, "data:", "blob:"],
@@ -258,7 +233,7 @@ function devShell({ page: { origin, page, cspSource, preview, csp }, stamp }: De
       },
       csp
     }),
-    head: [publicBaseMeta(`${origin}/`), ...options, `<script>${CARRY_SCRIPT}</script>`],
+    head: [publicBaseMeta(`${origin}/`)],
     preview,
     body: [`<script type="module" src="${origin}/${page}/${PAGE_ENTRY}"></script>`]
   });
@@ -330,21 +305,17 @@ export function showPage<Message>({
   allow = {},
   onDidDispose
 }: ShownPage<Message>) {
-  const merged = mergedOptions({
+  webview.options = mergedOptions({
     current: webview.options,
     pagesRoot: pagesUri({ extensionUri }),
     options
   });
-  webview.options = merged;
-  webview.html = pageShell({
-    page: {
-      webview,
-      extensionUri,
-      page,
-      preview,
-      csp
-    },
-    stamp: optionsStamp(merged)
+  webview.html = pageHtml({
+    webview,
+    extensionUri,
+    page,
+    preview,
+    csp
   });
   const bridge = createWindowBridge({
     webview,

@@ -79,6 +79,7 @@ function bindCore({ core: { store, ports }, vscode, context, options }) {
     l10n: l10n?.api,
     swapMessage: options.swapMessage,
     ownerOf: () => ports.ownerOf(),
+    note: message => ports.log(message),
     panelState: context.workspaceState,
     store
   });

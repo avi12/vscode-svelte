@@ -13,6 +13,8 @@ const { createKept } = require("./live/kept/index.cjs");
 const { createOrphanPanels } = require("./live/orphan-panels.cjs");
 const { createSurfaces } = require("./live/surfaces.cjs");
 const { createViewRegistrar } = require("./live/views.cjs");
+const { createRegistrationOptions } = require("./live/webviews/registration-options.cjs");
+const { createShownPages } = require("./live/webviews/shown-pages.cjs");
 const { createGenerationClock } = require("./relay/generation-clock.cjs");
 const { createStore } = require("./swap/kernel.cjs");
 
@@ -41,9 +43,10 @@ const { createStore } = require("./swap/kernel.cjs");
  * @param {Parameters<typeof createOrphanPanels>[0]["state"]} [parts.panelState]  Remembers the opened panels
  * @param {() => string | undefined} [parts.ownerOf]  The entrypoint the running code serves, outside its async context
  * @param {object} [parts.l10n]  Answers `vscode.l10n` in place of VS Code's, which never rereads its bundle
+ * @param {(line: string) => void} [parts.note]  Says what a swap left pending
  * @param {import("./swap/kernel.cjs").Store} [parts.store]  That of the version this one takes over from
  */
-function createLiveApi({ vscode, swapMessage, ownerOf, panelState, l10n, store = createStore() }) {
+function createLiveApi({ vscode, swapMessage, ownerOf, panelState, l10n, note, store = createStore() }) {
   const generation = createGeneration({
     ...(ownerOf && {
       ownerOf
@@ -56,26 +59,38 @@ function createLiveApi({ vscode, swapMessage, ownerOf, panelState, l10n, store =
     currentScope: generation.currentScope,
     resetContext: key => vscode.commands?.executeCommand?.(SET_CONTEXT, key, undefined)
   });
+  const pages = createShownPages({
+    note,
+    store
+  });
   const surfaces = createSurfaces({
     vscode,
     generation,
     swapMessage,
+    store,
+    pages
+  });
+  const registrations = createRegistrationOptions({
+    note,
     store
   });
   const views = createViewRegistrar({
     window: vscode.window,
     surfaces,
+    registrations,
     store
   });
   const customEditors = createCustomEditorRegistrar({
     vscode,
     generation,
     surfaces,
+    registrations,
     store
   });
   const insets = createInsetKeeper({
     window: vscode.window,
-    store
+    store,
+    pages
   });
 
   const panels = createOrphanPanels({

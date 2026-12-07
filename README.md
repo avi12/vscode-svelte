@@ -193,13 +193,13 @@ showPage({
 - `csp` takes `connect`, `img`, `font`, `media` and `frame`, one source in each entry
 - Options already set on the webview stay, and the built pages stay a local root. A file outside the local roots does
   not load, so name its folder to show it through `webview.asWebviewUri` or to `fetch` it
-- An edit of either applies to open pages. VS Code needs a new document for it: what `setState` kept stays, and `dev`
-  puts back what was typed into fields, except passwords and files. Other state of the page starts over
+- VS Code loads a new document for an edit of either, so under `dev` an open page keeps what it had: the edit applies
+  once you close the page and open it again, and `dev` says what is pending
 
 ## State across hot swaps
 
-A shown view keeps its page across a swap (a changed `csp` or `options` loads it anew, as above), an inset the next version
-asks for at the same place stays as it is, and a remounted page gets back what was typed in it.
+A swap never loads a new document into an open view, editor, panel or inset: a new version's different HTML, `csp` or
+webview options wait until you close and open it, and `dev` says so. A remounted page gets back what was typed in it.
 
 A swapped host module starts over. `swapMemory(name)` of `vscode-svelte/entrypoint` keeps plain data for the next
 version: `keep` it in a disposable or `deactivate`, `take` it in `activate`, and check what comes back
@@ -753,9 +753,11 @@ if (result?.status === PadeSendStatus.FAILED) window.showWarningMessage(result.m
   kind of box, a new one opens with what you typed
 - A webview panel handed to a serializer gets no state; one with neither a command nor a serializer stays unanswered
   until code creates that view type
-- The options of a kept view or editor registration are the first one's; changing them takes a window reload
-- A dependency in `node_modules` that calls `require("vscode")` gets the same live API; an ES module dependency's
-  `import` of `vscode` is not covered
+- Other options of a webview view or custom editor registration (`retainContextWhenHidden`, `enableFindWidget`,
+  `supportsMultipleEditorsPerDocument`) apply without a window reload: at once when nothing of that type is open,
+  otherwise once you have closed what is, and `dev` says so
+- A dependency in `node_modules` that calls `require("vscode")` or, as an ES module, imports `vscode` gets the same
+  live API
 - A page calls `onHostSwap` from `vscode-svelte/page` to send its "ready" or state request again to the new host
 - The theme stays live: VS Code pushes its theme variables into the page
 - `install --extensions-dir <folder>` targets another set of installed extensions; the default is

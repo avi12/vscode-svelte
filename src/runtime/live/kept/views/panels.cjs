@@ -55,9 +55,10 @@ function createPanels({ createPanel, surfaces, generation, commandRuns, store = 
       },
       adopt(real) {
         real.title = title;
+        surfaces.hold(real);
 
         if (options) {
-          real.webview.options = options;
+          surfaces.wrapHost(real).webview.options = options;
         }
       }
     });
@@ -93,6 +94,7 @@ function createPanels({ createPanel, surfaces, generation, commandRuns, store = 
     }
 
     kept.hold(panel);
+    surfaces.hold(panel);
     generation.run({
       scope: registered.scope,
       task: () => registered.serializer.deserializeWebviewPanel(surfaces.wrapHost(panel), undefined)

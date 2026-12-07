@@ -357,8 +357,9 @@ Also: `preview` (HTML until the page calls `removePreview`), `pageHtml`, `pageOp
 
 A page gets a strict Content Security Policy and the built pages as its local files. `csp` (`PageCsp`: `connect?`,
 `img?`, `font?`, `media?`, `frame?`, one source in each entry) adds sources, and `options` (`PageOptions`: VS Code's
-`WebviewOptions` without `enableScripts`) adds to the webview's own; further `localResourceRoots` join the pages'. An edit
-of either gives open pages a new document: `setState` and typed fields stay, other page state starts over.
+`WebviewOptions` without `enableScripts`) adds to the webview's own; further `localResourceRoots` join the pages'. Under
+`dev` an edit of either leaves an open page as it is, since it needs a new document: it applies once the page is closed
+and opened again, and `dev` says what is pending.
 
 | Type                 | Fields                                                                                                                   |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------ |
@@ -855,7 +856,8 @@ navigation, ARIA labels, contrast and themeable elements)
 
 - Two extensions developed at once need different `port` values
 - `import.meta.hot` is not available in `dev --web`'s host modules
-- Options of a kept view or editor registration are the first one's until the window reloads
+- Other options of a webview view or custom editor registration apply once nothing of that type is open
+- A new version's other HTML or webview options do not reach an open page; close and open it
 - A tree view whose contribution is swapped is created anew: a reference kept to the earlier `TreeView` is disposed
 - A new dependency applies only while `dev` runs
 

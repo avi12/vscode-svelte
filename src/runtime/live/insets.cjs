@@ -3,18 +3,10 @@
 // next generation asking for the same place gets it back, with its page as it was
 "use strict";
 const { createStore } = require("../swap/kernel.cjs");
-const { NONCES } = require("./surfaces.cjs");
+const { createShownPages } = require("./webviews/shown-pages.cjs");
 
 /** How long the next generation has to ask for an inset again; it may open its editor first. */
 const HELD_MILLISECONDS = 3000;
-
-/** What a shell allows and which options it was made for; only a new document applies a change of either. */
-const SHELL_RULES = /<meta (?:http-equiv="Content-Security-Policy"|name="vscode-svelte-options") [^>]*>/gu;
-
-/** @param {string} html */
-function rulesOf(html) {
-  return (html.match(SHELL_RULES) ?? []).join("").replace(NONCES, "");
-}
 
 /** @typedef {import("./disposables.cjs").Disposable} Disposable */
 /**
@@ -28,8 +20,9 @@ function rulesOf(html) {
  * @param {object} parts
  * @param {any} parts.window VS Code's `window`.
  * @param {import("../swap/kernel.cjs").Store} [parts.store]
+ * @param {import("./webviews/shown-pages.cjs").ShownPages} [parts.pages]
  */
-function createInsetKeeper({ window, store = createStore() }) {
+function createInsetKeeper({ window, store = createStore(), pages = createShownPages({ store }) }) {
   const state = store.state({
     name: "insets",
     create: () => ({
@@ -40,25 +33,19 @@ function createInsetKeeper({ window, store = createStore() }) {
   });
   const { insets } = state;
 
-  /** The inset's webview, whose shown page stays unless its rules changed: new HTML would load it again. */
+  /** The inset's webview, whose shown page a new version does not replace. */
   const keepingShownPage = store.facading({
     name: "insets.page",
     get: {
       html: (/** @type {any} */ webview) => webview.html,
-      options: (/** @type {any} */ webview) => webview.options,
+      options: (/** @type {any} */ webview) => pages.readOptions(webview),
       cspSource: (/** @type {any} */ webview) => webview.cspSource,
       onDidReceiveMessage: (/** @type {any} */ webview) => webview.onDidReceiveMessage
     },
     set: {
-      html(/** @type {any} */ webview, html) {
-        const isNewShell = webview.html === "" || rulesOf(webview.html) !== rulesOf(html);
-        if (isNewShell) {
-          webview.html = html;
-        }
-      },
-      options(/** @type {any} */ webview, options) {
-        webview.options = options;
-      }
+      html: (/** @type {any} */ webview, /** @type {string} */ html) => pages.writeHtml(webview, html),
+      options: (/** @type {any} */ webview, /** @type {import("vscode").WebviewOptions} */ options) =>
+        pages.writeOptions(webview, options)
     },
     call: {
       postMessage: (/** @type {any} */ webview, /** @type {unknown} */ message) => webview.postMessage(message),
@@ -117,6 +104,7 @@ function createInsetKeeper({ window, store = createStore() }) {
     const kept = insets.get(key);
     if (kept?.isReleased) {
       kept.isReleased = false;
+      pages.hold(kept.inset.webview, `the inset at line ${line} of ${editor.document.uri}`);
       return lend({
         key,
         held: kept

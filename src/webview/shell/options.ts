@@ -35,20 +35,3 @@ export function mergedOptions({ current = {}, pagesRoot, options = {} }: Merging
   // Not enumerable: VS Code neither sends nor compares it
   return Object.defineProperty(merged, BASE, { value: base });
 }
-
-/**
- * Names the options in the development shell, so a changed option changes the shell: VS Code loads a new document for
- * it, and the new one tells it apart from a view that was merely shown again. Undefined for a page's plain options.
- */
-export function optionsStamp({ localResourceRoots = [], enableScripts, ...rest }: WebviewOptions) {
-  const isPlain = localResourceRoots.length <= 1 && Object.keys(rest).length === 0;
-  return isPlain
-    ? undefined
-    : encodeURIComponent(
-        JSON.stringify({
-          ...rest,
-          enableScripts,
-          localResourceRoots: localResourceRoots.map(root => root.toString())
-        })
-      );
-}
