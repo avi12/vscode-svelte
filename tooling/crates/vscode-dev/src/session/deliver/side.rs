@@ -10,7 +10,7 @@ use crate::command::Options;
 use crate::install;
 use crate::support::entries::{discover, Entry, EntryKind};
 use crate::support::error::Result;
-use crate::tasks::answer::Settings;
+use crate::tasks::answer::{CompanionFiles, Settings};
 use crate::tasks::bundle::bundle;
 
 /// What the new bundles in the installed copy ask for.
@@ -80,12 +80,12 @@ impl SideBuilds {
         })
     }
 
-    fn rebuild(&mut self, options: &Options) -> Result<Outcome> {
+    fn rebuild(&mut self, options: &Options, names: &CompanionFiles) -> Result<Outcome> {
         let bundled = bundle(&options.root, &self.entries, options.is_web)?;
         self.inputs = bundled.inputs.into_iter().collect();
         let folder =
             install::running_folder(&options.root, &options.extensions_dir, options.is_web)?;
-        let place = |files| install::place(&options.root, &folder, files);
+        let place = |files| install::place(&options.root, &folder, files, names);
         let placed = place(&bundled.outputs)?;
         // Only now, so nothing is told of a version that is not there yet
         place(&bundled.signals)?;
@@ -97,7 +97,7 @@ impl SideBuilds {
             .filter(|entry| entry.kind == EntryKind::TypeScriptPlugin);
         self.plugin_entries = plugins.map(|entry| entry.output.clone()).collect();
         if !found.host_run.is_empty() {
-            install::announce(&folder, &found.host_run)?;
+            install::announce(&folder, &found.host_run, names)?;
         }
         Ok(found)
     }
@@ -120,7 +120,7 @@ impl SideBuilds {
         if !is_needed || self.entries.is_empty() {
             return;
         }
-        let built = self.rebuild(options);
+        let built = self.rebuild(options, &settings.companion_files);
         self.is_stale = built.is_err();
         let found = built.unwrap_or_else(|error| {
             eprintln!("{error}");

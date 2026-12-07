@@ -5,6 +5,7 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import { pathToFileURL } from "node:url";
 
+import { HOT_FOLDER, LIST_FILE, PLAN_FILE } from "#runtime/companions/files.cjs";
 import { followCompanions } from "#runtime/companions/follow.cjs";
 
 const PREFIX = "me.sample-hot-";
@@ -27,9 +28,9 @@ function install({
 }) {
   const extensions = mkdtempSync(path.join(tmpdir(), "vscode-svelte-companions-"));
   const extensionPath = path.join(extensions, "me.sample-1.0.0");
-  const hot = path.join(extensionPath, "vscode-svelte-hot");
+  const hot = path.join(extensionPath, HOT_FOLDER);
   mkdirSync(hot, { recursive: true });
-  const list = path.join(extensions, "extensions.json");
+  const list = path.join(extensions, LIST_FILE);
   writeFileSync(
     list,
     JSON.stringify([
@@ -60,7 +61,7 @@ function install({
     },
     extensions: [companion]
   };
-  writeFileSync(path.join(hot, "plan.json"), JSON.stringify(plan));
+  writeFileSync(path.join(hot, PLAN_FILE), JSON.stringify(plan));
   function listed() {
     return JSON.parse(readFileSync(list, "utf8")).map(idSchema);
   }

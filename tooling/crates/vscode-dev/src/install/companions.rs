@@ -16,6 +16,7 @@ use crate::install::manifest::{Identity, Manifest};
 use crate::support::contributions::{ContributionKind, ThemeContribution};
 use crate::support::error::{Error, Result};
 use crate::support::names::key;
+use crate::tasks::answer::CompanionFiles;
 
 mod assets;
 mod includes;
@@ -28,10 +29,6 @@ mod uri;
 use source::{slug, Companion, Source, NAME_MARK};
 use split::split;
 
-/// The folder, in the installed extension, that holds the companions and their plan.
-pub(super) const HOT_FOLDER: &str = "vscode-svelte-hot";
-/// The list the loader follows.
-const PLAN_FILE: &str = "plan.json";
 /// The manifest's keys the running extension keeps as installed: what it is, what VS Code runs of it,
 /// and the contributions, which the plan holds on their own.
 const KEPT_KEYS: [&str; 7] = [
@@ -68,6 +65,7 @@ pub(crate) fn sync(
     root: &Path,
     identity: &Identity,
     manifest: &Manifest,
+    files: &CompanionFiles,
 ) -> Result<bool> {
     let empty = Map::new();
     let contributes = manifest
@@ -76,7 +74,7 @@ pub(crate) fn sync(
         .unwrap_or(&empty);
     let source = Source {
         root,
-        hot: folder.join(HOT_FOLDER),
+        hot: folder.join(&files.folder),
         identity,
         manifest,
         translations: OnceLock::new(),
@@ -115,12 +113,12 @@ pub(crate) fn sync(
     };
     let mut text = serde_json::to_string_pretty(&plan).map_err(Error::Encode)?;
     text.push('\n');
-    write_if_different(&source.hot.join(PLAN_FILE), text.as_bytes())
+    write_if_different(&source.hot.join(&files.plan), text.as_bytes())
 }
 
-/// The companions' folders in `folder` that hold `file`, which a new version of it reaches too.
-pub(crate) fn holders(folder: &Path, file: &str) -> Vec<PathBuf> {
-    fs::read_dir(folder.join(HOT_FOLDER))
+/// The companions' folders in `hot` that hold `file`, which a new version of it reaches too.
+pub(crate) fn holders(hot: &Path, file: &str) -> Vec<PathBuf> {
+    fs::read_dir(hot)
         .into_iter()
         .flatten()
         .flatten()

@@ -13,7 +13,7 @@ use vscode_sources::normalize;
 use crate::command::Options;
 use crate::support::error::{Error, Result};
 use crate::support::framework;
-use crate::tasks::answer::Loader;
+use crate::tasks::answer::{CompanionFiles, Loader};
 use crate::tasks::{self, Request};
 
 mod companions;
@@ -32,8 +32,6 @@ use folder::{find_by_loader, find_installed};
 const LOADER_FILE: &str = "loader.cjs";
 /// The loader module's export that takes the loader's options and returns the extension's exports.
 const LOADER_EXPORT: &str = "createLoader";
-/// VS Code's list of the installed extensions, whose change time dates its cache of manifests.
-const EXTENSIONS_LIST_FILE: &str = "extensions.json";
 /// The loader runtime this package ships, from its folder.
 const RUNTIME_SOURCE: &str = "src/runtime";
 
@@ -47,6 +45,7 @@ pub(crate) struct Install<'a> {
     pub(crate) loader: &'a Loader,
     /// The folder beside the entry that holds the copied runtime.
     pub(crate) runtime_folder: &'a str,
+    pub(crate) companion_files: &'a CompanionFiles,
 }
 
 /// What [`install`] changed.
@@ -107,17 +106,16 @@ fn write_entry(entry: &Path, before: &str, next: &str) -> Result<()> {
 
 /// Makes the next window reload read the changed manifest: VS Code otherwise starts from its
 /// cached copy, and only a second reload would watch the themes.
-fn expire_manifest_cache(extensions_dir: &Path) -> Result<()> {
-    let list = extensions_dir.join(EXTENSIONS_LIST_FILE);
+fn expire_manifest_cache(list: &Path) -> Result<()> {
     if !list.is_file() {
         return Ok(());
     }
     let file = fs::File::options()
         .write(true)
-        .open(&list)
-        .map_err(Error::on("cannot open", &list))?;
+        .open(list)
+        .map_err(Error::on("cannot open", list))?;
     file.set_modified(SystemTime::now())
-        .map_err(Error::on("cannot touch", &list))
+        .map_err(Error::on("cannot touch", list))
 }
 
 /// Installs the loader; see the module's documentation. The runtime, the manifest and the
@@ -164,7 +162,15 @@ pub(crate) fn install(request: &Install<'_>) -> Result<Installed> {
                 || {
                     rayon::join(
                         || contributed::sync(&folder, &root, &source),
-                        || companions::sync(&folder, &root, &identity, &source),
+                        || {
+                            companions::sync(
+                                &folder,
+                                &root,
+                                &identity,
+                                &source,
+                                request.companion_files,
+                            )
+                        },
                     )
                 },
             )
@@ -175,7 +181,7 @@ pub(crate) fn install(request: &Install<'_>) -> Result<Installed> {
     write_entry(&entry, &before, &next)?;
     let is_manifest_changed = is_manifest_synced? || is_any_file_changed?;
     if is_manifest_changed {
-        expire_manifest_cache(request.extensions_dir)?;
+        expire_manifest_cache(&request.extensions_dir.join(&request.companion_files.list))?;
     }
     // An entry that was not this loader, such as a packaged build's, is not running it
     let is_already_loader = before.starts_with(&prefix);
@@ -220,6 +226,7 @@ pub(crate) fn install_once(options: &Options) -> Result<()> {
         extensions_dir: &options.extensions_dir,
         loader: &loader,
         runtime_folder: &answer.settings.runtime_folder,
+        companion_files: &answer.settings.companion_files,
     })?;
     println!(
         "{} now runs the extension from {}. Reload the window once. Run `vscode-svelte dev` while you edit.",

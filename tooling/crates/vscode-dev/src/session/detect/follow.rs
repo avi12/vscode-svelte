@@ -93,7 +93,7 @@ mod tests {
     use std::path::Path;
 
     use crate::session::detect::follow::{Follow, Report};
-    use crate::tasks::answer::{Server, Servers, Settings};
+    use crate::tasks::answer::{CompanionFiles, Server, Servers, Settings};
 
     fn settings(root: &Path, host_config_file: Option<&str>) -> Settings {
         let server = || Server {
@@ -116,6 +116,7 @@ mod tests {
             signal_file: "signal".to_owned(),
             reconfigure_signal: "reconfigure".to_owned(),
             replace_signal: "replace".to_owned(),
+            companion_files: CompanionFiles::sample(),
         }
     }
 

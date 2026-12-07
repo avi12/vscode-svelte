@@ -9,7 +9,7 @@ use tempfile::TempDir;
 use crate::install::{entry_prefix, install, Install, Installed, LoaderChange, RUNTIME_SOURCE};
 use crate::support::error::Error;
 use crate::support::framework;
-use crate::tasks::answer::{CommonJsEntry, Loader};
+use crate::tasks::answer::{CommonJsEntry, CompanionFiles, Loader};
 use crate::watching::contents::files_under;
 
 const RUNTIME_FOLDER: &str = "vscode-svelte-runtime";
@@ -64,6 +64,7 @@ impl Fixture {
             extensions_dir: &self.extensions_dir,
             loader,
             runtime_folder: RUNTIME_FOLDER,
+            companion_files: &CompanionFiles::sample(),
         })
     }
 
@@ -137,7 +138,8 @@ fn leaves_the_contributions_to_companions_and_activates_the_extension(
     manifest["contributes"] = json!({ "commands": [{ "command": "sample.run" }] });
     manifest["activationEvents"] = json!(["onUri"]);
     let fixture = fixture(&manifest)?;
-    let list = fixture.extensions_dir.join("extensions.json");
+    let names = CompanionFiles::sample();
+    let list = fixture.extensions_dir.join(names.list);
     fs::write(&list, "[]")?;
     fs::File::options()
         .write(true)
@@ -151,7 +153,8 @@ fn leaves_the_contributions_to_companions_and_activates_the_extension(
     assert_eq!(fixture.manifest()?, expected);
     assert!(fixture
         .installed
-        .join("vscode-svelte-hot/plan.json")
+        .join(names.folder)
+        .join(names.plan)
         .is_file());
     Ok(())
 }

@@ -100,6 +100,7 @@ fn try_sync(options: &Options, answer: &Answer, sync: Sync) -> Result<bool> {
         extensions_dir: &options.extensions_dir,
         loader,
         runtime_folder: &answer.settings.runtime_folder,
+        companion_files: &answer.settings.companion_files,
     })?;
     let settings = &answer.settings;
     let name = match installed.loader {

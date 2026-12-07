@@ -7,7 +7,7 @@ import path from "node:path";
 import * as z from "zod";
 
 import { changeList, readList } from "#runtime/companions/extensions-list.cjs";
-import { BUNDLES_FILE, LIST_FILE, PLAN_PATH } from "#runtime/companions/files.cjs";
+import { BUNDLES_FILE, HOT_FOLDER, LIST_FILE, PLAN_PATH } from "#runtime/companions/files.cjs";
 import { POLL_MILLISECONDS } from "#runtime/host/signals.cjs";
 
 /** Where `vscode-dev` staged the extension, and the folder of the installed extensions. */
@@ -25,7 +25,7 @@ const bundlesSchema = z.object({ files: z.array(z.string()) });
 
 /** Calls `onBundles` with the bundles `vscode-dev` names as new; returns what stops that. */
 export function watchBundles({ stage, onBundles }: { stage: Stage; onBundles: (files: string[]) => void }) {
-  const file = path.join(stage.folder, PLAN_PATH[0], BUNDLES_FILE);
+  const file = path.join(stage.folder, HOT_FOLDER, BUNDLES_FILE);
   function listener() {
     try {
       onBundles(bundlesSchema.parse(JSON.parse(readFileSync(file, "utf8"))).files);

@@ -86,6 +86,32 @@ pub(crate) struct Settings {
     /// The signal that hands the running loader new options.
     pub(crate) reconfigure_signal: String,
     pub(crate) replace_signal: String,
+    pub(crate) companion_files: CompanionFiles,
+}
+
+/// The files by which the companions are followed.
+#[derive(Debug, Clone, Deserialize)]
+pub(crate) struct CompanionFiles {
+    /// The folder, in the installed extension, that holds the companions and their plan.
+    pub(crate) folder: String,
+    /// The list the loader follows.
+    pub(crate) plan: String,
+    /// Among the companions, names the bundles the host modules run, once they differ.
+    pub(crate) bundles: String,
+    /// VS Code's list of the installed extensions, whose change time dates its cache of manifests.
+    pub(crate) list: String,
+}
+
+#[cfg(test)]
+impl CompanionFiles {
+    pub(crate) fn sample() -> Self {
+        Self {
+            folder: "hot".to_owned(),
+            plan: "plan".to_owned(),
+            bundles: "bundles".to_owned(),
+            list: "list".to_owned(),
+        }
+    }
 }
 
 /// The programs of the host modules and pages built from Rust.

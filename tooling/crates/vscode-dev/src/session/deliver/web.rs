@@ -70,6 +70,7 @@ impl WebBridge {
             extensions_dir: &options.extensions_dir,
             loader,
             runtime_folder: &answer.settings.runtime_folder,
+            companion_files: &answer.settings.companion_files,
         })?;
         report_manifest(staged.is_contributions_changed, staged.is_manifest_changed);
         self.send(

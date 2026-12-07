@@ -54,7 +54,7 @@ pub(crate) fn stage(request: &Install<'_>) -> Result<Staged> {
         || {
             rayon::join(
                 || contributed::sync(&folder, &root, &source),
-                || companions::sync(&folder, &root, &identity, &source),
+                || companions::sync(&folder, &root, &identity, &source, request.companion_files),
             )
         },
     );

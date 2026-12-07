@@ -3,11 +3,14 @@ use std::path::Path;
 
 use serde_json::{json, Value};
 
-use crate::install::companions::{sync, HOT_FOLDER, PLAN_FILE};
+use crate::install::companions::sync;
 use crate::install::manifest;
+use crate::tasks::answer::CompanionFiles;
 
 fn ids(folder: &Path) -> Result<Vec<String>, Box<dyn std::error::Error>> {
-    let plan: Value = serde_json::from_slice(&fs::read(folder.join(HOT_FOLDER).join(PLAN_FILE))?)?;
+    let names = CompanionFiles::sample();
+    let plan: Value =
+        serde_json::from_slice(&fs::read(folder.join(names.folder).join(names.plan))?)?;
     Ok(plan["extensions"]
         .as_array()
         .into_iter()
@@ -36,7 +39,8 @@ fn only_the_part_whose_contribution_or_asset_changed_gets_a_new_companion(
     fs::write(root.path().join("night.json"), "1")?;
     let source = manifest::read(root.path())?;
     let identity = manifest::identity(&source, root.path())?;
-    let run = || sync(installed.path(), root.path(), &identity, &source);
+    let names = CompanionFiles::sample();
+    let run = || sync(installed.path(), root.path(), &identity, &source, &names);
     assert!(run()?);
     let first = ids(installed.path())?;
     assert_eq!(first.len(), 3);
