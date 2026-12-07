@@ -8,6 +8,7 @@ const { registerHooks } = require("node:module");
 const { tmpdir } = require("node:os");
 const path = require("node:path");
 const { importFromFolder } = require("../host/import-from-folder.cjs");
+const { dependencyFiles } = require("../require-hook.cjs");
 const { createHotContexts } = require("./modules/hot-context.cjs");
 const { createModuleGraph } = require("./modules/module-graph.cjs");
 const { startPluginSidecar } = require("./plugins/link.cjs");
@@ -76,6 +77,7 @@ async function createNativeRunner(parts) {
       return relative.startsWith("..") ? path.resolve(id) : path.join(options.root, relative);
     },
     api,
+    isDependency: dependencyFiles(options.root),
     fetch: ownFetch,
     handles,
     // Where the webviews are served: a constant of each module, as one global would serve every extension

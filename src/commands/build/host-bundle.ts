@@ -15,11 +15,11 @@ import type { Vite } from "#shared/vite/own-vite.ts";
 
 import { externalsPlugin } from "./externals/plugin.ts";
 import type { Shipment } from "./externals/shipment.ts";
-import { ModuleFormat } from "./format.ts";
+import { ModuleFormat, nodeFormatOf } from "./format.ts";
 import { HOST_ENTRY_ID, hostEntryPlugin } from "./host-entry.ts";
 import { nodeBuiltinsPlugin } from "./node-builtins.ts";
 
-/** The module the extension host provides, which stays a `require`. */
+/** The module the extension host provides, which stays external. */
 const VSCODE_MODULE = "vscode";
 
 const hostManifestSchema = z
@@ -107,6 +107,8 @@ interface HostBundle extends HostBuild {
 
 async function bundleHost({ vite, root, config, entrypoints, shipment, target, file }: HostBundle) {
   const isNode = target === HostTarget.NODE;
+  // The web extension host runs only CommonJS
+  const format = isNode ? nodeFormatOf(file) : ModuleFormat.CJS;
   await vite.build({
     root,
     configFile: hostConfigFile({
@@ -179,7 +181,7 @@ async function bundleHost({ vite, root, config, entrypoints, shipment, target, f
         preserveEntrySignatures: "strict",
         external: [VSCODE_MODULE],
         output: {
-          format: ModuleFormat.CJS,
+          format,
           entryFileNames: path.basename(file),
           // One file: each entrypoint's dynamic import still evaluates it only when called
           codeSplitting: false

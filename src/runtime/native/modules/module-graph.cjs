@@ -35,6 +35,7 @@ const API_REGISTRY = "vscodeHotApis";
  * @property {(code: string) => string[]} staticOf The specifiers a module imports statically.
  * @property {(id: string) => string} fileOf The path the extension knows a module's file by.
  * @property {unknown} api What an import of `vscode` answers.
+ * @property {((file: string) => boolean) | undefined} [isDependency] Whose `import` of `vscode` is answered besides.
  * @property {string} preamble Runs before each module, on its first line, so line numbers stay the server's.
  * @property {typeof globalThis.fetch | undefined} [fetch] What a module's bare `fetch` is; Node's own when none is given.
  * @property {import("../../live/handles/registry.cjs").Handles | undefined} [handles] Notes the modules' timers and
@@ -58,6 +59,7 @@ function isProject(specifier) {
 /** @param {GraphParts} parts */
 function createModuleGraph(parts) {
   const { fetchCode, staticOf, dynamicOf, fileOf, api, fetch: ownFetch, preamble, token, hot, handles } = parts;
+  const { isDependency } = parts;
   const ownMark = `${VERSION_QUERY}${token}-`;
   const apiUrl = `${API_SCHEME}${token}`;
   /** @type {Map<string, Version>} */
@@ -239,6 +241,7 @@ function createModuleGraph(parts) {
     apiUrl,
     apiExpression: `globalThis.${API_REGISTRY}.get(${JSON.stringify(token)})`,
     api,
+    isDependency,
     tracked,
     currentVersionOf,
     unloaded

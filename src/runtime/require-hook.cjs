@@ -1,7 +1,7 @@
 // @ts-check
 // A dependency in `node_modules` is run by Node, not by Vite, so its `require("vscode")` would reach VS Code's own
 // API (and VS Code, seeing a file outside every installed extension, could not tell whose it is). This answers those
-// requires with the live API.
+// requires with the live API; the module graph's hooks answer an ES module dependency's `import` the same way.
 "use strict";
 const { realpathSync } = require("node:fs");
 const Module = require("node:module");
@@ -16,7 +16,7 @@ const DEPENDENCIES_FOLDER = "node_modules";
  * @returns {() => void} Stops answering
  */
 function hookRequire({ root, specifier, api }) {
-  const folders = dependencyFolders(root);
+  const isDependencyFile = dependencyFiles(root);
   /**
    * Node's loader function, which every `require` goes through and VS Code itself patches.
    * @type {{ _load(...args: unknown[]): unknown }}
@@ -39,15 +39,7 @@ function hookRequire({ root, specifier, api }) {
   function isDependency(parent) {
     const isFile =
       typeof parent === "object" && parent !== null && "filename" in parent && typeof parent.filename === "string";
-    if (!isFile) {
-      return false;
-    }
-
-    const file = toRealPath(String(parent.filename));
-    return folders.some(folder => {
-      const relative = path.relative(folder, file);
-      return !relative.startsWith("..") && !path.isAbsolute(relative);
-    });
+    return isFile && isDependencyFile(String(parent.filename));
   }
 
   loader._load = load;
@@ -58,6 +50,22 @@ function hookRequire({ root, specifier, api }) {
     if (loader._load === load) {
       loader._load = previous;
     }
+  };
+}
+
+/**
+ * Whether a file is under a `node_modules` folder of `root` or of a folder above it.
+ * @param {string} root
+ */
+function dependencyFiles(root) {
+  const folders = dependencyFolders(root);
+  /** @param {string} file */
+  return file => {
+    const real = toRealPath(file);
+    return folders.some(folder => {
+      const relative = path.relative(folder, real);
+      return !relative.startsWith("..") && !path.isAbsolute(relative);
+    });
   };
 }
 
@@ -87,4 +95,7 @@ function toRealPath(file) {
   }
 }
 
-module.exports = { hookRequire };
+module.exports = {
+  dependencyFiles,
+  hookRequire
+};

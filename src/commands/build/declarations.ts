@@ -1,9 +1,7 @@
 // Reads what the host entrypoints declare of the manifest. They are bundled as the build bundles them and evaluated in
 // Node, where `vscode` is a stand-in: a definition is plain data, whatever its module touches while it loads
 import { realpathSync } from "node:fs";
-import { createRequire } from "node:module";
 import path from "node:path";
-import { compileFunction } from "node:vm";
 
 import * as z from "zod";
 
@@ -13,39 +11,19 @@ import { hostConfigFile } from "#shared/config.ts";
 import type { ConfiguredExtension } from "#shared/config.ts";
 import { entrypointsOf } from "#shared/entrypoints.ts";
 import { writeDeclarations } from "#shared/manifest/declared.ts";
-import { MANIFEST_FILE } from "#shared/manifest/manifest.ts";
+import { MANIFEST_FILE, readManifest } from "#shared/manifest/manifest.ts";
 import { sideEntrypointsOf, SideKind } from "#shared/side-entries.ts";
 import { importHostVite } from "#shared/vite/own-vite.ts";
 
 import { declarationsOf } from "./declared-entries.ts";
+import { runBundle, standInPlugin } from "./evaluate/bundle.ts";
 import { externalsPlugin } from "./externals/plugin.ts";
-import { ModuleFormat } from "./format.ts";
+import { nodeFormatOf } from "./format.ts";
 
 /** The configuration `tsconfigPaths` resolves by, which is no module of the bundle. */
 const TSCONFIG_FILE = "tsconfig.json";
 const ENTRY_ID = "virtual:vscode-svelte/declarations";
 const RESOLVED_ID = `\0${ENTRY_ID}`;
-
-/** Anything read, called or constructed on `vscode` is itself. */
-function standIn() {
-  const proxy: object = new Proxy(function () {}, {
-    get(target, key) {
-      // A promise of nothing: awaiting the stand-in goes on
-      if (key === "then") {
-        return undefined;
-      }
-
-      if (key === Symbol.toPrimitive) {
-        return () => "";
-      }
-
-      return key === "prototype" ? target.prototype : proxy;
-    },
-    apply: () => proxy,
-    construct: () => proxy
-  });
-  return proxy;
-}
 
 /** How long a module may take to load before the manifest is left as it is. */
 const LOAD_TIMEOUT_MS = 10_000;
@@ -95,6 +73,12 @@ async function loadDefinitions({ root, config }: ConfiguredExtension) {
 
   const loaders = modules.map(({ file }) => `() => import(${JSON.stringify(file.replaceAll("\\", "/"))})`);
   const vite = await importHostVite();
+  // As the host bundle is: a top-level `await` loads in an ES module and fails in CommonJS, here as there
+  const { main } = readManifest({
+    folder: root,
+    schema: z.looseObject({ main: z.optional(z.string()) })
+  });
+  const format = nodeFormatOf(main);
   const built = await vite.build({
     root,
     configFile: hostConfigFile({
@@ -111,7 +95,11 @@ async function loadDefinitions({ root, config }: ConfiguredExtension) {
     },
     plugins: [
       // A dependency that needs its own files loads from where it is installed
-      externalsPlugin({ listed: config.shippedDependencies }),
+      standInPlugin(),
+      externalsPlugin({
+        listed: config.shippedDependencies,
+        format
+      }),
       {
         name: "vscode-svelte:declarations",
         resolveId: id => (id === ENTRY_ID ? RESOLVED_ID : undefined),
@@ -138,9 +126,8 @@ async function loadDefinitions({ root, config }: ConfiguredExtension) {
       copyPublicDir: false,
       rollupOptions: {
         input: ENTRY_ID,
-        external: ["vscode"],
         output: {
-          format: ModuleFormat.CJS,
+          format,
           codeSplitting: false
         }
       }
@@ -149,18 +136,12 @@ async function loadDefinitions({ root, config }: ConfiguredExtension) {
   const [{ output }] = z
     .tuple([z.looseObject({ output: z.tuple([z.looseObject({ code: z.string() })], z.unknown()) })])
     .parse([built].flat());
-  const require = createRequire(path.join(root, MANIFEST_FILE));
-  // The bundler's interop copies a module's own keys but keeps its prototype, so the stand-in is the prototype
-  const vscodeModule: object = Object.create(standIn());
-  const bundle = {
-    exports: {}
-  };
-  compileFunction(output[0].code, ["require", "module", "exports"])(
-    (id: string) => (id === "vscode" ? vscodeModule : require(id)),
-    bundle,
-    bundle.exports
-  );
-  const { entrypoints } = z.object({ entrypoints: z.array(z.custom<() => Promise<unknown>>()) }).parse(bundle.exports);
+  const exported = await runBundle({
+    code: output[0].code,
+    format,
+    from: path.join(root, MANIFEST_FILE)
+  });
+  const { entrypoints } = z.object({ entrypoints: z.array(z.custom<() => Promise<unknown>>()) }).parse(exported);
   return {
     outcomes: await Promise.allSettled(entrypoints.map(withinTimeout)),
     names: modules.map(({ name }) => name),

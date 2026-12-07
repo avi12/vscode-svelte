@@ -2,6 +2,7 @@
 // How Node resolves and loads one graph's module versions and the modules that stand for what the loader holds
 "use strict";
 const path = require("node:path");
+const { fileURLToPath } = require("node:url");
 const { VSCODE_SPECIFIER } = require("../options.cjs");
 const { standInSource } = require("./tracked/stand-in.cjs");
 
@@ -14,13 +15,21 @@ const EXTERNAL_PREFIX = "external:";
  * @property {string} apiUrl The URL of the module that stands for `vscode`.
  * @property {string} apiExpression Answers the API where that module runs.
  * @property {unknown} api The object that module exports the properties of.
+ * @property {((file: string) => boolean) | undefined} isDependency Whether a file is of the extension's dependencies,
+ *   whose `import` of `vscode` is answered too.
  * @property {ReturnType<typeof import("./tracked/handle-registry.cjs").handleRegistry> | undefined} tracked The stand-ins of the builtins whose handles are noted.
  * @property {(id: string) => { url: string } | undefined} currentVersionOf The version an import of an id gets now.
  * @property {Map<string, string>} unloaded The source of each version Node has not loaded, by URL.
  */
 
 /** @param {HookParts} parts @returns {import("node:module").RegisterHooksOptions} */
-function graphHooks({ ownMark, apiUrl, apiExpression, api, tracked, currentVersionOf, unloaded }) {
+function graphHooks(parts) {
+  const { ownMark, apiUrl, apiExpression, api, isDependency, tracked, currentVersionOf, unloaded } = parts;
+  /** @param {string | undefined} url */
+  function isDependencyUrl(url) {
+    return url?.startsWith("file:") === true && isDependency?.(fileURLToPath(url)) === true;
+  }
+
   /** @type {import("node:module").RegisterHooksOptions} */
   return {
     // Everything that is not this graph's goes on to the other hooks untouched: the extension host is shared
@@ -34,15 +43,16 @@ function graphHooks({ ownMark, apiUrl, apiExpression, api, tracked, currentVersi
         };
       }
 
-      if (!isOwnParent) {
-        return nextResolve(specifier, context);
-      }
-
-      if (specifier === VSCODE_SPECIFIER) {
+      const isApiImport = specifier === VSCODE_SPECIFIER && (isOwnParent || isDependencyUrl(context.parentURL));
+      if (isApiImport) {
         return {
           url: apiUrl,
           shortCircuit: true
         };
+      }
+
+      if (!isOwnParent) {
+        return nextResolve(specifier, context);
       }
 
       const standIn = tracked?.resolve(specifier);

@@ -476,6 +476,18 @@ wrong, so a registration VS Code never calls is found before it is run
 Snippets, grammars, themes, icon themes, product icon themes, walkthroughs, keybindings and menus are contributions:
 `dev` swaps them, and the files they name, as described under [Contributions](#contributions)
 
+### ES module extensions
+
+`"main": "./out/extension.mjs"` makes `build` write the Node extension host's bundle as an ES module; a `.cjs` `main`
+stays CommonJS. VS Code loads ES modules from 1.100, so set `engines.vscode` to `^1.100.0` or later
+
+- Top-level `await` works in `dev` and in `build`. Under a `.cjs` `main`, `build` refuses it, and so does `dev`'s reading
+  of declarations
+- `import * as vscode from "vscode"` and `import vscode from "vscode"` work, in dependencies too
+- `dev` runs the host modules as ES modules whatever `main` is, so changing between `.cjs` and `.mjs` of the same name
+  needs no window reload
+- The web extension host runs no ES modules: `browser` stays a CommonJS bundle, where top-level `await` fails the build
+
 ### Web extensions, remote and proposed APIs
 
 - `"browser": "./out/web.cjs"` makes `build` write a second bundle for the web extension host (vscode.dev, github.dev,
@@ -748,7 +760,8 @@ if (result?.status === PadeSendStatus.FAILED) window.showWarningMessage(result.m
 - The theme stays live: VS Code pushes its theme variables into the page
 - `install --extensions-dir <folder>` targets another set of installed extensions; the default is
   `~/.vscode/extensions`
-- The installed extension's `main` names a `.cjs` file, which the loader replaces
+- The installed extension's `main` names a `.cjs` file, which the loader replaces; for an `.mjs` `main`, the file of
+  the same name with `.cjs`
 - To go back, install the packaged `.vsix` again
 
 `vscode-svelte.config.ts` in the extension folder is optional. It exports `config` (see `src/shared/config.ts`), every
@@ -763,10 +776,10 @@ vscode-svelte sets the pages' Vite `root` to `entrypoints`
 | `pageOptions(extensionUri)`                                       | The webview options: scripts on, the built pages as the only local resources      |
 | `devPageHtml`, `devPagesOrigin()`                                 | The development shell alone, and the server it loads from                         |
 
-| `build` writes        | From                                        | As                                                                              |
-| --------------------- | ------------------------------------------- | ------------------------------------------------------------------------------- |
-| The manifest's `main` | The host entrypoints, with `hostConfigFile` | One minified CommonJS file; dependencies bundled (but see below), `vscode` kept |
-| `out/pages`           | Each `entrypoints/<page>/main.ts`           | `<page>.js` and, when it has styles, `<page>.css`; emptied first                |
+| `build` writes        | From                                        | As                                                                               |
+| --------------------- | ------------------------------------------- | -------------------------------------------------------------------------------- |
+| The manifest's `main` | The host entrypoints, with `hostConfigFile` | One minified file, CommonJS or an ES module; dependencies bundled, `vscode` kept |
+| `out/pages`           | Each `entrypoints/<page>/main.ts`           | `<page>.js` and, when it has styles, `<page>.css`; emptied first                 |
 
 - `<page>.css` gathers the page's styles with those of the modules it shares with other pages
 - The built page runs under a strict policy: its script by a fresh nonce, images, fonts, media and `fetch` only from the extension,

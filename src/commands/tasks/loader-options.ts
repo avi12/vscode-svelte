@@ -1,12 +1,12 @@
-// The loader the installed entry starts: its options, from their one definition, and the manifest's `main` it is
-// written to. `vscode-dev` installs it, in Rust; the names it needs from here arrive in the dev task's answer
+// The loader the installed entry starts: its options, from their one definition, and the file it is written to, from
+// the manifest's `main`. `vscode-dev` installs it, in Rust; the names it needs from here arrive in the dev task's answer
 import * as z from "zod";
 
 import { loadDevSettings } from "#commands/vite-config.ts";
 import type * as runner from "#runtime/native/options.cjs";
 import { hostConfigFile, pagesOrigin } from "#shared/config.ts";
 import type { ConfiguredExtension } from "#shared/config.ts";
-import { mainSchema, readManifest } from "#shared/manifest/manifest.ts";
+import { loaderEntryOf, mainSchema, readManifest } from "#shared/manifest/manifest.ts";
 import { Binary, ensureServerBinary } from "#shared/native/native-binary.ts";
 import { DEV_ORIGIN_GLOBAL, ENTRYPOINTS_FOLDER, HOST_SWAP_MESSAGE, PAGE_ENTRY } from "#shared/protocol.ts";
 import { HOST_VITE_FOLDER, importHostVite } from "#shared/vite/own-vite.ts";
@@ -15,12 +15,12 @@ import { HOST_VITE_FOLDER, importHostVite } from "#shared/vite/own-vite.ts";
 const THEME_ENTRY = "./vscode-svelte-dev.cjs";
 
 /**
- * The installed entry's path, the manifest's `main`, and what it starts the loader with: the aliases and defines of
+ * The installed entry's path, from the manifest's `main`, and what it starts the loader with: the aliases and defines of
  * the host Vite config among them, evaluated here so the server gets plain data, and the config itself when it has
  * plugins.
  *
  * @throws {Error} When the host Vite config sets what the dev server cannot honour, when `main`
- *   names no .cjs file, or when the server cannot be built.
+ *   names no .cjs or .mjs file, or when the server cannot be built.
  */
 export async function loaderFor({ root, config }: ConfiguredExtension) {
   const file = hostConfigFile({
@@ -40,7 +40,7 @@ export async function loaderFor({ root, config }: ConfiguredExtension) {
     schema: z.looseObject({ main: z.optional(mainSchema) })
   });
   return {
-    main,
+    main: loaderEntryOf(main),
     options: {
       root,
       packageFolder: HOST_VITE_FOLDER,
