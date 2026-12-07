@@ -54,25 +54,19 @@ fn signal(
 }
 
 /// Says what a change of the installed or staged manifest comes to.
-pub(in crate::session) fn report_manifest(
-    is_contributions_changed: bool,
-    is_manifest_changed: bool,
-) {
+pub(in crate::session) fn report_manifest(is_contributions_changed: bool, notices: &[String]) {
     if is_contributions_changed {
         println!("Swapping the changed contributions");
     }
-    if is_manifest_changed {
-        println!("Pending until you reload the window: the changed manifest of the extension");
+    for notice in notices {
+        println!("Manifest {notice}");
     }
 }
 
 fn report(installed: &Installed, root: &Path, settings: &Settings) -> Result<()> {
-    report_manifest(
-        installed.is_contributions_changed,
-        installed.is_manifest_changed,
-    );
-    if installed.is_rename_pending {
-        println!("Pending until you reinstall the extension: its new name or publisher");
+    report_manifest(installed.is_contributions_changed, &installed.notices);
+    if let Some(id) = &installed.renamed {
+        println!("Handing over to {id}, a new extension: global state, secrets and settings kept under the old id do not follow");
     }
     let is_checked = installed.is_manifest_changed || installed.is_contributions_changed;
     if is_checked {
@@ -101,19 +95,21 @@ fn try_sync(options: &Options, answer: &Answer, sync: Sync) -> Result<bool> {
         loader,
         runtime_folder: &answer.settings.runtime_folder,
         companion_files: &answer.settings.companion_files,
+        is_lazy_activation: answer.settings.is_lazy_activation,
     })?;
+    let is_restart_needed = sync.is_restart_needed || installed.is_resolution_changed;
     let settings = &answer.settings;
     let name = match installed.loader {
         LoaderChange::Replaced => Some(&settings.replace_signal),
         LoaderChange::Reconfigured => Some(&settings.reconfigure_signal),
-        LoaderChange::NotRunning | LoaderChange::Same => sync
-            .is_restart_needed
-            .then_some(&settings.reconfigure_signal),
+        LoaderChange::NotRunning | LoaderChange::Same => {
+            is_restart_needed.then_some(&settings.reconfigure_signal)
+        }
     };
     if let Some(name) = name {
         let change = (installed.loader == LoaderChange::Replaced).then_some(Change {
             modules: &installed.changed_modules,
-            is_restart_needed: sync.is_restart_needed,
+            is_restart_needed,
         });
         signal(&installed, loader, settings, name, change.as_ref())?;
     }

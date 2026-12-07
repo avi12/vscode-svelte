@@ -5,7 +5,7 @@ import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import { setTimeout } from "node:timers/promises";
 
-import { ASSETS_FILE, HOT_FOLDER } from "#runtime/companions/files.cjs";
+import { ASSETS_FILE, HOT_FOLDER, PLAN_FILE } from "#runtime/companions/files.cjs";
 import type * as loaderModule from "#runtime/loader.cjs";
 import { ensureServerBinary } from "#shared/native/native-binary.ts";
 import { ENTRYPOINTS_FOLDER, PAGE_ENTRY, RUNTIME_FOLDER, SIGNAL_FILE } from "#shared/protocol.ts";
@@ -357,6 +357,32 @@ function defineLoaderTests() {
     announce(["unnamed.png"]);
     await setTimeout(ANNOUNCE_WAIT_MILLISECONDS);
     assert.deepEqual(sinceLastStep().events, []);
+  });
+
+  it("stops the code once the plan hands over to a successor, and starts it again without one", async () => {
+    const file = path.join(fixture.folder, HOT_FOLDER, PLAN_FILE);
+    function writePlan(successor?: object) {
+      const plan = {
+        prefix: "me.sample-hot-",
+        overlapping: [],
+        contributes: {},
+        extensions: [],
+        successor
+      };
+      writeFileSync(file, JSON.stringify(plan));
+    }
+    writePlan({ id: "me.renamed" });
+    await waitFor({
+      condition: () => state.events.length === eventMark + 2,
+      description: "the stop"
+    });
+    assert.deepEqual(sinceLastStep().events, ["deactivate 7", "dispose 7"]);
+    writePlan();
+    await waitFor({
+      condition: () => state.events.length === eventMark + 1,
+      description: "the start"
+    });
+    assert.deepEqual(sinceLastStep().events, ["activate 7"]);
   });
 
   it("stops the running generation and clears the origin on deactivate", async () => {

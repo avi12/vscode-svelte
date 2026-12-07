@@ -6,7 +6,7 @@ mod outputs;
 mod shipped;
 mod stage;
 
-pub(super) use locate::{find_by_loader, find_installed};
+pub(super) use locate::find_installed;
 pub(crate) use outputs::{announce, place, running_folder};
 pub(crate) use shipped::Shipped;
 pub(crate) use stage::stage;

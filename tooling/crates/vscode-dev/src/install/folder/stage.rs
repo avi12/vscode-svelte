@@ -20,8 +20,8 @@ pub(crate) struct Staged {
     pub(crate) folder: PathBuf,
     /// Whether the contributions differ, which the running loader swaps in.
     pub(crate) is_contributions_changed: bool,
-    /// Whether the manifest or a file of its own differs, which a window reload reads.
-    pub(crate) is_manifest_changed: bool,
+    /// What of the manifest cannot apply live, one line each.
+    pub(crate) notices: Vec<String>,
 }
 
 /// Where the extension of `identity` is staged.
@@ -50,7 +50,15 @@ pub(crate) fn stage(request: &Install<'_>) -> Result<Staged> {
     let folder = folder_of(request.extensions_dir, &identity);
     seed(&folder, &source)?;
     let (synced, (copied, contributions)) = rayon::join(
-        || manifest::sync(&folder, &source, request.loader.main.as_str()),
+        || {
+            let written = manifest::Written {
+                root: &root,
+                main: request.loader.main.as_str(),
+                is_lazy: false,
+                version_suffix: &request.companion_files.refresh_suffix,
+            };
+            manifest::sync(&folder, &source, written)
+        },
         || {
             rayon::join(
                 || contributed::sync(&folder, &root, &source),
@@ -58,10 +66,11 @@ pub(crate) fn stage(request: &Install<'_>) -> Result<Staged> {
             )
         },
     );
-    let is_manifest_changed = synced? || copied?;
+    let notices = synced?.notices;
+    copied?;
     Ok(Staged {
         is_contributions_changed: contributions?,
-        is_manifest_changed,
+        notices,
         folder,
     })
 }

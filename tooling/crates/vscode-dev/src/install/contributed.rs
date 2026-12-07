@@ -21,6 +21,8 @@ use crate::watching::contents::files_under;
 
 /// The translations of the manifest's texts: `package.nls.json` and `package.nls.<locale>.json`.
 const TRANSLATION_SUFFIX: &str = ".json";
+/// What the extension's detail page shows.
+const DETAIL_FILES: [&str; 3] = ["README.md", "CHANGELOG.md", "LICENSE"];
 
 /// What names files: the icon, the translations' folder, and the contributions, whose shapes are
 /// VS Code's own and many, so every string in them is a candidate.
@@ -135,6 +137,8 @@ pub(super) fn sync(folder: &Path, root: &Path, source: &Manifest) -> Result<bool
         .any(|(_, value)| names_translation(value));
     let mut own: Vec<PathBuf> = icon.into_iter().map(PathBuf::from).collect();
     let mut others: Vec<PathBuf> = named.into_iter().map(PathBuf::from).collect();
+    // The detail page reads them each time it opens
+    others.extend(DETAIL_FILES.map(PathBuf::from));
     others.extend(bundles(root, l10n.as_deref()));
     if is_own_translated {
         own.extend(manifest_translations(root));

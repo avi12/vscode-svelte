@@ -6,20 +6,6 @@ use std::path::{Path, PathBuf};
 use crate::install::manifest;
 use crate::support::error::{Error, Result};
 
-/// The installed copy whose entry `is_ours`, the loader of this extension folder: the one a rename
-/// in the sources left under its old id.
-pub(in crate::install) fn find_by_loader(
-    extensions_dir: &Path,
-    main: &str,
-    is_ours: impl Fn(&str) -> bool,
-) -> Option<PathBuf> {
-    fs::read_dir(extensions_dir)
-        .ok()?
-        .flatten()
-        .map(|entry| entry.path())
-        .find(|folder| fs::read_to_string(folder.join(main)).is_ok_and(|text| is_ours(&text)))
-}
-
 /// The installed folder: the one of this version, else the one installed version, which still is
 /// the extension's after a version change in the sources.
 pub(in crate::install) fn find_installed(

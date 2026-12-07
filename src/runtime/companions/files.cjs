@@ -14,6 +14,12 @@ const BUNDLES_FILE = "bundles.json";
 const ASSETS_FILE = "assets.json";
 /** The profile's list of installed extensions. */
 const LIST_FILE = "extensions.json";
+/** Beside the plan: written once the companions are listed, so activation may be left to its events. */
+const SEEDED_FILE = "seeded";
+/** What the version takes on for the moment the Extensions view is refreshed. */
+const REFRESH_SUFFIX = "-vscodesvelte";
+/** The TypeScript proxy plugin, from vscode-svelte's folder. */
+const PROXY_MODULE = "src/runtime/companions/typescript-proxy.cjs";
 
 module.exports = {
   HOT_FOLDER,
@@ -21,5 +27,8 @@ module.exports = {
   PLAN_PATH,
   BUNDLES_FILE,
   ASSETS_FILE,
-  LIST_FILE
+  LIST_FILE,
+  SEEDED_FILE,
+  REFRESH_SUFFIX,
+  PROXY_MODULE
 };

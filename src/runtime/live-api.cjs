@@ -148,7 +148,8 @@ function createLiveApi({ vscode, swapMessage, ownerOf, panelState, l10n, note, s
             /** @param {...unknown} args */
             executeCommand(...args) {
               handles.noteCommand(args);
-              return execute(...args);
+              // Required at the call, so it is the one the plan was noted in
+              return execute(...require("./companions/manifest/documented-ids.cjs").rewriteArguments(args));
             }
           }
         }))

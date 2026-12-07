@@ -224,7 +224,11 @@ async function start({ url, context, exports, log, replace, handed: released }) 
       swapper.restart(() => live.forgetViews(views));
     },
     readPlan: () => planText,
-    io: bridge.companions
+    // A web host installs no extensions
+    io: {
+      ...bridge.companions,
+      isInstalling: false
+    }
   });
   const swapper = createSwapper({
     beforeStart: applyPlan,

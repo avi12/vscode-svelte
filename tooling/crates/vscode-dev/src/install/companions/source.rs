@@ -14,6 +14,7 @@ use crate::install::companions::split::{view_ids, Part};
 use crate::install::companions::uri::uri_relative;
 use crate::install::files::{copy_if_different, write_if_different};
 use crate::install::manifest::{Identity, Manifest};
+use crate::install::translations::{self, Translations};
 use crate::support::contributions::ThemeContribution;
 use crate::support::error::{Error, Result};
 use crate::support::names::{key, TRANSLATION_PREFIX};
@@ -32,6 +33,7 @@ const WATCH_FLAG: &str = "_watch";
 /// The color, of no use, that makes each set of colors a customization of its own.
 const RESTYLE_COLOR: &str = "vscodeSvelte";
 const CONFIGURATION_DEFAULTS: &str = "configurationDefaults";
+const SETTING_KINDS: [&str; 2] = ["configuration", CONFIGURATION_DEFAULTS];
 const COLOR_CUSTOMIZATIONS: &str = "workbench.colorCustomizations";
 
 /// One companion, as the loader reads it.
@@ -41,6 +43,8 @@ pub(super) struct Companion {
     pub(super) id: String,
     pub(super) version: &'static str,
     pub(super) location: PathBuf,
+    /// The contribution points it holds, which the running extension finds it by.
+    kinds: Vec<String>,
     /// The views it contributes, shown again after it is swapped.
     views: Vec<String>,
     /// The theme files VS Code reads again once touched, after it is added.
@@ -57,6 +61,8 @@ pub(super) struct Source<'a> {
     pub(super) manifest: &'a Manifest,
     /// The manifest's translation files, read once for every part that names one.
     pub(super) translations: OnceLock<Vec<PathBuf>>,
+    /// The messages of those files.
+    pub(super) messages: Translations,
 }
 
 /// Letters, digits and dashes, as an extension's name takes them.
@@ -93,11 +99,11 @@ fn translations(root: &Path) -> Vec<PathBuf> {
 /// the copy reads none of them again.
 fn fingerprint<'a>(
     root: &Path,
-    contributes: &Map<String, Value>,
+    manifest: &Value,
     named: &'a Assets,
 ) -> Result<(u64, BTreeMap<&'a Path, Vec<u8>>)> {
     let mut hasher = Xxh3::new();
-    hasher.update(&serde_json::to_vec(contributes).map_err(Error::Encode)?);
+    hasher.update(&serde_json::to_vec(manifest).map_err(Error::Encode)?);
     let mut read = BTreeMap::new();
     for (file, reach) in named {
         if *reach == Reach::NewFolder {
@@ -174,25 +180,44 @@ impl Source<'_> {
         )
     }
 
-    fn manifest_of(&self, name: &str, part: &str, contributes: &Map<String, Value>) -> Value {
+    /// The companion's manifest without its name, which carries the hash of the rest.
+    fn manifest_of(&self, part: &str, contributes: &Map<String, Value>) -> Map<String, Value> {
         let title = self
             .manifest
             .get(key::DISPLAY_NAME)
             .and_then(Value::as_str)
+            .and_then(|text| translations::resolve(&self.messages, text))
             .unwrap_or(&self.identity.name);
-        let mut manifest = json!({
-            "name": name,
-            "publisher": self.identity.publisher,
-            "version": COMPANION_VERSION,
-            "displayName": format!("{title} (dev: {part})"),
-            "engines": { "vscode": ENGINE },
-            "contributes": contributes
-        });
-        let proposals = self.manifest.get(key::API_PROPOSALS);
-        if let (Some(proposals), Some(manifest)) = (proposals, manifest.as_object_mut()) {
+        let mut manifest = Map::new();
+        manifest.insert(
+            key::PUBLISHER.into(),
+            self.identity.publisher.clone().into(),
+        );
+        manifest.insert(key::VERSION.into(), COMPANION_VERSION.into());
+        let display = format!("{title} (dev: {part})");
+        manifest.insert(key::DISPLAY_NAME.into(), display.into());
+        manifest.insert("engines".into(), json!({ "vscode": ENGINE }));
+        if let Some(proposals) = self.manifest.get(key::API_PROPOSALS) {
             manifest.insert(key::API_PROPOSALS.into(), proposals.clone());
         }
+        // VS Code reads the restricted settings off whoever contributes them
+        let is_setting = SETTING_KINDS
+            .iter()
+            .any(|kind| contributes.contains_key(*kind));
+        if let Some(restricted) = self.restricted_settings().filter(|_| is_setting) {
+            let trust = json!({ "supported": "limited", "restrictedConfigurations": restricted });
+            let capabilities = json!({ "untrustedWorkspaces": trust });
+            manifest.insert(key::CAPABILITIES.into(), capabilities);
+        }
+        manifest.insert(key::CONTRIBUTES.into(), contributes.clone().into());
         manifest
+    }
+
+    fn restricted_settings(&self) -> Option<&Value> {
+        self.manifest
+            .get(key::CAPABILITIES)?
+            .get("untrustedWorkspaces")?
+            .get("restrictedConfigurations")
     }
 
     /// Writes the companion of `part` where it differs, and returns how the plan names it.
@@ -206,7 +231,8 @@ impl Source<'_> {
             let files = self.translations.get_or_init(|| translations(self.root));
             named.extend(files.iter().map(|file| (file.clone(), Reach::NewFolder)));
         }
-        let (hash, read) = fingerprint(self.root, &contributes, &named)?;
+        let content = Value::Object(self.manifest_of(&part, &contributes));
+        let (hash, read) = fingerprint(self.root, &content, &named)?;
         let folder = self.hot.join(format!("{}-{hash:016x}", slug(&part)));
         for file in named.keys() {
             let target = folder.join(file);
@@ -216,16 +242,19 @@ impl Source<'_> {
             };
         }
         let views = view_ids(&contributes);
+        let kinds = contributes.keys().cloned().collect();
         let touch = watch_themes(&mut contributes, self.root, &folder);
         let name = self.name(&part, hash);
-        let mut text = serde_json::to_string_pretty(&self.manifest_of(&name, &part, &contributes))
-            .map_err(Error::Encode)?;
+        let mut manifest = self.manifest_of(&part, &contributes);
+        manifest.insert(key::NAME.into(), name.clone().into());
+        let mut text = serde_json::to_string_pretty(&manifest).map_err(Error::Encode)?;
         text.push('\n');
         write_if_different(&folder.join(vscode_sources::MANIFEST_FILE), text.as_bytes())?;
         Ok(Companion {
             id: format!("{}.{name}", self.identity.publisher),
             version: COMPANION_VERSION,
             location: folder,
+            kinds,
             views,
             touch,
             is_after_others: false,

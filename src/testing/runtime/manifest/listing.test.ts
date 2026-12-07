@@ -1,0 +1,122 @@
+// The extension's own entry of the list: set aside to refresh the Extensions view, and handed over after a rename
+import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { describe, it } from "node:test";
+import { pathToFileURL } from "node:url";
+
+import { REFRESH_SUFFIX } from "#runtime/companions/files.cjs";
+import { handOver, refreshListing } from "#runtime/companions/listing.cjs";
+
+const OWN_ID = "me.sample";
+const ADD_TIMEOUT_MILLISECONDS = 200;
+
+interface Entry {
+  identifier: { id: string };
+  version: string;
+}
+
+function folder() {
+  const extensions = mkdtempSync(path.join(tmpdir(), "vscode-svelte-listing-"));
+  const list = path.join(extensions, "extensions.json");
+  writeFileSync(
+    list,
+    JSON.stringify([
+      {
+        identifier: {
+          id: OWN_ID
+        },
+        version: "1.0.0"
+      }
+    ])
+  );
+  writeFileSync(path.join(extensions, "package.json"), JSON.stringify({ version: "1.0.0" }));
+  function entries() {
+    const held: Entry[] = JSON.parse(readFileSync(list, "utf8"));
+    return held;
+  }
+  function version() {
+    return JSON.parse(readFileSync(path.join(extensions, "package.json"), "utf8")).version;
+  }
+  return {
+    extensions,
+    list,
+    entries,
+    version
+  };
+}
+
+describe("the extension's own listing", () => {
+  it("takes another version for a moment and ends on the one it began with", async () => {
+    const { extensions, list, entries, version } = folder();
+    const seen: unknown[] = [];
+    await refreshListing({
+      list,
+      extensionPath: extensions,
+      id: OWN_ID,
+      async settle() {
+        seen.push(version(), entries()[0]?.version);
+      }
+    });
+    assert.deepEqual(seen, [`1.0.0${REFRESH_SUFFIX}`, `1.0.0${REFRESH_SUFFIX}`]);
+    assert.equal(version(), "1.0.0");
+    assert.equal(entries()[0]?.version, "1.0.0");
+  });
+
+  function vscode({ list, isAdding }: { list: string; isAdding: boolean }) {
+    return Object({
+      extensions: {
+        getExtension(id: string) {
+          const isListed = isAdding && readFileSync(list, "utf8").includes(id);
+          return isListed ? {} : undefined;
+        }
+      },
+      Uri: {
+        file: (file: string) => ({ toJSON: () => ({ path: pathToFileURL(file).pathname }) })
+      }
+    });
+  }
+  const successor = {
+    id: "me.renamed",
+    version: "1.0.0",
+    location: path.join(tmpdir(), "me.renamed-1.0.0")
+  };
+
+  it("gives its place to the successor of a rename, once", async () => {
+    const { list, entries } = folder();
+    const parts = {
+      vscode: vscode({
+        list,
+        isAdding: true
+      }),
+      list,
+      ownId: OWN_ID,
+      successor
+    };
+    assert.equal(await handOver(parts), true);
+    assert.deepEqual(
+      entries().map(entry => entry.identifier.id),
+      [successor.id]
+    );
+    assert.equal(await handOver(parts), false);
+  });
+
+  it("keeps both listed when VS Code does not add the successor", async () => {
+    const { list, entries } = folder();
+    await assert.rejects(
+      handOver({
+        vscode: vscode({
+          list,
+          isAdding: false
+        }),
+        list,
+        ownId: OWN_ID,
+        successor,
+        timeout: ADD_TIMEOUT_MILLISECONDS
+      }),
+      /did not add me\.renamed/u
+    );
+    assert.equal(entries().length, 2);
+  });
+});

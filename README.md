@@ -64,7 +64,7 @@ Each change takes the least disruptive way VS Code has for it
 | vscode-svelte's dev tasks (`src/commands`, `src/shared`)         | The next task runs them                                         |
 | `vscode-dev`'s own sources                                       | It builds itself again and hands the extension to the new build |
 | A server or worker entrypoint                                    | Only the entrypoints whose modules name its bundle restart      |
-| The manifest's other keys (`displayName`, `icon`, …)             | The running extension takes them; VS Code's own UI does not     |
+| The manifest's other keys (`displayName`, `icon`, …)             | Applied live where VS Code allows (see [Manifest](#manifest))   |
 
 A loader module that changes is swapped in place. What it keeps (the views, panels, terminals and registrations on
 screen, and the counters and scopes behind them) lives in a store, and every function VS Code or your entrypoints hold
@@ -75,8 +75,7 @@ again: open panels, views, terminals and output channels of your extension start
 to what the store holds raises its version (`CORE_VERSION`). A change that does not load leaves what runs as it is
 
 All of these need `vscode-svelte dev`, which an extension without webviews runs too, and an extension without code,
-such as a theme: its installed copy gets the loader as its `main`. Reload the window once after the first run. A changed
-`name` or `publisher` is another extension: package and install it
+such as a theme: its installed copy gets the loader as its `main`. Reload the window once after the first run
 
 ### Contributions
 
@@ -88,8 +87,37 @@ container with its views, each theme, custom editor and notebook on its own, eve
 companion is added before the old one goes, so your chosen theme stays chosen. The Extensions view lists the companions
 
 In the extension host, your extension's `packageJSON` holds the source manifest's contributions and other keys, which
-VS Code reads where you register, such as `createRendererMessaging`. What VS Code's window read of the manifest when it
-loaded, such as the name the Extensions view shows, stays until you reload it; `dev` says so
+VS Code reads where you register, such as `createRendererMessaging`, with `%key%` texts in the window's language
+
+The documented ids work: `workbench.action.openWalkthrough` with `publisher.name#id`, and `workbench.action.openSettings`
+with `@ext:publisher.name`, called from your code, reach the companion that holds the walkthrough or the settings
+
+### Manifest
+
+`package.json` can change while the extension runs. Nothing reloads the window
+
+| Key                                                | Under `dev`                                                                                               |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `version`, `engines`, `%key%` texts                | The running extension takes them; an `engines.vscode` newer than your VS Code is said                     |
+| `displayName`, `description`, `icon`, `categories` | The Extensions view reads them again: the loader sets the extension's listed version aside for a moment   |
+| `README.md`, `CHANGELOG.md`, `LICENSE`             | Copied; the detail page shows them when opened                                                            |
+| `extensionDependencies`, `extensionPack`           | New ones are installed by VS Code's own command; none is ever uninstalled                                 |
+| `capabilities`                                     | The entrypoints stop in an untrusted or virtual workspace you refuse; restricted settings stay restricted |
+| `type`, `imports`, `exports`                       | The host modules restart on a new module runner                                                           |
+| `main`                                             | Nothing to apply: the running loader stays where it is                                                    |
+| `name`, `publisher`                                | A new extension is installed beside the old one and takes over; state, secrets and settings do not follow |
+| `contributes.typescriptServerPlugins`              | Added and removed behind one proxy plugin, without restarting tsserver                                    |
+| `extensionKind`, a new or removed `browser`        | Said in one line: VS Code reads them when it adds the extension                                           |
+| A proposed API in `enabledApiProposals`            | Said in one line: VS Code also needs `--enable-proposed-api` at start                                     |
+
+The window's own copy of the manifest, which Running Extensions and the trust banner show, stays until you reload it.
+The first TypeScript plugin restarts tsserver once. Behind the proxy a plugin has another name to tsserver, so
+`configurePlugin` calls by its name do not reach it; a plugin with a `configNamespace` stays under its own name, and
+adding or removing one restarts tsserver
+
+`dev` activates your extension in every window. With `lazyActivation: true` in `vscode-svelte.config.ts` it activates by
+its events, as the published one does, from the second window after installing (the first lists the companions). VS Code
+reads the events when a window loads, and edits apply once the extension has activated
 
 In a display language other than English, `vscode.l10n` answers from your source bundle,
 `<l10n>/bundle.l10n.<env.language>.json`, as VS Code does (no parent locale). An edit of it starts the entrypoints anew
@@ -404,7 +432,7 @@ the rest of [language features][language] such as diagnostic collections, and [`
 ### More kinds: language features and platform surfaces
 
 Each is the VS Code function it is named after; what it makes is disposed with its context, so under `dev` a swap
-disposes it and registers it anew. Nothing here needs a window reload except what the manifest holds
+disposes it and registers it anew. Nothing here needs a window reload
 
 | Define function                                                                                | VS Code function                                                                 | Contribution point or activation event                               |
 | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
@@ -771,7 +799,7 @@ if (result?.status === PadeSendStatus.FAILED) window.showWarningMessage(result.m
 
 `vscode-svelte.config.ts` in the extension folder is optional. It exports `config` (see `src/shared/config.ts`), every
 key optional: `hostConfigFile`, a Vite config of the host modules (`dev` takes its `resolve.alias` and `define`, and refuses plugins; an edit applies without a window reload); `pagesConfigFile`, the webviews' Vite config
-(`vite.config.ts` when there is one); `rootAlias` (`true`); and `port` (5173), which each extension developed at the same time needs its own.
+(`vite.config.ts` when there is one); `rootAlias` (`true`); `lazyActivation` (`false`, see [Manifest](#manifest)); and `port` (5173), which each extension developed at the same time needs its own.
 vscode-svelte sets the pages' Vite `root` to `entrypoints`
 
 | From `vscode-svelte/webview`                                      | What it gives                                                                     |

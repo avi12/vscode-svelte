@@ -49,7 +49,8 @@ export const config = defineConfig({
 ```
 
 Keys, all optional: `port` (5173, up to 65535), `pagesConfigFile`, `hostConfigFile`, `rootAlias` (`true`),
-`shippedDependencies` (`[]`), `remote` (off); an unknown key is an error. The export is the named `config`
+`shippedDependencies` (`[]`), `remote` (off), `lazyActivation` (`false`: `dev` activates by the extension's events, as
+the published one does, rather than in every window); an unknown key is an error. The export is the named `config`
 
 ### Remote access to the dev servers
 
@@ -689,7 +690,7 @@ locale. A webview's layout and motion are plain browser CSS (`transition`, `anim
 - Manifest strings: write `__MSG_key__` in `package.json`; `vscode-svelte build` writes `package.nls.json` and `package.nls.<locale>.json` from the keys it refers to and rewrites the reference as `%key%`, which VS Code resolves
 - `build` fails on a key a locale lacks or has beyond the default's, differing placeholders, a reference without a key, or a default key nothing uses (manifest references and `getMessage("key")` literals count)
 - Pages bundle their catalogs; the host tells the display language with `shareUiLanguage`, the page re-renders in `onUiLanguage`
-- `dev`: catalogs are imported modules, so a page edit applies by Vite; the generated `package.nls*.json` and the display language apply after "Reload window" (listed as pending)
+- `dev`: catalogs are imported modules, so a page edit applies by Vite; `build` writes `package.nls*.json`, whose texts `dev` applies live; the display language is VS Code's and takes a window reload
 
 ## Command line
 
@@ -731,11 +732,10 @@ export default defineTypeScriptPlugin({
 - `build` writes `node_modules/<name>/` and `contributes.typescriptServerPlugins`
 - Package with `vscode-svelte package` (or `publish`): `vsce` alone leaves `node_modules` out, so these add the plugin
 - `dev` swaps an edit into the running tsserver; what `create` changes on `info.languageServiceHost` stays as first made
-- Adding or removing a plugin, or changing `languages` or `enableForWorkspaceTypeScriptVersions`, restarts tsserver, and
-  no extension can prevent it: VS Code's TypeScript extension compares each contributed plugin's extension, name, those
-  two keys, and calls `restartTsServer()` when any differs (tsserver takes plugins from its command line, and
-  `configurePlugin` only configures a loaded one). A changed `configNamespace` alone is not compared, so it applies at
-  the next restart
+- Under `dev` the plugins sit behind one proxy plugin, so adding, removing or changing one does not restart tsserver,
+  except for the first one. Behind the proxy a plugin has another name to tsserver, so `configurePlugin` calls by its
+  name do not reach it. A plugin with a `configNamespace` stays under its own name, and adding or removing one restarts
+  tsserver
 
 ## The manifest
 
@@ -752,6 +752,11 @@ read from it
 - `dev` swaps every contribution, and the files it names, without a reload: they live in companion extensions without
   code, which VS Code adds and removes while it runs (README, "Contributions"). The installed copy itself holds no
   `contributes`; `context.extension.packageJSON.contributes` is the source's (without `typescriptServerPlugins`), `extensions.getExtension(ownId)` is not
+- Other keys apply live where VS Code allows, and `dev` says in one line what does not (README, "Manifest"). The limits:
+  `extensionKind` and an added or removed `browser` apply when VS Code adds the extension; a new proposed API needs VS
+  Code started with `--enable-proposed-api`; the window's own copy of the manifest (Running Extensions, the trust
+  banner) stays until a window reload; with `lazyActivation`, changed events apply at the next window; a new `name` or
+  `publisher` installs another extension that takes over, without the old one's state, secrets and settings
 
 ## Web extensions
 
@@ -852,8 +857,7 @@ navigation, ARIA labels, contrast and themeable elements)
 - Hand-write in `package.json` only the contributions and `activationEvents` no entrypoint can declare; `dev` applies
   manifest edits live ([The manifest](#the-manifest))
 - `dev` answers `vscode.l10n` (`t`, `bundle`, `uri`) from the source `l10n` bundle in a display language other than
-  English, and an edit of it starts the entrypoints anew. `uri` names the source file. The icon and the manifest's own
-  translated texts (`package.nls*.json`) still take a window reload
+  English, and an edit of it starts the entrypoints anew. `uri` names the source file
 - Never add a window reload or an extension host restart: what cannot swap stays pending for the user
 - Do not write a build script or an extension entry module; `build` discovers the entrypoints
 - Use Bun (`bun.lock`). Type-check with the example's `check` script; Vite does not type-check

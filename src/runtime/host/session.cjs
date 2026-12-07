@@ -62,6 +62,11 @@ async function start({ options, context, exports, replace, handed: released }) {
   }
   ports.log = log;
   function discover() {
+    // Gated here, so a workspace the extension does not support stops what runs as a removed file would
+    if (companions.isBlocked()) {
+      return [];
+    }
+
     // Required here, so it is the version on disk after a change
     const discovery = require("../entrypoints/discover.cjs");
     return discovery.discoverEntrypoints({
@@ -87,12 +92,15 @@ async function start({ options, context, exports, replace, handed: released }) {
   });
   /** @type {((views: string[]) => void) | undefined} */
   let refresh;
+  /** @type {(() => void) | undefined} */
+  let restartAll;
   const companions = followCompanions({
     vscode,
     context: /** @type {import("vscode").ExtensionContext} */ (context),
     visibleViews: live.visibleViews,
     log,
-    onAdded: views => refresh?.(views)
+    onAdded: views => refresh?.(views),
+    onDependencies: () => restartAll?.()
   });
   const generations = createGenerations({
     context,
@@ -170,6 +178,8 @@ async function start({ options, context, exports, replace, handed: released }) {
     ports.reconfigure = swapper.reconfigure;
 
     if (!handed) {
+      // The plan says whether the code runs here at all, before any of it does
+      await companions.reconcile();
       await swapper.start();
       await live.closeOrphanPanels();
     }
@@ -179,6 +189,18 @@ async function start({ options, context, exports, replace, handed: released }) {
     refresh = views => {
       swapper.restart(() => live.forgetViews(views));
     };
+    restartAll = () => {
+      swapper.restart(() => discover().map(({ name }) => name));
+    };
+    /** Starts or stops what the workspace or the plan now allows, then hands a renamed extension over. */
+    async function settle() {
+      await swapper.record([]);
+      await companions.handOver();
+    }
+    async function followPlan() {
+      await companions.reconcile();
+      await settle();
+    }
     const stopListening = listenForSignals({
       seen: core.seenSignal,
       onReconfigure(next) {
@@ -195,7 +217,8 @@ async function start({ options, context, exports, replace, handed: released }) {
       },
       log
     });
-    const stopFollowing = companions.watch(companions.reconcile);
+    const stopFollowing = companions.watch(followPlan);
+    const stopWorkspace = companions.watchWorkspace(settle);
     const stopBundles = companions.watchBundles(swapper.recordUsers);
     const stopAssets = companions.watchAssets(swapper.recordReaders);
     // Strings are already on screen, so a changed translation starts every entrypoint anew
@@ -210,13 +233,19 @@ async function start({ options, context, exports, replace, handed: released }) {
         await swapper.record([]);
       }
 
+      await companions.handOver();
       log("Took over the changed loader runtime");
+    }
+
+    if (!handed) {
+      await companions.handOver();
     }
 
     /** Takes no more of what changes, and resolves once what runs of it is done. */
     async function detach() {
       core.seenSignal = stopListening();
       stopFollowing();
+      stopWorkspace();
       stopBundles();
       stopAssets();
       stopTranslations?.();

@@ -10,9 +10,11 @@ use std::sync::OnceLock;
 use rayon::prelude::*;
 use serde::Serialize;
 use serde_json::{Map, Value};
+use xxhash_rust::xxh3::Xxh3;
 
 use crate::install::files::write_if_different;
 use crate::install::manifest::{Identity, Manifest};
+use crate::install::translations::{self, Translations};
 use crate::support::contributions::{ContributionKind, ThemeContribution};
 use crate::support::error::{Error, Result};
 use crate::support::names::key;
@@ -20,6 +22,7 @@ use crate::tasks::answer::CompanionFiles;
 
 mod assets;
 mod includes;
+mod proxy;
 mod source;
 mod split;
 #[cfg(test)]
@@ -29,12 +32,16 @@ mod uri;
 use source::{slug, Companion, Source, NAME_MARK};
 use split::split;
 
+/// What every companion's id of the extension `identity` begins with.
+pub(super) fn id_prefix(identity: &Identity) -> String {
+    format!("{}.{}{NAME_MARK}", identity.publisher, identity.name)
+}
+
 /// The manifest's keys the running extension keeps as installed: what it is, what VS Code runs of it,
 /// and the contributions, which the plan holds on their own.
-const KEPT_KEYS: [&str; 7] = [
+const KEPT_KEYS: [&str; 6] = [
     key::NAME,
     key::PUBLISHER,
-    key::VERSION,
     key::MAIN,
     key::ACTIVATION_EVENTS,
     key::CONTRIBUTES,
@@ -54,6 +61,11 @@ pub(crate) struct Plan<'a> {
     contributes: &'a Map<String, Value>,
     /// The other entries of the source manifest the running extension takes as they are now.
     manifest: Map<String, Value>,
+    /// The messages the manifest's `%key%` texts name, by locale.
+    translations: Translations,
+    /// What the Extensions view shows of the extension, in one hash: the loader refreshes the view
+    /// when it differs.
+    presentation: String,
     extensions: Vec<Companion>,
 }
 
@@ -78,12 +90,17 @@ pub(crate) fn sync(
         identity,
         manifest,
         translations: OnceLock::new(),
+        messages: translations::read(root),
     };
     includes::touch_changed(root, &source.hot, contributes)?;
-    let mut extensions = split(contributes)
+    let (held, plugins) = proxy::take(&source.hot, contributes);
+    let mut extensions = split(&held)
         .into_par_iter()
         .map(|part| source.write(part))
         .collect::<Result<Vec<_>>>()?;
+    if let Some(plugins) = plugins {
+        extensions.push(proxy::write(&source, &plugins, files)?);
+    }
     let colors = ContributionKind::Colors.key();
     if contributes.contains_key(colors) {
         let own = format!("{}{NAME_MARK}{colors}-", identity.name);
@@ -95,7 +112,7 @@ pub(crate) fn sync(
             extensions.push(source.restyle(&found)?);
         }
     }
-    let prefix = format!("{}.{}{NAME_MARK}", identity.publisher, identity.name);
+    let prefix = id_prefix(identity);
     let overlapping = ThemeContribution::ALL
         .into_iter()
         .map(|theme| format!("{prefix}{}-", slug(theme.key())))
@@ -109,11 +126,39 @@ pub(crate) fn sync(
             .filter(|(name, _)| !KEPT_KEYS.contains(&name.as_str()))
             .map(|(key, value)| (key.clone(), value.clone()))
             .collect(),
+        presentation: presentation(root, manifest, &source.messages),
+        translations: source.messages.clone(),
         extensions,
     };
     let mut text = serde_json::to_string_pretty(&plan).map_err(Error::Encode)?;
     text.push('\n');
     write_if_different(&source.hot.join(&files.plan), text.as_bytes())
+}
+
+/// The manifest's keys the Extensions view shows.
+const SHOWN_KEYS: [&str; 5] = [
+    key::DISPLAY_NAME,
+    "description",
+    "categories",
+    "galleryBanner",
+    key::ICON,
+];
+
+fn presentation(root: &Path, manifest: &Manifest, messages: &Translations) -> String {
+    let mut hasher = Xxh3::new();
+    for name in SHOWN_KEYS {
+        let value = manifest.get(name);
+        hasher.update(value.map_or_else(String::new, Value::to_string).as_bytes());
+        let text = value.and_then(Value::as_str);
+        if let Some(message) = text.and_then(|found| translations::resolve(messages, found)) {
+            hasher.update(message.as_bytes());
+        }
+    }
+    let icon = manifest.get(key::ICON).and_then(Value::as_str);
+    if let Some(bytes) = icon.and_then(|found| fs::read(root.join(found)).ok()) {
+        hasher.update(&bytes);
+    }
+    format!("{:016x}", hasher.digest())
 }
 
 /// The companions' folders in `hot` that hold `file`, which a new version of it reaches too.

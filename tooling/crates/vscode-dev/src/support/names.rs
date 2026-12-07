@@ -4,9 +4,11 @@
 pub(crate) mod key {
     pub(crate) const ACTIVATION_EVENTS: &str = "activationEvents";
     pub(crate) const API_PROPOSALS: &str = "enabledApiProposals";
+    pub(crate) const CAPABILITIES: &str = "capabilities";
     pub(crate) const CONTRIBUTES: &str = "contributes";
     pub(crate) const DISPLAY_NAME: &str = "displayName";
     pub(crate) const ENTRY_ID: &str = "id";
+    pub(crate) const ICON: &str = "icon";
     pub(crate) const MAIN: &str = "main";
     /// What VS Code adds to an installed manifest.
     pub(crate) const METADATA: &str = "__metadata";

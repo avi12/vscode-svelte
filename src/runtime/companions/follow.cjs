@@ -3,12 +3,14 @@
 // `vscode-dev` writes another.
 "use strict";
 const { readFileSync, unwatchFile, watchFile } = require("node:fs");
-const { utimes } = require("node:fs/promises");
+const { utimes, writeFile } = require("node:fs/promises");
 const path = require("node:path");
 const { POLL_MILLISECONDS } = require("../host/signals.cjs");
 const { createPlanApplier } = require("./apply.cjs");
 const { changeList, listFile, readList } = require("./extensions-list.cjs");
-const { ASSETS_FILE, BUNDLES_FILE, PLAN_PATH } = require("./files.cjs");
+const { ASSETS_FILE, BUNDLES_FILE, PLAN_PATH, SEEDED_FILE } = require("./files.cjs");
+const { handOver, refreshListing } = require("./listing.cjs");
+const { blockedReason } = require("./manifest/support.cjs");
 
 /** What `file` holds, nothing while it does not exist. @param {string} file */
 function readText(file) {
@@ -21,10 +23,10 @@ function readText(file) {
 
 /**
  * The files of the installed extension's profile.
- * @param {{ extensionPath: string, globalStorageUri: { fsPath: string } }} context
+ * @param {{ vscode: typeof import("vscode"), context: import("vscode").ExtensionContext }} parts
  * @returns {import("./reconcile.cjs").CompanionIo}
  */
-function nodeIo(context) {
+function nodeIo({ vscode, context }) {
   function file() {
     return listFile({
       extensionPath: context.extensionPath,
@@ -42,7 +44,25 @@ function nodeIo(context) {
       const now = new Date();
       return Promise.all(files.map(target => utimes(target, now, now)));
     },
-    locate: location => location
+    locate: location => location,
+    async markSeeded({ extensions }) {
+      if (extensions.length > 0) {
+        await writeFile(path.join(context.extensionPath, ...PLAN_PATH, "..", SEEDED_FILE), "");
+      }
+    },
+    refreshListing: () =>
+      refreshListing({
+        list: file(),
+        extensionPath: context.extensionPath,
+        id: context.extension.id
+      }),
+    handOver: successor =>
+      handOver({
+        vscode,
+        list: file(),
+        ownId: context.extension.id,
+        successor
+      })
   };
 }
 
@@ -54,8 +74,9 @@ function nodeIo(context) {
  * @param {(message: string) => void} parts.log
  * @param {(addedViews: string[]) => void} parts.onAdded  Contributions were added, with these views
  * @param {number} [parts.timeout]
+ * @param {() => void} [parts.onDependencies]  An extension the manifest now depends on was added
  */
-function followCompanions({ vscode, context, visibleViews, log, onAdded, timeout }) {
+function followCompanions({ vscode, context, visibleViews, log, onAdded, timeout, onDependencies }) {
   // A context of no installed extension, as a test's, has no plan
   const file = path.join(context.extensionPath ?? "", ...PLAN_PATH);
   const reconcile = createPlanApplier({
@@ -65,7 +86,13 @@ function followCompanions({ vscode, context, visibleViews, log, onAdded, timeout
     log,
     onAdded,
     readPlan: () => readText(file),
-    io: nodeIo(context),
+    io: nodeIo({
+      vscode,
+      context
+    }),
+    ...(onDependencies && {
+      onDependencies
+    }),
     ...(timeout !== undefined && {
       timeout
     })
@@ -91,8 +118,39 @@ function followCompanions({ vscode, context, visibleViews, log, onAdded, timeout
     return () => unwatchFile(announced, listener);
   }
 
+  /** Said once per reason, not at every look. */
+  let blocked = "";
   return {
     reconcile,
+    handOver: reconcile.handOver,
+    /** Whether the entrypoints do not run in this window, which the log says once. */
+    isBlocked() {
+      const reason =
+        blockedReason({
+          vscode,
+          plan: reconcile.current()
+        }) ?? "";
+      const isNews = reason !== "" && reason !== blocked;
+      blocked = reason;
+
+      if (isNews) {
+        log(`The extension's code does not run here: ${reason}`);
+      }
+
+      return reason !== "";
+    },
+    /** @param {() => void} onChange  Called when the workspace's trust or folders change */
+    watchWorkspace(onChange) {
+      const subscriptions = [
+        vscode.workspace?.onDidGrantWorkspaceTrust?.(onChange),
+        vscode.workspace?.onDidChangeWorkspaceFolders?.(onChange)
+      ];
+      return () => {
+        for (const subscription of subscriptions) {
+          subscription?.dispose();
+        }
+      };
+    },
     /** @param {(files: string[]) => void} onBundles  Called with the new bundles the host modules run */
     watchBundles: onBundles =>
       watchAnnounced({

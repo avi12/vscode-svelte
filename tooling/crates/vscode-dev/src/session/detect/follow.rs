@@ -117,6 +117,7 @@ mod tests {
             reconfigure_signal: "reconfigure".to_owned(),
             replace_signal: "replace".to_owned(),
             companion_files: CompanionFiles::sample(),
+            is_lazy_activation: false,
         }
     }
 

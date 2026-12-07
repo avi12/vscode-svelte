@@ -71,8 +71,9 @@ impl WebBridge {
             loader,
             runtime_folder: &answer.settings.runtime_folder,
             companion_files: &answer.settings.companion_files,
+            is_lazy_activation: false,
         })?;
-        report_manifest(staged.is_contributions_changed, staged.is_manifest_changed);
+        report_manifest(staged.is_contributions_changed, &staged.notices);
         self.send(
             &options.root,
             &loader.options,

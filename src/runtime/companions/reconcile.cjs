@@ -30,6 +30,10 @@ function delay(milliseconds) {
  * @property {(change: (list: Entry[]) => Entry[]) => Promise<unknown>} changeList Writes the list changed
  * @property {(files: string[]) => Promise<unknown>} touch Sets each file's change time to now
  * @property {(location: string) => string} locate A companion's folder as `Uri.file` takes it
+ * @property {(plan: Plan) => Promise<unknown>} [markSeeded] Notes that the plan's companions are listed
+ * @property {() => Promise<unknown>} [refreshListing] Has the Extensions view read the installed manifest again
+ * @property {(successor: Successor) => Promise<boolean>} [handOver] Puts a renamed extension's successor in its place
+ * @property {boolean} [isInstalling] `false` in a host that installs no extensions
  * @property {number} [followMilliseconds] How long VS Code is given to follow its list, in a host whose
  *   `getExtension` cannot see companions, so that nothing can be verified
  */
@@ -39,6 +43,7 @@ function delay(milliseconds) {
  * @property {string} version  As the list names it
  * @property {string} location  Its folder
  * @property {string[]} views  The views it contributes
+ * @property {string[]} [kinds]  The contribution points it holds
  * @property {string[]} touch  Theme files VS Code reads again once touched
  * @property {boolean} isAfterOthers  Added once the others took effect
  */
@@ -48,7 +53,12 @@ function delay(milliseconds) {
  * @property {string[]} overlapping  What the ids of the companions added before their old ones are removed begin with
  * @property {Record<string, unknown>} contributes  The source manifest's contributions
  * @property {Companion[]} extensions  The companions wanted
+ * @property {Record<string, unknown>} [manifest]  The other entries of the source manifest
+ * @property {Record<string, Record<string, unknown>>} [translations]  The manifest's messages by locale
+ * @property {string} [presentation]  A hash of what the Extensions view shows
+ * @property {Successor} [successor]  After a rename: the extension that runs these sources now
  */
+/** @typedef {{ id: string, version: string, location: string }} Successor */
 
 /**
  * @param {object} parts
