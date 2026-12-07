@@ -50,7 +50,18 @@ export function specifierOf(file: string) {
 }
 
 /** Runs Vite for one output file. */
-export async function buildFile({ root, config, isDev, entry, record, input, fileName, format, plugins, isModuleDefault }: FileBuild) {
+export async function buildFile({
+  root,
+  config,
+  isDev,
+  entry,
+  record,
+  input,
+  fileName,
+  format,
+  plugins,
+  isModuleDefault
+}: FileBuild) {
   const isNode = format === ModuleFormat.CJS;
   const folder = path.posix.dirname(entry.output);
   const pagesConfig = pagesConfigFile({

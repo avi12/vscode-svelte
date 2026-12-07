@@ -64,10 +64,13 @@ export function externalsPlugin({ listed, collect }: Externals) {
         file,
         name
       });
-      if (folder === undefined || !(await isExternal({
-        name,
-        folder
-      }))) {
+      if (
+        folder === undefined ||
+        !(await isExternal({
+          name,
+          folder
+        }))
+      ) {
         return undefined;
       }
 

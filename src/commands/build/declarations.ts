@@ -17,8 +17,8 @@ import { MANIFEST_FILE } from "#shared/manifest/manifest.ts";
 import { sideEntrypointsOf, SideKind } from "#shared/side-entries.ts";
 import { importHostVite } from "#shared/vite/own-vite.ts";
 
-import { externalsPlugin } from "./externals/plugin.ts";
 import { declarationsOf } from "./declared-entries.ts";
+import { externalsPlugin } from "./externals/plugin.ts";
 import { ModuleFormat } from "./format.ts";
 
 /** The configuration `tsconfigPaths` resolves by, which is no module of the bundle. */
@@ -130,7 +130,7 @@ async function loadDefinitions({ root, config }: ConfiguredExtension) {
       }
     ],
     ssr: {
-       noExternal: true 
+      noExternal: true
     },
     build: {
       ssr: true,
@@ -153,7 +153,7 @@ async function loadDefinitions({ root, config }: ConfiguredExtension) {
   // The bundler's interop copies a module's own keys but keeps its prototype, so the stand-in is the prototype
   const vscodeModule: object = Object.create(standIn());
   const bundle = {
-     exports: {} 
+    exports: {}
   };
   compileFunction(output[0].code, ["require", "module", "exports"])(
     (id: string) => (id === "vscode" ? vscodeModule : require(id)),

@@ -40,7 +40,8 @@
       "members": ["get", "getKeys", "getBytesInUse", "set", "remove", "clear"]
     }
   ],
-  "ignorePatterns": ["examples/*/out/**"],
+  // `src/commands/build/` is the build command's source, which fallow's built-in `**/build/**` ignore would hide
+  "ignorePatterns": ["examples/*/out/**", "!src/commands/build/**"],
   // The platform packages are resolved at run time (native-binary.ts) from the optional dependencies
   "ignoreDependencies": [
     "postcss-html",

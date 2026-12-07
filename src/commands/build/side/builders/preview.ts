@@ -73,15 +73,15 @@ export async function buildPreview(build: EntryBuild) {
       }),
       ...(isDev
         ? [
-          virtualPlugin(previewModules(entry)),
-          {
-            name: "vscode-svelte:preview-version",
-            renderChunk(code: string) {
-              version = hashOf(code);
-              return code.replace(VERSION_PLACEHOLDER, version);
+            virtualPlugin(previewModules(entry)),
+            {
+              name: "vscode-svelte:preview-version",
+              renderChunk(code: string) {
+                version = hashOf(code);
+                return code.replace(VERSION_PLACEHOLDER, version);
+              }
             }
-          }
-        ]
+          ]
         : [])
     ]
   });

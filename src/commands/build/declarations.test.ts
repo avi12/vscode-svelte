@@ -6,8 +6,8 @@ import { test } from "node:test";
 
 import { devConfigSchema } from "#shared/config.ts";
 
-import { declarationsOf } from "./declared-entries.ts";
 import { syncDeclarations } from "./declarations.ts";
+import { declarationsOf } from "./declared-entries.ts";
 
 test("an entrypoint that uses vscode while loading still declares its contributions", async context => {
   const root = mkdtempSync(path.join(tmpdir(), "declarations-"));
@@ -54,34 +54,34 @@ test("an entrypoint that uses vscode while loading still declares its contributi
 
 test("views, view containers and menus are declared beside their providers and commands", () => {
   const view = {
-     name: "Tree",
-     container: "sample",
-     when: "true" 
+    name: "Tree",
+    container: "sample",
+    when: "true"
   };
   const declared = declarationsOf([
     {
-       kind: "viewContainer",
-       id: "sample",
-       title: "Sample",
-       icon: "$(beaker)",
-       location: "activitybar" 
+      kind: "viewContainer",
+      id: "sample",
+      title: "Sample",
+      icon: "$(beaker)",
+      location: "activitybar"
     },
     {
-       kind: "treeDataProvider",
-       viewId: "sample.tree",
-       view 
+      kind: "treeDataProvider",
+      viewId: "sample.tree",
+      view
     },
     {
-       kind: "webviewViewProvider",
-       viewId: "sample.page",
-       view: {
-       name: "Page",
-       container: "explorer" 
-    } 
+      kind: "webviewViewProvider",
+      viewId: "sample.page",
+      view: {
+        name: "Page",
+        container: "explorer"
+      }
     },
     {
-       kind: "treeDataProvider",
-       viewId: "sample.bare" 
+      kind: "treeDataProvider",
+      viewId: "sample.bare"
     },
     {
       kind: "command",
@@ -90,53 +90,66 @@ test("views, view containers and menus are declared beside their providers and c
       icon: "$(refresh)",
       menus: {
         commandPalette: {
-           when: "false" 
+          when: "false"
         },
-        "view/title": [{
-           when: "view == sample.tree",
-           group: "navigation" 
-        }, { group: "more" }]
+        "view/title": [
+          {
+            when: "view == sample.tree",
+            group: "navigation"
+          },
+          { group: "more" }
+        ]
       }
     }
   ]);
   assert.deepEqual(declared.viewsContainers, {
- activitybar: [{
-     id: "sample",
-     title: "Sample",
-     icon: "$(beaker)" 
-  }] 
-});
-  assert.deepEqual(declared.views, {
-    sample: [{
-       id: "sample.tree",
-       name: "Tree",
-       when: "true" 
-    }],
-    explorer: [{
-       id: "sample.page",
-       name: "Page",
-       type: "webview" 
-    }]
+    activitybar: [
+      {
+        id: "sample",
+        title: "Sample",
+        icon: "$(beaker)"
+      }
+    ]
   });
-  assert.deepEqual(declared.commands, [{
-     command: "sample.refresh",
-     title: "Refresh",
-     icon: "$(refresh)" 
-  }]);
+  assert.deepEqual(declared.views, {
+    sample: [
+      {
+        id: "sample.tree",
+        name: "Tree",
+        when: "true"
+      }
+    ],
+    explorer: [
+      {
+        id: "sample.page",
+        name: "Page",
+        type: "webview"
+      }
+    ]
+  });
+  assert.deepEqual(declared.commands, [
+    {
+      command: "sample.refresh",
+      title: "Refresh",
+      icon: "$(refresh)"
+    }
+  ]);
   assert.deepEqual(declared.menus, {
-    commandPalette: [{
-       command: "sample.refresh",
-       when: "false" 
-    }],
+    commandPalette: [
+      {
+        command: "sample.refresh",
+        when: "false"
+      }
+    ],
     "view/title": [
       {
-         command: "sample.refresh",
-         when: "view == sample.tree",
-         group: "navigation" 
+        command: "sample.refresh",
+        when: "view == sample.tree",
+        group: "navigation"
       },
       {
-         command: "sample.refresh",
-         group: "more" 
+        command: "sample.refresh",
+        group: "more"
       }
     ]
   });
@@ -144,43 +157,54 @@ test("views, view containers and menus are declared beside their providers and c
 
 test("a view, a container or a menu entry declared twice stops the build", () => {
   const tree = {
-     kind: "treeDataProvider",
-     viewId: "sample.tree",
-     view: {
-     name: "Tree",
-     container: "explorer" 
-  } 
+    kind: "treeDataProvider",
+    viewId: "sample.tree",
+    view: {
+      name: "Tree",
+      container: "explorer"
+    }
   };
   assert.throws(() => declarationsOf([tree, { ...tree }]), /view sample\.tree/u);
   const box = {
-     kind: "viewContainer",
-     id: "box",
-     title: "Box",
-     icon: "$(beaker)",
-     location: "panel" 
+    kind: "viewContainer",
+    id: "box",
+    title: "Box",
+    icon: "$(beaker)",
+    location: "panel"
   };
-  assert.throws(() => declarationsOf([box, {
-     ...box,
-     location: "activitybar" 
-  }]), /view container box/u);
+  assert.throws(
+    () =>
+      declarationsOf([
+        box,
+        {
+          ...box,
+          location: "activitybar"
+        }
+      ]),
+    /view container box/u
+  );
   assert.throws(
     () =>
       declarationsOf([
         {
-           kind: "command",
-           command: "sample.go",
-           menus: {
-           "editor/title": [{ group: "navigation" }, { group: "navigation" }] 
-        } 
+          kind: "command",
+          command: "sample.go",
+          menus: {
+            "editor/title": [{ group: "navigation" }, { group: "navigation" }]
+          }
         }
       ]),
     /menu entry/u
   );
-  assert.throws(() => declarationsOf([{
-     kind: "command",
-     command: "sample.go",
-     menus: {
-     nowhere: {} 
-  } 
-  }]));
+  assert.throws(() =>
+    declarationsOf([
+      {
+        kind: "command",
+        command: "sample.go",
+        menus: {
+          nowhere: {}
+        }
+      }
+    ])
+  );
 });

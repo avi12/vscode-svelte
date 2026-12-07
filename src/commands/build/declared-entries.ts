@@ -76,8 +76,8 @@ const typeScriptPluginSchema = z.object({
 
 /** A list of entries, each under the name of where it goes. */
 type Placed<Entry> = {
-   place: string;
-   entry: Entry 
+  place: string;
+  entry: Entry;
 }[];
 
 /** The manifest's JSON schema of one setting. */
@@ -114,17 +114,23 @@ function commandDeclarations(definition: unknown) {
     throw new Error(`The command ${command} declares an icon without a title`);
   }
 
-  const entry = title === undefined ? undefined : {
-    command,
-    title,
-    ...(category === undefined ? {} : { category }),
-    ...(icon === undefined ? {} : { icon })
-  };
+  const entry =
+    title === undefined
+      ? undefined
+      : {
+          command,
+          title,
+          ...(category === undefined ? {} : { category }),
+          ...(icon === undefined ? {} : { icon })
+        };
   const keys = typeof keybinding === "string" ? { key: keybinding } : keybinding;
-  const shortcut = keys === undefined ? undefined : {
-    command,
-    ...keys
-  };
+  const shortcut =
+    keys === undefined
+      ? undefined
+      : {
+          command,
+          ...keys
+        };
   const placed = Object.entries(menus).flatMap(([place, placements]) =>
     [placements].flat().map(placement => ({
       place,

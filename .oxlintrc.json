@@ -21,7 +21,8 @@
       }
     ]
   },
-  "ignorePatterns": ["node_modules/**", "examples/*/out/**"],
+  // `src/commands/build/` is the build command's source, which the shared `**/build/**` ignore would hide
+  "ignorePatterns": ["node_modules/**", "examples/*/out/**", "!src/commands/build/**"],
   "overrides": [
     {
       "files": ["src/typescript-hook.mjs"],
