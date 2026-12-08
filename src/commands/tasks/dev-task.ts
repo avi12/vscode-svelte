@@ -12,6 +12,7 @@ import { syncDeclarations } from "#commands/build/declared/declarations.ts";
 import { loadConfig } from "#commands/load-config.ts";
 import { pagesCommand } from "#commands/pages/command.ts";
 import { loaderFor } from "#commands/tasks/loader-options.ts";
+import { syncManifestTranslations } from "#i18n/catalog.ts";
 import {
   ASSETS_FILE,
   BUNDLES_FILE,
@@ -134,6 +135,16 @@ async function declarationsOf(extension: ConfiguredExtension) {
   }
 }
 
+/** Writes `package.nls*.json` from the catalogs, as the build does, before the install copies them. */
+function translate(root: string) {
+  try {
+    syncManifestTranslations(root);
+  } catch (error) {
+    // Such as a catalog saved half typed; the next change tries again
+    report(error);
+  }
+}
+
 async function answer(request: Request) {
   const { root, config: kept, isDeclarationsWanted, isPagesWanted, isLoaderWanted } = request;
   const config = kept ?? (await loadConfig(root));
@@ -144,6 +155,12 @@ async function answer(request: Request) {
         config
       })
     : null;
+
+  // After the declarations, which may add `__MSG_key__` texts
+  const isManifestRead = isDeclarationsWanted || isLoaderWanted;
+  if (isManifestRead) {
+    translate(root);
+  }
 
   let pages: { command: Awaited<ReturnType<typeof pagesCommand>> } | null = null;
   if (isPagesWanted) {

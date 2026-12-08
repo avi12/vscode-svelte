@@ -86,6 +86,31 @@ test("the dev task names the files the declarations were read from", context => 
   assert.ok(!inputs?.includes(path.join(root, "entrypoints/hello.test.ts")));
 });
 
+test("the dev task turns __MSG_key__ and the catalogs into what VS Code reads", context => {
+  const root = makeFixture(context);
+  const translatable = '{"default_locale":"en","description":"__MSG_about__"}';
+  const manifest = Object.assign(JSON.parse(MANIFEST), JSON.parse(translatable));
+  writeFileSync(path.join(root, "package.json"), JSON.stringify(manifest));
+  mkdirSync(path.join(root, "_locales/en"), { recursive: true });
+  const catalog = path.join(root, "_locales/en/messages.json");
+  for (const message of ["About", "Edited"]) {
+    writeFileSync(
+      catalog,
+      JSON.stringify({
+        about: {
+          message
+        }
+      })
+    );
+    ask({
+      root,
+      isDeclarationsWanted: true
+    });
+    assert.equal(JSON.parse(readFileSync(path.join(root, "package.nls.json"), "utf8")).about, message);
+  }
+  assert.equal(JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")).description, "%about%");
+});
+
 test("the dev task names no files after a failure", context => {
   const root = makeFixture(context);
   rmSync(path.join(root, "shared/words.json"));

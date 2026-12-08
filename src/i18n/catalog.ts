@@ -122,11 +122,16 @@ export function syncManifestTranslations(root: string) {
     });
   }
 
-  writeIfChanged({
-    file: manifestFile,
-    text: `${JSON.stringify(toNlsReferences(manifest), undefined, 2)}\n`,
-    written
-  });
+  // A manifest with no `__MSG_key__` keeps its own formatting
+  const references = toNlsReferences(manifest);
+  if (JSON.stringify(references) !== JSON.stringify(manifest)) {
+    writeIfChanged({
+      file: manifestFile,
+      text: `${JSON.stringify(references, undefined, 2)}\n`,
+      written
+    });
+  }
+
   return written;
 }
 
