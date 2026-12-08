@@ -129,6 +129,10 @@ const FAKE_VSCODE = {
   EventEmitter,
   MarkdownString,
   TreeItem,
+  TreeItemCheckboxState: {
+    Unchecked: 0,
+    Checked: 1
+  },
   TreeItemCollapsibleState: {
     None: 0,
     Collapsed: 1,

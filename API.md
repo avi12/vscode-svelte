@@ -578,6 +578,10 @@ call the swapped host can no longer answer rejects
 | `createThreadView(options)`                       | `{ show(state), hide(), dispose() }`         | `ThreadViewOptions`, `ThreadState`, `ThreadComment`, `ThreadView` |
 | `createDataTree({ roots, childrenOf, describe })` | `{ provider, refresh, dispose }`             | `DataTree`, `NodeView`, `NodeChildren`                            |
 
+A `NodeView` takes `id`, `label`, `description`, `tooltip`, `iconId` with `iconColor` (a theme color's id),
+`isHighlighted`, `isChecked` (a checkbox), `contextValue`, `command` and `children`. `DataTree` also takes `parentOf`,
+which `TreeView.reveal` needs
+
 ### `vscode-svelte/pade`
 
 `PadeSession` is `{ agent, send(text) }`; `send` resolves with a `PadeSendResult`, whose `status` is a

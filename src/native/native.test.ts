@@ -325,5 +325,30 @@ describe("markdownTooltip, showStatus and createDataTree", () => {
     tree.provider.onDidChangeTreeData?.(node => redrawn.push(node));
     tree.refresh(root);
     assert.deepEqual(redrawn, [root]);
+    assert.equal(tree.provider.getParent, undefined);
+  });
+
+  it("colors icons, highlights labels, ticks checkboxes and names parents", async () => {
+    const tree = native.createDataTree<string>({
+      roots: () => ["row"],
+      childrenOf: () => [],
+      parentOf: () => undefined,
+      describe: name => ({
+        id: name,
+        label: name,
+        iconId: "circle-filled",
+        iconColor: "charts.green",
+        isHighlighted: true,
+        isChecked: false
+      })
+    });
+    const item = await tree.provider.getTreeItem("row");
+    assert.deepEqual(item.label, {
+      label: "row",
+      highlights: [[0, 3]]
+    });
+    assert.equal(item.checkboxState, 0);
+    assert.ok(item.iconPath !== undefined);
+    assert.equal(await tree.provider.getParent?.("row"), undefined);
   });
 });
