@@ -17,6 +17,7 @@ import { externalsPlugin } from "./externals/plugin.ts";
 import type { Shipment } from "./externals/shipment.ts";
 import { ModuleFormat, nodeFormatOf } from "./format.ts";
 import { HOST_ENTRY_ID, hostEntryPlugin } from "./host-entry.ts";
+import { minifyByDefault } from "./minify.ts";
 import { nodeBuiltinsPlugin } from "./node-builtins.ts";
 
 /** The module the extension host provides, which stays external. */
@@ -125,6 +126,7 @@ async function bundleHost({ vite, root, config, entrypoints, shipment, target, f
       tsconfigPaths: true
     },
     plugins: [
+      minifyByDefault(),
       hostEntryPlugin(
         entrypoints.hosts.filter(entrypoint =>
           runsOn({
@@ -173,7 +175,6 @@ async function bundleHost({ vite, root, config, entrypoints, shipment, target, f
       // The folder of the entry may hold anything; the bundle overwrites only its own files
       emptyOutDir: false,
       copyPublicDir: false,
-      minify: true,
       // Vite 8 also reads it, as the alias of `rolldownOptions`
       rollupOptions: {
         input: HOST_ENTRY_ID,

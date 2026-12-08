@@ -9,6 +9,7 @@ import { ModuleFormat } from "#commands/build/format.ts";
 import { noVscodePlugin, recordPlugin } from "#commands/build/side/plugins.ts";
 import type { BuildRecord } from "#commands/build/side/plugins.ts";
 import { rootAliases } from "#runtime/host/root-alias.cjs";
+import { minifyByDefault } from "#commands/build/minify.ts";
 import { hostConfigFile, pagesConfigFile } from "#shared/config.ts";
 import type { ConfiguredExtension } from "#shared/config.ts";
 import type { SideEntry } from "#shared/side-entries.ts";
@@ -102,6 +103,7 @@ export async function buildFile({
         }),
     plugins: [
       noVscodePlugin(entry.file),
+      ...(isDev ? [] : [minifyByDefault()]),
       ...plugins,
       recordPlugin({
         record,
@@ -113,7 +115,7 @@ export async function buildFile({
       outDir: path.join(root, folder),
       emptyOutDir: false,
       copyPublicDir: false,
-      minify: !isDev,
+      ...(isDev ? { minify: false } : {}),
       cssCodeSplit: false,
       // A webview's script has no base to resolve a file from, so each asset is part of it
       assetsInlineLimit: Number.MAX_SAFE_INTEGER,

@@ -10,7 +10,11 @@ import { compileFunction, runInNewContext } from "node:vm";
 
 import { PAGES_OUT_FOLDER } from "#shared/protocol.ts";
 
+import { minifyByDefault } from "./minify.ts";
+
 const CLI = fileURLToPath(new URL("../../cli.ts", import.meta.url));
+/** What `import()` loads that Vite by. */
+const VITE_ENTRY = import.meta.resolve("vite");
 /** This repository's Vite, which the fixture uses as its own. */
 const VITE = fileURLToPath(new URL("../../../node_modules/vite", import.meta.url));
 
@@ -311,4 +315,36 @@ test("a web bundle registers a request entrypoint where there is no Node", async
   assert.ok(typeof activate === "function");
   await activate({ subscriptions: [] });
   assert.deepEqual(logged, ["connected"]);
+});
+
+test("build minifies unless hostConfigFile says otherwise", async () => {
+  const vite = await import(VITE_ENTRY);
+  const root = mkdtempSync(path.join(tmpdir(), "vscode-svelte-minify-"));
+  try {
+    writeFileSync(path.join(root, "entry.js"), "export class KeptName {}\n");
+    async function bundled(userConfig: string) {
+      writeFileSync(path.join(root, "host.config.mjs"), `export default ${userConfig};\n`);
+      const { output } = [
+        await vite.build({
+          root,
+          configFile: path.join(root, "host.config.mjs"),
+          logLevel: "silent",
+          plugins: [minifyByDefault()],
+          build: {
+            ssr: "entry.js",
+            write: false
+          }
+        })
+      ].flat()[0];
+      return String(output[0].code);
+    }
+    const kept = /var KeptName = class/u;
+    assert.doesNotMatch(await bundled("{}"), kept);
+    assert.match(await bundled("{ build: { minify: false } }"), kept);
+  } finally {
+    rmSync(root, {
+      recursive: true,
+      force: true
+    });
+  }
 });

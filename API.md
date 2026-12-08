@@ -64,6 +64,14 @@ or tunnel) off a trusted network. A proxy must strip its base path before forwar
 Changing `remote` restarts that server; open pages reconnect without reloading. The host server (`vscode-hot`) and the
 relay talk over pipes only and listen on no port.
 
+### What `build` leaves to `hostConfigFile`
+
+- Minifying is the default; `build: { minify: false }` there keeps the class and function names some libraries read
+  (server and worker bundles too)
+- `build: { sourcemap: true }` writes each bundle's `.map` beside it; ship it for readable stack traces from users
+- VS Code's `vscode:uninstall` hook runs a plain Node script: write `entrypoints/<name>.server.ts` and set
+  `"scripts": { "vscode:uninstall": "node ./out/servers/<name>.cjs" }`
+
 ### Dependencies that need their own files
 
 `build` (and so `test` and `publish`) bundles every dependency of the host, server and worker bundles, except one that
@@ -976,4 +984,4 @@ never reloads an open page. Vite only builds. What differs from the build:
 - The host modules start anew when the contents of the extension folder's `tsconfig*.json` or `.env*` differ, or of a
   file its `tsconfig.json` extends
 - Every replaced module version stays in memory until the extension host ends
-- Source maps are in the code, but stack traces are not rewritten to source positions
+- Stack traces of host modules name the source file, line and column, from the source maps in the code
