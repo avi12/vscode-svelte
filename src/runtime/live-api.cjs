@@ -258,7 +258,21 @@ function createLiveApi({ vscode, swapMessage, ownerOf, panelState, l10n, note, s
     return [...disposeGeneration(), ...surfaces.dispose(), ...kept.dispose()];
   }
 
+  /**
+   * Gives up every registration, for another extension to make the same ones. Open panels and pages stay.
+   * @returns {{ errors: unknown[], openPages: number }} What the disposes threw, and how many pages stay behind
+   */
+  function releaseRegistrations() {
+    const openPages = surfaces.openCount() + kept.openPanelCount();
+    handles.dispose();
+    return {
+      errors: [...disposeGeneration(), ...surfaces.dispose(), ...kept.releaseRegistrations()],
+      openPages
+    };
+  }
+
   return {
+    releaseRegistrations,
     api,
     wrapContext,
     runInScope: generation.run,

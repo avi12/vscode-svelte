@@ -32,6 +32,7 @@ const { createShownPages } = require("./webviews/shown-pages.cjs");
  * @property {Set<Surface<P>>} surfaces  Its webviews VS Code resolved and has not disposed yet
  * @property {Disposable[]} owned  The registration and what lives as long as it
  * @property {() => unknown} [onClosed]  Told each time VS Code disposes one of its webviews
+ * @property {() => unknown} [onRetired]  Told when the registration ends, so the type is registered anew when asked
  */
 /**
  * How a provider resolves one webview.
@@ -276,6 +277,7 @@ function createSurfaces(parts) {
    */
   function retire(kept) {
     types.delete(kept);
+    kept.onRetired?.();
     const subscriptions = [...kept.surfaces].map(surface => /** @type {Disposable} */ (surface.subscription));
     return disposeAll([...subscriptions, ...kept.owned]);
   }
@@ -283,6 +285,11 @@ function createSurfaces(parts) {
   /** @returns {unknown[]} The errors the disposes threw */
   function dispose() {
     return [...types].flatMap(kept => retire(kept));
+  }
+
+  /** How many webviews of the kept types are open. */
+  function openCount() {
+    return [...types].reduce((count, kept) => count + kept.surfaces.size, 0);
   }
 
   /** @param {{ resolver: string, resolve: Resolve }} parts */
@@ -299,7 +306,8 @@ function createSurfaces(parts) {
     hold,
     adopt,
     retire,
-    dispose
+    dispose,
+    openCount
   };
 }
 

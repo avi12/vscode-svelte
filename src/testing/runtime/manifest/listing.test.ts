@@ -6,6 +6,7 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import { pathToFileURL } from "node:url";
 
+import { createPlanApplier } from "#runtime/companions/apply.cjs";
 import { REFRESH_SUFFIX } from "#runtime/companions/files.cjs";
 import { handOver, refreshListing } from "#runtime/companions/listing.cjs";
 
@@ -47,6 +48,12 @@ function folder() {
   };
 }
 
+const successor = {
+  id: "me.renamed",
+  version: "1.0.0",
+  location: path.join(tmpdir(), "me.renamed-1.0.0")
+};
+
 describe("the extension's own listing", () => {
   it("takes another version for a moment and ends on the one it began with", async () => {
     const { extensions, list, entries, version } = folder();
@@ -77,11 +84,6 @@ describe("the extension's own listing", () => {
       }
     });
   }
-  const successor = {
-    id: "me.renamed",
-    version: "1.0.0",
-    location: path.join(tmpdir(), "me.renamed-1.0.0")
-  };
 
   it("gives its place to the successor of a rename, once", async () => {
     const { list, entries } = folder();
@@ -118,5 +120,39 @@ describe("the extension's own listing", () => {
       /did not add me\.renamed/u
     );
     assert.equal(entries().length, 2);
+  });
+});
+
+describe("a renamed extension", () => {
+  it("gives up its registrations once, before its successor is added", async () => {
+    const steps: string[] = [];
+    const plan = {
+      prefix: "me.sample-hot-",
+      overlapping: [],
+      contributes: {},
+      extensions: [],
+      successor
+    };
+    const reconcile = createPlanApplier({
+      vscode: Object({}),
+      context: {},
+      visibleViews: () => [],
+      log() {},
+      onAdded() {},
+      readPlan: () => JSON.stringify(plan),
+      io: Object({
+        readList: async () => [],
+        async changeList() {},
+        async handOver() {
+          steps.push("hand over");
+          return true;
+        }
+      }),
+      release: async id => steps.push(`release for ${id}`)
+    });
+    await reconcile();
+    await reconcile.handOver();
+    await reconcile.handOver();
+    assert.deepEqual(steps, [`release for ${successor.id}`, "hand over", "hand over"]);
   });
 });

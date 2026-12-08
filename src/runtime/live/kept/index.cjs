@@ -360,7 +360,14 @@ function createKept(parts) {
     ];
   }
 
+  /** @returns {unknown[]} What disposing what VS Code holds by the extension's ids threw; nothing the user has open closes */
+  function releaseRegistrations() {
+    return [controllers, treeViews, ...Object.values(redrawn)].flatMap(kind => kind.dropAll());
+  }
+
   return {
+    releaseRegistrations,
+    openPanelCount: panels.openCount,
     forgetViews: treeViews.forget,
     namespaces,
     release,

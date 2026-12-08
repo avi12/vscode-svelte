@@ -107,6 +107,11 @@ function createCustomEditorRegistrar(parts) {
     }
   });
 
+  const forgetting = store.delegating({
+    name: "editors.forget",
+    implementation: (/** @type {string} */ viewType) => viewTypes.delete(viewType)
+  });
+
   /**
    * @param {{ viewType: string, kind: EditorKind, options: EditorOptions }} parts
    */
@@ -132,6 +137,7 @@ function createCustomEditorRegistrar(parts) {
       changes,
       registration: /** @type {import("./webviews/registration-options.cjs").Registration} */ (kept.owned[0])
     };
+    kept.onRetired = forgetting(viewType);
     viewTypes.set(viewType, entry);
     return entry;
   }

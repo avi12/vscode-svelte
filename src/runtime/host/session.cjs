@@ -100,7 +100,19 @@ async function start({ options, context, exports, replace, handed: released }) {
     visibleViews: live.visibleViews,
     log,
     onAdded: views => refresh?.(views),
-    onDependencies: () => restartAll?.()
+    onDependencies: () => restartAll?.(),
+    async release(successor) {
+      await generations.stopAll();
+      const { errors, openPages } = live.releaseRegistrations();
+      logDisposeErrors({
+        errors,
+        log
+      });
+
+      if (openPages > 0) {
+        log(`The open pages stay as they are; reload the window to run them as ${successor}`);
+      }
+    }
   });
   const generations = createGenerations({
     context,

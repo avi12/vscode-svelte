@@ -49,6 +49,11 @@ function createViewRegistrar({ window, surfaces, registrations, store = createSt
       })
   });
 
+  const forgetting = store.delegating({
+    name: "views.forget",
+    implementation: (/** @type {string} */ viewType) => viewTypes.delete(viewType)
+  });
+
   /**
    * @param {object} parts
    * @param {string} parts.viewType
@@ -68,6 +73,7 @@ function createViewRegistrar({ window, surfaces, registrations, store = createSt
       kept,
       registration: /** @type {Registration} */ (kept.owned[0])
     };
+    kept.onRetired = forgetting(viewType);
     viewTypes.set(viewType, entry);
     return entry;
   }

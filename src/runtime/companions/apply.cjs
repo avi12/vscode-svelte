@@ -68,8 +68,10 @@ function ownContributions(contributes) {
  * @param {import("./reconcile.cjs").CompanionIo} parts.io
  * @param {number} [parts.timeout]
  * @param {() => void} [parts.onDependencies]  An extension the manifest now depends on was added
+ * @param {(successor: string) => Promise<unknown>} [parts.release]  Gives up what the successor will register
  */
-function createPlanApplier({ vscode, context, visibleViews, log, onAdded, readPlan, io, timeout, onDependencies }) {
+function createPlanApplier(parts) {
+  const { vscode, context, visibleViews, log, onAdded, readPlan, io, timeout, onDependencies, release } = parts;
   /** The last plan read whole. @type {Plan | undefined} */
   let current;
   /** What the Extensions view was last given. @type {string | undefined} */
@@ -176,14 +178,28 @@ function createPlanApplier({ vscode, context, visibleViews, log, onAdded, readPl
     return running;
   }
 
+  /** The successor the registrations were given up for. @type {string | undefined} */
+  let releasedFor;
+
   /** Hands a renamed extension over to its successor, once the code of this one has ended. */
   async function handOver() {
     const successor = current?.successor;
-    if (!successor || !io.handOver) {
+    if (!successor) {
+      releasedFor = undefined;
+      return;
+    }
+
+    if (!io.handOver) {
       return;
     }
 
     try {
+      // VS Code starts the successor as it is added, so nothing may still hold what it registers
+      if (releasedFor !== successor.id) {
+        releasedFor = successor.id;
+        await release?.(successor.id);
+      }
+
       if (await io.handOver(successor)) {
         log(`Handed over to ${successor.id}`);
       }

@@ -143,6 +143,8 @@ function createPanels(parts) {
   }
 
   return {
+    /** How many panels are open. */
+    openCount: () => [...entries].filter(entry => !closed.has(Object(entry).resource)).length,
     create,
     remember,
     readPageStates,

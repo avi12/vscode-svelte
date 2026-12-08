@@ -72,8 +72,10 @@ function nodeIo({ vscode, context }) {
  * @param {(addedViews: string[]) => void} parts.onAdded  Contributions were added, with these views
  * @param {number} [parts.timeout]
  * @param {() => void} [parts.onDependencies]  An extension the manifest now depends on was added
+ * @param {(successor: string) => Promise<unknown>} [parts.release]  Gives up what a renamed extension's successor registers
  */
-function followCompanions({ vscode, context, visibleViews, log, onAdded, timeout, onDependencies }) {
+function followCompanions(parts) {
+  const { vscode, context, visibleViews, log, onAdded, timeout, onDependencies, release } = parts;
   // A context of no installed extension, as a test's, has no plan
   const file = path.join(context.extensionPath ?? "", ...PLAN_PATH);
   const reconcile = createPlanApplier({
@@ -89,6 +91,9 @@ function followCompanions({ vscode, context, visibleViews, log, onAdded, timeout
     }),
     ...(onDependencies && {
       onDependencies
+    }),
+    ...(release && {
+      release
     }),
     ...(timeout !== undefined && {
       timeout
