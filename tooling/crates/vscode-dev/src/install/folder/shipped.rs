@@ -10,11 +10,12 @@ use vscode_sources::{normalize, MANIFEST_FILE};
 
 use crate::install::contributed::is_manifest_translation;
 use crate::install::files::copy_if_different;
+use crate::install::folder::packaged::Packaged;
 use crate::install::manifest;
 use crate::support::error::{Error, Result};
 
 /// The folders mirrored whole, besides the public folder. Elsewhere a file is mirrored when the
-/// running folder holds it or its folder, as the installed VSIX shipped it.
+/// package holds it, or the running folder holds it or its folder, as the installed VSIX shipped it.
 const ASSET_FOLDERS: [&str; 5] = ["assets", "icons", "media", "resources", "templates"];
 /// What outside those folders is code, which the servers and bundlers take, and never a copy: it
 /// could overwrite the loader's entry.
@@ -36,7 +37,7 @@ pub(crate) struct Shipped<'a> {
 
 impl Shipped<'_> {
     /// Whether the file at `relative` is one to mirror.
-    fn is_mirrored(&self, relative: &Path) -> bool {
+    fn is_mirrored(&self, packaged: &Packaged, relative: &Path) -> bool {
         let Some(name) = relative.file_name().and_then(|name| name.to_str()) else {
             return false;
         };
@@ -68,7 +69,7 @@ impl Shipped<'_> {
             .parent()
             .filter(|parent| !parent.as_os_str().is_empty())
             .is_some_and(|parent| self.folder.join(parent).is_dir());
-        is_in_shipped_folder || self.folder.join(relative).is_file()
+        is_in_shipped_folder || self.folder.join(relative).is_file() || packaged.holds(relative)
     }
 
     /// Removes the folders above `relative` that the sources no longer have and that are empty.
@@ -101,15 +102,19 @@ impl Shipped<'_> {
     pub(crate) fn mirror(&self, files: &[PathBuf]) -> Result<Vec<String>> {
         let root = normalize(self.root);
         // The manifest's own icon takes a window reload, which the manifest's sync says
-        let icon = manifest::read(&root)?
-            .get(MANIFEST_ICON)
+        // While it does not parse, no file is known to be the icon
+        let manifest = manifest::read(&root).ok();
+        let icon = manifest
+            .as_ref()
+            .and_then(|found| found.get(MANIFEST_ICON))
             .and_then(Value::as_str)
             .map(|icon| normalize(&root.join(icon)));
+        let packaged = Packaged::read(&root);
         let relatives: Vec<&Path> = files
             .iter()
             .filter(|file| Some(file.as_path()) != icon.as_deref())
             .filter_map(|file| file.strip_prefix(self.root).ok())
-            .filter(|relative| self.is_mirrored(relative))
+            .filter(|relative| self.is_mirrored(&packaged, relative))
             .collect();
         let taken = relatives
             .par_iter()
@@ -146,6 +151,7 @@ mod tests {
             "package.json",
             r#"{"icon": "public/logo.png"}"#,
         )?;
+        write(root.path(), ".vscodeignore", "lib/\nnotes.txt\n")?;
         write(folder.path(), "package.json", "{}")?;
         // The VSIX shipped `views/`, and a wasm module at the root
         write(folder.path(), "views/list.html", "old")?;
@@ -198,6 +204,61 @@ mod tests {
         assert!(!folder.path().join("assets/deep").exists());
         assert!(folder.path().join("assets/flat/a.txt").is_file());
         assert!(!folder.path().join("grammar.wasm").exists());
+        Ok(())
+    }
+
+    #[test]
+    fn mirrors_a_new_file_vsce_would_package_wherever_it_is(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let root = tempfile::tempdir()?;
+        let folder = tempfile::tempdir()?;
+        write(root.path(), "package.json", "{}")?;
+        write(
+            root.path(),
+            ".vscodeignore",
+            "secret/\n*.log\n!keep.log\n# note\n",
+        )?;
+        let sources = [
+            "data/new.json",
+            "root.wasm",
+            "keep.log",
+            "secret/key.json",
+            "debug.log",
+            "old.vsix",
+            "src/code.ts",
+            ".env",
+        ];
+        for name in sources {
+            write(root.path(), name, "new")?;
+        }
+        let (public, entrypoints) = (root.path().join("public"), root.path().join("entrypoints"));
+        let shipped = Shipped {
+            root: root.path(),
+            folder: folder.path(),
+            public_folder: &public,
+            entrypoints_folder: &entrypoints,
+        };
+        let files = sources.map(|name| root.path().join(name));
+        let expected = ["data/new.json", "root.wasm", "keep.log"];
+        assert_eq!(shipped.mirror(&files)?, expected);
+        Ok(())
+    }
+
+    #[test]
+    fn mirrors_while_the_manifest_does_not_parse() -> Result<(), Box<dyn std::error::Error>> {
+        let root = tempfile::tempdir()?;
+        let folder = tempfile::tempdir()?;
+        write(root.path(), "package.json", "{ \"name\": ")?;
+        write(root.path(), "assets/a.txt", "new")?;
+        let (public, entrypoints) = (root.path().join("public"), root.path().join("entrypoints"));
+        let shipped = Shipped {
+            root: root.path(),
+            folder: folder.path(),
+            public_folder: &public,
+            entrypoints_folder: &entrypoints,
+        };
+        let files = [root.path().join("assets/a.txt")];
+        assert_eq!(shipped.mirror(&files)?, ["assets/a.txt"]);
         Ok(())
     }
 }

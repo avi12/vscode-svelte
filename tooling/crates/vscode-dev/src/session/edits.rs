@@ -4,8 +4,8 @@ use std::path::{Path, PathBuf};
 
 use crate::check::imports;
 use crate::servers::native::Built;
+use crate::session::deliver::successor;
 use crate::session::deliver::sync::Sync;
-use crate::session::deliver::{assets, successor};
 use crate::session::detect::batch::Batch;
 use crate::session::detect::gate::entrypoints;
 use crate::session::detect::inputs::{dependencies, fingerprint};
@@ -113,7 +113,7 @@ impl Session {
             }
         }
         // Copied before what swaps the host modules, so what runs again reads the new content
-        assets::deliver(&self.options, &self.settings, &changed);
+        self.assets.deliver(&self.options, &self.settings, &changed);
         for file in &changed {
             self.gate.note(file);
         }

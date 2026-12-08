@@ -3,10 +3,12 @@
 
 mod locate;
 mod outputs;
+mod packaged;
 mod shipped;
 mod stage;
 
 pub(super) use locate::find_installed;
 pub(crate) use outputs::{announce, place, running_folder};
+pub(crate) use packaged::IGNORE_FILE;
 pub(crate) use shipped::Shipped;
 pub(crate) use stage::stage;

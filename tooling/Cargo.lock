@@ -4161,6 +4161,7 @@ dependencies = [
 name = "vscode-sources"
 version = "0.0.1"
 dependencies = [
+ "globset",
  "hot-core",
  "rayon",
  "serde",

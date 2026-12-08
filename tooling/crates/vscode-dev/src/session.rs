@@ -21,7 +21,7 @@ mod detect;
 mod edits;
 mod task;
 
-use deliver::assets;
+use deliver::assets::Assets;
 use deliver::side::SideBuilds;
 use deliver::successor;
 use deliver::sync::Sync;
@@ -49,6 +49,7 @@ struct Session {
     pages: PagesServers,
     web: WebBridge,
     outside: Folders<Message>,
+    assets: Assets,
     /// The new build of this program that takes over, once there is one.
     successor: Option<PathBuf>,
 }
@@ -134,6 +135,7 @@ pub(crate) fn develop(options: Options) -> Result<()> {
         pages: PagesServers::default(),
         web: WebBridge::default(),
         outside: Folders::new(sender, Message::Source),
+        assets: Assets::default(),
         successor: None,
         settings,
         options,
@@ -143,7 +145,9 @@ pub(crate) fn develop(options: Options) -> Result<()> {
     session.take(answer, first)?;
     // What changed since the install, once there is a running folder
     let files = files_under(&session.options.root);
-    assets::deliver(&session.options, &session.settings, &files);
+    session
+        .assets
+        .deliver(&session.options, &session.settings, &files);
     let program = serve(session, &messages)?;
     drop((extension, servers));
     successor::run(&program)

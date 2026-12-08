@@ -5,6 +5,7 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 mod arguments;
+pub mod globs;
 mod jsonc;
 mod shared;
 mod tsconfig;
