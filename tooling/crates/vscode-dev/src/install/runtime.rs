@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use rayon::prelude::*;
 
-use crate::install::files::copy_if_different;
+use crate::install::files::replace_if_different;
 use crate::support::error::{Error, Result};
 use crate::support::names::COMMON_JS_EXTENSION;
 use crate::watching::contents::files_under;
@@ -46,7 +46,7 @@ pub(super) fn copy(source: &Path, target: &Path) -> Result<Vec<PathBuf>> {
     let written = modules
         .par_iter()
         .map(|name| {
-            let is_written = copy_if_different(&source.join(name), &target.join(name))?;
+            let is_written = replace_if_different(&source.join(name), &target.join(name))?;
             Ok(is_written.then(|| name.clone()))
         })
         .collect::<Result<Vec<_>>>()?;

@@ -2,7 +2,7 @@
 //! Code reads nothing anew.
 
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::support::error::{Error, Result};
 
@@ -17,6 +17,24 @@ fn holds(target: &Path, bytes: &[u8]) -> bool {
 pub(super) fn copy_if_different(source: &Path, target: &Path) -> Result<bool> {
     let bytes = fs::read(source).map_err(Error::on("cannot read", source))?;
     write_if_different(target, &bytes)
+}
+
+/// What a module is written as before it takes its place, which nothing loads.
+const PARTIAL_SUFFIX: &str = ".partial";
+
+/// As [`copy_if_different`], but `target` is renamed into place, so who reads it meanwhile sees
+/// the old content or the new, never a part of it.
+pub(super) fn replace_if_different(source: &Path, target: &Path) -> Result<bool> {
+    let bytes = fs::read(source).map_err(Error::on("cannot read", source))?;
+    if holds(target, &bytes) {
+        return Ok(false);
+    }
+    let mut partial = target.as_os_str().to_owned();
+    partial.push(PARTIAL_SUFFIX);
+    let partial = PathBuf::from(partial);
+    write_if_different(&partial, &bytes)?;
+    fs::rename(&partial, target).map_err(Error::on("cannot replace", target))?;
+    Ok(true)
 }
 
 /// Writes `bytes` to `target` where it holds others, creating its folder; returns whether it did.
