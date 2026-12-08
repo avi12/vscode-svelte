@@ -2,6 +2,7 @@
 import { rm } from "node:fs/promises";
 import path from "node:path";
 
+import { pendingPage } from "#matrix/cases/pending.ts";
 import { element } from "#matrix/cases/reads.ts";
 import { until } from "#matrix/lib/wait.ts";
 
@@ -10,7 +11,8 @@ import type { WebCase } from "./context.ts";
 
 export const scopeCases: WebCase[] = [
   {
-    change: "web: what registers after an await in a shared module is its entrypoint's, and its panel reopens",
+    change:
+      "web: what registers after an await in a shared module is its entrypoint's, and its open panel keeps its page",
     async run({ extension, tools, log }) {
       await extension.write({
         name: "utils/later.ts",
@@ -61,9 +63,12 @@ export default {
         tools,
         expected: "first-v1"
       });
-      await tools.workbench(
-        `[...document.querySelectorAll(".statusbar-item a")].find(item => item.textContent === "first-v1").click()`
-      );
+      function open(version: string) {
+        return tools.workbench(
+          `[...document.querySelectorAll(".statusbar-item a")].find(item => item.textContent === "first-${version}").click()`
+        );
+      }
+      await open("v1");
       function panel(expected: string) {
         return until({
           read: () => tools.webviews(element("later")),
@@ -71,6 +76,10 @@ export default {
         });
       }
       await panel("first-panel-v1");
+      const pending = await pendingPage({
+        log,
+        viewType: "webLater"
+      });
       await extension.edit({
         name: "entrypoints/first.ts",
         from: `"v1"`,
@@ -85,6 +94,17 @@ export default {
         expected: "first-v1",
         isShown: false
       });
+      await pending();
+      await panel("first-panel-v1");
+      // A middle click closes a tab
+      await tools.workbench(
+        `document.querySelector('.tab[aria-label^="Later"]').dispatchEvent(new MouseEvent("auxclick", { button: 1, bubbles: true }))`
+      );
+      await until({
+        read: () => tools.workbench(`document.querySelectorAll('.tab[aria-label^="Later"]').length`),
+        isMet: seen => seen === 0
+      });
+      await open("v2");
       await panel("first-panel-v2");
       const said = await log();
       if (said.includes("webFixture.first' already exists")) {

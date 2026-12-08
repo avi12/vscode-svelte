@@ -284,6 +284,7 @@ async function main() {
       ask,
       tools,
       said,
+      log: () => loaderLog(path.join(sandbox.userData, "logs")),
       server
     });
     const isEveryOnePassing = await run({
