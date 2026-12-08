@@ -13,22 +13,23 @@ pub(crate) const TOOLING_FOLDER: &str = "tooling";
 pub(crate) const BUILD_OUTPUT: &str = "target";
 /// vscode-svelte's command line, from its folder.
 pub(crate) const CLI_SCRIPT: &str = "src/cli.ts";
+/// The environment variable that names vscode-svelte's folder, which the command line sets: a
+/// published binary was built from a folder this machine lacks.
+const FOLDER_ENV: &str = "VSCODE_SVELTE_FOLDER";
 pub(crate) const CANNOT_START_NODE: &str = "cannot start node";
 /// This crate's folder, from vscode-svelte's.
 const OWN_CRATE: &str = "tooling/crates/vscode-dev";
 
-/// vscode-svelte's folder: this crate was built from it.
+/// vscode-svelte's folder: the one the command line names, else the one this crate was built from.
 pub(crate) fn folder() -> PathBuf {
+    if let Some(named) = std::env::var_os(FOLDER_ENV) {
+        return PathBuf::from(named);
+    }
     let own = Path::new(env!("CARGO_MANIFEST_DIR"));
     own.ancestors()
         .nth(Path::new(OWN_CRATE).components().count())
         .unwrap_or(own)
         .to_path_buf()
-}
-
-/// The folder of this program's own sources, whose edit only a new `dev` runs.
-pub(crate) fn own_sources() -> PathBuf {
-    folder().join(OWN_CRATE)
 }
 
 /// A command that yields the processor to the developer's editor, as does every process it starts.

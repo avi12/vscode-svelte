@@ -23,7 +23,7 @@ mod task;
 
 use deliver::assets::Assets;
 use deliver::side::SideBuilds;
-use deliver::successor;
+use deliver::successor::{self, Successor};
 use deliver::sync::Sync;
 use deliver::web::WebBridge;
 use detect::batch::{self, Message};
@@ -46,12 +46,12 @@ struct Session {
     declarations: DeclarationsGate,
     follow: Follow,
     side: SideBuilds,
+    assets: Assets,
     pages: PagesServers,
     web: WebBridge,
     outside: Folders<Message>,
-    assets: Assets,
-    /// The new build of this program that takes over, once there is one.
-    successor: Option<PathBuf>,
+    /// Who takes over, once there is one.
+    successor: Option<Successor>,
 }
 
 /// The watchers that live as long as the loop: of the extension, and of its workspace's lockfile.
@@ -73,13 +73,14 @@ fn watch_extension(root: &Path, sender: &Sender<Message>) -> Result<Vec<Recommen
     Ok(watchers)
 }
 
-/// Applies changes until a new build of this program is to take over, which it returns.
-fn serve(mut session: Session, messages: &Receiver<Message>) -> Result<PathBuf> {
+/// Applies changes until another `dev` is to take over, which it returns with the options it takes
+/// over with.
+fn serve(mut session: Session, messages: &Receiver<Message>) -> Result<(Successor, Options)> {
     while let Some(gathered) = gather(messages, SETTLE) {
         session.apply(&gathered.into_iter().collect());
-        if let Some(program) = session.successor.take() {
+        if let Some(successor) = session.successor.take() {
             session.pages.close();
-            return Ok(program);
+            return Ok((successor, session.options));
         }
     }
     Err(Error::Failed("watching"))
@@ -132,10 +133,10 @@ pub(crate) fn develop(options: Options) -> Result<()> {
         gate: SyncGate::new((print, entrypoints(&settings).0)),
         follow: Follow::new(&options.root, &settings),
         side: SideBuilds::default(),
+        assets: Assets::default(),
         pages: PagesServers::default(),
         web: WebBridge::default(),
         outside: Folders::new(sender, Message::Source),
-        assets: Assets::default(),
         successor: None,
         settings,
         options,
@@ -148,7 +149,7 @@ pub(crate) fn develop(options: Options) -> Result<()> {
     session
         .assets
         .deliver(&session.options, &session.settings, &files);
-    let program = serve(session, &messages)?;
+    let (successor, options) = serve(session, &messages)?;
     drop((extension, servers));
-    successor::run(&program)
+    successor::run(&successor, &options)
 }

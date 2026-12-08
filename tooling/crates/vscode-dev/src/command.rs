@@ -12,7 +12,7 @@ use crate::support::framework;
 const START: &str = "start";
 const INSTALL: &str = "install";
 const CHECK: &str = "check";
-const EXTENSIONS_DIR: &str = "--extensions-dir";
+pub(crate) const EXTENSIONS_DIR: &str = "--extensions-dir";
 const ENTRYPOINTS: &str = "--entrypoints";
 const EXAMPLES: &str = "examples";
 const SETUP_SCRIPT: &str = "scripts/start.ts";

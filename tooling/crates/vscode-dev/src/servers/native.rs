@@ -1,5 +1,6 @@
 //! An edit of the dev servers' Rust sources, vscode-svelte's or the core's, builds them again, and
-//! `dev` takes each rebuilt one live. One build runs at a time, with at most one waiting.
+//! `dev` takes each rebuilt one live. One build runs at a time, with at most one waiting. An edit of
+//! what this program links is said too, so it builds itself anew.
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Sender};
@@ -14,6 +15,7 @@ use crate::watching::contents::Contents;
 use crate::watching::debounce::{gather, SETTLE};
 use crate::watching::folders::{watch, Seen};
 
+mod linked;
 mod sources;
 
 use sources::{server_sources, setting_folders, CARGO_FOLDER};
@@ -27,6 +29,8 @@ const WORKSPACES: [&str; 2] = [TOOLING_FOLDER, "../intellij-svelte/tooling"];
 pub(crate) struct Built {
     pub(crate) host: bool,
     pub(crate) pages: bool,
+    /// Whether what this program is built from differs.
+    pub(crate) own: bool,
 }
 
 fn built_at(file: &Path) -> Option<SystemTime> {
@@ -50,6 +54,7 @@ fn build(workspace: &Path, servers: &Servers) -> Option<Built> {
     Some(Built {
         host: next_host != host,
         pages: next_pages != pages,
+        own: false,
     })
 }
 
@@ -98,13 +103,21 @@ pub(crate) fn watch_servers<T: Send + 'static>(
     thread::spawn(move || {
         while gather(&edited, SETTLE).is_some() {
             // A touched file is no edit, so the contents decide
-            if contents.replace(server_sources(&workspaces)).is_empty() {
+            let changed = contents.replace(server_sources(&workspaces));
+            if changed.is_empty() {
                 continue;
             }
-            let Some(built) = build(&own, &servers) else {
+            let built = build(&own, &servers);
+            // Read after the build, which brings the lockfile up to date
+            let is_own = linked::is_linked(&changed, &workspaces, linked::folders(&own).as_deref());
+            let Some(built) = built.or_else(|| is_own.then(Built::default)) else {
                 continue;
             };
-            if sender.send(to_message(built)).is_err() {
+            let message = to_message(Built {
+                own: is_own,
+                ..built
+            });
+            if sender.send(message).is_err() {
                 return;
             }
         }

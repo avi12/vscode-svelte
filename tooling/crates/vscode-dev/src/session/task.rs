@@ -77,7 +77,6 @@ fn outside_folders<'a>(
         .flatten()
         .filter_map(|file| file.parent().map(PathBuf::from))
         .chain(own)
-        .chain([framework::own_sources()])
         .chain(source_folders(root, inputs))
         .filter(|folder| !folder.starts_with(root))
         .collect();

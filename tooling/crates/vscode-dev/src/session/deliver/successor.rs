@@ -1,10 +1,16 @@
-//! An edit of this program's own sources: it builds itself anew while the running one keeps the
-//! loop, then hands the extension over to the new build. VS Code and its open pages take no part.
+//! Hands the extension over to another `dev`: after an edit of this program's sources, or of a
+//! library it links, it builds itself anew while the running one keeps the loop; after an upgrade
+//! of the installed vscode-svelte, that one's command line takes over. VS Code and its open pages
+//! take no part.
 
 use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 
+use vscode_sources::WEB_FLAG;
+
+use crate::command::{Options, EXTENSIONS_DIR};
 use crate::support::error::{Error, Result};
 use crate::support::framework::{self, BUILD_OUTPUT, TOOLING_FOLDER};
 
@@ -15,6 +21,12 @@ const PROFILE_FOLDER: &str = "release";
 const LINK_FOLDER: &str = "deps";
 /// What a running program is renamed to, so the build can write its name again.
 const REPLACED_EXTENSION: &str = "replaced";
+/// A package's command line, from its folder, and the command that develops.
+const LAUNCH_SCRIPT: &str = "src/launch.mjs";
+const DEVELOP: &str = "dev";
+const NODE_OPTIONS: &str = "NODE_OPTIONS";
+/// The module the command line has every Node it starts import.
+const TYPES_HOOK: &str = "register-typescript.mjs";
 
 /// The names a program has in the build folder: Windows locks what runs, but lets it be renamed,
 /// and the linker writes both.
@@ -91,11 +103,56 @@ pub(in crate::session) fn build() -> Result<Option<PathBuf>> {
     })
 }
 
-/// Runs `program` with the arguments this one was given, on this terminal, until it ends.
-pub(in crate::session) fn run(program: &Path) -> Result<()> {
-    let arguments: Vec<OsString> = std::env::args_os().skip(1).collect();
-    let status = framework::background(program)
-        .args(arguments)
+/// Who takes over.
+#[derive(Debug)]
+pub(in crate::session) enum Successor {
+    /// This program, built anew.
+    Build(PathBuf),
+    /// The vscode-svelte in this folder.
+    Package(PathBuf),
+}
+
+/// What `NODE_OPTIONS` says besides the hook the running command line added, whose file an upgrade
+/// may have removed.
+fn without_hook(options: &str) -> String {
+    let kept: Vec<&str> = options
+        .split_whitespace()
+        .filter(|option| !option.ends_with(TYPES_HOOK))
+        .collect();
+    kept.join(" ")
+}
+
+/// The command line of the vscode-svelte in `folder`, developing what this one does.
+fn package_command(folder: &Path, options: &Options) -> Command {
+    let mut command = framework::node();
+    command
+        .arg(folder.join(LAUNCH_SCRIPT))
+        .arg(DEVELOP)
+        .arg(EXTENSIONS_DIR)
+        .arg(&options.extensions_dir)
+        .current_dir(&options.root);
+    if options.is_web {
+        command.arg(WEB_FLAG);
+    }
+    if let Ok(found) = std::env::var(NODE_OPTIONS) {
+        command.env(NODE_OPTIONS, without_hook(&found));
+    }
+    command
+}
+
+/// Runs `successor` on this terminal until it ends: a new build with the arguments this one was
+/// given.
+pub(in crate::session) fn run(successor: &Successor, options: &Options) -> Result<()> {
+    let mut command = match successor {
+        Successor::Build(program) => {
+            let arguments: Vec<OsString> = std::env::args_os().skip(1).collect();
+            let mut command = framework::background(program);
+            command.args(arguments);
+            command
+        }
+        Successor::Package(folder) => package_command(folder, options),
+    };
+    let status = command
         .status()
         .map_err(Error::context("cannot start the new vscode-dev"))?;
     status.success().then_some(()).ok_or(Error::Failed(PACKAGE))
@@ -104,6 +161,7 @@ pub(in crate::session) fn run(program: &Path) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::command::Mode;
 
     fn program(case: &str) -> PathBuf {
         let folder = std::env::temp_dir().join(format!("successor-{case}-{}", std::process::id()));
@@ -117,6 +175,37 @@ mod tests {
         let built = rebuild(program.clone(), || fs::write(&program, "next").is_ok()).unwrap();
         assert_eq!(built, Some(program.clone()));
         fs::remove_dir_all(program.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn runs_the_command_line_of_the_upgraded_package() -> Result<()> {
+        let folder = tempfile::tempdir().map_err(Error::context("no folder"))?;
+        let script = "require('node:fs').writeFileSync('ran', process.argv.slice(2).join(' '))";
+        let launch = folder.path().join(LAUNCH_SCRIPT);
+        fs::create_dir_all(folder.path().join("src")).unwrap();
+        // A `.mjs` has no `require` of its own
+        let source = format!(
+            "import {{ createRequire }} from 'node:module';\n\
+             const require = createRequire(import.meta.url);\n{script};"
+        );
+        fs::write(launch, source).unwrap();
+        let options = Options {
+            mode: Mode::Develop,
+            root: folder.path().to_path_buf(),
+            extensions_dir: PathBuf::from("installed"),
+            entrypoints: None,
+            is_web: true,
+        };
+        run(&Successor::Package(folder.path().to_path_buf()), &options)?;
+        let ran = fs::read_to_string(folder.path().join("ran")).unwrap();
+        assert_eq!(ran, "dev --extensions-dir installed --web");
+        Ok(())
+    }
+
+    #[test]
+    fn drops_the_hook_the_old_command_line_added() {
+        let options = "--max-old-space-size=64 --import=file:///old/src/register-typescript.mjs";
+        assert_eq!(without_hook(options), "--max-old-space-size=64");
     }
 
     #[test]

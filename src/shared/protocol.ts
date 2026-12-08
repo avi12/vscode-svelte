@@ -40,5 +40,8 @@ export const PAGES_OUT_FOLDER = "out/pages";
 /** The environment variable that tells `vscode-dev` which Node runs its tasks; `node` on the path when unset. */
 export const NODE_ENV = "VSCODE_SVELTE_NODE";
 
+/** The environment variable that tells `vscode-dev` where this package is; where it was built from when unset. */
+export const FRAMEWORK_FOLDER_ENV = "VSCODE_SVELTE_FOLDER";
+
 /** The environment variable that names a `vscode-hot` binary built elsewhere. */
 export const NATIVE_BINARY_ENV = "VSCODE_SVELTE_HOT";

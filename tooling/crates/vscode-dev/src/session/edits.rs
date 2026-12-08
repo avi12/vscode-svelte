@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use crate::check::imports;
 use crate::servers::native::Built;
-use crate::session::deliver::successor;
+use crate::session::deliver::successor::{self, Successor};
 use crate::session::deliver::sync::Sync;
 use crate::session::detect::batch::Batch;
 use crate::session::detect::gate::entrypoints;
@@ -84,13 +84,9 @@ impl Session {
         for file in &report.public_files {
             self.pages.public_changed(file);
         }
-        if report.is_own_change {
-            println!("Building vscode-dev anew");
-            match successor::build() {
-                Ok(Some(program)) => self.successor = Some(program),
-                Ok(None) => eprintln!("vscode-dev did not build, so the running one stays"),
-                Err(error) => eprintln!("{error}"),
-            }
+        if let Some(folder) = report.upgraded {
+            println!("Handing over to the upgraded vscode-svelte");
+            self.successor = Some(Successor::Package(folder));
         }
         (
             report.is_pages_settings_change,
@@ -180,8 +176,18 @@ impl Session {
         })
     }
 
+    /// Builds this program from its changed sources, to hand over to.
+    fn build_successor(&mut self) {
+        println!("Building vscode-dev anew");
+        match successor::build() {
+            Ok(Some(program)) => self.successor = Some(Successor::Build(program)),
+            Ok(None) => eprintln!("vscode-dev did not build, so the running one stays"),
+            Err(error) => eprintln!("{error}"),
+        }
+    }
+
     pub(super) fn apply(&mut self, batch: &Batch) {
-        let Built { host, pages } = batch.built;
+        let Built { host, pages, own } = batch.built;
         let is_rebuilt = host || pages;
         if is_rebuilt {
             report(self.run(Ask {
@@ -196,6 +202,10 @@ impl Session {
         let is_edited = batch.is_unknown || batch.is_lockfile || !batch.paths.is_empty();
         if is_edited {
             report(self.apply_edits(batch));
+        }
+        // An upgraded package brings its own build
+        if own && self.successor.is_none() {
+            self.build_successor();
         }
     }
 }

@@ -3,6 +3,7 @@ import { spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
 import * as z from "zod";
@@ -17,7 +18,7 @@ import { serveWebBridge } from "./commands/web-dev/run.ts";
 import { runnableCopy } from "./runtime/native/runnable-copy.cjs";
 import { MANIFEST_FILE } from "./shared/manifest/manifest.ts";
 import { Binary, ensureServerBinary, refreshServerBinaries } from "./shared/native/native-binary.ts";
-import { NODE_ENV } from "./shared/protocol.ts";
+import { FRAMEWORK_FOLDER_ENV, NODE_ENV } from "./shared/protocol.ts";
 import { SideKind } from "./shared/side-entries.ts";
 
 const USAGE = [
@@ -155,7 +156,8 @@ function handOver(args: string[]) {
     stdio: "inherit",
     env: {
       ...process.env,
-      [NODE_ENV]: process.execPath
+      [NODE_ENV]: process.execPath,
+      [FRAMEWORK_FOLDER_ENV]: fileURLToPath(new URL("../", import.meta.url))
     }
   });
   server.on("error", error => {

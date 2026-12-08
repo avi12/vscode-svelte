@@ -42,6 +42,7 @@ impl FromIterator<Message> for Batch {
                 Message::Built(built) => {
                     batch.built.host |= built.host;
                     batch.built.pages |= built.pages;
+                    batch.built.own |= built.own;
                 }
             }
         }

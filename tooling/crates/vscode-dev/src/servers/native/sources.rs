@@ -17,7 +17,7 @@ const BUILD_SETTING_FILES: [&str; 4] = [
 ];
 const WORKSPACE_FILES: [&str; 2] = ["Cargo.toml", "Cargo.lock"];
 const SOURCE_EXTENSIONS: [&str; 3] = ["rs", "toml", "js"];
-const CRATES: &str = "crates";
+pub(super) const CRATES: &str = "crates";
 /// How far above a workspace its repository's root is looked for.
 const MAX_REPOSITORY_DEPTH: usize = 4;
 

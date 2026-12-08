@@ -1,14 +1,15 @@
 //! The changes beyond the sources the servers swap: public files, which open pages fetch again,
 //! those the pages' server takes by starting anew (its configs with what they import, the
 //! tsconfig's `paths`, preprocessors' partials), and the host modules' Vite config, whose
-//! aliases and `define` the host modules take by starting anew.
+//! aliases and `define` the host modules take by starting anew. And vscode-svelte itself,
+//! upgraded.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use vscode_sources::Aliases;
 
-use crate::support::framework;
+use crate::support::package::{self, Package};
 use crate::tasks::answer::Settings;
 use crate::watching::contents::{files_under, Contents};
 
@@ -95,8 +96,8 @@ pub(crate) struct Report {
     pub(crate) is_pages_settings_change: bool,
     /// Whether the host modules' Vite config differs, so the loader's options may.
     pub(crate) is_host_config_change: bool,
-    /// Whether this program's own sources differ.
-    pub(crate) is_own_change: bool,
+    /// The folder of the vscode-svelte installed since, another than before.
+    pub(crate) upgraded: Option<PathBuf>,
 }
 
 pub(crate) struct Follow {
@@ -104,7 +105,7 @@ pub(crate) struct Follow {
     page_settings: Configs,
     host_config: Configs,
     aliases: Option<Aliases>,
-    own_sources: Contents,
+    package: Option<Package>,
 }
 
 impl Follow {
@@ -114,7 +115,7 @@ impl Follow {
             page_settings: Configs::new(root, page_setting_files(root, settings)),
             host_config: Configs::new(root, settings.host_config_file.iter().cloned().collect()),
             aliases: vscode_sources::chain(root).aliases,
-            own_sources: Contents::snapshot(files_under(&framework::own_sources())),
+            package: package::installed(root),
         }
     }
 
@@ -132,9 +133,13 @@ impl Follow {
             .collect();
         let host_files = settings.host_config_file.iter().cloned().collect();
         let is_host_config_change = self.host_config.is_changed(root, host_files);
-        let own = self
-            .own_sources
-            .replace(files_under(&framework::own_sources()));
+        let upgraded = package::installed(root)
+            .filter(|found| self.package.as_ref() != Some(found))
+            .map(|found| {
+                let folder = found.folder.clone();
+                self.package = Some(found);
+                folder
+            });
         let is_config_change = self
             .page_settings
             .is_changed(root, page_setting_files(root, settings));
@@ -151,7 +156,7 @@ impl Follow {
             public_files,
             is_pages_settings_change: is_config_change || is_alias_change || is_partial_change,
             is_host_config_change,
-            is_own_change: !own.is_empty(),
+            upgraded,
         }
     }
 }
@@ -162,6 +167,32 @@ mod tests {
 
     use crate::session::detect::follow::{Follow, Report};
     use crate::tasks::answer::Settings;
+
+    #[test]
+    fn names_the_folder_of_an_upgraded_vscode_svelte() -> std::io::Result<()> {
+        let root = tempfile::tempdir()?;
+        let folder = root.path().join("node_modules/vscode-svelte");
+        fs::create_dir_all(&folder)?;
+        let install = |version: &str| {
+            let manifest = format!(r#"{{"version":"{version}"}}"#);
+            fs::write(folder.join("package.json"), manifest)
+        };
+        install("0.0.1")?;
+        let settings = Settings::sample(root.path(), None);
+        let mut follow = Follow::new(root.path(), &settings);
+        assert_eq!(follow.changes(root.path(), &settings, &[]).upgraded, None);
+        install("0.0.2")?;
+        let upgraded = follow.changes(root.path(), &settings, &[]).upgraded;
+        assert_eq!(
+            upgraded,
+            Some(root.path().join("node_modules/vscode-svelte"))
+        );
+        assert_eq!(
+            follow.changes(root.path(), &settings, &[]),
+            Report::default()
+        );
+        Ok(())
+    }
 
     #[test]
     fn names_a_public_file_and_says_that_the_pages_settings_changed() -> std::io::Result<()> {
@@ -175,7 +206,7 @@ mod tests {
             public_files: vec!["logo.svg".to_owned()],
             is_pages_settings_change: true,
             is_host_config_change: false,
-            is_own_change: false,
+            upgraded: None,
         };
         assert_eq!(follow.changes(root.path(), &settings, &[]), expected);
         assert_eq!(
