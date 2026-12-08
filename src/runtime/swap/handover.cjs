@@ -6,7 +6,7 @@
  * Raise it with any change to what is handed over: the state in the store, the records its stand-ins are bound to, the
  * members of a stand-in object VS Code holds, or the core's own fields. The entrypoints then restart.
  */
-const CORE_VERSION = 1;
+const CORE_VERSION = 2;
 
 /**
  * @template {{ version: number, discard?: (() => Promise<void>) | undefined }} C

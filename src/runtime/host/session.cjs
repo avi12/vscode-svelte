@@ -2,6 +2,8 @@
 // One run of the runtime's code over the core that outlives it: serves the host modules through `vscode-hot`, and on
 // every edit re-evaluates only the edited modules and their importers, then switches the running generation in place
 "use strict";
+// First, so a broken module fails this load, while the running session is untouched
+const graph = require("./guard/graph.cjs").loadGraph();
 const { stripVTControlCharacters } = require("node:util");
 const { followCompanions } = require("../companions/follow.cjs");
 const { VSCODE_SPECIFIER } = require("../native/options.cjs");
@@ -11,6 +13,9 @@ const { hookRequire } = require("../require-hook.cjs");
 const { takeOver } = require("../swap/handover.cjs");
 const { bindCore, createCore } = require("./core.cjs");
 const { createGenerations } = require("./generations.cjs");
+const { recording, sweep } = require("./guard/ledger.cjs");
+const { guardStart } = require("./guard/start.cjs");
+const { addPending, loaderLine, settlePending } = require("./guard/takeover.cjs");
 const { describeError, logDisposeErrors } = require("./log.cjs");
 const { createOwnerLookup } = require("./module-graph.cjs");
 const { listenForSignals } = require("./signals.cjs");
@@ -40,38 +45,26 @@ const { staleUnits } = require("./units.cjs");
  */
 
 /**
- * Starts the entrypoints, or takes over those the previous session left running.
- * @param {Startup} startup
+ * @param {Startup & import("./guard/start.cjs").Guarded} startup
  * @returns {Promise<Session>}
  */
-async function start(startup) {
-  const { handed } = startup;
-  const discard = handed?.discard;
-  try {
-    return await startSession(startup);
-  } catch (error) {
-    // What was handed over still holds its commands and views, which what starts next registers again
-    if (handed && discard) {
-      handed.output.appendLine(
-        `Could not take over the running extension
-${describeError(error)}`
-      );
-      await discard();
-    }
-
-    throw error;
-  }
-}
-
-/**
- * @param {Startup} startup
- * @returns {Promise<Session>}
- */
-async function startSession({ options, context, exports, replace, handed: released }) {
+async function startSession({ options, context, exports, replace, handed: released, isTakeover, ledger, failure }) {
   // Required from here, not from the host modules: VS Code answers by the requiring file's path, and this one
   // is inside the extension
-  const vscode = require("vscode");
+  const vscode = recording({
+    ledger,
+    vscode: require("vscode")
+  });
   const handed = await takeOver(released);
+  if (!handed) {
+    await sweep({
+      ledger,
+      log: error => console.error(error)
+    });
+    // What was swept ran with its own modules
+    graph.adopt();
+  }
+
   const core = handed ?? createCore(vscode);
   const { output, ports } = core;
   const { l10n, live, clock } = bindCore({
@@ -82,7 +75,12 @@ async function startSession({ options, context, exports, replace, handed: releas
   });
   /** @param {string} message */
   function log(message) {
-    output.appendLine(stripVTControlCharacters(message));
+    const text = stripVTControlCharacters(message);
+    if (text.includes("\n")) {
+      failure.last = text.split("\n", 2).join(" ");
+    }
+
+    output.appendLine(text);
   }
   ports.log = log;
   function discover() {
@@ -158,18 +156,43 @@ async function startSession({ options, context, exports, replace, handed: releas
     core.relay = undefined;
   }
 
-  /** Ends everything but the output channel, which says why. */
+  /** Takes no more of what changes; set once something listens. */
+  const listening = {
+    detach() {
+      return Promise.resolve();
+    }
+  };
+
+  /** Ends everything but the output channel, which says why. One failing step does not leave the rest running. */
   async function end() {
-    await generations.stopAll();
-    logDisposeErrors({
-      errors: live.dispose(),
-      log
-    });
-    await core.host?.runner.close();
-    await core.host?.server.close();
-    await closeRelay();
-    unhookRequire();
+    const steps = [
+      () => listening.detach(),
+      () => generations.stopAll(),
+      () =>
+        logDisposeErrors({
+          errors: live.dispose(),
+          log
+        }),
+      () => core.host?.runner.close(),
+      () => core.host?.server.close(),
+      closeRelay,
+      unhookRequire
+    ];
+    for (const step of steps) {
+      try {
+        await step();
+      } catch (error) {
+        log(describeError(error));
+      }
+    }
   }
+
+  async function discardCore() {
+    graph.adopt();
+    await end();
+    output.dispose();
+  }
+  ledger.end = discardCore;
 
   try {
     function createRunner() {
@@ -239,7 +262,7 @@ async function startSession({ options, context, exports, replace, handed: releas
       await settle();
     }
     const stopListening = listenForSignals({
-      seen: core.seenSignal,
+      seen: core.seenSignal ?? ledger.seenSignal,
       onReconfigure(next) {
         Object.assign(options, next);
         swapper.reconfigure();
@@ -247,10 +270,15 @@ async function startSession({ options, context, exports, replace, handed: releas
       onReplace(next, change) {
         const before = JSON.stringify(options);
         Object.assign(options, next);
-        replace({
-          modules: change?.modules ?? [],
-          isRestartNeeded: Boolean(change?.isRestartNeeded) || JSON.stringify(options) !== before
-        });
+        replace(
+          addPending({
+            ledger,
+            change: {
+              modules: change?.modules ?? [],
+              isRestartNeeded: Boolean(change?.isRestartNeeded) || JSON.stringify(options) !== before
+            }
+          })
+        );
       },
       log
     });
@@ -267,12 +295,25 @@ async function startSession({ options, context, exports, replace, handed: releas
     });
     // Strings are already on screen, so a changed translation starts every entrypoint anew
     const stopTranslations = l10n?.watch(() => swapper.restart(() => discover().map(({ name }) => name)));
+    async function detach() {
+      listening.detach = () => Promise.resolve();
+      core.seenSignal = stopListening();
+      ledger.seenSignal = core.seenSignal;
+      stopFollowing();
+      stopWorkspace();
+      stopBundles();
+      stopAssets();
+      stopTranslations?.();
+      await swapper.close();
+    }
+    listening.detach = detach;
+
     if (handed) {
       // What was added meanwhile
       await companions.reconcile();
 
       if (core.swapper.isReconfigureNeeded) {
-        swapper.reconfigure();
+        await swapper.reconfigure();
       } else {
         await swapper.record([]);
       }
@@ -285,25 +326,32 @@ async function startSession({ options, context, exports, replace, handed: releas
       await companions.handOver();
     }
 
-    /** Takes no more of what changes, and resolves once what runs of it is done. */
-    async function detach() {
-      core.seenSignal = stopListening();
-      stopFollowing();
-      stopWorkspace();
-      stopBundles();
-      stopAssets();
-      stopTranslations?.();
-      await swapper.close();
+    if (isTakeover) {
+      const running = new Set(generations.names().filter(name => !core.swapper.failedNames.has(name)));
+      const lost = discover().filter(({ name }) => ledger.expected.includes(name) && !running.has(name));
+      if (lost.length > 0) {
+        throw new Error(`${lost.map(({ name }) => name).join(", ")} did not activate`);
+      }
+    }
+
+    settlePending(ledger);
+
+    if (ledger.notice) {
+      log(ledger.notice);
+      ledger.notice = undefined;
     }
 
     async function stop() {
       await detach();
       await end();
       output.dispose();
+      ledger.end = undefined;
     }
 
     /** @param {Change} change */
     async function release({ modules, isRestartNeeded }) {
+      graph.adopt();
+      ledger.expected = generations.names().filter(name => !core.swapper.failedNames.has(name));
       const stale = staleUnits(modules);
       if (stale.isEverything) {
         await stop();
@@ -318,22 +366,26 @@ async function startSession({ options, context, exports, replace, handed: releas
       }
 
       unhookRequire();
-      core.discard = async () => {
-        await end();
-        output.dispose();
-      };
+      core.discard = discardCore;
       return core;
     }
     return {
-      log,
+      log: message => log(loaderLine(message)),
       release,
       stop
     };
   } catch (error) {
     await end();
+    ledger.end = undefined;
     log(`Could not start the extension\n${describeError(error)}`);
     throw error;
   }
 }
+
+/** @type {(startup: Startup) => Promise<Session>} */
+const start = guardStart({
+  graph,
+  startSession
+});
 
 module.exports = { start };

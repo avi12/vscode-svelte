@@ -26,6 +26,8 @@ export interface FixtureState {
 export const STATE_GLOBAL = "loaderTest";
 export const ORIGIN_GLOBAL = "loaderTestOrigin";
 export const OUTPUT_CHANNEL_NAME = "vscode-svelte";
+/** What the fixture's entrypoint registers; VS Code, as the stub, refuses it twice. */
+export const PLAY_COMMAND = "thread.play";
 const VSCODE_STUB = `const state = globalThis.${STATE_GLOBAL};
 class Disposable {
   constructor(callOnDispose) { this.callOnDispose = callOnDispose; }
@@ -39,6 +41,7 @@ function createOutputChannel(name) {
 exports.Disposable = Disposable;
 exports.window = { createOutputChannel, registerWebviewViewProvider: () => new Disposable(), showInformationMessage: async () => undefined };
 function registerCommand(id, callback) {
+  if (state.commands[id]) throw new Error(\`command '\${id}' already exists\`);
   state.commands[id] = callback;
   return new Disposable(() => delete state.commands[id]);
 }
@@ -65,6 +68,7 @@ export function start(context: { subscriptions: { dispose(): void }[]; secrets?:
   state.originSeen = loaderTestOrigin;
   state.events.push(\`activate \${version}\`);
   context.subscriptions.push({ dispose: () => state.events.push(\`dispose \${version}\`) });
+  context.subscriptions.push(vscode.commands.registerCommand("${PLAY_COMMAND}", () => {}));
   if (throwsOnActivate) throw new Error(\`activate \${version} \${otherValue}\`);
 }
 export function stop() {

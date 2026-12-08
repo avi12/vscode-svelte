@@ -201,11 +201,11 @@ function createSwapper({
   function reconfigure() {
     if (isClosed) {
       state.isReconfigureNeeded = true;
-      return;
+      return queue;
     }
 
     state.isReconfigureNeeded = false;
-    enqueue(async () => {
+    return enqueue(async () => {
       const startedAt = performance.now();
       await replaceRunner();
       editedIds.clear();

@@ -98,6 +98,7 @@ function bindCore({ core: { store, ports }, vscode, context, options }) {
 }
 
 module.exports = {
+  OUTPUT_CHANNEL_NAME,
   createCore,
   bindCore
 };
