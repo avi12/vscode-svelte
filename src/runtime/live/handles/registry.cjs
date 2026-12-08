@@ -13,7 +13,10 @@ const LASTING = Object.freeze({
 /** The command by which an extension sets a context key. */
 const SET_CONTEXT = "setContext";
 
-/** @typedef {{ key: string, file: string }} OwningModule One version of one module, and its file */
+/**
+ * @typedef {{ key: string, file: string, isEnded?: boolean }} OwningModule One version of one module, and its file, or
+ *   another owner that ends apart from any generation, such as a custom document
+ */
 /** @typedef {import("../../relay/generation-clock.cjs").Tag} Tag */
 /** @typedef {Tag & { module: OwningModule | undefined, cancel: () => unknown }} Owned */
 /** @typedef {ReturnType<typeof createHandles>} Handles */
@@ -82,8 +85,8 @@ function createHandles({ store, clock, currentScope, resetContext }) {
         }
       ) {
         const tag = clock.tagFor(currentScope());
-        const owner = keeping.getStore() ?? module;
-        const isTooLate = !owner && isReleased(tag);
+        const owner = module ?? keeping.getStore();
+        const isTooLate = owner ? owner.isEnded : isReleased(tag);
         if (isTooLate) {
           cancel();
           return;
@@ -101,6 +104,15 @@ function createHandles({ store, clock, currentScope, resetContext }) {
        */
       lasting(/** @type {() => unknown} */ task) {
         return keeping.run(LASTING, task);
+      },
+      /** Runs `task` as `owner`'s: what it starts, then or later, ends with `endOwner`, not with a generation. */
+      keep(/** @type {{ owner: OwningModule, task: () => unknown }} */ { owner, task }) {
+        return keeping.run(owner, task);
+      },
+      /** Ends what the owner's tasks started, and whatever they still start. */
+      endOwner(/** @type {OwningModule} */ owner) {
+        owner.isEnded = true;
+        cancelWhere(entry => entry.module === owner);
       },
       /** The handle ended by itself. */
       forget(/** @type {unknown} */ handle) {

@@ -67,11 +67,12 @@ function kindOf(provider) {
  * @param {import("./generation.cjs").Generation} parts.generation
  * @param {Surfaces} parts.surfaces
  * @param {import("./webviews/registration-options.cjs").RegistrationOptions} parts.registrations
+ * @param {import("./custom-documents.cjs").Owners} parts.owners  Keeps what a custom document starts
  * @param {(line: string) => void} [parts.note]  Says what a swap left pending
  * @param {Store} [parts.store]
  */
 function createCustomEditorRegistrar(parts) {
-  const { vscode, generation, surfaces, registrations, note, store = createStore() } = parts;
+  const { vscode, generation, surfaces, registrations, owners, note, store = createStore() } = parts;
   const state = store.state({
     name: "editors",
     create: () => ({
@@ -81,6 +82,7 @@ function createCustomEditorRegistrar(parts) {
   });
   const { viewTypes } = state;
   const documents = createCustomDocuments({
+    owners,
     onError: error => state.errors.push(error),
     note,
     store
@@ -250,14 +252,19 @@ function documentStandIns({ surfaces, documents, store }) {
       throw new Error(`The extension's new version has no editor for ${handle.uri} yet`);
     }
 
+    const record = documents.recordOf(handle);
     const document = await documents.documentFor({
-      record: documents.recordOf(handle),
+      record,
       provider,
       token
     });
-    return call({
-      provider,
-      document
+    return documents.within({
+      record,
+      task: () =>
+        call({
+          provider,
+          document
+        })
     });
   }
 

@@ -8,6 +8,8 @@
 const { createStore } = require("../swap/kernel.cjs");
 
 /** @typedef {import("vscode").CustomDocument} CustomDocument */
+/** @typedef {import("./handles/registry.cjs").OwningModule} Owner */
+/** @typedef {Pick<import("./handles/registry.cjs").Handles, "keep" | "endOwner">} Owners */
 /** @typedef {import("vscode").CustomDocumentOpenContext} OpenContext */
 /** @typedef {import("vscode").CustomReadonlyEditorProvider} Provider */
 /** @typedef {import("vscode").CustomDocumentEditEvent | import("vscode").CustomDocumentContentChangeEvent} ChangeEvent */
@@ -24,6 +26,7 @@ const { createStore } = require("../swap/kernel.cjs");
  * @property {boolean} isAdopting  Whether a handoff is under way
  * @property {boolean} isAdopted  Whether `real` was made from another document's handoff
  * @property {Provider | undefined} refusedBy  The provider the document was already found not to move to
+ * @property {Owner[]} owners  Own what the document's code starts; the last one is the newest code's
  */
 
 /** A document opened again reads the file: it has no backup and no untitled content. @type {OpenContext} */
@@ -61,13 +64,22 @@ function handoffBetween({ record, previous, next }) {
     : undefined;
 }
 
+/** @returns {Owner} */
+function newOwner() {
+  return {
+    key: "document",
+    file: "document"
+  };
+}
+
 /**
  * @param {object} parts
+ * @param {Owners} parts.owners  Keeps what a document starts for as long as it is held
  * @param {(error: unknown) => void} parts.onError  Told when a handoff or disposing a replaced document throws
  * @param {(line: string) => void} [parts.note]  Says what a swap left pending
  * @param {import("../swap/kernel.cjs").Store} [parts.store]
  */
-function createCustomDocuments({ onError, note = () => {}, store = createStore() }) {
+function createCustomDocuments({ owners, onError, note = () => {}, store = createStore() }) {
   const { byHandle, byReal } = store.state({
     name: "documents",
     create: () => ({
@@ -77,7 +89,14 @@ function createCustomDocuments({ onError, note = () => {}, store = createStore()
   });
   const disposeReal = store.delegating({
     name: "documents.dispose",
-    implementation: (/** @type {DocumentRecord} */ record) => record.real?.then(document => document.dispose())
+    async implementation(/** @type {DocumentRecord} */ record) {
+      try {
+        const document = await record.real;
+        document?.dispose();
+      } finally {
+        end(record.owners.splice(0));
+      }
+    }
   });
   const undo = store.delegating({
     name: "documents.undo",
@@ -98,6 +117,31 @@ function createCustomDocuments({ onError, note = () => {}, store = createStore()
       })
   });
 
+  /** @param {Owner[]} ended */
+  function end(ended) {
+    for (const owner of ended) {
+      owners.endOwner(owner);
+    }
+  }
+
+  /**
+   * Runs `task`, a call into the document's code, so that what it starts lasts as long as the document.
+   * @template T
+   * @param {{ record: DocumentRecord, task: () => T }} parts
+   * @returns {T}
+   */
+  function within({ record, task }) {
+    const owner = record.owners.at(-1);
+    return owner
+      ? /** @type {T} */ (
+          owners.keep({
+            owner,
+            task
+          })
+        )
+      : task();
+  }
+
   /**
    * Undoes or redoes an edit: with the code that made it, unless its document has since been handed off, which leaves
    * that code's closures on a disposed document.
@@ -109,17 +153,28 @@ function createCustomDocuments({ onError, note = () => {}, store = createStore()
   function replay({ event, own, handedOff }) {
     const record = byReal.get(event.document);
     const isMoved = "edit" in event && (record?.isAdopting || record?.isAdopted);
-    if (!record || !isMoved) {
+    if (!record) {
       return own();
     }
 
+    if (!isMoved) {
+      return within({
+        record,
+        task: own
+      });
+    }
+
     return record.real?.then(document =>
-      record.isAdopted
-        ? handedOff({
-            provider: /** @type {HandoffProvider} */ (record.openedBy),
-            document
-          })
-        : own()
+      within({
+        record,
+        task: () =>
+          record.isAdopted
+            ? handedOff({
+                provider: /** @type {HandoffProvider} */ (record.openedBy),
+                document
+              })
+            : own()
+      })
     );
   }
 
@@ -138,7 +193,8 @@ function createCustomDocuments({ onError, note = () => {}, store = createStore()
       isPortable: true,
       isAdopting: false,
       isAdopted: false,
-      refusedBy: undefined
+      refusedBy: undefined,
+      owners: []
     };
     record.handle.dispose = disposeReal(record);
     byHandle.set(record.handle, record);
@@ -173,18 +229,31 @@ function createCustomDocuments({ onError, note = () => {}, store = createStore()
 
     async function move() {
       const previous = await current;
+      // What the old document started may be handed on, so its owners stay beside the new one
+      const owner = newOwner();
+      record.owners.push(owner);
       try {
-        const state = from.handoff(previous);
-        const document = await to.adopt(record.handle.uri, state, token);
+        const state = within({
+          record,
+          task: () => from.handoff(previous)
+        });
+        const document = await within({
+          record,
+          task: () => to.adopt(record.handle.uri, state, token)
+        });
         byReal.set(document, record);
         record.isAdopted = true;
         await disposeReplaced({
+          record,
           previous: current,
-          next: document
+          next: document,
+          stale: []
         });
         return document;
       } catch (error) {
         onError(error);
+        record.owners = record.owners.filter(each => each !== owner);
+        end([owner]);
         record.openedBy = from;
         record.real = current;
         keepFrom({
@@ -243,12 +312,22 @@ function createCustomDocuments({ onError, note = () => {}, store = createStore()
     async function open() {
       /** @type {CustomDocument} */
       let document;
+      const stale = record.owners;
+      const owner = newOwner();
+      record.owners = [owner];
       try {
         // Through a promise, so even a synchronous throw lands after `record.real` is assigned
         document = await new Promise(resolve =>
-          resolve(provider.openCustomDocument(record.handle.uri, openContext, token))
+          resolve(
+            within({
+              record,
+              task: () => provider.openCustomDocument(record.handle.uri, openContext, token)
+            })
+          )
         );
       } catch (error) {
+        record.owners = stale;
+        end([owner]);
         record.openedBy = openedBy;
         record.real = current;
         throw error;
@@ -256,8 +335,10 @@ function createCustomDocuments({ onError, note = () => {}, store = createStore()
 
       byReal.set(document, record);
       await disposeReplaced({
+        record,
         previous: current,
-        next: document
+        next: document,
+        stale
       });
       return document;
     }
@@ -267,13 +348,24 @@ function createCustomDocuments({ onError, note = () => {}, store = createStore()
     return record.real;
   }
 
-  /** @param {{ previous: Promise<CustomDocument> | undefined, next: CustomDocument }} parts */
-  async function disposeReplaced({ previous, next }) {
+  /**
+   * Disposes the document `next` took the place of, and ends what only that one had started.
+   * @param {object} parts
+   * @param {DocumentRecord} parts.record
+   * @param {Promise<CustomDocument> | undefined} parts.previous
+   * @param {CustomDocument} parts.next
+   * @param {Owner[]} parts.stale
+   */
+  async function disposeReplaced({ record, previous, next, stale }) {
     try {
       const replaced = await previous;
-      if (replaced !== next) {
-        replaced?.dispose();
+      if (replaced === next) {
+        record.owners.unshift(...stale);
+        return;
       }
+
+      replaced?.dispose();
+      end(stale);
     } catch (error) {
       onError(error);
     }
@@ -312,7 +404,8 @@ function createCustomDocuments({ onError, note = () => {}, store = createStore()
     add,
     recordOf,
     documentFor,
-    changeOf
+    changeOf,
+    within
   };
 }
 

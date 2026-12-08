@@ -303,6 +303,8 @@ too, even those no `context.subscriptions` holds:
 - A timer a module starts while it is first evaluated lasts until an edit of that module, since an unchanged module is
   not evaluated again. A lazily started one in an unchanged module ends with the generation that started it, so keep
   what must last in `activate`
+- What a custom document's code starts (in `openCustomDocument`, `adopt`, its edits' `undo` and `redo`, and save,
+  revert and backup) lasts as long as the document, also when an edited one keeps the old code
 - What a pseudoterminal's methods start stays with its terminal, which is open across swaps: its `close` ends it
 
 Not tracked, so dispose of these through `context.subscriptions`: `globalThis.setTimeout` and the like, anything started

@@ -87,6 +87,7 @@ function createLiveApi(parts) {
     generation,
     surfaces,
     registrations,
+    owners: handles,
     note,
     store
   });
