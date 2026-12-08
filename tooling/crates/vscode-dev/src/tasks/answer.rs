@@ -93,6 +93,7 @@ pub(crate) struct Settings {
 
 /// The files by which the companions are followed.
 #[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub(crate) struct CompanionFiles {
     /// The folder, in the installed extension, that holds the companions and their plan.
     pub(crate) folder: String,

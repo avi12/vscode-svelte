@@ -85,7 +85,13 @@ fn ask<Question: Serialize, Answered: DeserializeOwned>(
 
 /// Runs the dev task.
 pub(crate) fn run(request: &Request<'_>) -> Result<Answer> {
-    let mut node = framework::node();
+    run_on(framework::node(), request)
+}
+
+fn run_on(mut node: Command, request: &Request<'_>) -> Result<Answer> {
     node.arg(framework::folder().join(TASK_SCRIPT));
     ask(node, request.root, request)
 }
+
+#[cfg(test)]
+mod tests;
