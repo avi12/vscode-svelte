@@ -22,6 +22,7 @@ use crate::tasks::answer::CompanionFiles;
 
 mod assets;
 mod includes;
+mod links;
 mod proxy;
 mod source;
 mod split;
@@ -94,12 +95,18 @@ pub(crate) fn sync(
         manifest,
         translations: OnceLock::new(),
         messages: translations::read(root),
+        commands: &files.id_commands,
     };
     includes::touch_changed(root, &source.hot, contributes)?;
     let (held, plugins) = proxy::take(&source.hot, contributes);
-    let mut extensions = split(&held)
+    let drafts = split(&held)
         .into_par_iter()
-        .map(|part| source.write(part))
+        .map(|part| source.draft(part))
+        .collect::<Result<Vec<_>>>()?;
+    let links = source.links(&drafts);
+    let mut extensions = drafts
+        .into_par_iter()
+        .map(|draft| source.write_draft(draft, &links))
         .collect::<Result<Vec<_>>>()?;
     let mut typescript_proxy = None;
     if let Some(plugins) = plugins {

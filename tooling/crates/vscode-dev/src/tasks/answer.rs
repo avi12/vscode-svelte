@@ -111,6 +111,25 @@ pub(crate) struct CompanionFiles {
     pub(crate) refresh_suffix: String,
     /// The TypeScript proxy plugin, from vscode-svelte's folder.
     pub(crate) proxy_module: String,
+    /// The commands that take the extension's id.
+    pub(crate) id_commands: IdCommands,
+}
+
+/// The commands that take an extension's id, by what they ask for of it.
+#[derive(Debug, Clone, Deserialize)]
+pub(crate) struct IdCommands {
+    pub(crate) walkthroughs: Vec<String>,
+    pub(crate) settings: Vec<String>,
+}
+
+#[cfg(test)]
+impl IdCommands {
+    pub(crate) fn sample() -> Self {
+        Self {
+            walkthroughs: vec!["workbench.action.openWalkthrough".to_owned()],
+            settings: vec!["workbench.action.openSettings".to_owned()],
+        }
+    }
 }
 
 #[cfg(test)]
@@ -125,6 +144,37 @@ impl CompanionFiles {
             seeded: "seeded".to_owned(),
             refresh_suffix: "-refresh".to_owned(),
             proxy_module: "src/runtime/companions/typescript-proxy.cjs".to_owned(),
+            id_commands: IdCommands::sample(),
+        }
+    }
+}
+
+#[cfg(test)]
+impl Settings {
+    /// Those of the extension in `root`, whose host modules' Vite config is `host_config_file`.
+    pub(crate) fn sample(root: &Path, host_config_file: Option<&str>) -> Self {
+        let server = || Server {
+            name: String::new(),
+            file: root.join("server"),
+        };
+        Self {
+            config_file: root.join("vscode-svelte.config.ts"),
+            pages_config_file: root.join("vite.config.ts"),
+            host_config_file: host_config_file.map(|name| root.join(name)),
+            entrypoints_folder: root.join("entrypoints"),
+            page_entry: "main.ts".to_owned(),
+            public_folder: root.join("public"),
+            servers: Servers {
+                host: server(),
+                pages: server(),
+                relay: server(),
+            },
+            runtime_folder: "runtime".to_owned(),
+            signal_file: "signal".to_owned(),
+            reconfigure_signal: "reconfigure".to_owned(),
+            replace_signal: "replace".to_owned(),
+            companion_files: CompanionFiles::sample(),
+            is_lazy_activation: false,
         }
     }
 }
@@ -157,34 +207,4 @@ pub(crate) struct PagesCommand {
     pub(crate) program: PathBuf,
     pub(crate) arguments: Vec<String>,
     pub(crate) port: u16,
-}
-
-#[cfg(test)]
-impl Settings {
-    /// Those of the extension in `root`, whose host modules' Vite config is `host_config_file`.
-    pub(crate) fn sample(root: &Path, host_config_file: Option<&str>) -> Self {
-        let server = || Server {
-            name: String::new(),
-            file: root.join("server"),
-        };
-        Self {
-            config_file: root.join("vscode-svelte.config.ts"),
-            pages_config_file: root.join("vite.config.ts"),
-            host_config_file: host_config_file.map(|name| root.join(name)),
-            entrypoints_folder: root.join("entrypoints"),
-            page_entry: "main.ts".to_owned(),
-            public_folder: root.join("public"),
-            servers: Servers {
-                host: server(),
-                pages: server(),
-                relay: server(),
-            },
-            runtime_folder: "runtime".to_owned(),
-            signal_file: "signal".to_owned(),
-            reconfigure_signal: "reconfigure".to_owned(),
-            replace_signal: "replace".to_owned(),
-            companion_files: CompanionFiles::sample(),
-            is_lazy_activation: false,
-        }
-    }
 }

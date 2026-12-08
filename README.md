@@ -89,8 +89,10 @@ companion is added before the old one goes, so your chosen theme stays chosen. T
 In the extension host, your extension's `packageJSON` holds the source manifest's contributions and other keys, which
 VS Code reads where you register, such as `createRendererMessaging`, with `%key%` texts in the window's language
 
-The documented ids work: `workbench.action.openWalkthrough` with `publisher.name#id`, and `workbench.action.openSettings`
-with `@ext:publisher.name`, called from your code, reach the companion that holds the walkthrough or the settings
+The documented ids work, also in `command:` links of the manifest's texts, walkthrough pages, `MarkdownString`s and
+webviews: `workbench.action.openWalkthrough` with `publisher.name#id`, and `workbench.action.openSettings`
+with `@ext:publisher.name` reach the companion that holds the walkthrough or the settings. A webview rendering such a
+link needs `enableCommandUris` and `vscode-svelte/page`
 
 ### Manifest
 

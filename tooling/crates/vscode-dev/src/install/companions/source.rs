@@ -10,14 +10,17 @@ use serde_json::{json, Map, Value};
 use xxhash_rust::xxh3::Xxh3;
 
 use crate::install::companions::assets::{assets, copied_themes, Assets, Reach};
+use crate::install::companions::links::{mentions, Links};
 use crate::install::companions::split::{view_ids, Part};
 use crate::install::companions::uri::uri_relative;
+use crate::install::contributed::strings_in;
 use crate::install::files::{copy_if_different, write_if_different};
 use crate::install::manifest::{Identity, Manifest};
 use crate::install::translations::{self, Translations};
-use crate::support::contributions::ThemeContribution;
+use crate::support::contributions::{ContributionKind, ThemeContribution};
 use crate::support::error::{Error, Result};
 use crate::support::names::{key, TRANSLATION_PREFIX};
+use crate::tasks::answer::IdCommands;
 
 /// What a companion's name adds to the extension's, before the part.
 pub(super) const NAME_MARK: &str = "-hot-";
@@ -53,6 +56,19 @@ pub(super) struct Companion {
     is_after_others: bool,
 }
 
+/// A companion as its sources have it, before its links name the companions they ask for: what
+/// those ids are made of, so that no id depends on another.
+pub(super) struct Draft {
+    part: Part,
+    named: Assets,
+    /// The files read to make the hash.
+    read: BTreeMap<PathBuf, Vec<u8>>,
+    /// The hash of what the sources hold.
+    hash: u64,
+    /// Whether a text of it links to what takes the extension's id.
+    is_linking: bool,
+}
+
 /// What the companions are made from.
 pub(super) struct Source<'a> {
     pub(super) root: &'a Path,
@@ -63,6 +79,24 @@ pub(super) struct Source<'a> {
     pub(super) translations: OnceLock<Vec<PathBuf>>,
     /// The messages of those files.
     pub(super) messages: Translations,
+    /// The commands whose links take the extension's id.
+    pub(super) commands: &'a IdCommands,
+}
+
+impl Draft {
+    /// The hash in its name: one that links changes with what it links to, `targets` being the
+    /// hashes of those.
+    fn dated(&self, targets: &[u64]) -> u64 {
+        if !self.is_linking {
+            return self.hash;
+        }
+        let mut hasher = Xxh3::new();
+        hasher.update(&self.hash.to_le_bytes());
+        for target in targets {
+            hasher.update(&target.to_le_bytes());
+        }
+        hasher.digest()
+    }
 }
 
 /// Letters, digits and dashes, as an extension's name takes them.
@@ -97,11 +131,11 @@ fn translations(root: &Path) -> Vec<PathBuf> {
 
 /// A hash of what only another folder brings to VS Code, with the bytes it read to make it, so
 /// the copy reads none of them again.
-fn fingerprint<'a>(
+fn fingerprint(
     root: &Path,
     manifest: &Value,
-    named: &'a Assets,
-) -> Result<(u64, BTreeMap<&'a Path, Vec<u8>>)> {
+    named: &Assets,
+) -> Result<(u64, BTreeMap<PathBuf, Vec<u8>>)> {
     let mut hasher = Xxh3::new();
     hasher.update(&serde_json::to_vec(manifest).map_err(Error::Encode)?);
     let mut read = BTreeMap::new();
@@ -111,7 +145,7 @@ fn fingerprint<'a>(
             let bytes = fs::read(&path).map_err(Error::on("cannot read", &path))?;
             hasher.update(file.as_os_str().as_encoded_bytes());
             hasher.update(&bytes);
-            read.insert(file.as_path(), bytes);
+            read.insert(file.clone(), bytes);
         }
     }
     Ok((hasher.digest(), read))
@@ -220,27 +254,95 @@ impl Source<'_> {
             .get("restrictedConfigurations")
     }
 
-    /// Writes the companion of `part` where it differs, and returns how the plan names it.
-    pub(super) fn write(&self, part: Part) -> Result<Companion> {
-        let Part {
-            name: part,
-            mut contributes,
-        } = part;
-        let mut named = assets(self.root, &contributes);
-        if mentions_translation(&contributes) {
+    /// Reads what the companion of `part` is made from.
+    pub(super) fn draft(&self, part: Part) -> Result<Draft> {
+        let contributes = &part.contributes;
+        let mut named = assets(self.root, contributes);
+        if mentions_translation(contributes) {
             let files = self.translations.get_or_init(|| translations(self.root));
             named.extend(files.iter().map(|file| (file.clone(), Reach::NewFolder)));
         }
-        let content = Value::Object(self.manifest_of(&part, &contributes));
+        let content = Value::Object(self.manifest_of(&part.name, contributes));
         let (hash, read) = fingerprint(self.root, &content, &named)?;
+        let mut strings = Vec::new();
+        contributes
+            .values()
+            .for_each(|value| strings_in(value, &mut strings));
+        let texts = read
+            .values()
+            .filter_map(|bytes| std::str::from_utf8(bytes).ok());
+        let is_linking = strings
+            .into_iter()
+            .chain(texts)
+            .any(|text| mentions(self.commands, text));
+        Ok(Draft {
+            part,
+            named,
+            read,
+            hash,
+            is_linking,
+        })
+    }
+
+    /// What the links of `drafts` are rewritten with: the id each companion they ask for gets.
+    pub(super) fn links(&self, drafts: &[Draft]) -> Links<'_> {
+        let holder = |kind: ContributionKind| {
+            drafts
+                .iter()
+                .find(|draft| draft.part.contributes.contains_key(kind.key()))
+        };
+        let targets = [
+            holder(ContributionKind::Walkthroughs),
+            holder(ContributionKind::Configuration),
+        ];
+        let sources: Vec<u64> = targets.iter().flatten().map(|draft| draft.hash).collect();
+        let [walkthroughs, settings] = targets.map(|target| {
+            target.map(|draft| {
+                let name = self.name(&draft.part.name, draft.dated(&sources));
+                format!("{}.{name}", self.identity.publisher)
+            })
+        });
+        Links {
+            commands: self.commands,
+            sources,
+            own: format!("{}.{}", self.identity.publisher, self.identity.name),
+            walkthroughs,
+            settings,
+        }
+    }
+
+    /// Writes the companion of `part`, which links to nothing, where it differs.
+    pub(super) fn write(&self, part: Part) -> Result<Companion> {
+        let links = self.links(&[]);
+        self.write_draft(self.draft(part)?, &links)
+    }
+
+    /// Writes the companion of `draft` where it differs, and returns how the plan names it.
+    pub(super) fn write_draft(&self, draft: Draft, links: &Links<'_>) -> Result<Companion> {
+        let hash = draft.dated(&links.sources);
+        let Draft {
+            part: Part {
+                name: part,
+                mut contributes,
+            },
+            named,
+            read,
+            ..
+        } = draft;
         let folder = self.hot.join(format!("{}-{hash:016x}", slug(&part)));
         for file in named.keys() {
             let target = folder.join(file);
-            match read.get(file.as_path()) {
-                Some(bytes) => write_if_different(&target, bytes)?,
+            match read.get(file) {
+                Some(bytes) => match std::str::from_utf8(bytes) {
+                    Ok(text) => write_if_different(&target, links.text(text).as_bytes())?,
+                    Err(_) => write_if_different(&target, bytes)?,
+                },
                 None => copy_if_different(&self.root.join(file), &target)?,
             };
         }
+        contributes
+            .values_mut()
+            .for_each(|value| links.value(value));
         let views = view_ids(&contributes);
         let kinds = contributes.keys().cloned().collect();
         let touch = watch_themes(&mut contributes, self.root, &folder);

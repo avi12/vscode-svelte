@@ -12,9 +12,11 @@ const { createGeneration } = require("./live/generation.cjs");
 const { createHandles, SET_CONTEXT } = require("./live/handles/registry.cjs");
 const { createInsetKeeper } = require("./live/insets.cjs");
 const { createKept } = require("./live/kept/index.cjs");
+const { createMarkdownString } = require("./live/markdown-string.cjs");
 const { createOrphanPanels } = require("./live/orphan-panels.cjs");
 const { createSurfaces } = require("./live/surfaces.cjs");
 const { createViewRegistrar } = require("./live/views.cjs");
+const { createCommandLinks } = require("./live/webviews/command-links.cjs");
 const { createRegistrationOptions } = require("./live/webviews/registration-options.cjs");
 const { createShownPages } = require("./live/webviews/shown-pages.cjs");
 const { createGenerationClock } = require("./relay/generation-clock.cjs");
@@ -70,7 +72,13 @@ function createLiveApi(parts) {
   });
   const pages = createShownPages({
     note,
-    store
+    store,
+    links: createCommandLinks({
+      vscode,
+      swapMessage,
+      note,
+      store
+    })
   });
   const surfaces = createSurfaces({
     vscode,
@@ -227,7 +235,11 @@ function createLiveApi(parts) {
   });
   /** @type {M & { readonly default: M }} */
   const api = root.proxy;
+  const markdown = /** @type {{ MarkdownString?: new (...args: any[]) => any }} */ (modules).MarkdownString;
   root.record.extra = {
+    ...(markdown && {
+      MarkdownString: createMarkdownString(markdown)
+    }),
     ...(l10n && {
       l10n
     }),

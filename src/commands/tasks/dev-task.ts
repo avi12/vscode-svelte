@@ -23,6 +23,7 @@ import {
   REFRESH_SUFFIX,
   SEEDED_FILE
 } from "#runtime/companions/files.cjs";
+import { ID_COMMANDS } from "#runtime/companions/manifest/documented-ids.cjs";
 import { CONFIG_FILE, devConfigSchema, hostConfigFile, pagesConfigFile } from "#shared/config.ts";
 import type { ConfiguredExtension } from "#shared/config.ts";
 import { Binary, serverBinaryPath } from "#shared/native/native-binary.ts";
@@ -82,7 +83,8 @@ function settingsOf({ root, config }: ConfiguredExtension) {
       list: LIST_FILE,
       seeded: SEEDED_FILE,
       refreshSuffix: REFRESH_SUFFIX,
-      proxyModule: PROXY_MODULE
+      proxyModule: PROXY_MODULE,
+      idCommands: ID_COMMANDS
     },
     isLazyActivation: config.lazyActivation,
     signalFile: SIGNAL_FILE,

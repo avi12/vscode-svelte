@@ -55,3 +55,65 @@ fn only_the_part_whose_contribution_or_asset_changed_gets_a_new_companion(
     assert_eq!(kept, 2);
     Ok(())
 }
+
+#[test]
+fn a_link_that_names_the_extension_names_the_companion_that_holds_its_target(
+) -> Result<(), Box<dyn std::error::Error>> {
+    let root = tempfile::tempdir()?;
+    let installed = tempfile::tempdir()?;
+    let link = "[Open](command:workbench.action.openWalkthrough?%22me.sample%23intro%22)";
+    let step =
+        |media: &str| json!({ "id": "s", "title": media, "media": { "markdown": "step.md" } });
+    let mut source = json!({
+        "publisher": "me",
+        "name": "sample",
+        "version": "1.0.0",
+        "contributes": {
+            "viewsWelcome": [{ "view": "v", "contents": "%welcome%" }],
+            "walkthroughs": [{ "id": "intro", "steps": [step("one")] }],
+            "commands": [{ "command": "a", "title": "A" }]
+        }
+    });
+    fs::write(
+        root.path().join("package.nls.json"),
+        json!({ "welcome": link }).to_string(),
+    )?;
+    fs::write(root.path().join("step.md"), link)?;
+    let names = CompanionFiles::sample();
+    let run = |source: &Value| -> Result<Vec<String>, Box<dyn std::error::Error>> {
+        fs::write(root.path().join("package.json"), source.to_string())?;
+        let manifest = manifest::read(root.path())?;
+        let identity = manifest::identity(&manifest, root.path())?;
+        sync(installed.path(), root.path(), &identity, &manifest, &names)?;
+        ids(installed.path())
+    };
+    let first = run(&source)?;
+    let held = |ids: &[String], part: &str| -> Option<(String, std::path::PathBuf)> {
+        let id = ids
+            .iter()
+            .find(|id| id.contains(&format!("-hot-{part}-")))?;
+        let folder = id.split_once("-hot-")?.1;
+        Some((
+            id.clone(),
+            installed.path().join(&names.folder).join(folder),
+        ))
+    };
+    let (walkthroughs, own_folder) = held(&first, "walkthroughs").ok_or("no walkthroughs")?;
+    let (_, welcome) = held(&first, "viewswelcome").ok_or("no welcome")?;
+    // The translated welcome and the walkthrough's own page both name the companion
+    assert!(fs::read_to_string(welcome.join("package.nls.json"))?.contains(&walkthroughs));
+    assert!(fs::read_to_string(own_folder.join("step.md"))?.contains(&walkthroughs));
+    assert_eq!(run(&source)?, first);
+    source["contributes"]["walkthroughs"][0]["steps"] = json!([step("two")]);
+    let second = run(&source)?;
+    let (renamed, _) = held(&second, "walkthroughs").ok_or("no walkthroughs")?;
+    let (_, welcome) = held(&second, "viewswelcome").ok_or("no welcome")?;
+    assert_ne!(renamed, walkthroughs);
+    assert!(fs::read_to_string(welcome.join("package.nls.json"))?.contains(&renamed));
+    // What links nowhere keeps its companion
+    assert_eq!(
+        held(&first, "commands").map(|found| found.0),
+        held(&second, "commands").map(|found| found.0)
+    );
+    Ok(())
+}

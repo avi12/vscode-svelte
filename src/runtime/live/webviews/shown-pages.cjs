@@ -41,8 +41,9 @@ function documentOptions(options) {
  * @param {object} [parts]
  * @param {(line: string) => void} [parts.note]  Says what is pending
  * @param {import("../../swap/kernel.cjs").Store} [parts.store]
+ * @param {(webview: Webview, html: string) => string} [parts.links]  The page as the webview is to be given it
  */
-function createShownPages({ note = () => {}, store = createStore() } = {}) {
+function createShownPages({ note = () => {}, store = createStore(), links = (_, html) => html } = {}) {
   const state = store.state({
     name: "shownPages",
     create: () => ({
@@ -125,9 +126,10 @@ function createShownPages({ note = () => {}, store = createStore() } = {}) {
         }
 
         const isPending = isShowing && policies.get(webview) === policyOf(html);
-        const isWritten = !isPending && webview.html !== html;
+        const written = isPending ? html : links(webview, html);
+        const isWritten = !isPending && webview.html !== written;
         if (isWritten) {
-          webview.html = html;
+          webview.html = written;
         }
       }
     }

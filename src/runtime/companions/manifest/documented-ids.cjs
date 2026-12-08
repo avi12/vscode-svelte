@@ -20,6 +20,14 @@ const ContributionPoint = /** @type {const} */ ({
 const SETTINGS_FILTER = /@ext:([^\s]+)/gu;
 const ID_SEPARATOR = "#";
 
+/** The commands that take the id, by what they ask for; `vscode-dev` rewrites the links to them in what it copies. */
+const ID_COMMANDS = {
+  walkthroughs: [WALKTHROUGH_COMMAND],
+  settings: [...SETTINGS_COMMANDS]
+};
+/** A `command:` link with a query, as Markdown and HTML write one. */
+const COMMAND_LINK = /command:([\w.-]+)\?([^\s)"'<>\]`\\]+)/gu;
+
 /** The extension's id and the companion of each contribution point, as the last plan has them. */
 let own = "";
 /** @type {Map<string, string>} */
@@ -97,7 +105,53 @@ function rewriteArguments(args) {
     : args;
 }
 
+/**
+ * The command and arguments of a `command:` link that takes the id; nothing for any other.
+ * @param {string} link
+ * @returns {unknown[] | undefined}
+ */
+function readLink(link) {
+  const [, command = "", query = ""] = new RegExp(`^${COMMAND_LINK.source}$`, "u").exec(link) ?? [];
+  const isTaking = command === WALKTHROUGH_COMMAND || SETTINGS_COMMANDS.has(command);
+  if (!isTaking) {
+    return undefined;
+  }
+
+  try {
+    const parsed = JSON.parse(decodeURIComponent(query));
+    return [command, ...(Array.isArray(parsed) ? parsed : [parsed])];
+  } catch {
+    // Not what VS Code reads either
+    return undefined;
+  }
+}
+
+/** @param {string} link */
+function rewriteLink(link) {
+  const read = readLink(link);
+  if (!read) {
+    return link;
+  }
+
+  const rewritten = rewriteArguments(read);
+  const isSame = JSON.stringify(rewritten) === JSON.stringify(read);
+  if (isSame) {
+    return link;
+  }
+
+  const [command, ...args] = rewritten;
+  return `command:${command}?${encodeURIComponent(JSON.stringify(args))}`;
+}
+
+/** `text`, Markdown or HTML, with the companions' ids in its links. @param {string} text */
+function rewriteLinks(text) {
+  return text.replaceAll(COMMAND_LINK, rewriteLink);
+}
+
 module.exports = {
+  ID_COMMANDS,
+  readLink,
+  rewriteLinks,
   noteCompanions,
   rewriteArguments
 };

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { noteCompanions, rewriteArguments } from "#runtime/companions/manifest/documented-ids.cjs";
+import { noteCompanions, rewriteArguments, rewriteLinks } from "#runtime/companions/manifest/documented-ids.cjs";
 import { createRequirements } from "#runtime/companions/manifest/requirements.cjs";
 import { blockedReason } from "#runtime/companions/manifest/support.cjs";
 import { messagesFor, translate } from "#runtime/companions/manifest/translate.cjs";
@@ -211,5 +211,42 @@ describe("documented ids", () => {
     assert.deepEqual(rewriteArguments(other), other);
     const command = ["sample.run", "me.sample#start"];
     assert.deepEqual(rewriteArguments(command), command);
+  });
+});
+
+describe("command: links in Markdown and HTML", () => {
+  function link({ value, command = "workbench.action.openWalkthrough" }: { value: unknown; command?: string }) {
+    return `command:${command}?${encodeURIComponent(JSON.stringify(value))}`;
+  }
+
+  it("name the companion of the latest plan, and others stay as written", () => {
+    noteCompanions({
+      id: "me.sample",
+      extensions: [
+        {
+          id: "me.sample-hot-walkthroughs-1",
+          kinds: ["walkthroughs"]
+        }
+      ]
+    });
+    const other = link({
+      value: "me.sample#intro",
+      command: "sample.run"
+    });
+    const markdown = `[Open](${link({ value: "me.sample#intro" })}) [Run](${other})`;
+    assert.equal(
+      rewriteLinks(markdown),
+      `[Open](${link({ value: ["me.sample-hot-walkthroughs-1#intro"] })}) [Run](${other})`
+    );
+    noteCompanions({
+      id: "me.sample",
+      extensions: [
+        {
+          id: "me.sample-hot-walkthroughs-2",
+          kinds: ["walkthroughs"]
+        }
+      ]
+    });
+    assert.match(rewriteLinks(`<a href="${link({ value: "me.sample#intro" })}">`), /walkthroughs-2%23intro/);
   });
 });

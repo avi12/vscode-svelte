@@ -37,11 +37,13 @@ pub(crate) enum ContributionKind {
     CustomEditors,
     Notebooks,
     TypeScriptServerPlugins,
+    Walkthroughs,
+    Configuration,
     Theme(ThemeContribution),
 }
 
 impl ContributionKind {
-    const PLAIN: [Self; 8] = [
+    const PLAIN: [Self; 10] = [
         Self::ViewsContainers,
         Self::Views,
         Self::Menus,
@@ -50,6 +52,8 @@ impl ContributionKind {
         Self::CustomEditors,
         Self::Notebooks,
         Self::TypeScriptServerPlugins,
+        Self::Walkthroughs,
+        Self::Configuration,
     ];
 
     /// The key in `contributes`.
@@ -63,6 +67,8 @@ impl ContributionKind {
             Self::CustomEditors => "customEditors",
             Self::Notebooks => "notebooks",
             Self::TypeScriptServerPlugins => "typescriptServerPlugins",
+            Self::Walkthroughs => "walkthroughs",
+            Self::Configuration => "configuration",
             Self::Theme(theme) => theme.key(),
         }
     }
