@@ -848,9 +848,8 @@ navigation, ARIA labels, contrast and themeable elements)
 
 - Register everything in `activate` and push it to `context.subscriptions`: a swap disposes it and activates anew
 - A swap also ends the entrypoint's timers (`setTimeout`, `setInterval`, `setImmediate` by bare name or from
-  `node:timers`), the processes it spawned through `node:child_process` (not `detached`) and the context keys it set and
-  the next version did not. What a custom document's or a pseudoterminal's own methods start stays with it instead. One a module starts at its first evaluation lasts until that module is edited. Dispose of
-  everything else yourself: `globalThis.setTimeout`, what `node_modules` or `require` start, sockets, servers, watchers,
+  `node:timers`) and the context keys it set and the next version did not. What a custom document's or a pseudoterminal's own methods start stays with it instead. One a module starts at its first evaluation lasts until that module is edited. Dispose of
+  everything else yourself: child processes (they keep running, so one can be handed over), `globalThis.setTimeout`, what `node_modules` or `require` start, sockets, servers, watchers,
   workers, `process.on` listeners
 - A file the host reads from the extension's folder goes in `public/`, `assets/`, `icons/`, `media/`, `resources/` or
   `templates/` (or any folder the VSIX has): `dev` copies it in and restarts the entrypoints that name it

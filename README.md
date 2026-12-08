@@ -293,12 +293,11 @@ first request and keeps while it lives. A hot swap neither cancels nor resends a
 
 ## Timers and processes across hot swaps
 
-A built extension loses its timers and child processes when it restarts. In `dev` a swapped-out entrypoint loses them
-too, even those no `context.subscriptions` holds:
+A built extension loses its timers when it restarts. In `dev` a swapped-out entrypoint loses them too, even those no
+`context.subscriptions` holds:
 
-- `setTimeout`, `setInterval` and `setImmediate` by their bare names, those of `node:timers` and `node:timers/promises`,
-  and the processes `spawn`, `exec`, `execFile` and `fork` of `node:child_process` start (not `detached` ones). A wait of
-  `timers/promises` then neither resolves nor rejects, and what the old code starts afterwards ends at once
+- `setTimeout`, `setInterval` and `setImmediate` by their bare names, those of `node:timers` and `node:timers/promises`.
+  A wait of `timers/promises` then neither resolves nor rejects, and what the old code starts afterwards ends at once
 - Context keys it set with `setContext` and the next version did not set again are reset
 - A timer a module starts while it is first evaluated lasts until an edit of that module, since an unchanged module is
   not evaluated again. A lazily started one in an unchanged module ends with the generation that started it, so keep
@@ -307,9 +306,12 @@ too, even those no `context.subscriptions` holds:
   revert and backup) lasts as long as the document, also when an edited one keeps the old code
 - What a pseudoterminal's methods start stays with its terminal, which is open across swaps: its `close` ends it
 
+Child processes keep running across a swap, since one may be handed to the new code, for example with `swapMemory`. End
+the ones that must not outlive their entrypoint through `context.subscriptions`.
+
 Not tracked, so dispose of these through `context.subscriptions`: `globalThis.setTimeout` and the like, anything started
 by code in `node_modules` or through `require`, sockets, servers and ports, file watchers of `node:fs`, worker threads,
-`process.on` listeners, `AbortSignal.timeout`, the children a shell started, and in a web worker anything but timers and
+`process.on` listeners, `AbortSignal.timeout`, and in a web worker anything but timers and
 context keys. `build` changes none of this code.
 
 ## Pages between editor lines

@@ -38,8 +38,8 @@ const API_REGISTRY = "vscodeHotApis";
  * @property {((file: string) => boolean) | undefined} [isDependency] Whose `import` of `vscode` is answered besides.
  * @property {string} preamble Runs before each module, on its first line, so line numbers stay the server's.
  * @property {typeof globalThis.fetch | undefined} [fetch] What a module's bare `fetch` is; Node's own when none is given.
- * @property {import("../../live/handles/registry.cjs").Handles | undefined} [handles] Notes the modules' timers and
- *   processes, which end with what made them.
+ * @property {import("../../live/handles/registry.cjs").Handles | undefined} [handles] Notes the modules' timers,
+ *   which end with what made them.
  * @property {string} token Tells this graph's URLs from those of every other one in the process.
  * @property {ReturnType<typeof import("./hot-context.cjs").createHotContexts>} [hot] The modules' `import.meta.hot`.
  */

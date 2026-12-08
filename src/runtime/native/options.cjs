@@ -30,7 +30,7 @@ const VSCODE_SPECIFIER = "vscode";
  * @property {LoaderOptions} options What the installer wrote.
  * @property {unknown} api What host modules get for `import ... from "vscode"`.
  * @property {typeof globalThis.fetch} [fetch] What host modules' bare `fetch` is.
- * @property {import("../live/handles/registry.cjs").Handles} [handles] Notes their timers and processes.
+ * @property {import("../live/handles/registry.cjs").Handles} [handles] Notes their timers.
  * @property {import("../host/log.cjs").Log} log Writes to the output channel.
  * @property {(ids: string[]) => Promise<void>} onEdited Called with the module ids an edit touched; resolves once
  *   they are applied.

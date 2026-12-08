@@ -1,6 +1,6 @@
 // @ts-check
-// What a built extension loses when it restarts and no `subscriptions` holds: the timers, processes and context keys
-// of each generation, which end when it is swapped out. What a module made while it was first evaluated belongs to
+// What a built extension loses when it restarts and no `subscriptions` holds: the timers and context keys of each
+// generation, which end when it is swapped out. What a module made while it was first evaluated belongs to
 // that version of the module instead, as an unchanged module is not evaluated again
 "use strict";
 const { AsyncLocalStorage } = require("node:async_hooks");
