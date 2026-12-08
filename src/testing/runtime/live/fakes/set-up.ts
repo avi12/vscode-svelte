@@ -32,6 +32,7 @@ export function setUpLive() {
   return {
     fake,
     api: live.api,
+    handles: live.handles,
     run,
     endGeneration,
     endSwap

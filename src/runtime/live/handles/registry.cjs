@@ -3,7 +3,13 @@
 // of each generation, which end when it is swapped out. What a module made while it was first evaluated belongs to
 // that version of the module instead, as an unchanged module is not evaluated again
 "use strict";
+const { AsyncLocalStorage } = require("node:async_hooks");
 
+/** The owner of what a kept object starts, which no swap ends: only the extension's own end does. */
+const LASTING = Object.freeze({
+  key: "lasting",
+  file: "lasting"
+});
 /** The command by which an extension sets a context key. */
 const SET_CONTEXT = "setContext";
 
@@ -31,6 +37,10 @@ function createHandles({ store, clock, currentScope, resetContext }) {
     })
   });
   const { owned, contexts, released } = state;
+  const { keeping } = store.state({
+    name: "handles.keeping",
+    create: () => ({ keeping: /** @type {AsyncLocalStorage<OwningModule>} */ (new AsyncLocalStorage()) })
+  });
 
   /** @param {Tag} tag */
   function isReleased({ scope, generation }) {
@@ -72,7 +82,8 @@ function createHandles({ store, clock, currentScope, resetContext }) {
         }
       ) {
         const tag = clock.tagFor(currentScope());
-        const isTooLate = !module && isReleased(tag);
+        const owner = keeping.getStore() ?? module;
+        const isTooLate = !owner && isReleased(tag);
         if (isTooLate) {
           cancel();
           return;
@@ -80,9 +91,16 @@ function createHandles({ store, clock, currentScope, resetContext }) {
 
         owned.set(handle, {
           ...tag,
-          module,
+          module: owner,
           cancel
         });
+      },
+      /**
+       * Runs `task`, a method of an object that stays over swaps, such as an open terminal's pseudoterminal: what it
+       * starts, then or later, stays with that object, which ends it itself.
+       */
+      lasting(/** @type {() => unknown} */ task) {
+        return keeping.run(LASTING, task);
       },
       /** The handle ended by itself. */
       forget(/** @type {unknown} */ handle) {

@@ -110,6 +110,7 @@ function createLiveApi(parts) {
     registerSerializer: panels.overrides.registerWebviewPanelSerializer,
     swapMessage,
     store,
+    lasting: handles.lasting,
     ...(treeItem && {
       treeItem
     })
