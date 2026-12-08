@@ -5,6 +5,7 @@
 "use strict";
 const { createStore } = require("../swap/kernel.cjs");
 const { disposeAll } = require("./disposables.cjs");
+const { createShownPages } = require("./webviews/shown-pages.cjs");
 
 /** @typedef {import("./disposables.cjs").Disposable} Disposable */
 /** @typedef {import("./generation.cjs").Generation} Generation */
@@ -30,14 +31,13 @@ const { disposeAll } = require("./disposables.cjs");
  * @property {string | undefined} scope  The entrypoint that registered it
  * @property {Set<Surface<P>>} surfaces  Its webviews VS Code resolved and has not disposed yet
  * @property {Disposable[]} owned  The registration and what lives as long as it
+ * @property {() => unknown} [onClosed]  Told each time VS Code disposes one of its webviews
+ * @property {() => unknown} [onRetired]  Told when the registration ends, so the type is registered anew when asked
  */
 /**
  * How a provider resolves one webview.
  * @typedef {(parts: { provider: any, wrapped: any, request: any, token: import("vscode").CancellationToken, isAgain: boolean }) => any} Resolve
  */
-
-/** A page's script nonces, new at each rendering of the same page. */
-const NONCES = /nonce(?:="|-)[^"' ]*/gu;
 
 /** Re-resolving a webview that is already showing is never cancelled. @type {import("vscode").CancellationToken} */
 const NEVER_CANCELLED = Object.freeze({
@@ -52,16 +52,14 @@ const NEVER_CANCELLED = Object.freeze({
  * @param {string} parts.swapMessage  Keys the message posted to a kept webview's page once the new generation has
  *   adopted it
  * @param {import("../swap/kernel.cjs").Store} [parts.store]
+ * @param {import("./webviews/shown-pages.cjs").ShownPages} [parts.pages]
  */
-function createSurfaces({ vscode, generation, swapMessage, store = createStore() }) {
-  const { types, adopting, resolved, resolvers } = store.state({
+function createSurfaces(parts) {
+  const { vscode, generation, swapMessage, store = createStore(), pages = createShownPages({ store }) } = parts;
+  const { types, resolvers } = store.state({
     name: "surfaces",
     create: () => ({
       types: /** @type {Set<KeptType<any>>} */ (new Set()),
-      /** The webviews being resolved again. */
-      adopting: /** @type {WeakSet<object>} */ (new WeakSet()),
-      /** The page each webview was first shown by its code, without nonces. */
-      resolved: /** @type {WeakMap<import("vscode").Webview, string>} */ (new WeakMap()),
       resolvers: /** @type {Map<string, Resolve>} */ (new Map())
     })
   });
@@ -111,30 +109,28 @@ function createSurfaces({ vscode, generation, swapMessage, store = createStore()
     );
   }
 
-  /** A provider adopting a webview must not replace the page it shows, which would lose its state. */
   const keepingShownPage = store.facading({
     name: "surfaces.page",
     get: {
-      html: (/** @type {import("vscode").Webview} */ webview) => webview.html
+      html: (/** @type {import("vscode").Webview} */ webview) => webview.html,
+      options: (/** @type {import("vscode").Webview} */ webview) => pages.readOptions(webview)
     },
     set: {
-      html(/** @type {import("vscode").Webview} */ webview, /** @type {string} */ html) {
-        const isAdopting = adopting.has(webview) && webview.html !== "";
-        const page = html.replace(NONCES, "");
-        // The page the code first showed there: a new version that shows the same one keeps it, with its state
-        const isSamePage = isAdopting && resolved.get(webview) === page;
-        const isRemembered = !isAdopting && resolved.has(webview);
-        if (!isRemembered) {
-          resolved.set(webview, page);
-        }
-
-        const isNewPage = webview.html !== html && !isSamePage;
-        if (isNewPage) {
-          webview.html = html;
-        }
-      }
+      html: (/** @type {import("vscode").Webview} */ webview, /** @type {string} */ html) =>
+        pages.writeHtml(webview, html),
+      options: (
+        /** @type {import("vscode").Webview} */ webview,
+        /** @type {import("vscode").WebviewOptions} */ options
+      ) => pages.writeOptions(webview, options)
     }
   });
+
+  /** A new version takes over a webview VS Code keeps. @param {Host} real */
+  function hold(real) {
+    if (real.webview) {
+      pages.hold(real.webview, Object(real).viewType ?? Object(real).title);
+    }
+  }
 
   /**
    * What a generation gets of a webview that outlives it: its listeners end with the generation, and setting the page
@@ -157,7 +153,10 @@ function createSurfaces({ vscode, generation, swapMessage, store = createStore()
 
   const forget = store.delegating({
     name: "surfaces.forget",
-    implementation: (/** @type {Surface<any>} */ surface) => surface.kept.surfaces.delete(surface)
+    implementation(/** @type {Surface<any>} */ surface) {
+      surface.kept.surfaces.delete(surface);
+      surface.kept.onClosed?.();
+    }
   });
 
   /**
@@ -259,17 +258,13 @@ function createSurfaces({ vscode, generation, swapMessage, store = createStore()
    * @param {{ surface: Surface<P>, provider: P }} parts
    */
   async function resolveAgain({ surface, provider }) {
-    adopting.add(surface.webview);
-    try {
-      await resolveWith({
-        surface,
-        provider,
-        token: NEVER_CANCELLED,
-        isAgain: true
-      });
-    } finally {
-      adopting.delete(surface.webview);
-    }
+    hold(surface.real);
+    await resolveWith({
+      surface,
+      provider,
+      token: NEVER_CANCELLED,
+      isAgain: true
+    });
 
     await surface.webview.postMessage({ [swapMessage]: true });
   }
@@ -282,6 +277,7 @@ function createSurfaces({ vscode, generation, swapMessage, store = createStore()
    */
   function retire(kept) {
     types.delete(kept);
+    kept.onRetired?.();
     const subscriptions = [...kept.surfaces].map(surface => /** @type {Disposable} */ (surface.subscription));
     return disposeAll([...subscriptions, ...kept.owned]);
   }
@@ -289,6 +285,11 @@ function createSurfaces({ vscode, generation, swapMessage, store = createStore()
   /** @returns {unknown[]} The errors the disposes threw */
   function dispose() {
     return [...types].flatMap(kept => retire(kept));
+  }
+
+  /** How many webviews of the kept types are open. */
+  function openCount() {
+    return [...types].reduce((count, kept) => count + kept.surfaces.size, 0);
   }
 
   /** @param {{ resolver: string, resolve: Resolve }} parts */
@@ -302,9 +303,11 @@ function createSurfaces({ vscode, generation, swapMessage, store = createStore()
     resolving,
     open,
     wrapHost,
+    hold,
     adopt,
     retire,
-    dispose
+    dispose,
+    openCount
   };
 }
 

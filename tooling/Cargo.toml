@@ -16,23 +16,26 @@ reqwest = { version = "=0.13.5", default-features = false, features = [
   # rustls with the roots the operating system trusts
   "default-tls",
   "http2",
+  # The proxies VS Code can be set to, and the one the system is set to
+  "socks",
+  "system-proxy",
   # Node's fetch decodes these too
   "brotli",
   "deflate",
   "gzip",
   "zstd"
 ] }
-sha2 = "=0.11.1"
+sha2 = "=0.11.3"
 tokio = { version = "=1.54.1", features = ["io-std", "io-util", "macros", "rt", "sync", "time"] }
-notify = "=8.2.0"
+notify = "=9.0.0"
 # Data-parallel file work: hashing the watched files, installing the runtime and contributed files
 rayon = "=1.12.0"
 # Schema errors that name the field at fault
 serde_path_to_error = "=0.1.20"
 serde = { version = "=1.0.229", features = ["derive"] }
 # The installed manifest keeps the key order of the source one
-serde_json = { version = "=1.0.154", features = ["preserve_order"] }
-tempfile = "=3.23.0"
+serde_json = { version = "=1.0.157", features = ["preserve_order"] }
+tempfile = "=3.27.0"
 thiserror = "=2.0.21"
 # A fast non-cryptographic hash of the watched files' contents, streamed
 xxhash-rust = { version = "=0.8.21", features = ["xxh3"] }
@@ -46,6 +49,13 @@ codegen-units = 1
 lto = true
 panic = "abort"
 strip = true
+
+# Line numbers in traces and no variable inspection, which keeps the build folder small
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
 
 # avi12-lint:begin rust-config (generated from lint-config rust-config; edit avi12-rust.local.toml)
 [workspace.lints.rust]

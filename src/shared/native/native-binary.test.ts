@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
 
-import { ensureServerBinary } from "./native-binary.ts";
+import { ensureServerBinary, refreshServerBinaries } from "./native-binary.ts";
 import { executableName, platformPackageName } from "./platforms.ts";
 
 const workspace = mkdtempSync(path.join(tmpdir(), "vscode-hot-binary-"));
@@ -129,4 +129,33 @@ test("names the platform package when a published install has no binary", () => 
     recursive: true,
     force: true
   });
+});
+
+test("builds a linked checkout's binaries anew, and refuses stale ones when it cannot", () => {
+  const built: string[][] = [];
+  function resolve(): never {
+    throw new Error("not found");
+  }
+  refreshServerBinaries({
+    env: {
+      VSCODE_SVELTE_HOT: "named"
+    },
+    workspace,
+    resolve,
+    cargo({ args }) {
+      built.push(args.filter((_, index) => args[index - 1] === "--package"));
+      return { status: 0 };
+    }
+  });
+  assert.deepEqual(built, [["vscode-web", "vscode-dev", "vscode-relay"]]);
+  assert.throws(
+    () =>
+      refreshServerBinaries({
+        env: {},
+        workspace,
+        resolve,
+        cargo: () => ({ status: 1 })
+      }),
+    /cargo build --release/u
+  );
 });

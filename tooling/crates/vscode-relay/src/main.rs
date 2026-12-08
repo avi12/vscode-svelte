@@ -14,6 +14,7 @@ use tokio::sync::mpsc;
 use crate::body::Limits;
 use crate::protocol::Event;
 use crate::relay::Relay;
+use crate::upstream::Clients;
 
 mod body;
 mod identity;
@@ -41,10 +42,9 @@ async fn write(mut events: mpsc::Receiver<Event>) -> std::io::Result<()> {
 }
 
 async fn serve() -> std::io::Result<()> {
-    let client = upstream::client().map_err(std::io::Error::other)?;
     let (outbox, events) = mpsc::channel(OUTBOX);
     let writer = tokio::spawn(write(events));
-    let mut relay = Relay::new(client, Limits::default(), outbox);
+    let mut relay = Relay::new(Clients::default(), Limits::default(), outbox);
     let mut lines = BufReader::new(tokio::io::stdin()).lines();
     let mut sweeps = tokio::time::interval(SWEEP_EVERY);
     while !writer.is_finished() {

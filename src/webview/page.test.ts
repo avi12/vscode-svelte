@@ -55,12 +55,16 @@ test("a host message reaches the listener only when it passes the guard", contex
   assert.deepEqual(received, [1]);
 });
 
-test("every link posts through the one webview API VS Code hands out", () => {
+test("every link posts through the one webview API VS Code hands out", context => {
+  useWindow(context);
   const posted: unknown[] = [];
   let acquired = 0;
   GLOBALS["acquireVsCodeApi"] = () => {
     acquired++;
-    return { postMessage: (message: unknown) => posted.push(message) };
+    return {
+      postMessage: (message: unknown) => posted.push(message),
+      getState: () => "kept"
+    };
   };
   linkToHost<string>().post("a");
   linkToHost<string, number>(isNumber).post("b");
@@ -68,6 +72,13 @@ test("every link posts through the one webview API VS Code hands out", () => {
   getWebviewApi().postMessage("c");
   assert.deepEqual(posted, ["a", "b", "c"]);
   assert.equal(acquired, 1);
+
+  post({ [HOST_SWAP_MESSAGE]: false });
+  assert.deepEqual(posted.at(-1), {
+    [HOST_SWAP_MESSAGE]: {
+      state: "kept"
+    }
+  });
 });
 
 test("a public file resolves against the URL the page's shell names", context => {

@@ -1,11 +1,11 @@
 // @ts-check
 // Turns edits into new generations of the entrypoints they made stale, re-evaluating only those modules
 "use strict";
-const { readFileSync } = require("node:fs");
 const path = require("node:path");
 const { performance } = require("node:perf_hooks");
 const { describeError } = require("./log.cjs");
 const { collectStaleModules } = require("./module-graph.cjs");
+const { modulesNaming, modulesReading } = require("./changes/named-files.cjs");
 
 /** @typedef {import("./module-graph.cjs").HostModule} HostModule */
 /**
@@ -236,13 +236,10 @@ function createSwapper({
    * @param {string[]} files  Paths from the extension folder
    */
   function recordUsers(files) {
-    const names = files.map(file => path.basename(file));
-    const ids = [...runner().evaluatedModules.idToModuleMap.values()]
-      .filter(({ file }) => {
-        const source = readSource(file);
-        return names.some(name => source.includes(name));
-      })
-      .map(({ id }) => id);
+    const ids = modulesNaming({
+      modules: runner().evaluatedModules.idToModuleMap.values(),
+      files
+    });
     if (ids.length === 0) {
       reconfigure();
       return;
@@ -251,9 +248,25 @@ function createSwapper({
     void record(ids);
   }
 
+  /**
+   * Files of the extension's folder the host modules may read, such as an icon: what names one, or its folder, runs
+   * again. A file nothing names is read as it is now, so nothing restarts for it.
+   * @param {string[]} files  Paths from the extension folder
+   */
+  function recordReaders(files) {
+    const ids = modulesReading({
+      modules: runner().evaluatedModules.idToModuleMap.values(),
+      files
+    });
+    if (ids.length > 0) {
+      void record(ids);
+    }
+  }
+
   return {
     record,
     recordUsers,
+    recordReaders,
     reconfigure,
     restart,
     start() {
@@ -271,15 +284,6 @@ function createSwapper({
       return queue;
     }
   };
-}
-
-/** What `file` holds; nothing for a module of no file. @param {string} file */
-function readSource(file) {
-  try {
-    return readFileSync(file, "utf8");
-  } catch {
-    return "";
-  }
 }
 
 /**

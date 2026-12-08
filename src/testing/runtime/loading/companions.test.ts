@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { pathToFileURL } from "node:url";
 
+import { HOT_FOLDER, LIST_FILE, PLAN_FILE, SEEDED_FILE } from "#runtime/companions/files.cjs";
 import { followCompanions } from "#runtime/companions/follow.cjs";
 
 const PREFIX = "me.sample-hot-";
@@ -27,9 +28,9 @@ function install({
 }) {
   const extensions = mkdtempSync(path.join(tmpdir(), "vscode-svelte-companions-"));
   const extensionPath = path.join(extensions, "me.sample-1.0.0");
-  const hot = path.join(extensionPath, "vscode-svelte-hot");
+  const hot = path.join(extensionPath, HOT_FOLDER);
   mkdirSync(hot, { recursive: true });
-  const list = path.join(extensions, "extensions.json");
+  const list = path.join(extensions, LIST_FILE);
   writeFileSync(
     list,
     JSON.stringify([
@@ -60,7 +61,7 @@ function install({
     },
     extensions: [companion]
   };
-  writeFileSync(path.join(hot, "plan.json"), JSON.stringify(plan));
+  writeFileSync(path.join(hot, PLAN_FILE), JSON.stringify(plan));
   function listed() {
     return JSON.parse(readFileSync(list, "utf8")).map(idSchema);
   }
@@ -109,11 +110,27 @@ function install({
     listed,
     warnings,
     logged,
-    companion
+    companion,
+    extensionPath,
+    plan,
+    planFile: path.join(hot, PLAN_FILE)
   };
 }
 
 describe("companions", () => {
+  it("count as listed when there is none, so activation may be left to its events", async () => {
+    const { following, extensionPath, plan, planFile } = install({ isFollowed: true });
+    writeFileSync(
+      planFile,
+      JSON.stringify({
+        ...plan,
+        extensions: []
+      })
+    );
+    await following.reconcile();
+    assert.ok(existsSync(path.join(extensionPath, HOT_FOLDER, SEEDED_FILE)));
+  });
+
   it("are added to the list beside what is there, and nothing is reported", async () => {
     const { following, listed, warnings, companion } = install({ isFollowed: true });
     await following.reconcile();

@@ -1,7 +1,7 @@
 // Requests that are in flight while their code is edited, which the relay holds for the next version
 import type { Case } from "#matrix/cases/context.ts";
 import { marked } from "#matrix/cases/reads.ts";
-import { HOLD, WAIT } from "#matrix/cases/server.ts";
+import { GATE, HOLD } from "#matrix/cases/server.ts";
 import { until } from "#matrix/lib/wait.ts";
 
 const HELD_MILLISECONDS = 12_000;
@@ -92,16 +92,30 @@ export const relayCases: Case[] = [
         text: SEND
       });
       const path = "/held";
-      const url = `${context.server.origin}${path}?${WAIT}=${HELD_MILLISECONDS}`;
+      const url = `${context.server.origin}${path}?${GATE}`;
       await context.host({
         code: `await vscode.commands.executeCommand("hot.held.send", "${url}"); return "sent"`,
         expected: "sent"
       });
+      await until({
+        read: async () => context.server.hits(path),
+        isMet: hits => hits === 1
+      });
+      async function swaps() {
+        return (await context.log()).match(/Swapped [^\n]*held\.ts/gu)?.length ?? 0;
+      }
+      const before = await swaps();
       await context.fixture.edit({
         name: "entrypoints/held.ts",
         from: "held-v1",
         to: "held-v2"
       });
+      // Answered only once the new version runs, so the old one never gets the response
+      await until({
+        read: swaps,
+        isMet: seen => Number(seen) > before
+      });
+      context.server.release(path);
       await context.host({
         code: marked("held"),
         expected: "held-v2 body"

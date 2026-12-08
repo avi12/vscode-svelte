@@ -4,23 +4,23 @@ import path from "node:path";
 import { i18nProblems, syncManifestTranslations } from "#i18n/catalog.ts";
 import { pagesConfigFile } from "#shared/config.ts";
 import type { ConfiguredExtension } from "#shared/config.ts";
-import { checkManifest, Severity } from "#shared/manifest/contributions.ts";
 import { entrypointsOf } from "#shared/entrypoints.ts";
+import { checkManifest, Severity } from "#shared/manifest/contributions.ts";
+import { PAGE_ENTRY, PAGES_OUT_FOLDER, PUBLIC_FOLDER } from "#shared/protocol.ts";
 import { sideEntrypointsOf, SideKind } from "#shared/side-entries.ts";
 import type { SideEntry } from "#shared/side-entries.ts";
 import { importHostVite, importOwnVite } from "#shared/vite/own-vite.ts";
 import type { Vite } from "#shared/vite/own-vite.ts";
 import { pagesViteOptions } from "#shared/vite/pages-vite.ts";
-import { PAGE_ENTRY, PAGES_OUT_FOLDER, PUBLIC_FOLDER } from "#shared/protocol.ts";
 
-import { syncDeclarations } from "./declarations.ts";
+import { syncDeclarations } from "./declared/declarations.ts";
 import { createShipment } from "./externals/shipment.ts";
 import type { Shipment, Shipped } from "./externals/shipment.ts";
 import { ModuleFormat } from "./format.ts";
-import { pageStylesPlugin } from "./page-styles.ts";
-import { bundleSideEntries } from "./side/bundle.ts";
 import { buildHost } from "./host-bundle.ts";
 import type { BuiltHost, Entrypoints } from "./host-bundle.ts";
+import { pageStylesPlugin } from "./page-styles.ts";
+import { bundleSideEntries } from "./side/bundle.ts";
 
 /** The pages {@link buildExtension} wrote. */
 interface BuiltPages {
@@ -130,12 +130,16 @@ export async function buildExtension({ root, config }: ConfiguredExtension) {
 
 /** A package of prebuilt binaries is installed for this machine's platform alone. */
 function platformWarnings(shipped: readonly Shipped[]) {
-  const names = [...new Set(shipped.filter(({ isPlatformSpecific }) => isPlatformSpecific).flatMap(({ names }) => names))];
+  const names = [
+    ...new Set(shipped.filter(({ isPlatformSpecific }) => isPlatformSpecific).flatMap(({ names }) => names))
+  ];
   const target = `${process.platform}-${process.arch}`;
 
   return names.length === 0
     ? []
-    : [`${names.join(", ")}: native files, as installed for ${target}; package with \`vsce package --target ${target}\``];
+    : [
+        `${names.join(", ")}: native files, as installed for ${target}; package with \`vsce package --target ${target}\``
+      ];
 }
 
 /** What {@link buildSide} works on. */

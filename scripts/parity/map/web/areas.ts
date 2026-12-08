@@ -32,7 +32,7 @@ export const EXCLUSIONS = [
   {
     reason: "The DOM tree, its traversal, parsing and selection",
     globals:
-      /^(Node|NodeList|NodeIterator|NodeFilter|TreeWalker|Element|ElementInternals|Document|DocumentFragment|DocumentType|XMLDocument|document|Attr|Text|Comment|CharacterData|CDATASection|ProcessingInstruction|ShadowRoot|NamedNodeMap|RadioNodeList|DOMImplementation|DOMParser|DOMStringList|DOMStringMap|DOMTokenList|XMLSerializer|XPath.*|XSLTProcessor|Range|StaticRange|AbstractRange|Selection|getSelection|CaretPosition|MutationObserver|MutationRecord|CustomElementRegistry|customElements|CustomStateSet|ValidityState|FragmentDirective)$/
+      /^(Node|NodeList|NodeIterator|NodeFilter|TreeWalker|Element|ElementInternals|Document|DocumentFragment|DocumentType|XMLDocument|document|Attr|Text|Comment|CharacterData|CDATASection|ProcessingInstruction|ShadowRoot|NamedNodeMap|RadioNodeList|DOMImplementation|DOMParser|DOMStringList|DOMStringMap|DOMTokenList|XMLSerializer|XPath.*|XSLTProcessor|Sanitizer|Range|StaticRange|AbstractRange|Selection|getSelection|CaretPosition|MutationObserver|MutationRecord|CustomElementRegistry|customElements|CustomStateSet|ValidityState|FragmentDirective)$/
   },
   {
     reason: "Style, geometry and fonts of a rendered page",
@@ -42,17 +42,17 @@ export const EXCLUSIONS = [
   {
     reason: "Drawing, animation and GPU: a page's rendering",
     globals:
-      /^(WebGL.*|WEBGL_.*|OES_.*|EXT_.*|ANGLE_.*|KHR_.*|OVR_.*|GPU.*|Canvas(?!CaptureMediaStreamTrack).*|OffscreenCanvas.*|ImageBitmap.*|createImageBitmap|ImageData|Path2D|TextMetrics|Animation.*|KeyframeEffect|DocumentTimeline|requestAnimationFrame|cancelAnimationFrame)$/
+      /^(WebGL.*|WEBGL_.*|OES_.*|EXT_.*|ANGLE_.*|KHR_.*|OVR_.*|GPU.*|Canvas(?!CaptureMediaStreamTrack).*|OffscreenCanvas.*|ImageBitmap.*|createImageBitmap|ImageData|Path2D|TextMetrics|Animation.*|KeyframeEffect|DocumentTimeline|ScrollTimeline|ViewTimeline|WGSLLanguageFeatures|requestAnimationFrame|cancelAnimationFrame)$/
   },
   {
     reason: "Events of input and of a page's own interface",
     globals:
-      /^((Clipboard|Composition|Drag|Focus|Input|Keyboard|Mouse|Pointer|Touch|Transition|UI|Wheel|Toggle|Submit|FormData|Text|Track|ContentVisibilityAutoStateChange|HashChange|PopState|PageReveal|PageSwap|PageTransition|BeforeUnload)Event|Touch|TouchList)$/
+      /^((Clipboard|Command|Composition|Drag|Focus|Input|Keyboard|Mouse|Pointer|Touch|Transition|UI|Wheel|Toggle|Submit|FormData|Text|Track|ContentVisibilityAutoStateChange|HashChange|PopState|PageReveal|PageSwap|PageTransition|BeforeUnload)Event|Touch|TouchList)$/
   },
   {
     reason: "A browsing window's frame, scrolling, size and history",
     globals:
-      /^(BarProp|.*bar|.*bars|inner(Width|Height)|outer(Width|Height)|screen(X|Y|Left|Top)?|Screen.*|scroll.*|page[XY]Offset|devicePixelRatio|visualViewport|VisualViewport|move(By|To)|resize(By|To)|ResizeObserver.*|IntersectionObserver.*|frameElement|frames|parent|top|self|window|Window|opener|length|name|status|closed|close|stop|focus|blur|print|originAgentCluster|orientation|captureEvents|releaseEvents|History|history|Navigation(?!PreloadManager).*|event|requestIdleCallback|cancelIdleCallback|IdleDeadline)$/
+      /^(BarProp|.*bar|.*bars|inner(Width|Height)|outer(Width|Height)|screen(X|Y|Left|Top)?|Screen.*|scroll.*|page[XY]Offset|devicePixelRatio|visualViewport|VisualViewport|move(By|To)|resize(By|To)|ResizeObserver.*|IntersectionObserver.*|frameElement|frames|parent|top|self|window|Window|opener|length|name|status|closed|close|stop|focus|blur|print|originAgentCluster|orientation|captureEvents|releaseEvents|History|history|Navigation(?!PreloadManager).*|NavigateEvent|navigation|event|requestIdleCallback|cancelIdleCallback|IdleDeadline)$/
   },
   {
     reason: "Obsolete and legacy interfaces",

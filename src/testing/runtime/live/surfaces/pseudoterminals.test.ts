@@ -232,3 +232,39 @@ test("a pseudoterminal without a handoff is closed, though the next one can adop
 
   assert.deepEqual(log, ["old open", "old close", "new open", "new close its process"]);
 });
+
+test("what a pseudoterminal starts stays with its terminal over a swap", () => {
+  const { fake, api, handles, run } = setUpLive();
+  const ended: string[] = [];
+  function start(name: string) {
+    handles.own({
+      handle: name,
+      cancel: () => ended.push(name)
+    });
+  }
+  run(() => {
+    start("generation's");
+    return api.window.createTerminal({
+      name: "Checks",
+      pty: {
+        onDidWrite: createEventEmitter<string>().event,
+        open: () => start("terminal's"),
+        close() {}
+      }
+    });
+  });
+  fake.terminals[0]?.creationOptions.pty?.open(undefined);
+
+  handles.release({
+    scope: undefined,
+    generation: Number.MAX_SAFE_INTEGER
+  });
+  handles.release({
+    scope: "background",
+    generation: Number.MAX_SAFE_INTEGER
+  });
+  assert.deepEqual(ended, ["generation's"]);
+
+  handles.dispose();
+  assert.deepEqual(ended, ["generation's", "terminal's"]);
+});

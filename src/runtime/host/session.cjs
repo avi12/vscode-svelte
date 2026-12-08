@@ -6,6 +6,7 @@ const { stripVTControlCharacters } = require("node:util");
 const { followCompanions } = require("../companions/follow.cjs");
 const { VSCODE_SPECIFIER } = require("../native/options.cjs");
 const { createRelay } = require("../relay/relay.cjs");
+const { isImageFile } = require("../live/kept/views/icon-files.cjs");
 const { hookRequire } = require("../require-hook.cjs");
 const { takeOver } = require("../swap/handover.cjs");
 const { bindCore, createCore } = require("./core.cjs");
@@ -26,7 +27,7 @@ const { staleUnits } = require("./units.cjs");
  * @typedef {object} Startup
  * @property {import("../native/options.cjs").LoaderOptions} options  As the installed entry or the last signal gave them
  * @property {import("./generations.cjs").ExtensionContext} context  The one VS Code activated the extension with
- * @property {Record<string, unknown>} exports  The extension's `exports`, which VS Code holds for its whole life
+ * @property {import("../swap/public-api.cjs").ApiSlot} exports  Where the extension's `exports` live
  * @property {(change: Change) => void} replace  Hands over to the session of the modules as they are on disk now
  * @property {Core | undefined} [handed]  What the previous session left running
  */
@@ -62,12 +63,18 @@ async function start({ options, context, exports, replace, handed: released }) {
   }
   ports.log = log;
   function discover() {
+    // Gated here, so a workspace the extension does not support stops what runs as a removed file would
+    if (companions.isBlocked()) {
+      return [];
+    }
+
     // Required here, so it is the version on disk after a change
-    const { discoverEntrypoints } = require("../entrypoints/discover.cjs");
-    return discoverEntrypoints({
+    const discovery = require("../entrypoints/discover.cjs");
+    return discovery.discoverEntrypoints({
       root: options.root,
       folder: options.entrypointsFolder,
-      pageEntry: options.pageEntry
+      pageEntry: options.pageEntry,
+      host: discovery.HostTarget.NODE
     }).hosts;
   }
   const unhookRequire = hookRequire({
@@ -81,16 +88,33 @@ async function start({ options, context, exports, replace, handed: released }) {
     packageFolder: options.packageFolder,
     log: message => ports.log(message),
     clock,
-    currentScope: live.currentScope
+    currentScope: live.currentScope,
+    httpSettings: () => vscode.workspace?.getConfiguration?.("http")
   });
   /** @type {((views: string[]) => void) | undefined} */
   let refresh;
+  /** @type {(() => void) | undefined} */
+  let restartAll;
   const companions = followCompanions({
     vscode,
     context: /** @type {import("vscode").ExtensionContext} */ (context),
     visibleViews: live.visibleViews,
+    openViews: live.openViews,
     log,
-    onAdded: views => refresh?.(views)
+    onAdded: views => refresh?.(views),
+    onDependencies: () => restartAll?.(),
+    async release(successor) {
+      await generations.stopAll();
+      const { errors, openPages } = live.releaseRegistrations();
+      logDisposeErrors({
+        errors,
+        log
+      });
+
+      if (openPages > 0) {
+        log(`The open pages stay as they are; reload the window to run them as ${successor}`);
+      }
+    }
   });
   const generations = createGenerations({
     context,
@@ -131,6 +155,7 @@ async function start({ options, context, exports, replace, handed: released }) {
         options,
         api: live.api,
         fetch: (...args) => Object(core.relay).fetch(...args),
+        handles: live.handles,
         log: message => ports.log(message),
         async onEdited(ids) {
           await ports.recordEdits(ids);
@@ -167,13 +192,29 @@ async function start({ options, context, exports, replace, handed: released }) {
     ports.reconfigure = swapper.reconfigure;
 
     if (!handed) {
+      // The plan says whether the code runs here at all, before any of it does
+      await companions.reconcile();
       await swapper.start();
       await live.closeOrphanPanels();
     }
 
+    generations.handOut();
+
     refresh = views => {
       swapper.restart(() => live.forgetViews(views));
     };
+    restartAll = () => {
+      swapper.restart(() => discover().map(({ name }) => name));
+    };
+    /** Starts or stops what the workspace or the plan now allows, then hands a renamed extension over. */
+    async function settle() {
+      await swapper.record([]);
+      await companions.handOver();
+    }
+    async function followPlan() {
+      await companions.reconcile();
+      await settle();
+    }
     const stopListening = listenForSignals({
       seen: core.seenSignal,
       onReconfigure(next) {
@@ -190,8 +231,17 @@ async function start({ options, context, exports, replace, handed: released }) {
       },
       log
     });
-    const stopFollowing = companions.watch(companions.reconcile);
+    const stopFollowing = companions.watch(followPlan);
+    const stopWorkspace = companions.watchWorkspace(settle);
     const stopBundles = companions.watchBundles(swapper.recordUsers);
+    const stopAssets = companions.watchAssets(files => {
+      // What a tree shows is asked for again, for the icons' new content
+      if (files.some(isImageFile)) {
+        live.refreshTrees();
+      }
+
+      swapper.recordReaders(files);
+    });
     // Strings are already on screen, so a changed translation starts every entrypoint anew
     const stopTranslations = l10n?.watch(() => swapper.restart(() => discover().map(({ name }) => name)));
     if (handed) {
@@ -204,14 +254,21 @@ async function start({ options, context, exports, replace, handed: released }) {
         await swapper.record([]);
       }
 
+      await companions.handOver();
       log("Took over the changed loader runtime");
+    }
+
+    if (!handed) {
+      await companions.handOver();
     }
 
     /** Takes no more of what changes, and resolves once what runs of it is done. */
     async function detach() {
       core.seenSignal = stopListening();
       stopFollowing();
+      stopWorkspace();
       stopBundles();
+      stopAssets();
       stopTranslations?.();
       await swapper.close();
     }

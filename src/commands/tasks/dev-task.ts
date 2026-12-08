@@ -8,10 +8,20 @@ import { text } from "node:stream/consumers";
 
 import * as z from "zod";
 
-import { syncDeclarations } from "#commands/build/declarations.ts";
+import { syncDeclarations } from "#commands/build/declared/declarations.ts";
 import { loadConfig } from "#commands/load-config.ts";
 import { pagesCommand } from "#commands/pages/command.ts";
 import { loaderFor } from "#commands/tasks/loader-options.ts";
+import {
+  ASSETS_FILE,
+  BUNDLES_FILE,
+  HOT_FOLDER,
+  LIST_FILE,
+  PLAN_FILE,
+  PROXY_MODULE,
+  REFRESH_SUFFIX,
+  SEEDED_FILE
+} from "#runtime/companions/files.cjs";
 import { CONFIG_FILE, devConfigSchema, hostConfigFile, pagesConfigFile } from "#shared/config.ts";
 import type { ConfiguredExtension } from "#shared/config.ts";
 import { Binary, serverBinaryPath } from "#shared/native/native-binary.ts";
@@ -63,6 +73,17 @@ function settingsOf({ root, config }: ConfiguredExtension) {
     pageEntry: PAGE_ENTRY,
     publicFolder: path.join(root, PUBLIC_FOLDER),
     runtimeFolder: RUNTIME_FOLDER,
+    companionFiles: {
+      folder: HOT_FOLDER,
+      plan: PLAN_FILE,
+      bundles: BUNDLES_FILE,
+      assets: ASSETS_FILE,
+      list: LIST_FILE,
+      seeded: SEEDED_FILE,
+      refreshSuffix: REFRESH_SUFFIX,
+      proxyModule: PROXY_MODULE
+    },
+    isLazyActivation: config.lazyActivation,
     signalFile: SIGNAL_FILE,
     reconfigureSignal: SIGNAL.RECONFIGURE,
     replaceSignal: SIGNAL.REPLACE,

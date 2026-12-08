@@ -8,6 +8,7 @@ const { createL10n } = require("../live/l10n.cjs");
 const { createGenerationClock } = require("../relay/generation-clock.cjs");
 const { CORE_VERSION } = require("../swap/handover.cjs");
 const { createStore } = require("../swap/kernel.cjs");
+const { createIconVersions } = require("./icon-versions.cjs");
 
 const OUTPUT_CHANNEL_NAME = "vscode-svelte";
 
@@ -79,8 +80,14 @@ function bindCore({ core: { store, ports }, vscode, context, options }) {
     l10n: l10n?.api,
     swapMessage: options.swapMessage,
     ownerOf: () => ports.ownerOf(),
+    note: message => ports.log(message),
     panelState: context.workspaceState,
-    store
+    store,
+    ...(vscode.Uri && {
+      treeItem: createIconVersions({
+        uris: vscode.Uri
+      })
+    })
   });
   return {
     l10n,

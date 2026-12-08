@@ -4,6 +4,8 @@ import path from "node:path";
 
 import * as z from "zod";
 
+import { HostTarget, runsOn } from "#runtime/entrypoints/discover.cjs";
+import type { Target } from "#runtime/entrypoints/discover.cjs";
 import { rootAliases } from "#runtime/host/root-alias.cjs";
 import { hostConfigFile } from "#shared/config.ts";
 import type { ConfiguredExtension } from "#shared/config.ts";
@@ -13,11 +15,11 @@ import type { Vite } from "#shared/vite/own-vite.ts";
 
 import { externalsPlugin } from "./externals/plugin.ts";
 import type { Shipment } from "./externals/shipment.ts";
-import { ModuleFormat } from "./format.ts";
+import { ModuleFormat, nodeFormatOf } from "./format.ts";
 import { HOST_ENTRY_ID, hostEntryPlugin } from "./host-entry.ts";
 import { nodeBuiltinsPlugin } from "./node-builtins.ts";
 
-/** The module the extension host provides, which stays a `require`. */
+/** The module the extension host provides, which stays external. */
 const VSCODE_MODULE = "vscode";
 
 const hostManifestSchema = z
@@ -34,7 +36,7 @@ const hostManifestSchema = z
 /** One host bundle {@link buildExtension} wrote. */
 interface BuiltBundle {
   /** The extension host it runs in. */
-  target: (typeof HostTarget)[keyof typeof HostTarget];
+  target: Target;
   /** The bundle, the manifest's `main` or `browser`, absolute. */
   file: string;
   /** Its size in bytes. */
@@ -57,13 +59,7 @@ interface HostBuild extends ConfiguredExtension {
 /** The entrypoints on disk. */
 export type Entrypoints = ReturnType<typeof entrypointsOf>;
 
-/** Where a host bundle runs. */
-export const HostTarget = {
-  /** Node, the extension host of the desktop and of a remote. */
-  NODE: "node",
-  /** A web worker, the extension host of vscode.dev, github.dev and Codespaces in the browser. */
-  WEB: "web"
-} as const;
+export { HostTarget };
 
 /** Bundles the host entrypoints for each extension host the manifest names an entry of. */
 export async function buildHost({ vite, root, config, entrypoints, shipment }: HostBuild) {
@@ -104,13 +100,15 @@ export async function buildHost({ vite, root, config, entrypoints, shipment }: H
 
 /** What {@link bundleHost} writes, and for which extension host. */
 interface HostBundle extends HostBuild {
-  target: (typeof HostTarget)[keyof typeof HostTarget];
+  target: Target;
   /** The bundle, absolute. */
   file: string;
 }
 
 async function bundleHost({ vite, root, config, entrypoints, shipment, target, file }: HostBundle) {
   const isNode = target === HostTarget.NODE;
+  // The web extension host runs only CommonJS
+  const format = isNode ? nodeFormatOf(file) : ModuleFormat.CJS;
   await vite.build({
     root,
     configFile: hostConfigFile({
@@ -127,7 +125,14 @@ async function bundleHost({ vite, root, config, entrypoints, shipment, target, f
       tsconfigPaths: true
     },
     plugins: [
-      hostEntryPlugin(entrypoints.hosts),
+      hostEntryPlugin(
+        entrypoints.hosts.filter(entrypoint =>
+          runsOn({
+            entrypoint,
+            host: target
+          })
+        )
+      ),
       // A web worker can load no file of a dependency, so its bundle keeps all of them inside
       ...(isNode
         ? [
@@ -176,7 +181,7 @@ async function bundleHost({ vite, root, config, entrypoints, shipment, target, f
         preserveEntrySignatures: "strict",
         external: [VSCODE_MODULE],
         output: {
-          format: ModuleFormat.CJS,
+          format,
           entryFileNames: path.basename(file),
           // One file: each entrypoint's dynamic import still evaluates it only when called
           codeSplitting: false

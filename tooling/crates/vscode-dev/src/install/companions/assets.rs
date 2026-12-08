@@ -10,6 +10,7 @@ use vscode_sources::{normalize, read_jsonc};
 use crate::install::contributed::strings_in;
 use crate::support::contributions::{ContributionKind, ThemeContribution};
 use crate::support::entries::{plugin_entry, EntryKind};
+use crate::support::names::key;
 
 /// Whether a change of the file makes another companion, or reaches the one there is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -60,7 +61,7 @@ fn plugins<'a>(root: &'a Path, value: &'a Value) -> impl Iterator<Item = PathBuf
         .as_array()
         .into_iter()
         .flatten()
-        .filter_map(|plugin| plugin.get("name").and_then(Value::as_str))
+        .filter_map(|plugin| plugin.get(key::NAME).and_then(Value::as_str))
         .flat_map(move |name| beside(root, Path::new(&plugin_entry(name))))
 }
 
@@ -74,7 +75,7 @@ pub(super) fn copied_themes(root: &Path, contributes: &Map<String, Value>) -> Ve
     .into_iter()
     .filter_map(|kind| contributes.get(kind.key()).and_then(Value::as_array))
     .flatten()
-    .filter_map(|theme| theme.get("path").and_then(Value::as_str))
+    .filter_map(|theme| theme.get(key::PATH).and_then(Value::as_str))
     .filter_map(|path| file_in(root, root, path))
     .collect()
 }

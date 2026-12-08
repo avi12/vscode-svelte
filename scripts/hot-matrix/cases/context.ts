@@ -119,6 +119,7 @@ export function context({
   ask,
   tools,
   said,
+  log,
   server
 }: {
   fixture: string;
@@ -126,6 +127,7 @@ export function context({
   ask: Ask;
   tools: DevTools;
   said: () => string;
+  log: () => Promise<string>;
   server: RequestServer;
 }) {
   /** Reads until the answer holds `expected`. */
@@ -142,6 +144,8 @@ export function context({
     ask,
     tools,
     said,
+    /** What the loader wrote to its output channel. */
+    log,
     /** The local server the requests go to. */
     server,
     /** Waits until the extension host answers `code` with something that holds `expected`. */

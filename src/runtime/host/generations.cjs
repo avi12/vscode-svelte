@@ -2,6 +2,7 @@
 // The running generation of each host entrypoint: activating, stopping and replacing it
 "use strict";
 const { createGenerationClock } = require("../relay/generation-clock.cjs");
+const { handOut, refreshMarkdown } = require("../swap/public-api.cjs");
 const { describeError, logDisposeErrors } = require("./log.cjs");
 
 /**
@@ -26,16 +27,19 @@ function lifecycle() {
  * @property {<T>(parts: { scope: string, task: () => T }) => T} runInScope Runs `task`, attributing what it registers to the entrypoint `scope`.
  * @property {(scope: string) => unknown[]} disposeGeneration Disposes what the entrypoint registered; returns what that threw.
  * @property {() => void} [beginSwap] A running generation is about to give way to the next.
+ * @property {Pick<import("../live/handles/registry.cjs").Handles, "release" | "releaseFile">} [handles] Ends what no
+ *   `subscriptions` holds.
  * @property {() => Promise<unknown[]>} adoptViews Moves the open views and editors to the new providers; returns the failures.
  */
 /**
  * One running entrypoint.
  * @typedef {object} Running
  * @property {string} file Its entry module.
+ * @property {number} generation Which one it is.
  * @property {unknown} exported Its module's exports.
  * @property {Entrypoint | undefined} definition What it exports by default, once validated.
  * @property {ExtensionContext["subscriptions"]} subscriptions Its own `context.subscriptions`.
- * @property {string[]} exportedKeys What it added to the extension's `exports`.
+ * @property {unknown} returned What its `activate` returned.
  */
 
 /**
@@ -55,8 +59,8 @@ function lifecycle() {
  * @param {Log} parts.log
  * @param {import("../relay/generation-clock.cjs").GenerationClock} [parts.clock]
  * @param {(tag: import("../relay/generation-clock.cjs").Tag) => typeof fetch} [parts.fetchAs] The relay's `fetch`.
- * @param {Record<string, unknown>} [parts.exports] The extension's `exports`: one object for its whole life, as VS Code
- *   holds it.
+ * @param {import("../swap/public-api.cjs").ApiSlot} [parts.exports] Where the extension's `exports` live, which VS Code
+ *   holds for its whole life.
  * @param {GenerationsState} [parts.state]
  */
 function createGenerations({
@@ -65,7 +69,7 @@ function createGenerations({
   log,
   clock = createGenerationClock(),
   fetchAs,
-  exports: extensionExports = {},
+  exports: slot = {},
   state = {
     running: new Map(),
     reported: new Set()
@@ -94,6 +98,22 @@ function createGenerations({
     }
   }
 
+  /** The `exports` of what runs now; throws when they do not fit together. */
+  function combine() {
+    return lifecycle().publicApiOf(
+      [...running].map(([name, { returned }]) => ({
+        name,
+        value: returned
+      }))
+    );
+  }
+
+  /** @param {unknown} api */
+  function publish(api) {
+    slot.current = api;
+    slot.isStale = true;
+  }
+
   /**
    * Stops an entrypoint: `deactivate`, then its subscriptions newest first, then what it registered.
    * @param {string} name
@@ -113,13 +133,14 @@ function createGenerations({
     } catch (error) {
       log(`deactivate() of ${name} threw; cleaning up anyway\n${describeError(error)}`);
     } finally {
-      for (const key of stopping.exportedKeys) {
-        delete extensionExports[key];
-      }
       disposeSubscriptions(stopping.subscriptions);
       logDisposeErrors({
         errors: live.disposeGeneration(name),
         log
+      });
+      live.handles?.release({
+        scope: name,
+        generation: stopping.generation
       });
     }
   }
@@ -150,10 +171,11 @@ function createGenerations({
     /** @type {Running} */
     const next = {
       file,
+      generation,
       exported,
       definition: undefined,
       subscriptions: [],
-      exportedKeys: []
+      returned: undefined
     };
     running.set(name, next);
     try {
@@ -186,9 +208,8 @@ function createGenerations({
             task: register
           })
       });
-      const added = lifecycle().exportsOf(returned);
-      next.exportedKeys = Object.keys(added);
-      Object.assign(extensionExports, added);
+      next.returned = returned;
+      publish(combine());
       reportManifestProblems();
       return true;
     } catch (error) {
@@ -241,7 +262,7 @@ function createGenerations({
         name,
         generation: again
       });
-      await activate({
+      const isRestored = await activate({
         generation: again,
         entrypoint: {
           name,
@@ -250,12 +271,22 @@ function createGenerations({
         exported: previous.exported,
         failure: `The previous version of ${name} threw while activating again`
       });
+      if (!isRestored) {
+        publish(combine());
+      }
     }
 
     return isActivated;
   }
 
+  /** After a swap: what was built from the previous `exports` is built anew. */
   async function adoptViews() {
+    refreshMarkdown({
+      slot,
+      context,
+      vscode: live.api,
+      log
+    });
     const errors = await live.adoptViews();
     for (const error of errors) {
       log(`An open view or editor failed to move to the new version\n${describeError(error)}`);
@@ -269,9 +300,25 @@ function createGenerations({
   }
 
   return {
-    exports: extensionExports,
     switchTo,
-    stop,
+    /** @param {string} name */
+    async stop(name) {
+      const file = running.get(name)?.file;
+      await stop(name);
+
+      if (file !== undefined) {
+        live.handles?.releaseFile(file);
+      }
+
+      publish(combine());
+    },
+    /** What the loader's `activate` returns, once the entrypoints started. */
+    handOut: () =>
+      handOut({
+        slot,
+        context,
+        log
+      }),
     stopAll,
     adoptViews,
     names: () => [...running.keys()],

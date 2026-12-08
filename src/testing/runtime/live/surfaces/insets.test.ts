@@ -57,3 +57,24 @@ test("outside a swap an inset is disposed at once", () => {
 
   assert.equal(window.made[0]?.disposed, true);
 });
+
+test("an inset kept across a swap keeps its document when the policy changed", () => {
+  const keeper = createInsetKeeper({ window: fakeWindow() });
+  function shell(policy: string) {
+    return `<meta http-equiv="Content-Security-Policy" content="${policy}">`;
+  }
+
+  const first = keeper.create(editor, 3, 10);
+  first.webview.html = shell("connect-src a");
+
+  keeper.beginSwap();
+  first.dispose();
+  const second = keeper.create(editor, 3, 10);
+  second.webview.html = shell("connect-src b");
+  keeper.endSwap();
+
+  // A later render of the new version is still the pending change
+  second.webview.html = shell("connect-src b");
+  assert.equal(second.webview.html, shell("connect-src a"));
+  keeper.dispose();
+});

@@ -13,6 +13,8 @@ use crate::support::framework;
 use crate::tasks::answer::PagesCommand;
 
 const SERVER: &str = "vscode-web";
+/// What a line on the server's input begins with to say a public file changed.
+const PUBLIC_CHANGED: &str = "public ";
 
 struct Server {
     command: PagesCommand,
@@ -48,7 +50,7 @@ impl Server {
             let code = status.ok().and_then(|found| found.code());
             let code = code.map_or_else(|| "none".to_owned(), |found| found.to_string());
             eprintln!(
-                "vscode-web stopped (exit {code}): the next change of its settings starts it again"
+                "{SERVER} stopped (exit {code}): the next change of its settings starts it again"
             );
         });
         println!("Pages served at {origin}");
@@ -118,7 +120,7 @@ impl PagesServers {
     pub(crate) fn public_changed(&mut self, path: &str) {
         for server in self.current.iter_mut().chain(&mut self.retired) {
             // A server that ended says so itself
-            let _ = writeln!(server.input, "public {path}");
+            let _ = writeln!(server.input, "{PUBLIC_CHANGED}{path}");
         }
     }
 }

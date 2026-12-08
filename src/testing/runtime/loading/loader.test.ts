@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
-import { appendFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import { setTimeout } from "node:timers/promises";
 
+import { ASSETS_FILE, HOT_FOLDER, PLAN_FILE } from "#runtime/companions/files.cjs";
 import type * as loaderModule from "#runtime/loader.cjs";
 import { ensureServerBinary } from "#shared/native/native-binary.ts";
 import { ENTRYPOINTS_FOLDER, PAGE_ENTRY, RUNTIME_FOLDER, SIGNAL_FILE } from "#shared/protocol.ts";
@@ -29,6 +30,8 @@ const WAIT_MILLISECONDS = 15_000;
  * Between two edits of one file. A watcher may take two quick changes of a file for one; this test edits faster than any person, so it leaves that window, with room for the event latency.
  */
 const SAME_FILE_EDIT_GAP_MILLISECONDS = 200;
+/** Longer than the loader takes to see an announcement and restart. */
+const ANNOUNCE_WAIT_MILLISECONDS = 1_500;
 const SWAPPED_LEAF = /^Swapped 3 modules \(entrypoints\/main\.ts, lib\/extension\.ts, lib\/leaf\.ts\) in \d+ ms$/;
 
 /** Resolves once `condition` holds; fails with `description` when it doesn't within the wait. */
@@ -64,9 +67,13 @@ function defineLoaderTests() {
   };
   const secrets = { onDidChange: () => ({ dispose() {} }) };
   const context = {
+    extensionPath: fixture.folder,
     subscriptions: new Array<{ dispose(): void }>(),
     secrets
-  } satisfies Parameters<Loader["activate"]>[0] & { secrets: unknown };
+  } satisfies Parameters<Loader["activate"]>[0] & {
+    secrets: unknown;
+    extensionPath: string;
+  };
   const { createLoader }: typeof loaderModule = createRequire(import.meta.url)(
     path.join(fixture.folder, RUNTIME_FOLDER, "loader.cjs")
   );
@@ -327,6 +334,55 @@ function defineLoaderTests() {
       description: "the restart"
     });
     assert.deepEqual(sinceLastStep().events, ["deactivate 7", "dispose 7", "activate 7"]);
+  });
+
+  it("restarts only what names a file of the extension's folder that was copied in", async () => {
+    const folder = path.join(fixture.folder, HOT_FOLDER);
+    mkdirSync(folder, { recursive: true });
+    function announce(files: string[]) {
+      writeFileSync(
+        path.join(folder, ASSETS_FILE),
+        JSON.stringify({
+          at: performance.now(),
+          files
+        })
+      );
+    }
+    announce(["leaf.ts"]);
+    await waitFor({
+      condition: () => state.events.length === eventMark + 3,
+      description: "the restart"
+    });
+    assert.deepEqual(sinceLastStep().events, ["deactivate 7", "dispose 7", "activate 7"]);
+    announce(["unnamed.png"]);
+    await setTimeout(ANNOUNCE_WAIT_MILLISECONDS);
+    assert.deepEqual(sinceLastStep().events, []);
+  });
+
+  it("stops the code once the plan hands over to a successor, and starts it again without one", async () => {
+    const file = path.join(fixture.folder, HOT_FOLDER, PLAN_FILE);
+    function writePlan(successor?: object) {
+      const plan = {
+        prefix: "me.sample-hot-",
+        overlapping: [],
+        contributes: {},
+        extensions: [],
+        successor
+      };
+      writeFileSync(file, JSON.stringify(plan));
+    }
+    writePlan({ id: "me.renamed" });
+    await waitFor({
+      condition: () => state.events.length === eventMark + 2,
+      description: "the stop"
+    });
+    assert.deepEqual(sinceLastStep().events, ["deactivate 7", "dispose 7"]);
+    writePlan();
+    await waitFor({
+      condition: () => state.events.length === eventMark + 1,
+      description: "the start"
+    });
+    assert.deepEqual(sinceLastStep().events, ["activate 7"]);
   });
 
   it("stops the running generation and clears the origin on deactivate", async () => {

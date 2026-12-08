@@ -24,6 +24,8 @@
     "**/pnpm-lock.yaml",
     "**/package-lock.json",
     "**/yarn.lock",
-    "**/bun.lock"
+    "**/bun.lock",
+    // `src/commands/build/` is the build command's source, which the shared `**/build/**` ignore would hide
+    "!src/commands/build/**"
   ]
 }

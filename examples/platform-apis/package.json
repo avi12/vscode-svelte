@@ -23,10 +23,10 @@
     "package": "node ./node_modules/vscode-svelte/src/cli.ts build && bunx @vscode/vsce package --no-dependencies --skip-license --allow-missing-repository"
   },
   "devDependencies": {
-    "@types/node": "^24",
-    "@types/vscode": "^1.105.0",
-    "typescript": "^5.9.0",
-    "vite": "^8.4.0",
+    "@types/node": "^24.19.4",
+    "@types/vscode": "~1.105.0",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.1",
     "vscode-svelte": "workspace:*",
     "zod": "4.6.7"
   },

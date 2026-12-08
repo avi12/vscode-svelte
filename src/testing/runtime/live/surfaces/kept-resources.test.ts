@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { setImmediate as nextTurn } from "node:timers/promises";
 
 import { createLiveApi } from "#runtime/live-api.cjs";
-import { createFakeVscode } from "#testing/runtime/fake-vscode.ts";
+import { createFakeVscode, createPanel } from "#testing/runtime/fake-vscode.ts";
 
 const SCOPE = "background";
 const NAME = "Checks";
@@ -12,7 +12,13 @@ const URI = "file:///sample";
 function setUp() {
   const fake = createFakeVscode();
   const live = createLiveApi({
-    vscode: fake.module,
+    vscode: {
+      ...fake.module,
+      window: {
+        ...fake.module.window,
+        createWebviewPanel: (..._args: unknown[]) => createPanel()
+      }
+    },
     swapMessage: "liveSwap"
   });
   /** One generation's code, run as the entrypoint's. */
@@ -118,4 +124,28 @@ test("a diagnostic collection keeps its problems while the next generation asks 
   assert.equal(dropped.name, "dropped");
   live.dispose();
   assert.equal(fake.collections[0]?.isDisposed, true);
+});
+
+test("a rename gives up every registration, and leaves the open panel", () => {
+  const { fake, live, run, api } = setUp();
+  const provider = Object({ resolveCustomTextEditor() {} });
+  const view = Object({ resolveWebviewView() {} });
+  function register() {
+    api.window.registerCustomEditorProvider("lab.counter", provider);
+    api.window.registerWebviewViewProvider("lab.view", view);
+  }
+  run(register);
+  const panel = run(() => api.window.createWebviewPanel("lab.panel", "Panel", 1));
+  let isClosed = false;
+  panel.onDidDispose(() => (isClosed = true));
+
+  const { errors, openPages } = live.releaseRegistrations();
+
+  assert.deepEqual(errors, []);
+  assert.equal(openPages, 1);
+  assert.equal(isClosed, false);
+  // The successor registers the same view types, as does this one again after a rename is taken back
+  fake.module.window.registerCustomEditorProvider("lab.counter", provider).dispose();
+  fake.module.window.registerWebviewViewProvider("lab.view", view).dispose();
+  run(register);
 });

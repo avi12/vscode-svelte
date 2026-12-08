@@ -25,7 +25,7 @@ import { kindCases } from "#matrix/cases/host/kinds.ts";
 import { requestServer } from "#matrix/cases/server.ts";
 import { themeCases } from "#matrix/cases/theme.ts";
 import { viteConfigCases } from "#matrix/cases/vite-config.ts";
-import { webExtensionCases } from "#matrix/cases/web-extension.ts";
+import { webExtensionCases } from "#matrix/cases/web-extension/cases.ts";
 import { bridgeCases } from "#matrix/cases/web/bridge.ts";
 import { deviceCases } from "#matrix/cases/web/device.ts";
 import { webHostCases } from "#matrix/cases/web/host.ts";
@@ -40,7 +40,7 @@ import { devTools } from "./lib/cdp.ts";
 import { develop } from "./lib/dev.ts";
 import { assertInvisible, watchInvisibility } from "./lib/invisibility.ts";
 import { probe } from "./lib/probe.ts";
-import { launch, prepare } from "./lib/vscode.ts";
+import { launch, prepare, sandboxIn } from "./lib/vscode.ts";
 import { until } from "./lib/wait.ts";
 import { runWebCases } from "./lib/web-host.ts";
 
@@ -122,12 +122,10 @@ async function loaderLog(logs: string) {
 
 async function sandboxed() {
   const base = await mkdtemp(path.join(tmpdir(), "hot-matrix-"));
-  const sandbox = {
+  const sandbox = sandboxIn({
     base,
-    userData: path.join(base, "user-data"),
-    extensions: path.join(base, "extensions"),
-    workspace: path.join(base, "fixture")
-  };
+    workspace: "fixture"
+  });
   await mkdir(sandbox.extensions, { recursive: true });
   const port = BASE_PORT + Math.floor(Math.random() * PORT_SPAN);
   const fixture = await writeFixture({
@@ -286,6 +284,7 @@ async function main() {
       ask,
       tools,
       said,
+      log: () => loaderLog(path.join(sandbox.userData, "logs")),
       server
     });
     const isEveryOnePassing = await run({

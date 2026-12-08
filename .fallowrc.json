@@ -1,4 +1,6 @@
 {
+  // Entry globs are written for fallow 3.34 and later, where a single star matches one folder level
+  "minimumVersion": "3.34.0",
   "$schema": "./node_modules/fallow/schema.json",
   "extends": ["./node_modules/lint-config/packages/fallow-config/fallow.json"],
   "entry": [
@@ -21,7 +23,9 @@
     "examples/*/vscode-svelte.config.ts",
     "examples/*/entrypoints/*.ts",
     "examples/*/entrypoints/*/index.ts",
-    "examples/*/entrypoints/*/main.ts"
+    "examples/*/entrypoints/*/main.ts",
+    // `vscode-svelte test` compiles and runs this by convention
+    "examples/*/test/index.ts"
   ],
   // Members extensions and pages call through the web's own interfaces, which this package never does itself
   "usedClassMembers": [
@@ -38,7 +42,17 @@
       "members": ["get", "getKeys", "getBytesInUse", "set", "remove", "clear"]
     }
   ],
-  "ignorePatterns": ["examples/*/out/**"],
+  // `src/commands/build/` is the build command's source, which fallow's built-in `**/build/**` ignore would hide
+  "ignorePatterns": ["examples/*/out/**", "!src/commands/build/**"],
   // The platform packages are resolved at run time (native-binary.ts) from the optional dependencies
-  "ignoreDependencies": ["postcss-html", "vscode-svelte", "@vscode-svelte/bin-win32-x64","@vscode-svelte/bin-win32-arm64","@vscode-svelte/bin-darwin-x64","@vscode-svelte/bin-darwin-arm64","@vscode-svelte/bin-linux-x64","@vscode-svelte/bin-linux-arm64"]
+  "ignoreDependencies": [
+    "postcss-html",
+    "vscode-svelte",
+    "@vscode-svelte/bin-win32-x64",
+    "@vscode-svelte/bin-win32-arm64",
+    "@vscode-svelte/bin-darwin-x64",
+    "@vscode-svelte/bin-darwin-arm64",
+    "@vscode-svelte/bin-linux-x64",
+    "@vscode-svelte/bin-linux-arm64"
+  ]
 }

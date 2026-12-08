@@ -11,10 +11,11 @@ const { createOwnerLookup } = require("../host/module-graph.cjs");
 const { createSwapper } = require("../host/swapper.cjs");
 const { staleUnits } = require("../host/units.cjs");
 const { createLiveApi } = require("../live-api.cjs");
+const { isImageFile } = require("../live/kept/views/icon-files.cjs");
 const { createGenerationClock } = require("../relay/generation-clock.cjs");
 const { CORE_VERSION, takeOver } = require("../swap/handover.cjs");
 const { createStore } = require("../swap/kernel.cjs");
-const { EVENT, planKey, ROUTE } = require("./protocol.cjs");
+const { EVENT, planKey, POST, QUERY, ROUTE } = require("./protocol.cjs");
 const { createWebRelay } = require("./relay.cjs");
 const { createWebRunner } = require("./runner.cjs");
 
@@ -72,8 +73,8 @@ function createBridge(url) {
       ask({
         route: ROUTE.NEXT,
         query: {
-          epoch: String(epoch),
-          plan: planKey(plan)
+          [QUERY.EPOCH]: String(epoch),
+          [QUERY.PLAN]: planKey(plan)
         }
       }),
     /** @returns {Promise<{ text: string }>} */
@@ -84,14 +85,14 @@ function createBridge(url) {
       changeList: async change =>
         ask({
           route: ROUTE.LIST,
-          method: "POST",
+          method: POST,
           body: change(await ask({ route: ROUTE.LIST }))
         }),
       touch: async files =>
         files.length > 0 &&
         ask({
           route: ROUTE.TOUCH,
-          method: "POST",
+          method: POST,
           body: files
         }),
       followMilliseconds: FOLLOW_MILLISECONDS,
@@ -101,20 +102,20 @@ function createBridge(url) {
     applied: () =>
       ask({
         route: ROUTE.APPLIED,
-        method: "POST"
+        method: POST
       }),
     module: (/** @type {string} */ id) =>
       code({
         route: ROUTE.MODULE,
         query: {
-          id
+          [QUERY.ID]: id
         }
       }),
     dependency: (/** @type {string} */ file) =>
       code({
         route: ROUTE.DEPENDENCY,
         query: {
-          url: file
+          [QUERY.URL]: file
         }
       })
   };
@@ -177,6 +178,7 @@ async function start({ url, context, exports, log, replace, handed: released }) 
     vscode,
     swapMessage: hello.swapMessage,
     ownerOf: () => ports.ownerOf(),
+    note: log,
     panelState: context.workspaceState,
     store
   });
@@ -191,7 +193,8 @@ async function start({ url, context, exports, log, replace, handed: released }) 
       fetchDependency: bridge.dependency,
       api: live.api,
       preamble: `const ${hello.originGlobal}=${JSON.stringify(hello.origin)};`,
-      fetch: relay.fetch
+      fetch: relay.fetch,
+      handles: live.handles
     });
   }
   core.runner ??= createRunner();
@@ -222,7 +225,11 @@ async function start({ url, context, exports, log, replace, handed: released }) 
       swapper.restart(() => live.forgetViews(views));
     },
     readPlan: () => planText,
-    io: bridge.companions
+    // A web host installs no extensions
+    io: {
+      ...bridge.companions,
+      isInstalling: false
+    }
   });
   const swapper = createSwapper({
     beforeStart: applyPlan,
@@ -251,6 +258,7 @@ async function start({ url, context, exports, log, replace, handed: released }) 
     log("Took over the changed web runtime");
   }
 
+  generations.handOut();
   let isStopped = false;
 
   /** @param {BridgeEvent} event */
@@ -269,6 +277,16 @@ async function start({ url, context, exports, log, replace, handed: released }) 
 
     if (event.type === EVENT.BUNDLES) {
       swapper.recordUsers(event.ids);
+      return;
+    }
+
+    if (event.type === EVENT.ASSETS) {
+      // The worker cannot rename an image, and VS Code keeps the one it has for a URL
+      if (event.ids.some(isImageFile)) {
+        log("Reload the window to see an edited icon that VS Code already shows");
+      }
+
+      swapper.recordReaders(event.ids);
       return;
     }
 

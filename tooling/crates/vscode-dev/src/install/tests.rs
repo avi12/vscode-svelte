@@ -9,8 +9,10 @@ use tempfile::TempDir;
 use crate::install::{entry_prefix, install, Install, Installed, LoaderChange, RUNTIME_SOURCE};
 use crate::support::error::Error;
 use crate::support::framework;
-use crate::tasks::answer::{CommonJsEntry, Loader};
+use crate::tasks::answer::{CommonJsEntry, CompanionFiles, Loader};
 use crate::watching::contents::files_under;
+
+mod live;
 
 const RUNTIME_FOLDER: &str = "vscode-svelte-runtime";
 const ENTRY_SUFFIX: &str = ");\n";
@@ -64,6 +66,8 @@ impl Fixture {
             extensions_dir: &self.extensions_dir,
             loader,
             runtime_folder: RUNTIME_FOLDER,
+            companion_files: &CompanionFiles::sample(),
+            is_lazy_activation: false,
         })
     }
 
@@ -104,7 +108,9 @@ fn copies_the_runtime_beside_the_entry_which_starts_the_loader(
         entry: entry.clone(),
         is_contributions_changed: true,
         is_manifest_changed: false,
-        is_rename_pending: false,
+        renamed: None,
+        is_resolution_changed: false,
+        notices: Vec::new(),
         loader: LoaderChange::NotRunning,
         changed_modules: installed.changed_modules.clone(),
     };
@@ -137,7 +143,8 @@ fn leaves_the_contributions_to_companions_and_activates_the_extension(
     manifest["contributes"] = json!({ "commands": [{ "command": "sample.run" }] });
     manifest["activationEvents"] = json!(["onUri"]);
     let fixture = fixture(&manifest)?;
-    let list = fixture.extensions_dir.join("extensions.json");
+    let names = CompanionFiles::sample();
+    let list = fixture.extensions_dir.join(names.list);
     fs::write(&list, "[]")?;
     fs::File::options()
         .write(true)
@@ -151,8 +158,34 @@ fn leaves_the_contributions_to_companions_and_activates_the_extension(
     assert_eq!(fixture.manifest()?, expected);
     assert!(fixture
         .installed
-        .join("vscode-svelte-hot/plan.json")
+        .join(names.folder)
+        .join(names.plan)
         .is_file());
+    Ok(())
+}
+
+#[test]
+fn keeps_the_markdown_plugin_flag_and_asks_for_a_reload_only_when_it_comes_or_goes(
+) -> Result<(), Box<dyn std::error::Error>> {
+    let fixture = fixture(&sample())?;
+    fixture.install()?;
+    let mut manifest = sample();
+    manifest["contributes"] = json!({
+        "markdown.markdownItPlugins": true,
+        "commands": [{ "command": "sample.run" }]
+    });
+    fixture.write_source(&manifest)?;
+    assert!(fixture.install()?.is_manifest_changed);
+    assert_eq!(
+        fixture.manifest()?["contributes"],
+        json!({ "markdown.markdownItPlugins": true })
+    );
+    manifest["contributes"]["commands"] = json!([]);
+    fixture.write_source(&manifest)?;
+    assert!(!fixture.install()?.is_manifest_changed);
+    fixture.write_source(&sample())?;
+    assert!(fixture.install()?.is_manifest_changed);
+    assert_eq!(fixture.manifest()?.get("contributes"), None);
     Ok(())
 }
 
@@ -242,23 +275,6 @@ fn copies_the_translations_of_the_manifest_and_the_l10n_bundles(
 }
 
 #[test]
-fn a_renamed_extension_keeps_syncing_into_its_installed_copy(
-) -> Result<(), Box<dyn std::error::Error>> {
-    let fixture = fixture(&sample())?;
-    let mut options = loader(5173)?;
-    options.options["root"] = fixture.root.to_string_lossy().into_owned().into();
-    fixture.install_with(&options)?;
-    let mut manifest = sample();
-    manifest["name"] = "renamed".into();
-    fixture.write_source(&manifest)?;
-    let installed = fixture.install_with(&options)?;
-    assert!(installed.is_rename_pending);
-    assert_eq!(installed.folder, fixture.installed);
-    assert_eq!(fixture.manifest()?["name"], "sample");
-    Ok(())
-}
-
-#[test]
 fn a_percent_sign_of_the_manifests_own_text_names_no_translation(
 ) -> Result<(), Box<dyn std::error::Error>> {
     let mut manifest = sample();
@@ -327,5 +343,20 @@ fn finds_the_one_installed_version_and_reports_a_missing_extension(
     let missing = fixture.install();
     assert!(missing
         .is_err_and(|error| matches!(error.downcast_ref(), Some(Error::NotInstalled { .. }))));
+    Ok(())
+}
+
+#[test]
+fn a_main_that_changes_format_leaves_the_installed_extension_as_it_was(
+) -> Result<(), Box<dyn std::error::Error>> {
+    let mut manifest = sample();
+    let fixture = fixture(&manifest)?;
+    fixture.install()?;
+    // The task names the same loader entry for either format
+    manifest["main"] = "./dist/extension.mjs".into();
+    fixture.write_source(&manifest)?;
+    let switched = fixture.install()?;
+    assert_eq!(switched.loader, LoaderChange::Same);
+    assert!(!switched.is_manifest_changed && !switched.is_contributions_changed);
     Ok(())
 }

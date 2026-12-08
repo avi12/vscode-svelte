@@ -6,11 +6,15 @@ import { PAGE_ENTRY, PAGES_OUT_FOLDER, PUBLIC_BASE_META } from "#shared/protocol
 import { PREVIEW_ATTRIBUTE } from "#shared/vite/preview.ts";
 import { publicHref } from "#shared/vite/public-url.ts";
 
+import { policyText } from "./shell/csp.ts";
+import type { PageCsp } from "./shell/csp.ts";
+import { mergedOptions } from "./shell/options.ts";
+import type { PageOptions } from "./shell/options.ts";
 import type { WindowAllowance } from "./window/host/allowance.ts";
 import { createWindowBridge } from "./window/host/bridge.ts";
 
 export { createWindowBridge, PAGES_OUT_FOLDER };
-export type { WindowAllowance };
+export type { PageCsp, PageOptions, WindowAllowance };
 
 /** The random bytes in each production shell's script nonce. */
 const NONCE_BYTES = 16;
@@ -42,6 +46,13 @@ export interface ShownPage<Message> {
    * `vscode-svelte/page`. Escape what it holds; styles go in `style` attributes.
    */
   preview?: string;
+  /** Sources added to the page's strict policy, in development and in the build alike. */
+  csp?: PageCsp;
+  /**
+   * Webview options beside the page's own: further `localResourceRoots`, `enableCommandUris`, `enableForms`,
+   * `portMapping`. Options already set on the webview stay.
+   */
+  options?: PageOptions;
   /** Guards what the page sends: a message crossing the webview boundary is untyped data. */
   isMessage?(value: unknown): value is Message;
   onMessage?(message: Message): void;
@@ -64,6 +75,8 @@ export interface DevPage {
   cspSource: string;
   /** As {@link ShownPage.preview}. */
   preview?: string | undefined;
+  /** As {@link ShownPage.csp}. */
+  csp?: PageCsp | undefined;
 }
 
 /** A page of the extension, in the webview that shows it. */
@@ -76,6 +89,8 @@ export interface Page {
   page: string;
   /** As {@link ShownPage.preview}. */
   preview?: string | undefined;
+  /** As {@link ShownPage.csp}. */
+  csp?: PageCsp | undefined;
 }
 
 /** A public file of the extension, for the webview that loads it. */
@@ -103,14 +118,15 @@ interface Shell {
  * loader ({@link devPageHtml}), otherwise from the pages `vscode-svelte build` wrote, under a strict policy with a
  * fresh script nonce.
  */
-export function pageHtml({ webview, extensionUri, page, preview }: Page) {
+export function pageHtml({ webview, extensionUri, page, preview, csp }: Page) {
   const origin = devPagesOrigin();
   if (origin !== undefined) {
     return devPageHtml({
       origin,
       page,
       cspSource: webview.cspSource,
-      preview
+      preview,
+      csp
     });
   }
 
@@ -137,22 +153,25 @@ export function pageHtml({ webview, extensionUri, page, preview }: Page) {
   const stylesheet = isStyled ? [`<link rel="stylesheet" href="${webviewUri(styles)}">`] : [];
   const head = [publicBaseMeta(`${webviewUri("")}/`), ...stylesheet];
   return shellHtml({
-    policy: [
-      "default-src 'none'",
-      // The entry's own imports carry no nonce; they load from the extension's resources
-      // A graphics library may compile WebAssembly, which runs no script text
-      `script-src 'nonce-${nonce}' ${cspSource} 'wasm-unsafe-eval'`,
-      // Svelte writes static `style` attributes through its templates and adds a `<style>` per running transition
-      `style-src ${cspSource} 'unsafe-inline'`,
-      `img-src ${cspSource} data: blob:`,
-      `font-src ${cspSource} data:`,
-      // Audio a page makes itself plays from a `blob:` URL, as under the development server
-      `media-src ${cspSource} data: blob:`,
-      // A worker starts from a blob: URL that imports its module, the page's resources being another origin
-      `worker-src ${cspSource} blob:`,
-      // A page may `fetch` its public files
-      `connect-src ${cspSource}`
-    ].join("; "),
+    policy: policyText({
+      directives: {
+        "default-src": ["'none'"],
+        // The entry's own imports carry no nonce; they load from the extension's resources
+        // A graphics library may compile WebAssembly, which runs no script text
+        "script-src": [`'nonce-${nonce}'`, cspSource, "'wasm-unsafe-eval'"],
+        // Svelte writes static `style` attributes through its templates and adds a `<style>` per running transition
+        "style-src": [cspSource, "'unsafe-inline'"],
+        "img-src": [cspSource, "data:", "blob:"],
+        "font-src": [cspSource, "data:"],
+        // Audio a page makes itself plays from a `blob:` URL, as under the development server
+        "media-src": [cspSource, "data:", "blob:"],
+        // A worker starts from a blob: URL that imports its module, the page's resources being another origin
+        "worker-src": [cspSource, "blob:"],
+        // A page may `fetch` its public files
+        "connect-src": [cspSource]
+      },
+      csp
+    }),
     head,
     preview,
     body: [`<script type="module" nonce="${nonce}" src="${script}"></script>`]
@@ -197,19 +216,23 @@ export function pageOptions(extensionUri: Uri) {
  * per-call nonce: a host swap re-resolves the view with the same HTML, which VS Code skips, so the page keeps its
  * state; scripts are trusted by the development server's origin instead.
  */
-export function devPageHtml({ origin, page, cspSource, preview }: DevPage) {
+export function devPageHtml({ origin, page, cspSource, preview, csp }: DevPage) {
   return shellHtml({
-    policy: [
-      "default-src 'none'",
-      // VS Code injects its theme variables and default styles inline, and the dev server each component's styles
-      `style-src ${cspSource} ${origin} 'unsafe-inline'`,
-      `script-src ${cspSource} ${origin} blob: 'wasm-unsafe-eval'`,
-      `img-src ${cspSource} ${origin} data: blob:`,
-      `font-src ${cspSource} ${origin}`,
-      `media-src ${cspSource} ${origin} data: blob:`,
-      `worker-src ${origin} blob:`,
-      `connect-src ${origin}`
-    ].join("; "),
+    policy: policyText({
+      directives: {
+        "default-src": ["'none'"],
+        // VS Code injects its theme variables and default styles inline, and the dev server each component's styles
+        "style-src": [cspSource, origin, "'unsafe-inline'"],
+        "script-src": [cspSource, origin, "blob:", "'wasm-unsafe-eval'"],
+        "img-src": [cspSource, origin, "data:", "blob:"],
+        "font-src": [cspSource, origin],
+        "media-src": [cspSource, origin, "data:", "blob:"],
+        "worker-src": [origin, "blob:"],
+        // The page's own resources too, as in the build: `fetch(asWebviewUri(...))`
+        "connect-src": [origin, cspSource]
+      },
+      csp
+    }),
     head: [publicBaseMeta(`${origin}/`)],
     preview,
     body: [`<script type="module" src="${origin}/${page}/${PAGE_ENTRY}"></script>`]
@@ -277,15 +300,22 @@ export function showPage<Message>({
   preview,
   isMessage,
   onMessage,
+  csp,
+  options,
   allow = {},
   onDidDispose
 }: ShownPage<Message>) {
-  webview.options = pageOptions(extensionUri);
+  webview.options = mergedOptions({
+    current: webview.options,
+    pagesRoot: pagesUri({ extensionUri }),
+    options
+  });
   webview.html = pageHtml({
     webview,
     extensionUri,
     page,
-    preview
+    preview,
+    csp
   });
   const bridge = createWindowBridge({
     webview,

@@ -5,7 +5,9 @@ use std::collections::BTreeMap;
 
 use serde_json::{Map, Value};
 
+use crate::install::manifest::OWN_CONTRIBUTIONS;
 use crate::support::contributions::ContributionKind;
+use crate::support::names::key;
 
 /// One part: its name, and the `contributes` of the companion that holds it.
 #[derive(Debug, PartialEq, Eq)]
@@ -14,9 +16,12 @@ pub(super) struct Part {
     pub(super) contributes: Map<String, Value>,
 }
 
+/// What the name of a view container's part begins with.
+const CONTAINER_PART: &str = "container-";
+
 /// The field that names an entry of a list that is split by entry.
 fn entry_name(entry: &Value) -> Option<&str> {
-    ["id", "viewType", "label", "path"]
+    [key::ENTRY_ID, "viewType", "label", key::PATH]
         .into_iter()
         .find_map(|field| entry.get(field).and_then(Value::as_str))
 }
@@ -61,7 +66,7 @@ impl Parts {
         for (place, containers) in places {
             for container in containers.as_array().into_iter().flatten() {
                 let name = entry_name(container).unwrap_or_default();
-                let part = self.contributes(format!("container-{name}"));
+                let part = self.contributes(format!("{CONTAINER_PART}{name}"));
                 let places = part
                     .entry(ContributionKind::ViewsContainers.key())
                     .or_insert_with(|| Value::Object(Map::new()));
@@ -80,7 +85,7 @@ impl Parts {
         };
         let key = ContributionKind::Views.key();
         for (container, views) in containers {
-            let own = format!("container-{container}");
+            let own = format!("{CONTAINER_PART}{container}");
             for view in views.as_array().into_iter().flatten() {
                 let part = if self.0.contains_key(&own) {
                     own.clone()
@@ -111,7 +116,10 @@ pub(super) fn split(contributes: &Map<String, Value>) -> Vec<Part> {
     if let Some(value) = contributes.get(ContributionKind::ViewsContainers.key()) {
         parts.containers(value);
     }
-    for (key, value) in contributes {
+    let held_by_companions = contributes
+        .iter()
+        .filter(|(key, _)| !OWN_CONTRIBUTIONS.contains(&key.as_str()));
+    for (key, value) in held_by_companions {
         match ContributionKind::named(key) {
             Some(ContributionKind::ViewsContainers) => {}
             Some(ContributionKind::Views) => parts.views(value),
@@ -144,7 +152,7 @@ pub(super) fn view_ids(contributes: &Map<String, Value>) -> Vec<String> {
         .flat_map(Map::values)
         .filter_map(Value::as_array)
         .flatten()
-        .filter_map(|view| view.get("id").and_then(Value::as_str))
+        .filter_map(|view| view.get(key::ENTRY_ID).and_then(Value::as_str))
         .map(str::to_owned)
         .collect()
 }
@@ -163,6 +171,7 @@ mod tests {
             "submenus": [],
             "viewsContainers": { "activitybar": [{ "id": "box" }] },
             "views": { "box": [{ "id": "one" }], "explorer": [{ "id": "two" }] },
+            "markdown.markdownItPlugins": true,
             "themes": [{ "label": "Night" }, { "label": "Day" }]
         });
         let Value::Object(contributes) = contributes else {

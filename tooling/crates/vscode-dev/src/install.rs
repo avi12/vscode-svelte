@@ -13,29 +13,27 @@ use vscode_sources::normalize;
 use crate::command::Options;
 use crate::support::error::{Error, Result};
 use crate::support::framework;
-use crate::tasks::answer::Loader;
+use crate::tasks::answer::{CompanionFiles, Loader};
 use crate::tasks::{self, Request};
 
 mod companions;
 mod contributed;
 mod files;
+mod folder;
 mod manifest;
-mod outputs;
-mod paths;
+mod rename;
 mod runtime;
-mod stage;
 #[cfg(test)]
 mod tests;
+mod translations;
 
-pub(crate) use outputs::{announce, place, running_folder};
-pub(crate) use stage::{stage, Staged};
+use folder::find_installed;
+pub(crate) use folder::{announce, place, running_folder, stage, Shipped};
 
 /// The runtime module the installed entry requires.
 const LOADER_FILE: &str = "loader.cjs";
 /// The loader module's export that takes the loader's options and returns the extension's exports.
 const LOADER_EXPORT: &str = "createLoader";
-/// VS Code's list of the installed extensions, whose change time dates its cache of manifests.
-const EXTENSIONS_LIST_FILE: &str = "extensions.json";
 /// The loader runtime this package ships, from its folder.
 const RUNTIME_SOURCE: &str = "src/runtime";
 
@@ -49,6 +47,9 @@ pub(crate) struct Install<'a> {
     pub(crate) loader: &'a Loader,
     /// The folder beside the entry that holds the copied runtime.
     pub(crate) runtime_folder: &'a str,
+    pub(crate) companion_files: &'a CompanionFiles,
+    /// Whether the extension activates by its events, as the published one does.
+    pub(crate) is_lazy_activation: bool,
 }
 
 /// What [`install`] changed.
@@ -62,8 +63,12 @@ pub(crate) struct Installed {
     pub(crate) is_contributions_changed: bool,
     /// Whether the manifest or a file of its own differs, which a window reload reads.
     pub(crate) is_manifest_changed: bool,
-    /// Whether the sources name another extension than the installed one, which takes a reinstall.
-    pub(crate) is_rename_pending: bool,
+    /// The new id the running window is handed over to, after a change of name or publisher.
+    pub(crate) renamed: Option<String>,
+    /// Whether the host modules resolve differently.
+    pub(crate) is_resolution_changed: bool,
+    /// What of the manifest cannot apply live, one line each.
+    pub(crate) notices: Vec<String>,
     /// What of the loader differs.
     pub(crate) loader: LoaderChange,
     /// The changed runtime modules, from the runtime's folder with `/`.
@@ -107,72 +112,57 @@ fn write_entry(entry: &Path, before: &str, next: &str) -> Result<()> {
     fs::write(entry, next).map_err(Error::on("cannot write", entry))
 }
 
-/// The installed copy whose entry `is_ours`, the loader of this extension folder: the one a rename
-/// in the sources left under its old id.
-fn find_by_loader(
-    extensions_dir: &Path,
-    main: &str,
-    is_ours: impl Fn(&str) -> bool,
-) -> Option<PathBuf> {
-    fs::read_dir(extensions_dir)
-        .ok()?
-        .flatten()
-        .map(|entry| entry.path())
-        .find(|folder| fs::read_to_string(folder.join(main)).is_ok_and(|text| is_ours(&text)))
-}
-
-/// The installed folder: the one of this version, else the one installed version, which still is
-/// the extension's after a version change in the sources.
-fn find_installed(identity: &manifest::Identity, extensions_dir: &Path) -> Result<PathBuf> {
-    let extension = format!("{}.{}", identity.publisher, identity.name).to_lowercase();
-    let id = format!("{extension}-{}", identity.version.to_lowercase());
-    let prefix = format!("{extension}-");
-    let names: Vec<String> = fs::read_dir(extensions_dir).map_or_else(
-        |_| Vec::new(),
-        |entries| {
-            entries
-                .flatten()
-                .filter_map(|entry| entry.file_name().into_string().ok())
-                .collect()
-        },
-    );
-    let exact = names.iter().find(|name| name.to_lowercase() == id);
-    let mut versions = names.iter().filter(|name| is_version_of(name, &prefix));
-    let single = match (versions.next(), versions.next()) {
-        (Some(only), None) => Some(only),
-        _ => None,
-    };
-    exact
-        .or(single)
-        .map(|name| extensions_dir.join(name))
-        .ok_or_else(|| Error::NotInstalled {
-            id,
-            folder: extensions_dir.to_path_buf(),
-        })
-}
-
-/// Whether the installed folder `name` holds some version of the extension `prefix` begins.
-fn is_version_of(name: &str, prefix: &str) -> bool {
-    let lower = name.to_lowercase();
-    lower.strip_prefix(prefix).is_some_and(|rest| {
-        let digits = rest.bytes().take_while(u8::is_ascii_digit).count();
-        digits > 0 && rest.as_bytes().get(digits) == Some(&b'.')
-    })
-}
-
 /// Makes the next window reload read the changed manifest: VS Code otherwise starts from its
 /// cached copy, and only a second reload would watch the themes.
-fn expire_manifest_cache(extensions_dir: &Path) -> Result<()> {
-    let list = extensions_dir.join(EXTENSIONS_LIST_FILE);
+fn expire_manifest_cache(list: &Path) -> Result<()> {
     if !list.is_file() {
         return Ok(());
     }
     let file = fs::File::options()
         .write(true)
-        .open(&list)
-        .map_err(Error::on("cannot open", &list))?;
+        .open(list)
+        .map_err(Error::on("cannot open", list))?;
     file.set_modified(SystemTime::now())
-        .map_err(Error::on("cannot touch", &list))
+        .map_err(Error::on("cannot touch", list))
+}
+
+/// The installed copy to bring up to date.
+struct Located {
+    folder: PathBuf,
+    /// Every installed copy of this extension folder.
+    copies: Vec<PathBuf>,
+    /// The new id, when the copy was just made for it.
+    renamed: Option<String>,
+}
+
+/// The copy installed as `identity`; for a new name, one made from an earlier copy.
+fn locate(request: &Install<'_>, identity: &manifest::Identity, prefix: &str) -> Result<Located> {
+    let own_root = request
+        .loader
+        .options
+        .get("root")
+        .map(|found| format!("\"root\":{found}"));
+    let is_ours = |text: &str| {
+        text.starts_with(prefix) && own_root.as_ref().is_some_and(|found| text.contains(found))
+    };
+    let files = request.companion_files;
+    let copies = rename::copies(request.extensions_dir, files, is_ours);
+    let (folder, renamed) = match find_installed(identity, request.extensions_dir) {
+        Ok(folder) => (folder, None),
+        Err(error) => {
+            let Some(previous) = copies.first() else {
+                return Err(error);
+            };
+            let folder = rename::succeed(previous, request.extensions_dir, identity, files)?;
+            let id = format!("{}.{}", identity.publisher, identity.name);
+            (folder, Some(id))
+        }
+    };
+    Ok(Located {
+        folder,
+        copies,
+        renamed,
+    })
 }
 
 /// Installs the loader; see the module's documentation. The runtime, the manifest and the
@@ -182,28 +172,23 @@ pub(crate) fn install(request: &Install<'_>) -> Result<Installed> {
     let source = manifest::read(&root)?;
     let identity = manifest::identity(&source, &root)?;
     let prefix = entry_prefix(request.runtime_folder);
-    let folder = find_installed(&identity, request.extensions_dir).or_else(|error| {
-        let main = request.loader.main.as_str();
-        let own_root = format!(
-            "\"root\":{}",
-            request.loader.options.get("root").ok_or(error)?
-        );
-        find_by_loader(request.extensions_dir, main, |text| {
-            text.starts_with(&prefix) && text.contains(&own_root)
-        })
-        .ok_or_else(|| Error::NotInstalled {
-            id: format!("{}.{}", identity.publisher, identity.name),
-            folder: request.extensions_dir.to_path_buf(),
-        })
-    })?;
-    // The window knows the extension by the id it was installed under, which a rename keeps
-    let installed_identity = manifest::identity(&manifest::read(&folder)?, &folder)?;
-    let is_rename_pending = !installed_identity.names_same_extension(&identity);
+    let files = request.companion_files;
+    let Located {
+        folder,
+        copies,
+        renamed,
+    } = locate(request, &identity, &prefix)?;
+    // As installed, which the window knows it by
     let identity = manifest::Identity {
         version: identity.version,
-        ..installed_identity
+        ..manifest::identity(&manifest::read(&folder)?, &folder)?
     };
-    let entry = normalize(&folder.join(&request.loader.main));
+    // A running loader stays where it is, whatever `main` the sources name now: the window reads
+    // it, and the signals beside it
+    let main = rename::main_of(&folder)
+        .filter(|_| rename::entry_of(&folder).is_some_and(|text| text.starts_with(&prefix)))
+        .unwrap_or_else(|| request.loader.main.as_str().to_owned());
+    let entry = normalize(&folder.join(&main));
     let entry_folder = entry.parent().unwrap_or(&folder);
     let options = serde_json::to_string(&request.loader.options).map_err(Error::Encode)?;
     let next = format!("{prefix}{options});\n");
@@ -211,15 +196,31 @@ pub(crate) fn install(request: &Install<'_>) -> Result<Installed> {
     let before = fs::read_to_string(&entry).unwrap_or_default();
     let runtime_source = framework::folder().join(RUNTIME_SOURCE);
     let runtime_target = entry_folder.join(request.runtime_folder);
-    let (changed_modules, (is_manifest_synced, (is_any_file_changed, contributions))) = rayon::join(
+    // Until the loader said its companions are listed, only it can add them, so it still starts
+    let is_seeded = folder.join(&files.folder).join(&files.seeded).is_file();
+    let written = manifest::Written {
+        root: &root,
+        main: &main,
+        is_lazy: request.is_lazy_activation && is_seeded,
+        version_suffix: &files.refresh_suffix,
+    };
+    let (changed_modules, (synced, (is_any_file_changed, contributions))) = rayon::join(
         || runtime::copy(&runtime_source, &runtime_target),
         || {
             rayon::join(
-                || manifest::sync(&folder, &source, request.loader.main.as_str()),
+                || manifest::sync(&folder, &source, written),
                 || {
                     rayon::join(
                         || contributed::sync(&folder, &root, &source),
-                        || companions::sync(&folder, &root, &identity, &source),
+                        || {
+                            companions::sync(
+                                &folder,
+                                &root,
+                                &identity,
+                                &source,
+                                request.companion_files,
+                            )
+                        },
                     )
                 },
             )
@@ -228,9 +229,11 @@ pub(crate) fn install(request: &Install<'_>) -> Result<Installed> {
     let changed_modules = changed_modules?;
     // Only now, so the entry never requires a runtime that is not there
     write_entry(&entry, &before, &next)?;
-    let is_manifest_changed = is_manifest_synced? || is_any_file_changed?;
+    let changes = synced?;
+    let is_manifest_changed = changes.is_read_changed || is_any_file_changed?;
+    rename::retire(&copies, &folder, &identity, files)?;
     if is_manifest_changed {
-        expire_manifest_cache(request.extensions_dir)?;
+        expire_manifest_cache(&request.extensions_dir.join(&request.companion_files.list))?;
     }
     // An entry that was not this loader, such as a packaged build's, is not running it
     let is_already_loader = before.starts_with(&prefix);
@@ -252,7 +255,9 @@ pub(crate) fn install(request: &Install<'_>) -> Result<Installed> {
         entry,
         is_contributions_changed: contributions?,
         is_manifest_changed,
-        is_rename_pending,
+        renamed,
+        is_resolution_changed: changes.is_resolution_changed,
+        notices: changes.notices,
         loader,
         changed_modules,
     })
@@ -275,6 +280,8 @@ pub(crate) fn install_once(options: &Options) -> Result<()> {
         extensions_dir: &options.extensions_dir,
         loader: &loader,
         runtime_folder: &answer.settings.runtime_folder,
+        companion_files: &answer.settings.companion_files,
+        is_lazy_activation: answer.settings.is_lazy_activation,
     })?;
     println!(
         "{} now runs the extension from {}. Reload the window once. Run `vscode-svelte dev` while you edit.",

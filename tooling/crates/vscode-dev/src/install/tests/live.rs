@@ -1,0 +1,211 @@
+//! A manifest that changes while the extension runs: what the install does for each swap.
+
+use std::fs;
+
+use serde_json::{json, Value};
+
+use super::{fixture, loader, sample, Fixture};
+use crate::tasks::answer::CompanionFiles;
+
+type Outcome = Result<(), Box<dyn std::error::Error>>;
+
+fn plan(folder: &std::path::Path) -> Result<Value, Box<dyn std::error::Error>> {
+    let names = CompanionFiles::sample();
+    let file = folder.join(names.folder).join(names.plan);
+    Ok(serde_json::from_slice(&fs::read(file)?)?)
+}
+
+fn companions(fixture: &Fixture) -> Result<Vec<Value>, Box<dyn std::error::Error>> {
+    let mut found = Vec::new();
+    for companion in plan(&fixture.installed)?["extensions"]
+        .as_array()
+        .into_iter()
+        .flatten()
+    {
+        let folder = companion["location"].as_str().ok_or("no location")?;
+        let text = fs::read(std::path::Path::new(folder).join("package.json"))?;
+        found.push(serde_json::from_slice(&text)?);
+    }
+    Ok(found)
+}
+
+#[test]
+fn a_rename_installs_a_successor_and_a_rename_back_returns() -> Outcome {
+    let fixture = fixture(&sample())?;
+    let mut options = loader(5173)?;
+    options.options["root"] = fixture.root.to_string_lossy().into_owned().into();
+    fixture.install_with(&options)?;
+    let mut manifest = sample();
+    manifest["name"] = "renamed".into();
+    fixture.write_source(&manifest)?;
+    let installed = fixture.install_with(&options)?;
+    let successor = fixture.extensions_dir.join("me.renamed-1.0.0");
+    assert_eq!(installed.renamed.as_deref(), Some("Me.renamed"));
+    assert_eq!(installed.folder, successor);
+    let retired = plan(&fixture.installed)?;
+    assert_eq!(retired["successor"]["id"], "Me.renamed");
+    assert_eq!(retired["extensions"], json!([]));
+    assert_eq!(fixture.manifest()?["name"], "sample");
+    assert_eq!(plan(&successor)?.get("successor"), None);
+    assert_eq!(fixture.install_with(&options)?.renamed, None);
+    fixture.write_source(&sample())?;
+    assert_eq!(fixture.install_with(&options)?.folder, fixture.installed);
+    assert_eq!(plan(&fixture.installed)?.get("successor"), None);
+    assert_eq!(plan(&successor)?["successor"]["id"], "Me.sample");
+    Ok(())
+}
+
+#[test]
+fn a_moved_main_leaves_the_running_loader_where_it_is() -> Outcome {
+    let fixture = fixture(&sample())?;
+    fixture.install()?;
+    let mut moved = loader(5173)?;
+    moved.main = crate::tasks::answer::CommonJsEntry::try_from("./out/other.cjs".to_owned())?;
+    let installed = fixture.install_with(&moved)?;
+    assert_eq!(
+        installed.entry,
+        fixture.installed.join("dist/extension.cjs")
+    );
+    assert_eq!(fixture.manifest()?["main"], "./dist/extension.cjs");
+    assert_eq!(installed.notices, Vec::<String>::new());
+    Ok(())
+}
+
+#[test]
+fn a_new_icon_takes_a_new_name_and_the_refresh_suffix_is_never_kept() -> Outcome {
+    let mut manifest = sample();
+    manifest["icon"] = "icon.png".into();
+    let fixture = fixture(&manifest)?;
+    fs::write(fixture.root.join("icon.png"), "one")?;
+    fs::write(fixture.root.join("README.md"), "# Read me")?;
+    let mut suffixed = manifest.clone();
+    suffixed["version"] = "1.0.0-refresh".into();
+    fs::write(fixture.installed.join("package.json"), suffixed.to_string())?;
+    fixture.install()?;
+    let first = fixture.manifest()?;
+    assert_eq!(first["version"], "1.0.0");
+    let name = first["icon"].as_str().ok_or("no icon")?.to_owned();
+    assert_eq!(fs::read_to_string(fixture.installed.join(&name))?, "one");
+    assert!(fixture.installed.join("README.md").is_file());
+    let before = plan(&fixture.installed)?["presentation"].clone();
+    fs::write(fixture.root.join("icon.png"), "two")?;
+    fixture.install()?;
+    assert_ne!(fixture.manifest()?["icon"], name.as_str());
+    assert_ne!(plan(&fixture.installed)?["presentation"], before);
+    Ok(())
+}
+
+#[test]
+fn companions_follow_the_display_name_the_proposals_and_the_restricted_settings() -> Outcome {
+    let mut manifest = sample();
+    manifest["displayName"] = "%title%".into();
+    manifest["contributes"] = json!({ "configuration": { "properties": {} } });
+    let fixture = fixture(&manifest)?;
+    let nls = fixture.root.join("package.nls.json");
+    fs::write(&nls, r#"{ "title": "Sample" }"#)?;
+    fixture.install()?;
+    let first = companions(&fixture)?;
+    assert_eq!(first[0]["displayName"], "Sample (dev: configuration)");
+    assert_eq!(first[0].get("capabilities"), None);
+    assert_eq!(
+        plan(&fixture.installed)?["translations"][""]["title"],
+        "Sample"
+    );
+    manifest["capabilities"] = json!({ "untrustedWorkspaces": { "supported": false, "restrictedConfigurations": ["a.b"] } });
+    manifest["enabledApiProposals"] = json!(["terminalDataWriteEvent"]);
+    fixture.write_source(&manifest)?;
+    let installed = fixture.install()?;
+    // The trust banner and the launch flag are what no live change reaches
+    assert_eq!(installed.notices.len(), 2);
+    let second = companions(&fixture)?;
+    assert_ne!(second[0]["name"], first[0]["name"]);
+    assert_eq!(
+        second[0]["capabilities"]["untrustedWorkspaces"]["restrictedConfigurations"],
+        json!(["a.b"])
+    );
+    fs::write(&nls, r#"{ "title": "Renamed" }"#)?;
+    fixture.install()?;
+    assert_ne!(companions(&fixture)?[0]["name"], second[0]["name"]);
+    Ok(())
+}
+
+#[test]
+fn typescript_plugins_come_and_go_behind_one_proxy_companion() -> Outcome {
+    let mut manifest = sample();
+    manifest["contributes"] = json!({ "typescriptServerPlugins": [{ "name": "hints" }] });
+    let fixture = fixture(&manifest)?;
+    fs::create_dir_all(fixture.root.join("node_modules/hints"))?;
+    fs::write(fixture.root.join("node_modules/hints/index.js"), "1")?;
+    fixture.install()?;
+    let proxy = || -> Result<(Value, Value), Box<dyn std::error::Error>> {
+        let companion = plan(&fixture.installed)?["extensions"][0].clone();
+        let name = "vscode-svelte-proxy-me-sample";
+        let folder = std::path::PathBuf::from(companion["location"].as_str().ok_or("none")?)
+            .join("node_modules")
+            .join(name);
+        assert!(folder.join("index.js").is_file());
+        let list = serde_json::from_slice(&fs::read(folder.join("package.json"))?)?;
+        Ok((companion["id"].clone(), list))
+    };
+    let (id, list) = proxy()?;
+    assert_eq!(list["plugins"][0]["name"], "hints");
+    manifest["contributes"] = json!({ "typescriptServerPlugins": [] });
+    fixture.write_source(&manifest)?;
+    fixture.install()?;
+    let (kept, list) = proxy()?;
+    assert_eq!(kept, id);
+    assert_eq!(list["plugins"], json!([]));
+    Ok(())
+}
+
+#[test]
+fn lazy_activation_starts_once_the_companions_were_listed() -> Outcome {
+    let mut manifest = sample();
+    manifest["contributes"] = json!({ "commands": [{ "command": "sample.run" }] });
+    let fixture = fixture(&manifest)?;
+    let options = loader(5173)?;
+    let names = CompanionFiles::sample();
+    let lazy = || {
+        crate::install::install(&crate::install::Install {
+            root: &fixture.root,
+            extensions_dir: &fixture.extensions_dir,
+            loader: &options,
+            runtime_folder: super::RUNTIME_FOLDER,
+            companion_files: &names,
+            is_lazy_activation: true,
+        })
+    };
+    lazy()?;
+    assert_eq!(
+        fixture.manifest()?["activationEvents"],
+        json!(["onStartupFinished"])
+    );
+    fs::write(
+        fixture.installed.join(&names.folder).join(&names.seeded),
+        "",
+    )?;
+    let installed = lazy()?;
+    assert_eq!(
+        fixture.manifest()?["activationEvents"],
+        json!(["onCommand:sample.run"])
+    );
+    assert_eq!(installed.notices.len(), 1);
+    Ok(())
+}
+
+#[test]
+fn package_and_store_keys_ask_for_nothing_and_resolution_keys_restart() -> Outcome {
+    let fixture = fixture(&sample())?;
+    fixture.install()?;
+    let mut manifest = sample();
+    manifest["keywords"] = json!(["a"]);
+    manifest["repository"] = "r".into();
+    fixture.write_source(&manifest)?;
+    let quiet = fixture.install()?;
+    assert!(!quiet.is_manifest_changed && quiet.notices.is_empty());
+    assert!(!quiet.is_resolution_changed);
+    manifest["imports"] = json!({ "#a": "./a.js" });
+    fixture.write_source(&manifest)?;
+    assert!(fixture.install()?.is_resolution_changed);
+    Ok(())
+}

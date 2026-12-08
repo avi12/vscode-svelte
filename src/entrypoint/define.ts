@@ -1,12 +1,18 @@
 import type {
+  CancellationToken,
   commands,
+  CustomDocument,
+  CustomDocumentEditEvent,
+  CustomEditorProvider,
   CustomReadonlyEditorProvider,
   CustomTextEditorProvider,
   ExtensionContext,
+  Uri,
   WebviewPanelOptions,
   window
 } from "vscode";
 
+import type { EditorContribution } from "./declared/editors.ts";
 import type { CommandIcon, Menus } from "./declared/menus.ts";
 import type { SettingsEntrypoint } from "./declared/settings.ts";
 import type { defineViewContainer, View } from "./declared/views.ts";
@@ -24,6 +30,7 @@ export * from "./listener-registrations.ts";
 export * from "./platform-registrations.ts";
 export * from "./registrations.ts";
 export * from "./requests.ts";
+export * from "./declared/editors.ts";
 export * from "./declared/menus.ts";
 export * from "./declared/settings.ts";
 export * from "./declared/views.ts";
@@ -83,6 +90,8 @@ export interface WebviewViewRegistration {
 export interface CustomEditorRegistration {
   /** The editor's `viewType` in `contributes.customEditors`. */
   viewType: string;
+  /** Its `contributes.customEditors` entry, which `build` and `dev` then write. */
+  editor?: EditorContribution;
   /** Creates the provider on activation. */
   createProvider(context: ExtensionContext): Parameters<typeof window.registerCustomEditorProvider>[1];
   options?: Parameters<typeof window.registerCustomEditorProvider>[2];
@@ -120,10 +129,42 @@ export function defineCustomEditorProvider(registration: CustomEditorRegistratio
   } as const;
 }
 
+/** An edit that is data, so that code other than the one which made it can undo and redo it. */
+export interface HandoffEditEvent<
+  Document extends CustomDocument = CustomDocument,
+  Edit = unknown
+> extends CustomDocumentEditEvent<Document> {
+  edit: Edit;
+}
+
+/**
+ * An editable provider whose documents move to new code on a hot swap with their unsaved changes and undo history.
+ * That needs the same `handoffVersion` in the old and new provider, and an `edit` on every edit the document fired;
+ * otherwise the document keeps the old code until closed.
+ */
+export interface HandoffCustomEditorProvider<
+  Document extends CustomDocument = CustomDocument,
+  State = unknown,
+  Edit = unknown
+> extends CustomEditorProvider<Document> {
+  /** The shape of `State` and `Edit`; change it when either changes. */
+  handoffVersion: number;
+  /** The document's unsaved state as data, changing nothing: the document is disposed only once it is adopted. */
+  handoff(document: Document): State;
+  /** Makes this code's document from what `handoff` returned, in place of `openCustomDocument`. */
+  adopt(uri: Uri, state: State, token: CancellationToken): Document | Thenable<Document>;
+  /** Undoes an edit of a document that was adopted. */
+  undoEdit(document: Document, edit: Edit): void | Thenable<void>;
+  /** Redoes an edit of a document that was adopted. */
+  redoEdit(document: Document, edit: Edit): void | Thenable<void>;
+}
+
 /** The arguments of `window.registerCustomEditorProvider` for an editor over a text document the editor owns. */
 export interface CustomTextEditorRegistration {
   /** The editor's `viewType` in `contributes.customEditors`. */
   viewType: string;
+  /** Its `contributes.customEditors` entry, which `build` and `dev` then write. */
+  editor?: EditorContribution;
   createProvider(context: ExtensionContext): CustomTextEditorProvider;
   options?: {
     readonly webviewOptions?: WebviewPanelOptions;
@@ -135,6 +176,8 @@ export interface CustomTextEditorRegistration {
 export interface CustomReadonlyEditorRegistration {
   /** The editor's `viewType` in `contributes.customEditors`. */
   viewType: string;
+  /** Its `contributes.customEditors` entry, which `build` and `dev` then write. */
+  editor?: EditorContribution;
   createProvider(context: ExtensionContext): CustomReadonlyEditorProvider;
   options?: {
     readonly webviewOptions?: WebviewPanelOptions;

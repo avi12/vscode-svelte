@@ -1,10 +1,10 @@
 // In a `dev` bundle of a Markdown preview script only: runs a new version of the script, and takes new styles, in the
 // preview that is open. The preview's policy lets a script load scripts with its nonce and make no requests, so the
 // versions are asked for as a script
+import { POLL_MILLISECONDS } from "./poll.ts";
 
 /** The name the version file and every run of a script find the registry by. */
 export const PREVIEW_REGISTRY = "vscodeSveltePreview";
-const POLL_MILLISECONDS = 1000;
 
 /** The versions of a script's bundle and its stylesheet, as its version file announces them. */
 interface PreviewVersions {

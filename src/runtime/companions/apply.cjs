@@ -2,30 +2,46 @@
 // Applies the plan of the companions `vscode-dev` writes, in either extension host, and gives the running extension
 // the source manifest's entries as its own
 "use strict";
+const { noteCompanions } = require("./manifest/documented-ids.cjs");
+const { createRequirements } = require("./manifest/requirements.cjs");
+const { messagesFor, translate } = require("./manifest/translate.cjs");
 const { createReconciler } = require("./reconcile.cjs");
 const { formatRouteFailure, Route, RouteError } = require("./route-failure.cjs");
 
-/** A manifest text VS Code translates, which what it holds already has translated. */
-const PLACEHOLDER = /^%.+%$/u;
+/** @typedef {import("./reconcile.cjs").Plan} Plan */
 
 /**
  * Makes the extension's description in this host hold the source manifest's entries. VS Code reads it where the
  * extension itself registers, such as `createRendererMessaging`, and what it contributes is its companions'.
  * @param {object} parts
  * @param {Record<string, unknown> | undefined} parts.description
- * @param {{ contributes: unknown, manifest?: Record<string, unknown> }} parts.plan
+ * @param {{ contributes: unknown, manifest?: Record<string, unknown>, translations?: any }} parts.plan
+ * @param {string} [parts.language] The window's, which the `%key%` texts are shown in
  * @throws {RouteError} When VS Code no longer lets it change.
  */
-function adopt({ description, plan }) {
+function adopt({ description, plan, language }) {
   if (!description) {
     return;
   }
 
-  const texts = Object.entries(plan.manifest ?? {}).filter(
-    ([, value]) => typeof value !== "string" || !PLACEHOLDER.test(value)
-  );
+  const messages = messagesFor({
+    translations: plan.translations,
+    language
+  });
   try {
-    Object.assign(description, Object.fromEntries(texts), { contributes: ownContributions(plan.contributes) });
+    Object.assign(
+      description,
+      translate({
+        value: plan.manifest ?? {},
+        messages
+      }),
+      {
+        contributes: translate({
+          value: ownContributions(plan.contributes),
+          messages
+        })
+      }
+    );
   } catch (error) {
     throw new RouteError(Route.MANIFEST, Object(error).message);
   }
@@ -51,19 +67,74 @@ function ownContributions(contributes) {
  * @param {() => string} parts.readPlan  The plan as it is now, empty while there is none
  * @param {import("./reconcile.cjs").CompanionIo} parts.io
  * @param {number} [parts.timeout]
+ * @param {() => void} [parts.onDependencies]  An extension the manifest now depends on was added
+ * @param {(successor: string) => Promise<unknown>} [parts.release]  Gives up what the successor will register
+ * @param {() => string[]} [parts.openViews]  The ids of the webview views that hold a page
  */
-function createPlanApplier({ vscode, context, visibleViews, log, onAdded, readPlan, io, timeout }) {
+function createPlanApplier(parts) {
+  const { vscode, context, visibleViews, log, onAdded, readPlan, io, timeout, onDependencies, release } = parts;
+  const { openViews = () => [] } = parts;
+  /** The last plan read whole. @type {Plan | undefined} */
+  let current;
+  /** What the Extensions view was last given. @type {string | undefined} */
+  let shown;
+  const meet = createRequirements({
+    vscode,
+    log
+  });
+
+  /** @param {Plan} plan */
+  async function refreshShown(plan) {
+    const { presentation } = plan;
+    const isChanged = shown !== undefined && presentation !== undefined && presentation !== shown;
+    shown = presentation ?? shown;
+
+    if (!isChanged) {
+      return;
+    }
+
+    try {
+      await io.refreshListing?.();
+    } catch (error) {
+      log(
+        `Reload the window to see the new name, icon or description in the Extensions view: ${Object(error).message}`
+      );
+    }
+  }
+
   /** @type {ReturnType<typeof createReconciler> | undefined} */
   let reconciler;
   /** The plan applied, or reported as not applicable, so each is tried and said once. */
   let settled = "";
   /** @type {Promise<void>} */
   let running = Promise.resolve();
+  /** The successor a rename is said to wait for, while views of this extension are open. @type {string | undefined} */
+  let pendingFor;
 
-  async function apply() {
+  /**
+   * Handing over removes this extension, and VS Code closes the views it contributes with it: a rename waits for them,
+   * and until then the plan before it stays in force.
+   * @param {Plan} plan
+   */
+  function isHeldByViews({ successor }) {
+    const views = successor ? openViews() : [];
+    const isHeld = views.length > 0;
+    const isNews = isHeld && pendingFor !== successor?.id;
+    if (isNews) {
+      log(
+        `Pending: the rename to ${successor?.id} waits for the open views ${views.join(", ")}; hide them or reload the window`
+      );
+    }
+
+    pendingFor = isHeld ? successor?.id : undefined;
+    return isHeld;
+  }
+
+  /** The plan to apply now; nothing when it was applied, is half written or has to wait. */
+  function unsettled() {
     const text = readPlan();
     if (text === "" || text === settled) {
-      return;
+      return undefined;
     }
 
     let plan;
@@ -71,14 +142,35 @@ function createPlanApplier({ vscode, context, visibleViews, log, onAdded, readPl
       plan = JSON.parse(text);
     } catch {
       // Half written; the next look reads it whole
+      return undefined;
+    }
+
+    return isHeldByViews(plan)
+      ? undefined
+      : {
+          text,
+          plan
+        };
+  }
+
+  async function apply() {
+    const next = unsettled();
+    if (!next) {
       return;
     }
 
+    const { text, plan } = next;
     settled = text;
+    current = plan;
+    noteCompanions({
+      id: Object(context).extension?.id,
+      extensions: plan.extensions
+    });
     try {
       adopt({
         description: Object(context).extension?.packageJSON,
-        plan
+        plan,
+        language: vscode.env?.language
       });
       const { added, removed } = await (reconciler ??= createReconciler({
         vscode,
@@ -88,6 +180,9 @@ function createPlanApplier({ vscode, context, visibleViews, log, onAdded, readPl
           timeout
         })
       })).reconcile(plan);
+      await io.markSeeded?.(plan);
+      const isDependencyAdded = io.isInstalling !== false && (await meet(plan.manifest ?? {}));
+      await refreshShown(plan);
       const isSwapped = added.length > 0 || removed.length > 0;
       if (isSwapped) {
         log(`Swapped the contributions: ${added.length} added, ${removed.length} removed`);
@@ -95,6 +190,10 @@ function createPlanApplier({ vscode, context, visibleViews, log, onAdded, readPl
 
       if (added.length > 0) {
         onAdded(added.flatMap(({ views }) => views));
+      }
+
+      if (isDependencyAdded) {
+        onDependencies?.();
       }
     } catch (error) {
       if (error instanceof RouteError) {
@@ -118,7 +217,43 @@ function createPlanApplier({ vscode, context, visibleViews, log, onAdded, readPl
     return running;
   }
 
-  return reconcile;
+  /** The successor the registrations were given up for. @type {string | undefined} */
+  let releasedFor;
+
+  /** Hands a renamed extension over to its successor, once the code of this one has ended. */
+  async function handOver() {
+    const successor = current?.successor;
+    if (!successor) {
+      releasedFor = undefined;
+      return;
+    }
+
+    if (!io.handOver) {
+      return;
+    }
+
+    try {
+      // VS Code starts the successor as it is added, so nothing may still hold what it registers
+      if (releasedFor !== successor.id) {
+        releasedFor = successor.id;
+        await release?.(successor.id);
+      }
+
+      if (await io.handOver(successor)) {
+        log(`Handed over to ${successor.id}`);
+      }
+    } catch (error) {
+      log(`Reload the window to run ${successor.id}: ${Object(error).message}`);
+    }
+  }
+
+  return Object.assign(reconcile, {
+    /** Whether a rename waits for open views, so the plan is to be looked at again. */
+    isPending: () => pendingFor !== undefined,
+    /** The last plan applied or being applied. */
+    current: () => current,
+    handOver
+  });
 }
 
 module.exports = { createPlanApplier };

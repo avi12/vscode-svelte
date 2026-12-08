@@ -47,10 +47,12 @@ Each change takes the least disruptive way VS Code has for it
 | A Svelte component, a style                                      | Svelte's hot update swaps it in the page, which keeps its state |
 | Any other module a page's mounting module imports                | That module unmounts and mounts again, in the same page         |
 | A public file                                                    | Open pages fetch it again where they show it; no reload         |
+| A file the host reads from the extension's folder                | Copied in; the entrypoints that name it restart                 |
 | A contributed theme file, and the files it includes or names     | VS Code reloads the theme                                       |
 | A `.env` file, `tsconfig.json` and the files it extends          | Every entrypoint restarts on a new module runner                |
 | A lockfile                                                       | Entrypoints restart, and so does the pages' server              |
 | The dev servers' Rust sources                                    | They are built again, and `dev` takes the new ones              |
+| Those sources, while `dev` was not running (a linked checkout)   | `dev` builds them first, and stops if it cannot                 |
 | `package.json` contributions and the files they name             | VS Code swaps the changed ones in place (see below)             |
 | The pages' Vite or Svelte config                                 | The pages' server starts anew; open pages keep running          |
 | The pages' port                                                  | New pages use it; open ones stay on the old server              |
@@ -62,7 +64,7 @@ Each change takes the least disruptive way VS Code has for it
 | vscode-svelte's dev tasks (`src/commands`, `src/shared`)         | The next task runs them                                         |
 | `vscode-dev`'s own sources                                       | It builds itself again and hands the extension to the new build |
 | A server or worker entrypoint                                    | Only the entrypoints whose modules name its bundle restart      |
-| The manifest's other keys (`displayName`, `icon`, …)             | The running extension takes them; VS Code's own UI does not     |
+| The manifest's other keys (`displayName`, `icon`, …)             | Applied live where VS Code allows (see [Manifest](#manifest))   |
 
 A loader module that changes is swapped in place. What it keeps (the views, panels, terminals and registrations on
 screen, and the counters and scopes behind them) lives in a store, and every function VS Code or your entrypoints hold
@@ -73,8 +75,7 @@ again: open panels, views, terminals and output channels of your extension start
 to what the store holds raises its version (`CORE_VERSION`). A change that does not load leaves what runs as it is
 
 All of these need `vscode-svelte dev`, which an extension without webviews runs too, and an extension without code,
-such as a theme: its installed copy gets the loader as its `main`. Reload the window once after the first run. A changed
-`name` or `publisher` is another extension: package and install it
+such as a theme: its installed copy gets the loader as its `main`. Reload the window once after the first run
 
 ### Contributions
 
@@ -86,8 +87,37 @@ container with its views, each theme, custom editor and notebook on its own, eve
 companion is added before the old one goes, so your chosen theme stays chosen. The Extensions view lists the companions
 
 In the extension host, your extension's `packageJSON` holds the source manifest's contributions and other keys, which
-VS Code reads where you register, such as `createRendererMessaging`. What VS Code's window read of the manifest when it
-loaded, such as the name the Extensions view shows, stays until you reload it; `dev` says so
+VS Code reads where you register, such as `createRendererMessaging`, with `%key%` texts in the window's language
+
+The documented ids work: `workbench.action.openWalkthrough` with `publisher.name#id`, and `workbench.action.openSettings`
+with `@ext:publisher.name`, called from your code, reach the companion that holds the walkthrough or the settings
+
+### Manifest
+
+`package.json` can change while the extension runs. Nothing reloads the window
+
+| Key                                                | Under `dev`                                                                                                                                   |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `version`, `engines`, `%key%` texts                | The running extension takes them; an `engines.vscode` newer than your VS Code is said                                                         |
+| `displayName`, `description`, `icon`, `categories` | The Extensions view reads them again: the loader sets the extension's listed version aside for a moment                                       |
+| `README.md`, `CHANGELOG.md`, `LICENSE`             | Copied; the detail page shows them when opened                                                                                                |
+| `extensionDependencies`, `extensionPack`           | New ones are installed by VS Code's own command; none is ever uninstalled                                                                     |
+| `capabilities`                                     | The entrypoints stop in an untrusted or virtual workspace you refuse; restricted settings stay restricted                                     |
+| `type`, `imports`, `exports`                       | The host modules restart on a new module runner                                                                                               |
+| `main`                                             | Nothing to apply: the running loader stays where it is                                                                                        |
+| `name`, `publisher`                                | A new extension is installed beside the old one and takes over once no view of the old one is open; state, secrets and settings do not follow |
+| `contributes.typescriptServerPlugins`              | Added and removed behind one proxy plugin, without restarting tsserver                                                                        |
+| `extensionKind`, a new or removed `browser`        | Said in one line: VS Code reads them when it adds the extension                                                                               |
+| A proposed API in `enabledApiProposals`            | Said in one line: VS Code also needs `--enable-proposed-api` at start                                                                         |
+
+The window's own copy of the manifest, which Running Extensions and the trust banner show, stays until you reload it.
+The first TypeScript plugin restarts tsserver once. Behind the proxy a plugin has another name to tsserver, so
+`configurePlugin` calls by its name do not reach it; a plugin with a `configNamespace` stays under its own name, and
+adding or removing one restarts tsserver
+
+`dev` activates your extension in every window. With `lazyActivation: true` in `vscode-svelte.config.ts` it activates by
+its events, as the published one does, from the second window after installing (the first lists the companions). VS Code
+reads the events when a window loads, and edits apply once the extension has activated
 
 In a display language other than English, `vscode.l10n` answers from your source bundle,
 `<l10n>/bundle.l10n.<env.language>.json`, as VS Code does (no parent locale). An edit of it starts the entrypoints anew
@@ -105,15 +135,48 @@ page shown by `showPage`, or with a `createWindowBridge` that receives its messa
 
 ## Integration tests, publishing and stack traces
 
-`vscode-svelte test [--tests <file>] [--vscode-version <version>]` builds the extension and runs your tests in a
-downloaded VS Code with temporary user data and extensions folders, so your own VS Code is never touched. The tests file
-(default `test/index.cjs`) exports `run()`, which throws when a test fails. Keep `test/` out of the package with
-`.vscodeignore`
+`vscode-svelte test [--tests <file>] [--vscode-version <version>] [--workspace <folder>] [--web] [-- <arguments>]`
+builds the extension and runs your tests:
+
+- By default in a downloaded VS Code with temporary user data and extensions folders, so your own VS Code is never
+  touched. The tests file (`test/index.cjs`, else `test/index.ts`) exports `run()`, which throws when a test fails; a
+  TypeScript one is compiled with the host modules' aliases. `--workspace` opens a folder or `.code-workspace` file, the
+  extensions in `extensionDependencies` are installed first, and what follows `--` goes to VS Code
+- With a `.vscode-test.*` file and no `--tests`, in [`@vscode/test-cli`](https://github.com/microsoft/vscode-test-cli)
+  (install it), which runs each of its configurations; what follows `--` goes to it, such as `--label unit`
+- With `--web`, in a headless browser with [`@vscode/test-web`](https://github.com/microsoft/vscode-test-web) (install
+  it); the manifest needs `browser`, the tests are bundled for a web worker, `--vscode-version` is `stable` or
+  `insiders`, `--workspace` is a folder, and what follows `--` goes to `vscode-test-web`
+
+Keep `test/` out of the package with `.vscodeignore`
 
 `vscode-svelte publish [-- <vsce arguments>]` builds, then runs `vsce publish --no-dependencies`; authentication is
 `vsce`'s own (`vsce login` or `VSCE_PAT`)
 
 In development, errors from host modules name the source file, line and column
+
+### Public API
+
+When one entrypoint's `activate` returns a value, that very value is the extension's [`exports`][extensions-api]: a
+class instance with its methods, a function or a primitive. When several do, each must return a plain object, and their
+properties are merged; a key two of them export is an error.
+
+Under `dev`, other extensions get a stand-in that forwards to what the newest version returned. A method they stored in
+a variable keeps running the old code, and the stand-in cannot be cloned or sent as it is. A primitive, or a change between a function and an object, reaches them after a
+window reload.
+
+### Markdown preview plugins
+
+Contribute `"markdown.markdownItPlugins": true` in `package.json` and return the plugin:
+
+```ts
+export default defineExtension({
+  activate: () => ({ extendMarkdownIt: md => md.use(plugin) })
+});
+```
+
+`dev` swaps an edited plugin and refreshes the open previews. Adding or removing the contribution takes one window
+reload.
 
 ## Renderers, previews, servers and workers
 
@@ -139,10 +202,39 @@ extension host only. While `dev` runs:
 A webview is blank until its page's script has run. `showPage` and `showPageInset` take `preview`, HTML shown from the
 first paint; the page removes it with `removePreview` of `vscode-svelte/page` once it shows the real thing
 
+## What a page may load
+
+`showPage` and `showPageInset` give a page a strict Content Security Policy, and the built pages as its only local
+files. `csp` adds sources to the policy, in `dev` and in the build alike (`pageHtml` takes it too), and `options` adds
+[webview options](https://code.visualstudio.com/api/references/vscode-api#WebviewOptions):
+
+```ts
+showPage({
+  webview,
+  extensionUri,
+  page: "counter",
+  csp: { connect: ["https://api.example.com", "wss://api.example.com"], frame: ["https://example.com"] },
+  options: { localResourceRoots: [context.globalStorageUri], enableCommandUris: true }
+});
+```
+
+- `csp` takes `connect`, `img`, `font`, `media` and `frame`, one source in each entry
+- Options already set on the webview stay, and the built pages stay a local root. A file outside the local roots does
+  not load, so name its folder to show it through `webview.asWebviewUri` or to `fetch` it
+- VS Code loads a new document for an edit of either, so under `dev` an open page keeps what it had: the edit applies
+  once you close the page and open it again, and `dev` says what is pending
+
+## Page imports and Vite plugins in `dev`
+
+The pages' dev server runs without Vite, so a pages' Vite plugin (Tailwind, UnoCSS, MDX) and the `css` option are
+refused, naming them, and a PostCSS config is not applied. Pages import Svelte, TypeScript, JavaScript, plain CSS and
+JSON. An import `dev` cannot compile (`.scss`, `.less`, `.tsx`, `.vue`, CSS modules and the like) is reported instead of
+quietly becoming a URL. For Sass in a component, use `<style lang="scss">` with `preprocess` in `svelte.config.js`.
+
 ## State across hot swaps
 
-A shown view keeps its page across a swap (a changed shell waits for the window's reload), an inset the next version
-asks for at the same place stays as it is, and a remounted page gets back what was typed in it.
+A swap never loads a new document into an open view, editor, panel or inset: a new version's different HTML, `csp` or
+webview options wait until you close and open it, and `dev` says so. A remounted page gets back what was typed in it.
 
 A swapped host module starts over. `swapMemory(name)` of `vscode-svelte/entrypoint` keeps plain data for the next
 version: `keep` it in a disposable or `deactivate`, `take` it in `activate`, and check what comes back
@@ -189,9 +281,36 @@ first request and keeps while it lives. A hot swap neither cancels nor resends a
   than `follow`, `dispatcher`, `integrity`, and URLs that are not `http` or `https`
 - A response over 8 MiB, or past 64 MiB held altogether, streams through to its latest reader and is held for no one
 - A response nothing claims is dropped after 2 minutes; a request nothing reads is cancelled after 10
-- The relay honors `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY` and trusts the operating system's certificates. It does
-  not read VS Code's proxy settings or `NODE_EXTRA_CA_CERTS`, and keeps no cookies
+- The relay decides the way out as VS Code does for the built extension, reading the `http` settings at every request:
+  `http.proxy`, `http.noProxy`, `http.proxyAuthorization` and `http.proxySupport`, then `HTTP_PROXY`, `HTTPS_PROXY` and
+  `NO_PROXY`, then the system's proxy; loopback addresses go direct. It trusts the operating system's certificates and
+  `NODE_EXTRA_CA_CERTS`. Neither it nor the built extension's `fetch` keeps cookies
+- With `http.fetchAdditionalSupport` or `http.systemCertificates` off, or `http.electronFetch` on, the extension host's
+  own `fetch` sends and nothing is held: turning the first off is how to leave the relay out
+- It runs no proxy auto-configuration (PAC) script and no Kerberos or NTLM proxy sign-in, which VS Code does; behind
+  such a proxy set `http.fetchAdditionalSupport` as your built extension needs, or name the proxy in `http.proxy`
 - It listens on no port, writes no request or response to a log or disk, and ends with the extension host
+
+## Timers and processes across hot swaps
+
+A built extension loses its timers and child processes when it restarts. In `dev` a swapped-out entrypoint loses them
+too, even those no `context.subscriptions` holds:
+
+- `setTimeout`, `setInterval` and `setImmediate` by their bare names, those of `node:timers` and `node:timers/promises`,
+  and the processes `spawn`, `exec`, `execFile` and `fork` of `node:child_process` start (not `detached` ones). A wait of
+  `timers/promises` then neither resolves nor rejects, and what the old code starts afterwards ends at once
+- Context keys it set with `setContext` and the next version did not set again are reset
+- A timer a module starts while it is first evaluated lasts until an edit of that module, since an unchanged module is
+  not evaluated again. A lazily started one in an unchanged module ends with the generation that started it, so keep
+  what must last in `activate`
+- What a custom document's code starts (in `openCustomDocument`, `adopt`, its edits' `undo` and `redo`, and save,
+  revert and backup) lasts as long as the document, also when an edited one keeps the old code
+- What a pseudoterminal's methods start stays with its terminal, which is open across swaps: its `close` ends it
+
+Not tracked, so dispose of these through `context.subscriptions`: `globalThis.setTimeout` and the like, anything started
+by code in `node_modules` or through `require`, sockets, servers and ports, file watchers of `node:fs`, worker threads,
+`process.on` listeners, `AbortSignal.timeout`, the children a shell started, and in a web worker anything but timers and
+context keys. `build` changes none of this code.
 
 ## Pages between editor lines
 
@@ -258,6 +377,18 @@ from the server's root, and `build` copies it into `out/pages`, which is emptied
 | The host        | `publicUrl({ webview, extensionUri, file: "logo.svg" })` from `vscode-svelte/webview` |
 | `package.json`  | Its own path, `public/logo.svg`, which `.vscodeignore` must then keep                 |
 
+### Files the host reads from the extension's folder
+
+`context.asAbsolutePath("templates/row.html")` and `Uri.joinPath(context.extensionUri, "public", "icon.svg")` read the
+installed copy, so `dev` mirrors what you add, change, rename and delete into it: everything in `public/`, `assets/`,
+`icons/`, `media/`, `resources/` and `templates/`, and elsewhere what is no code and sits in a folder the installed VSIX
+has (`--web` has no VSIX, so only those folders and what the manifest names). Keep those files out of `.vscodeignore`
+for the published extension.
+
+After the copy, the entrypoints whose modules name the file, or else its folder, restart; a file nothing names is read as
+it is on its next read, and nothing restarts for it. VS Code may keep showing an icon it already loaded from the same
+URI: rename the file, or add a query to the URI (`uri.with({ query: "2" })`).
+
 ### How each kind maps to VS Code's documentation
 
 | Define function, from `vscode-svelte/entrypoint`                          | VS Code concept                                                | Contribution point                                                                     |
@@ -311,7 +442,7 @@ the rest of [language features][language] such as diagnostic collections, and [`
 ### More kinds: language features and platform surfaces
 
 Each is the VS Code function it is named after; what it makes is disposed with its context, so under `dev` a swap
-disposes it and registers it anew. Nothing here needs a window reload except what the manifest holds
+disposes it and registers it anew. Nothing here needs a window reload
 
 | Define function                                                                                | VS Code function                                                                 | Contribution point or activation event                               |
 | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
@@ -371,8 +502,10 @@ uses them all
 
 ### What the manifest must hold
 
-`package.json` stays hand-written, and `dev` swaps what it contributes in place. The framework reads it and says what is
-wrong, so a registration VS Code never calls is found before it is run
+`package.json` stays a committed file. Entrypoints that declare an `editor` (custom editors) or a `notebook` write their
+contribution into it, as do `onUri`, `onFileSystem`, `onWebviewPanel` and `onTerminalProfile` activation events.
+`dev` swaps what it contributes in place. The framework reads it and says what is wrong, so a registration VS Code never
+calls is found before it is run
 
 | Where                 | What it checks                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -383,6 +516,18 @@ wrong, so a registration VS Code never calls is found before it is run
 Snippets, grammars, themes, icon themes, product icon themes, walkthroughs, keybindings and menus are contributions:
 `dev` swaps them, and the files they name, as described under [Contributions](#contributions)
 
+### ES module extensions
+
+`"main": "./out/extension.mjs"` makes `build` write the Node extension host's bundle as an ES module; a `.cjs` `main`
+stays CommonJS. VS Code loads ES modules from 1.100, so set `engines.vscode` to `^1.100.0` or later
+
+- Top-level `await` works in `dev` and in `build`. Under a `.cjs` `main`, `build` refuses it, and so does `dev`'s reading
+  of declarations
+- `import * as vscode from "vscode"` and `import vscode from "vscode"` work, in dependencies too
+- `dev` runs the host modules as ES modules whatever `main` is, so changing between `.cjs` and `.mjs` of the same name
+  needs no window reload
+- The web extension host runs no ES modules: `browser` stays a CommonJS bundle, where top-level `await` fails the build
+
 ### Web extensions, remote and proposed APIs
 
 - `"browser": "./out/web.cjs"` makes `build` write a second bundle for the web extension host (vscode.dev, github.dev,
@@ -391,6 +536,10 @@ Snippets, grammars, themes, icon themes, product icon themes, walkthroughs, keyb
   Node builtins (`build` stops at an import of one and names the module), files through `workspace.fs`, network by
   `fetch`. `vscode-svelte dev --web` develops it with hot swapping; `API.md`, "Web extensions", says what it cannot do.
   [Web extensions guide](https://code.visualstudio.com/api/extension-guides/web-extensions)
+- An entrypoint for one of the two hosts is `<name>.node.ts` (desktop and remote) or `<name>.web.ts`, or
+  `<name>/index.node.ts` and `<name>/index.web.ts`; one of each may share a name. `build`, `dev` and `dev --web` leave
+  it out of the other host, and renaming it hot swaps. Contributions are one manifest for both: what only one host
+  registers still shows in the other, unless a `when` clause such as `!isWeb` hides it
 - `"extensionKind": ["workspace", "ui"]` says where the extension host runs, and `capabilities.virtualWorkspaces` and
   `capabilities.untrustedWorkspaces` what the extension does in a virtual or restricted workspace; the framework
   validates their shape. `dev --extensions-dir <folder>` points at a remote's extensions folder, such as
@@ -433,15 +582,15 @@ export default defineCommand({
 
 ### Lifecycle
 
-- [Activation events][activation] and every contribution stay hand-written in `package.json`, though VS Code generates
-  `onCommand`, `onLanguage`, `onView`, `onCustomEditor` and `onAuthenticationRequest` from the contributions; they
-  activate the extension, and with it every entrypoint. An entrypoint cannot have activation events of its own
+- VS Code generates `onCommand`, `onLanguage`, `onView`, `onCustomEditor` and `onAuthenticationRequest`
+  [activation events][activation] from the contributions, and some entrypoints declare theirs (see
+  [What the manifest must hold](#what-the-manifest-must-hold)); the rest are hand-written in `package.json`. Any of them
+  activates the extension, and with it every entrypoint
 - Entrypoints have no order among them, so none may rely on another having activated. One that throws is logged and
   does not stop the others
 - An entrypoint's `context.subscriptions` is disposed after its `deactivate`. Under the loader it is its own array; in
   the built extension it is VS Code's, which disposes it on shutdown
-- The properties of the objects the `activate` functions return make up the extension's [`exports`][extensions-api]; a
-  returned value that is not an object is dropped, and of two properties with one name only one stays
+- What `activate` returns is the extension's [`exports`][extensions-api]; see [Public API](#public-api)
 - What an entrypoint registers later, in a callback it passed to VS Code or in a module only it imports, is its own.
   A registration made from a provider method in a module several entrypoints share belongs to the nearest caller only
   one of them imports, and otherwise lasts until the extension stops
@@ -621,7 +770,7 @@ if (result?.status === PadeSendStatus.FAILED) window.showWarningMessage(result.m
 | Webview views                                         | Kept: the new provider resolves each open one, and its page stays as it is          |
 | Custom text editors                                   | Kept: the new provider resolves each open one on the same document                  |
 | Custom editors with their own documents, never edited | Kept: the new provider opens the document again and resolves the open editor        |
-| Custom documents that were edited                     | Kept as they are, with their unsaved changes and undo history, until closed         |
+| Custom documents that were edited                     | Kept with their changes and undo history; move to the new code by handoff (below)   |
 | Output channels                                       | Kept, with their logs; `dispose()` on one is ignored                                |
 | Webview panels the extension opened                   | Kept with their pages and handed to the new code                                    |
 | Tree views                                            | Kept; the new data provider answers                                                 |
@@ -637,27 +786,36 @@ if (result?.status === PadeSendStatus.FAILED) window.showWarningMessage(result.m
   make both a `HandoffPseudoterminal` from `vscode-svelte/entrypoint` with the same `handoffVersion`: the old one's
   `handoff()` detaches its listeners and returns its state, such as the child process, and the new one's
   `adopt(state, dimensions)` takes it. Either happens when the new code creates the terminal again
+- An edited custom document keeps the code that opened it until you close it, and `dev` says so. To move it to the new
+  code, make both providers a `HandoffCustomEditorProvider` with the same `handoffVersion`, and give every edit it fires
+  an `edit` (a `HandoffEditEvent`): `handoff(document)` returns the unsaved state as data, `adopt(uri, state)` makes the
+  new document from it, and `undoEdit` and `redoEdit` apply the history made before the swap. If any of that is missing
+  or throws, the document stays as it was
 - What the new code does not create again in `activate` is disposed, except terminals. Your own `dispose()` on a kept
   resource applies a moment later
 - A box opened without `define*`, a pending `showQuickPick` or `showInputBox` and a test run in progress finish with the
   old code. An open `define*` box stays: the new command sets that same box up, so a multi-step flow restarts. What you
   typed and the rows you were on stay, and `onDidChangeValue` does not fire for them. If the new command makes the other
   kind of box, a new one opens with what you typed
-- A webview panel handed to a serializer gets no state; one with neither a command nor a serializer stays unanswered
+- A webview panel handed to a serializer gets the state its page saved with `setState`, if the page got its API from
+  `vscode-svelte/page` and is alive (shown, or `retainContextWhenHidden`); otherwise `undefined`. One with neither a command nor a serializer stays unanswered
   until code creates that view type
-- The options of a kept view or editor registration are the first one's; changing them takes a window reload
-- A dependency in `node_modules` that calls `require("vscode")` gets the same live API; an ES module dependency's
-  `import` of `vscode` is not covered
+- Other options of a webview view or custom editor registration (`retainContextWhenHidden`, `enableFindWidget`,
+  `supportsMultipleEditorsPerDocument`) apply without a window reload: at once when nothing of that type is open,
+  otherwise once you have closed what is, and `dev` says so
+- A dependency in `node_modules` that calls `require("vscode")` or, as an ES module, imports `vscode` gets the same
+  live API
 - A page calls `onHostSwap` from `vscode-svelte/page` to send its "ready" or state request again to the new host
 - The theme stays live: VS Code pushes its theme variables into the page
 - `install --extensions-dir <folder>` targets another set of installed extensions; the default is
   `~/.vscode/extensions`
-- The installed extension's `main` names a `.cjs` file, which the loader replaces
+- The installed extension's `main` names a `.cjs` file, which the loader replaces; for an `.mjs` `main`, the file of
+  the same name with `.cjs`
 - To go back, install the packaged `.vsix` again
 
 `vscode-svelte.config.ts` in the extension folder is optional. It exports `config` (see `src/shared/config.ts`), every
 key optional: `hostConfigFile`, a Vite config of the host modules (`dev` takes its `resolve.alias` and `define`, and refuses plugins; an edit applies without a window reload); `pagesConfigFile`, the webviews' Vite config
-(`vite.config.ts` when there is one); `rootAlias` (`true`); and `port` (5173), which each extension developed at the same time needs its own.
+(`vite.config.ts` when there is one); `rootAlias` (`true`); `lazyActivation` (`false`, see [Manifest](#manifest)); and `port` (5173), which each extension developed at the same time needs its own.
 vscode-svelte sets the pages' Vite `root` to `entrypoints`
 
 | From `vscode-svelte/webview`                                      | What it gives                                                                     |
@@ -667,10 +825,10 @@ vscode-svelte sets the pages' Vite `root` to `entrypoints`
 | `pageOptions(extensionUri)`                                       | The webview options: scripts on, the built pages as the only local resources      |
 | `devPageHtml`, `devPagesOrigin()`                                 | The development shell alone, and the server it loads from                         |
 
-| `build` writes        | From                                        | As                                                                              |
-| --------------------- | ------------------------------------------- | ------------------------------------------------------------------------------- |
-| The manifest's `main` | The host entrypoints, with `hostConfigFile` | One minified CommonJS file; dependencies bundled (but see below), `vscode` kept |
-| `out/pages`           | Each `entrypoints/<page>/main.ts`           | `<page>.js` and, when it has styles, `<page>.css`; emptied first                |
+| `build` writes        | From                                        | As                                                                               |
+| --------------------- | ------------------------------------------- | -------------------------------------------------------------------------------- |
+| The manifest's `main` | The host entrypoints, with `hostConfigFile` | One minified file, CommonJS or an ES module; dependencies bundled, `vscode` kept |
+| `out/pages`           | Each `entrypoints/<page>/main.ts`           | `<page>.js` and, when it has styles, `<page>.css`; emptied first                 |
 
 - `<page>.css` gathers the page's styles with those of the modules it shares with other pages
 - The built page runs under a strict policy: its script by a fresh nonce, images, fonts, media and `fetch` only from the extension,

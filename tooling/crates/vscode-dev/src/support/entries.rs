@@ -5,16 +5,16 @@
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
+use vscode_sources::NODE_MODULES;
 
-const MODULE_EXTENSION: &str = "ts";
-/// Where tsserver resolves a plugin from, in the extension folder.
-const PLUGINS_FOLDER: &str = "node_modules";
+use crate::support::names::TYPESCRIPT_EXTENSION;
+
 /// What tsserver loads of a plugin's folder.
 const PLUGIN_ENTRY: &str = "index.js";
 
 /// The file tsserver loads for the plugin `name`, from the extension folder.
 pub(crate) fn plugin_entry(name: &str) -> String {
-    format!("{PLUGINS_FOLDER}/{name}/{PLUGIN_ENTRY}")
+    format!("{NODE_MODULES}/{name}/{PLUGIN_ENTRY}")
 }
 
 /// What runs an entry's bundle, which its file name says.
@@ -61,7 +61,7 @@ impl EntryKind {
             Self::Preview => "out/preview",
             Self::Server => "out/servers",
             Self::Worker => "out/workers",
-            Self::TypeScriptPlugin => PLUGINS_FOLDER,
+            Self::TypeScriptPlugin => NODE_MODULES,
         }
     }
 
@@ -102,7 +102,7 @@ pub(crate) struct Entry {
 
 /// The entry `file` is, when its name has a kind: `<name>.<kind>.ts` with no further dot.
 fn entry(file: PathBuf) -> Option<Entry> {
-    let is_module = file.extension()? == MODULE_EXTENSION;
+    let is_module = file.extension()? == TYPESCRIPT_EXTENSION;
     let (name, suffix) = file.file_stem()?.to_str()?.split_once('.')?;
     let kind = EntryKind::ALL
         .into_iter()

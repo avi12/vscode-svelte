@@ -8,6 +8,8 @@ import { pathToFileURL } from "node:url";
 
 import { downloadAndUnzipVSCode } from "@vscode/test-electron";
 
+import { isolatedVscode } from "#shared/isolated-vscode.ts";
+
 import { DISPLAY_LANGUAGE, prepareLanguage } from "./language.ts";
 import { PROBE } from "./probe.ts";
 
@@ -32,8 +34,18 @@ const SETTINGS = {
   "terminal.integrated.defaultProfile.windows": "Command Prompt"
 } as const;
 
-/** The folders of one run. */
-export interface Sandbox {
+/** The folders of one run, inside `base`. */
+export function sandboxIn({ base, workspace }: { base: string; workspace: string }) {
+  const { userData, extensions } = isolatedVscode(base);
+  return {
+    base,
+    userData,
+    extensions,
+    workspace: path.join(base, workspace)
+  };
+}
+
+interface Sandbox {
   base: string;
   userData: string;
   extensions: string;
@@ -53,7 +65,8 @@ export async function prepare({ userData, extensions, workspace }: Sandbox) {
 /** Starts VS Code on the workspace; it inherits this process's desktop. */
 export async function launch({ sandbox, token, extra = [] }: { sandbox: Sandbox; token: string; extra?: string[] }) {
   const executable = await downloadAndUnzipVSCode({ cachePath: CACHE });
-  const { base, userData, extensions, workspace } = sandbox;
+  const { base, workspace } = sandbox;
+  const isolated = isolatedVscode(base);
   const portFile = path.join(base, "probe.port");
   const env = Object.fromEntries(
     Object.entries(process.env).filter(([name]) => !name.startsWith("VSCODE_") && name !== "ELECTRON_RUN_AS_NODE")
@@ -61,8 +74,7 @@ export async function launch({ sandbox, token, extra = [] }: { sandbox: Sandbox;
   const child = spawn(
     executable,
     [
-      `--user-data-dir=${userData}`,
-      `--extensions-dir=${extensions}`,
+      ...isolated.args,
       "--remote-debugging-port=0",
       "--disable-updates",
       "--skip-welcome",
@@ -82,7 +94,7 @@ export async function launch({ sandbox, token, extra = [] }: { sandbox: Sandbox;
       stdio: "ignore",
       env: {
         ...env,
-        VSCODE_PORTABLE: path.join(base, "portable"),
+        ...isolated.env,
         [PROBE.PORT_FILE_VARIABLE]: portFile,
         [PROBE.TOKEN_VARIABLE]: token
       }

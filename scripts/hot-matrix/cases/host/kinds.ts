@@ -1,9 +1,73 @@
 // A change of each kind of host entrypoint
-import type { Case } from "#matrix/cases/context.ts";
+import type { Case, Context } from "#matrix/cases/context.ts";
+import { pendingPage } from "#matrix/cases/pending.ts";
 import { DIAGNOSTICS, HELLO, HOVER, SIDEBAR, state, STATUS_BAR } from "#matrix/cases/reads.ts";
 import { COMMAND, FIXTURE } from "#matrix/fixtures/ids.ts";
 
 import { edit, run, versioned } from "./shared.ts";
+
+/** The tabs that hold a webview. Others stay: closing an unsaved one would ask the user. */
+const PAGE_TABS = `vscode.window.tabGroups.all.flatMap(group => group.tabs)
+  .filter(tab => tab.input instanceof vscode.TabInputWebview || tab.input instanceof vscode.TabInputCustom)`;
+
+/** Closes every page, and with it what a swap left pending. */
+async function closePages(context: Context) {
+  await context.ask(`await vscode.window.tabGroups.close(${PAGE_TABS})`);
+  await context.host({
+    code: `return \`pages \${${PAGE_TABS}.length}\``,
+    expected: "pages 0"
+  });
+}
+
+/**
+ * Edits the code of an open page: the page stays as it is and the new one is said to be pending, until the user closes
+ * it and `open`s it again.
+ */
+async function pendsUntilReopened({
+  context,
+  name,
+  viewType,
+  version,
+  open
+}: {
+  context: Context;
+  name: string;
+  viewType: string;
+  /** What the page shows before its version number. */
+  version: string;
+  open: () => Promise<unknown>;
+}) {
+  const shown = { code: "page.body.textContent" };
+  await closePages(context);
+  await open();
+  await context.webview({
+    ...shown,
+    expected: `${version}-v1`
+  });
+  const pending = await pendingPage({
+    log: context.log,
+    viewType
+  });
+  await edit({
+    context,
+    name,
+    from: `${version}-v1`,
+    to: `${version}-v2`
+  });
+  // Asking for it again reaches the same page, which is not written over either
+  await open();
+  await pending();
+  await context.webview({
+    ...shown,
+    expected: `${version}-v1`
+  });
+  await closePages(context);
+  await open();
+  await context.webview({
+    ...shown,
+    expected: `${version}-v2`
+  });
+}
 
 const kinds: Case[] = [
   versioned({
@@ -100,20 +164,15 @@ const kinds: Case[] = [
     }
   },
   {
-    change: "webview panel command",
-    async run(context) {
-      await edit({
+    change: "webview panel command (the open panel keeps its page)",
+    run: context =>
+      pendsUntilReopened({
         context,
         name: "entrypoints/panel.ts",
-        from: "panel-v1",
-        to: "panel-v2"
-      });
-      await context.ask(run(COMMAND.PANEL));
-      await context.webview({
-        code: "page.body.textContent",
-        expected: "panel-v2"
-      });
-    }
+        viewType: FIXTURE.PANEL_VIEW,
+        version: "panel",
+        open: () => context.ask(run(COMMAND.PANEL))
+      })
   },
   {
     change: "request handler",
@@ -132,29 +191,22 @@ const kinds: Case[] = [
     }
   },
   {
-    change: "custom editor provider",
+    change: "custom editor provider (the open editor keeps its page)",
     async run(context) {
       await context.fixture.write({
         name: "sample.hotx",
         text: "x"
       });
-      await context.ask(
-        `await vscode.commands.executeCommand("vscode.openWith",
-        vscode.Uri.file(${JSON.stringify(`${context.fixture.root}/sample.hotx`)}), "${FIXTURE.EDITOR_VIEW}")`
-      );
-      await context.webview({
-        code: "page.body.textContent",
-        expected: "editor-v1"
-      });
-      await edit({
+      await pendsUntilReopened({
         context,
         name: "entrypoints/editor.ts",
-        from: "editor-v1",
-        to: "editor-v2"
-      });
-      await context.webview({
-        code: "page.body.textContent",
-        expected: "editor-v2"
+        viewType: FIXTURE.EDITOR_VIEW,
+        version: "editor",
+        open: () =>
+          context.ask(
+            `await vscode.commands.executeCommand("vscode.openWith",
+        vscode.Uri.file(${JSON.stringify(`${context.fixture.root}/sample.hotx`)}), "${FIXTURE.EDITOR_VIEW}")`
+          )
       });
     }
   }

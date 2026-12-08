@@ -5,4 +5,5 @@ pub(crate) mod contributions;
 pub(crate) mod entries;
 pub(crate) mod error;
 pub(crate) mod framework;
+pub(crate) mod names;
 pub(crate) mod schema;

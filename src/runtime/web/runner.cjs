@@ -2,6 +2,8 @@
 // Runs the host modules in a web worker, which has no module loader to hook: each version is a function made from the
 // code the bridge sends. The swapper reads it as it reads the Node engine's graph
 "use strict";
+const { createTimers } = require("../live/handles/timers.cjs");
+const { timersPreamble } = require("../native/modules/preambles/timers-preamble.cjs");
 const { builtinModule } = require("./builtin-modules.cjs");
 const { AWAIT_HOOKS } = require("./protocol.cjs");
 const { pauseScopes, resumeScopes } = require("./shims/async-hooks.cjs");
@@ -9,6 +11,8 @@ const { pauseScopes, resumeScopes } = require("./shims/async-hooks.cjs");
 /** The server's mark of a dependency, followed by its file URL. */
 const EXTERNAL_PREFIX = "external:";
 const VSCODE_SPECIFIER = "vscode";
+/** The parameter by which a module reaches its timer functions. */
+const TIMERS = "vscodeHotTimers";
 /** A module id of the server: an absolute path, with or without a drive. */
 const PROJECT_ID = /^(?:[A-Za-z]:)?\//u;
 
@@ -24,6 +28,7 @@ const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
  * @property {boolean} isStale Whether an edit replaced it
  * @property {Record<string, unknown>} exports What it exports, filled as it runs
  * @property {Promise<unknown> | undefined} running Its evaluation
+ * @property {string} [code] What it runs, which stands for the source a web worker cannot read
  */
 /**
  * @typedef {object} WebRunnerParts
@@ -31,17 +36,54 @@ const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
  * @property {(url: string) => Promise<string>} fetchDependency The CommonJS bundle of a dependency
  * @property {object} api What an import of `vscode` answers
  * @property {string} preamble Runs before each module, on its first line
+ * @property {import("../live/handles/registry.cjs").Handles | undefined} [handles] Notes the modules' timers
  * @property {typeof fetch} fetch The `fetch` host modules see, whose requests outlive a swap
  */
 
 /** @param {WebRunnerParts} parts */
-function createWebRunner({ fetchModule, fetchDependency, api, preamble, fetch }) {
+function createWebRunner({ fetchModule, fetchDependency, api, preamble, fetch, handles }) {
   /** @type {Map<string, WebModule>} */
   const modules = new Map();
   /** Kept apart from the modules, so a new version knows who imports it. @type {Map<string, Set<string>>} */
   const importers = new Map();
   /** @type {Map<string, Promise<unknown>>} */
   const dependencies = new Map();
+
+  /** The version of each module that ran last. @type {Map<string, WebModule>} */
+  const ran = new Map();
+  /** Names each version, for what it owns. @type {WeakMap<WebModule, string>} */
+  const keys = new WeakMap();
+  /** @type {WeakSet<WebModule>} */
+  const evaluated = new WeakSet();
+  let versionCount = 0;
+
+  /** @param {WebModule} module */
+  function timersOf(module) {
+    versionCount += 1;
+    const key = `${module.id}?${versionCount}`;
+    keys.set(module, key);
+    return (
+      handles &&
+      createTimers({
+        handles,
+        moduleOf: () =>
+          evaluated.has(module)
+            ? undefined
+            : {
+                key,
+                file: module.file
+              }
+      })
+    );
+  }
+
+  /** @param {WebModule | undefined} module */
+  function release(module) {
+    const key = module && keys.get(module);
+    if (key !== undefined) {
+      handles?.releaseModule(key);
+    }
+  }
 
   /** @param {string} id */
   function importersOf(id) {
@@ -126,6 +168,7 @@ function createWebRunner({ fetchModule, fetchDependency, api, preamble, fetch })
   async function evaluate({ module, chain }) {
     const { id, exports } = module;
     const code = await fetchModule(id);
+    module.code = code;
     const within = new Set(chain).add(id);
     /** @param {string} specifier */
     function imported(specifier) {
@@ -162,7 +205,15 @@ function createWebRunner({ fetchModule, fetchDependency, api, preamble, fetch })
       "fetch",
       AWAIT_HOOKS.PAUSE,
       AWAIT_HOOKS.RESUME,
-      `"use strict";${preamble}${code}\n//# sourceURL=${id}`
+      TIMERS,
+      `"use strict";${preamble}${
+        handles
+          ? timersPreamble({
+              code,
+              timers: TIMERS
+            })
+          : ""
+      }${code}\n//# sourceURL=${id}`
     );
     await run(
       imported,
@@ -172,8 +223,12 @@ function createWebRunner({ fetchModule, fetchDependency, api, preamble, fetch })
       { url: `file:///${id.replace(/^\//u, "")}` },
       fetch,
       pauseScopes,
-      resumeScopes
+      resumeScopes,
+      timersOf(module)
     );
+    evaluated.add(module);
+    release(ran.get(id));
+    ran.set(id, module);
     return exports;
   }
 
@@ -205,6 +260,7 @@ function createWebRunner({ fetchModule, fetchDependency, api, preamble, fetch })
     }).catch(error => {
       // So the next try fetches it again
       module.isStale = true;
+      release(module);
       throw error;
     });
     return module.running;

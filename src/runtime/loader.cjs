@@ -35,10 +35,10 @@ function requireStartAnew() {
 /**
  * The extension's entry: activation starts a session, and each change of the runtime replaces it.
  * @param {Startup["options"]} options
- * @returns {{ activate(context: Startup["context"]): Promise<Record<string, unknown>>, deactivate(): Promise<void> }}
+ * @returns {{ activate(context: Startup["context"]): Promise<unknown>, deactivate(): Promise<void> }}
  */
 function createLoader(options) {
-  /** @type {Record<string, unknown>} */
+  /** @type {Startup["exports"]} */
   const exports = {};
   /** @type {{ start: Start, session: Session } | undefined} */
   let running;
@@ -92,7 +92,7 @@ function createLoader(options) {
         start,
         session: await start(startup)
       };
-      return exports;
+      return exports.api;
     },
     async deactivate() {
       await replacing;

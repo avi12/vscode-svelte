@@ -6,18 +6,33 @@ import * as z from "zod";
 /** The extension's manifest, in its folder. */
 export const MANIFEST_FILE = "package.json";
 
-/** VS Code loads a `.cjs` entry as CommonJS whatever the package's `type`; the loader and the host bundle are both. */
+/** VS Code loads a `.cjs` entry as CommonJS whatever the package's `type`. */
 const COMMON_JS_EXTENSION = ".cjs";
+/** And an `.mjs` entry as an ES module, in the Node extension host only, from VS Code 1.100. */
+const ES_MODULE_EXTENSION = ".mjs";
 
-/** The manifest's `main`: the entry VS Code runs, which the loader replaces in development and the build writes. */
+/** The manifest's `main`: the entry VS Code runs, which the build writes as the module format its extension names. */
 export const mainSchema = z
   .string()
   .check(
-    z.endsWith(
-      COMMON_JS_EXTENSION,
-      "`main` in package.json must name a .cjs file, which the loader replaces and the build writes"
+    z.regex(
+      /\.[cm]js$/u,
+      "`main` in package.json must name a .cjs file (CommonJS) or an .mjs file (ES module), which the build writes"
     )
   );
+
+/** Whether `main` names an ES module. */
+export function isEsModuleEntry(main: string) {
+  return main.endsWith(ES_MODULE_EXTENSION);
+}
+
+/**
+ * The file in the installed copy that `dev` writes the loader to, for the manifest's `main`. Always CommonJS: the host
+ * modules run as ES modules whatever `main` is, so a change of its format leaves the installed manifest as it is.
+ */
+export function loaderEntryOf(main: string) {
+  return isEsModuleEntry(main) ? `${main.slice(0, -ES_MODULE_EXTENSION.length)}${COMMON_JS_EXTENSION}` : main;
+}
 
 /** The manifest's `browser`: the entry of the web extension host, a script the build writes. */
 export const browserSchema = z

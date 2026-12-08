@@ -35,6 +35,26 @@ pub(crate) struct Request {
     pub(crate) headers: Vec<Header>,
     pub(crate) body: Option<Base64Body>,
     pub(crate) identity: Option<IdentityOverride>,
+    #[serde(default)]
+    pub(crate) route: Route,
+}
+
+/// Which way a request goes out, as the loader read it from VS Code's settings. It has no `Debug`,
+/// which could print a proxy's password.
+#[derive(Clone, Default, PartialEq, Eq, Hash, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) enum Route {
+    /// Through no proxy.
+    Direct,
+    /// Through the proxy the environment or the operating system names, if any.
+    #[default]
+    System,
+    /// Through this proxy.
+    Through {
+        url: String,
+        /// The `Proxy-Authorization` header.
+        authorization: Option<String>,
+    },
 }
 
 /// What a caller says identifies a request, where its parts do not.

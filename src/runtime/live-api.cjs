@@ -7,11 +7,15 @@
 const { createCustomEditorRegistrar } = require("./live/custom-editors.cjs");
 const { createForward, isNamespace } = require("./live/forward.cjs");
 const { createGeneration } = require("./live/generation.cjs");
+const { createHandles, SET_CONTEXT } = require("./live/handles/registry.cjs");
 const { createInsetKeeper } = require("./live/insets.cjs");
 const { createKept } = require("./live/kept/index.cjs");
 const { createOrphanPanels } = require("./live/orphan-panels.cjs");
 const { createSurfaces } = require("./live/surfaces.cjs");
 const { createViewRegistrar } = require("./live/views.cjs");
+const { createRegistrationOptions } = require("./live/webviews/registration-options.cjs");
+const { createShownPages } = require("./live/webviews/shown-pages.cjs");
+const { createGenerationClock } = require("./relay/generation-clock.cjs");
 const { createStore } = require("./swap/kernel.cjs");
 
 /** @typedef {import("./live/disposables.cjs").Disposable} Disposable */
@@ -20,6 +24,7 @@ const { createStore } = require("./swap/kernel.cjs");
  * @typedef {object} VscodeModule
  * @property {new (callOnDispose: () => unknown) => Disposable} Disposable  VS Code's disposable class
  * @property {new () => import("vscode").EventEmitter<any>} EventEmitter  VS Code's event emitter class
+ * @property {{ executeCommand?: (...args: any[]) => unknown, [name: string]: unknown }} [commands]  Whose `setContext` is noted
  * @property {{
  *   registerWebviewViewProvider: import("./live/views.cjs").Register,
  *   registerCustomEditorProvider: import("./live/custom-editors.cjs").Register
@@ -38,35 +43,58 @@ const { createStore } = require("./swap/kernel.cjs");
  * @param {Parameters<typeof createOrphanPanels>[0]["state"]} [parts.panelState]  Remembers the opened panels
  * @param {() => string | undefined} [parts.ownerOf]  The entrypoint the running code serves, outside its async context
  * @param {object} [parts.l10n]  Answers `vscode.l10n` in place of VS Code's, which never rereads its bundle
+ * @param {(line: string) => void} [parts.note]  Says what a swap left pending
  * @param {import("./swap/kernel.cjs").Store} [parts.store]  That of the version this one takes over from
+ * @param {(item: any) => any} [parts.treeItem]  What VS Code is given for a tree item
  */
-function createLiveApi({ vscode, swapMessage, ownerOf, panelState, l10n, store = createStore() }) {
+function createLiveApi(parts) {
+  const { vscode, swapMessage, ownerOf, panelState, l10n, note, store = createStore(), treeItem } = parts;
   const generation = createGeneration({
     ...(ownerOf && {
       ownerOf
     }),
     store
   });
+  const handles = createHandles({
+    store,
+    clock: createGenerationClock(store),
+    currentScope: generation.currentScope,
+    resetContext: key => vscode.commands?.executeCommand?.(SET_CONTEXT, key, undefined)
+  });
+  const pages = createShownPages({
+    note,
+    store
+  });
   const surfaces = createSurfaces({
     vscode,
     generation,
     swapMessage,
+    store,
+    pages
+  });
+  const registrations = createRegistrationOptions({
+    note,
     store
   });
   const views = createViewRegistrar({
     window: vscode.window,
     surfaces,
+    registrations,
     store
   });
   const customEditors = createCustomEditorRegistrar({
     vscode,
     generation,
     surfaces,
+    registrations,
+    owners: handles,
+    note,
     store
   });
   const insets = createInsetKeeper({
     window: vscode.window,
-    store
+    store,
+    pages
   });
 
   const panels = createOrphanPanels({
@@ -81,7 +109,12 @@ function createLiveApi({ vscode, swapMessage, ownerOf, panelState, l10n, store =
     surfaces,
     createPanel: panels.overrides.createWebviewPanel,
     registerSerializer: panels.overrides.registerWebviewPanelSerializer,
-    store
+    swapMessage,
+    store,
+    lasting: handles.lasting,
+    ...(treeItem && {
+      treeItem
+    })
   });
 
   // Wrapped first, so the cached `window` wrapper is the one carrying the overrides. They take VS Code's own
@@ -106,7 +139,32 @@ function createLiveApi({ vscode, swapMessage, ownerOf, panelState, l10n, store =
   });
 
   const modules = /** @type {Record<string, object | undefined>} */ (/** @type {unknown} */ (vscode));
-  for (const [name, overrides] of Object.entries(kept.namespaces)) {
+  const { commands } = vscode;
+  const execute =
+    commands?.executeCommand &&
+    generation.caller({
+      real: commands,
+      method: commands.executeCommand
+    });
+  const namespaces = {
+    ...kept.namespaces,
+    commands: {
+      ...kept.namespaces.commands,
+      ...(execute &&
+        store.escape({
+          prefix: "api.commands",
+          functions: {
+            /** @param {...unknown} args */
+            executeCommand(...args) {
+              handles.noteCommand(args);
+              // Required at the call, so it is the one the plan was noted in
+              return execute(...require("./companions/manifest/documented-ids.cjs").rewriteArguments(args));
+            }
+          }
+        }))
+    }
+  };
+  for (const [name, overrides] of Object.entries(namespaces)) {
     const real = modules[name];
     if (real && name !== "window") {
       generation.wrap({
@@ -190,7 +248,9 @@ function createLiveApi({ vscode, swapMessage, ownerOf, panelState, l10n, store =
    */
   async function adoptViews() {
     const errors = await surfaces.adopt();
+    handles.resetContexts();
     insets.endSwap();
+    await kept.readPageStates();
     return [...errors, ...customEditors.takeErrors(), ...kept.endSwap()];
   }
 
@@ -201,17 +261,35 @@ function createLiveApi({ vscode, swapMessage, ownerOf, panelState, l10n, store =
    */
   function dispose() {
     insets.dispose();
+    handles.dispose();
     return [...disposeGeneration(), ...surfaces.dispose(), ...kept.dispose()];
   }
 
+  /**
+   * Gives up every registration, for another extension to make the same ones. Open panels and pages stay.
+   * @returns {{ errors: unknown[], openPages: number }} What the disposes threw, and how many pages stay behind
+   */
+  function releaseRegistrations() {
+    const openPages = surfaces.openCount() + kept.openPanelCount();
+    handles.dispose();
+    return {
+      errors: [...disposeGeneration(), ...surfaces.dispose(), ...kept.releaseRegistrations()],
+      openPages
+    };
+  }
+
   return {
+    releaseRegistrations,
+    refreshTrees: kept.refreshTrees,
     api,
     wrapContext,
     runInScope: generation.run,
     currentScope: generation.currentScope,
     disposeGeneration,
+    handles,
     beginSwap: insets.beginSwap,
     visibleViews: views.visibleViews,
+    openViews: views.openViews,
     forgetViews: kept.forgetViews,
     adoptViews,
     closeOrphanPanels: panels.close,

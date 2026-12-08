@@ -8,6 +8,7 @@ const { createKeptResources } = require("../resources.cjs");
 /** @typedef {import("vscode").WebviewPanel} Panel */
 /** @typedef {import("../opened/command-runs.cjs").Run} Run */
 /** @typedef {{ scope: string | undefined, serializer: import("vscode").WebviewPanelSerializer }} Serializer */
+/** @typedef {(webview: import("vscode").Webview) => Promise<unknown>} ReadPageState */
 
 /**
  * @param {object} parts
@@ -15,9 +16,11 @@ const { createKeptResources } = require("../resources.cjs");
  * @param {import("../../surfaces.cjs").Surfaces} parts.surfaces
  * @param {import("../../generation.cjs").Generation} parts.generation
  * @param {import("../opened/command-runs.cjs").CommandRuns} parts.commandRuns
+ * @param {ReadPageState} parts.readPageState
  * @param {import("../../../swap/kernel.cjs").Store} [parts.store]
  */
-function createPanels({ createPanel, surfaces, generation, commandRuns, store = createStore() }) {
+function createPanels(parts) {
+  const { createPanel, surfaces, generation, commandRuns, readPageState, store = createStore() } = parts;
   const { closed, entries, openings, serializers } = store.state({
     name: "panels",
     create: () => ({
@@ -27,6 +30,10 @@ function createPanels({ createPanel, surfaces, generation, commandRuns, store = 
       /** By view type. */
       serializers: /** @type {Map<string, Serializer>} */ (new Map())
     })
+  });
+  const pageStates = store.state({
+    name: "panels.pageStates",
+    create: () => /** @type {WeakMap<Panel, unknown>} */ (new WeakMap())
   });
   const kept = createKeptResources({
     scopeOf: generation.currentScope,
@@ -55,9 +62,10 @@ function createPanels({ createPanel, surfaces, generation, commandRuns, store = 
       },
       adopt(real) {
         real.title = title;
+        surfaces.hold(real);
 
         if (options) {
-          real.webview.options = options;
+          surfaces.wrapHost(real).webview.options = options;
         }
       }
     });
@@ -93,10 +101,17 @@ function createPanels({ createPanel, surfaces, generation, commandRuns, store = 
     }
 
     kept.hold(panel);
+    surfaces.hold(panel);
     generation.run({
       scope: registered.scope,
-      task: () => registered.serializer.deserializeWebviewPanel(surfaces.wrapHost(panel), undefined)
+      task: () => registered.serializer.deserializeWebviewPanel(surfaces.wrapHost(panel), pageStates.get(panel))
     });
+  }
+
+  /** Asks the page of each panel a serializer may be handed for its state, which only the page holds. */
+  async function readPageStates() {
+    const asked = [...kept.unclaimed()].filter(panel => serializers.has(openings.get(panel)?.viewType ?? ""));
+    await Promise.all(asked.map(async panel => pageStates.set(panel, await readPageState(panel.webview))));
   }
 
   /**
@@ -128,8 +143,11 @@ function createPanels({ createPanel, surfaces, generation, commandRuns, store = 
   }
 
   return {
+    /** How many panels are open. */
+    openCount: () => [...entries].filter(entry => !closed.has(Object(entry).resource)).length,
     create,
     remember,
+    readPageStates,
     restore,
     release,
     dropAll: kept.dropAll

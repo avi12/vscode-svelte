@@ -6,16 +6,17 @@
 //! and takes `--settings-changed <line>`: the line it prints on stderr once the extension's
 //! settings differ, at which the loader starts a fresh server; and `--compile-scripts`, with which
 //! the loader compiles every script, as it must when the host Vite config has plugins; and `--web`,
-//! with which dependencies resolve for a web extension host.
+//! with which dependencies resolve for a web extension host. The loader also passes `--protocol <n>`
+//! first, which must be the one this binary was built with.
 
 use std::process::ExitCode;
 
+mod protocol;
 mod settings;
 
 /// The core's flag that names vscode-svelte's own sources, watched when they are linked.
 const FRAMEWORK: &str = "--framework";
 const COMPILE_SCRIPTS: &str = "--compile-scripts";
-const WEB: &str = "--web";
 
 /// Takes `flag` out of `arguments`; whether it was there.
 fn take(arguments: &mut Vec<std::ffi::OsString>, flag: &str) -> bool {
@@ -28,9 +29,13 @@ fn take(arguments: &mut Vec<std::ffi::OsString>, flag: &str) -> bool {
 
 fn main() -> ExitCode {
     let mut arguments: Vec<_> = std::env::args_os().skip(1).collect();
+    if let Err(reason) = protocol::take(&mut arguments) {
+        eprintln!("{reason}");
+        return ExitCode::FAILURE;
+    }
     // Alive as long as the server, which is what keeps it watching
     let _settings = settings::take(&mut arguments);
-    let mut profile = if take(&mut arguments, WEB) {
+    let mut profile = if take(&mut arguments, vscode_sources::WEB_FLAG) {
         vscode_hot::web_extension_host()
     } else {
         vscode_hot::extension_host()

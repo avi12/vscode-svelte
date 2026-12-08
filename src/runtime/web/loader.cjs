@@ -11,7 +11,7 @@ const OUTPUT_CHANNEL_NAME = "vscode-svelte";
  * @typedef {object} Startup
  * @property {string} url The bridge's address, with its secret path
  * @property {import("../host/generations.cjs").ExtensionContext} context The one VS Code activated the extension with
- * @property {Record<string, unknown>} exports The extension's `exports`
+ * @property {import("../swap/public-api.cjs").ApiSlot} exports Where the extension's `exports` live
  * @property {(message: string) => void} log Writes to the output channel
  * @property {(modules: string[]) => void} replace Hands over to the session of the runtime as the bridge has it now
  * @property {unknown} [handed] What the previous session left running
@@ -125,7 +125,7 @@ function createWebLoader({ url }) {
         throw error;
       }
 
-      return startup.exports;
+      return startup.exports.api;
     },
     async deactivate() {
       await replacing;

@@ -7,6 +7,7 @@
 /** @typedef {import("vscode").TerminalDimensions} Dimensions */
 /** @typedef {import("vscode").EventEmitter<any>} Emitter */
 /** @typedef {import("#entrypoint/ui-registrations.ts").HandoffPseudoterminal} HandoffPty */
+/** @typedef {(task: () => unknown) => unknown} Lasting */
 
 const EVENTS = /** @type {const} */ (["onDidWrite", "onDidOverrideDimensions", "onDidClose", "onDidChangeName"]);
 
@@ -80,8 +81,9 @@ function handOff({ previous, next, dimensions }) {
  * @param {object} parts
  * @param {new () => Emitter} parts.emitterClass  VS Code's event emitter class
  * @param {import("../../swap/kernel.cjs").Store} parts.store
+ * @param {Lasting} parts.lasting  What a pseudoterminal's methods start is the terminal's, not their generation's
  */
-function createPtyRelays({ emitterClass, store }) {
+function createPtyRelays({ emitterClass, store, lasting }) {
   const fire = store.delegating({
     name: "pty.fire",
     implementation: (/** @type {Emitter} */ emitter, value) => emitter.fire(value)
@@ -91,13 +93,13 @@ function createPtyRelays({ emitterClass, store }) {
     call: {
       open(/** @type {Relay} */ relay, initial) {
         relay.dimensions = initial;
-        relay.current.open(initial);
+        lasting(() => relay.current.open(initial));
       },
-      close: (/** @type {Relay} */ relay) => relay.current.close(),
-      handleInput: (/** @type {Relay} */ relay, data) => relay.current.handleInput?.(data),
+      close: (/** @type {Relay} */ relay) => lasting(() => relay.current.close()),
+      handleInput: (/** @type {Relay} */ relay, data) => lasting(() => relay.current.handleInput?.(data)),
       setDimensions(/** @type {Relay} */ relay, next) {
         relay.dimensions = next;
-        relay.current.setDimensions?.(next);
+        lasting(() => relay.current.setDimensions?.(next));
       }
     }
   });
@@ -151,15 +153,17 @@ function createPtyRelays({ emitterClass, store }) {
         return;
       }
 
-      const isHandedOff = handOff({
-        previous,
-        next,
-        dimensions
+      lasting(() => {
+        const isHandedOff = handOff({
+          previous,
+          next,
+          dimensions
+        });
+        if (!isHandedOff) {
+          previous.close();
+          next.open(dimensions);
+        }
       });
-      if (!isHandedOff) {
-        previous.close();
-        next.open(dimensions);
-      }
     }
   };
 }

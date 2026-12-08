@@ -369,3 +369,35 @@ test("a hand-written icon of a declared command stays", () => {
     }
   ]);
 });
+
+test("custom editors, notebooks and activation events leave with the entrypoint that declared them", () => {
+  const source = {
+    activationEvents: ["workspaceContains:*.sample"],
+    contributes: {
+      notebooks: [
+        {
+          type: "hand",
+          displayName: "Hand"
+        }
+      ]
+    }
+  };
+  const declared = withDeclarations({
+    source,
+    declared: {
+      ...nothing,
+      customEditors: [{ viewType: "sample.editor" }],
+      notebooks: [{ type: "sample" }],
+      activationEvents: ["onUri"]
+    }
+  });
+  assert.deepEqual(declared?.["activationEvents"], ["workspaceContains:*.sample", "onUri"]);
+  assert.deepEqual(declared?.["contributes"].customEditors, [{ viewType: "sample.editor" }]);
+  const removed = withDeclarations({
+    source: declared,
+    declared: nothing
+  });
+  assert.deepEqual(removed?.["activationEvents"], ["workspaceContains:*.sample"]);
+  assert.equal(removed?.["contributes"].customEditors, undefined);
+  assert.deepEqual(removed?.["contributes"].notebooks, source.contributes.notebooks);
+});

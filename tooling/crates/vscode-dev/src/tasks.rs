@@ -64,7 +64,7 @@ fn ask<Question: Serialize, Answered: DeserializeOwned>(
         .current_dir(root)
         .stdin(Stdio::piped())
         .spawn()
-        .map_err(Error::context("cannot start node"))?;
+        .map_err(Error::context(framework::CANNOT_START_NODE))?;
     if let Some(mut input) = node.stdin.take() {
         input
             .write_all(&sent)
@@ -85,7 +85,13 @@ fn ask<Question: Serialize, Answered: DeserializeOwned>(
 
 /// Runs the dev task.
 pub(crate) fn run(request: &Request<'_>) -> Result<Answer> {
-    let mut node = framework::node();
+    run_on(framework::node(), request)
+}
+
+fn run_on(mut node: Command, request: &Request<'_>) -> Result<Answer> {
     node.arg(framework::folder().join(TASK_SCRIPT));
     ask(node, request.root, request)
 }
+
+#[cfg(test)]
+mod tests;

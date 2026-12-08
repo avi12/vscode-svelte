@@ -12,6 +12,7 @@ const { createCommandRuns } = require("./opened/command-runs.cjs");
 const { DEFINED_BOX } = require("./opened/defined-box.cjs");
 const { createQuickInputs } = require("./opened/quick-inputs.cjs");
 const { createKeptResources } = require("./resources.cjs");
+const { createPageStateReader } = require("./views/page-state.cjs");
 const { createPanels } = require("./views/panels.cjs");
 const { createTreeViews } = require("./views/tree-views.cjs");
 
@@ -60,9 +61,14 @@ const LANGUAGE_STATUS_FIELDS = /** @type {const} */ ([
  * @param {import("../surfaces.cjs").Surfaces} parts.surfaces
  * @param {Parameters<typeof createPanels>[0]["createPanel"]} parts.createPanel
  * @param {(viewType: string, serializer: any) => unknown} parts.registerSerializer
+ * @param {string} parts.swapMessage  Keys what a swap says to a page
+ * @param {import("./pty-relay.cjs").Lasting} parts.lasting  Runs what outlives its generation
  * @param {import("../../swap/kernel.cjs").Store} [parts.store]
+ * @param {(item: any) => any} [parts.treeItem]  What VS Code is given for a tree item
  */
-function createKept({ vscode, generation, surfaces, createPanel, registerSerializer, store = createStore() }) {
+function createKept(parts) {
+  const { vscode, generation, surfaces, createPanel, registerSerializer, swapMessage, store = createStore() } = parts;
+  const { treeItem, lasting } = parts;
   const { window, languages = {}, commands, EventEmitter: emitterClass } = vscode;
   const scopeOf = generation.currentScope;
   const channels = createOutputChannels({
@@ -85,6 +91,7 @@ function createKept({ vscode, generation, surfaces, createPanel, registerSeriali
     surfaces,
     generation,
     commandRuns,
+    readPageState: createPageStateReader(swapMessage),
     store
   });
   const controllers = createControllers({
@@ -98,11 +105,15 @@ function createKept({ vscode, generation, surfaces, createPanel, registerSeriali
     emitterClass,
     generation,
     items,
-    store
+    store,
+    ...(treeItem && {
+      treeItem
+    })
   });
   const ptys = createPtyRelays({
     emitterClass,
-    store
+    store,
+    lasting
   });
   const { relays, entries } = store.state({
     name: "kept",
@@ -356,10 +367,19 @@ function createKept({ vscode, generation, surfaces, createPanel, registerSeriali
     ];
   }
 
+  /** @returns {unknown[]} What disposing what VS Code holds by the extension's ids threw; nothing the user has open closes */
+  function releaseRegistrations() {
+    return [controllers, treeViews, ...Object.values(redrawn)].flatMap(kind => kind.dropAll());
+  }
+
   return {
+    releaseRegistrations,
+    refreshTrees: treeViews.refresh,
+    openPanelCount: panels.openCount,
     forgetViews: treeViews.forget,
     namespaces,
     release,
+    readPageStates: panels.readPageStates,
     endSwap,
     dispose
   };

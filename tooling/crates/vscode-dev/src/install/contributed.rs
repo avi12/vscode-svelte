@@ -15,12 +15,14 @@ use crate::install::files::copy_if_different;
 use crate::install::manifest::Manifest;
 use crate::support::contributions::ThemeContribution;
 use crate::support::error::{Error, Result};
+use crate::support::names::{key, TRANSLATION_PREFIX};
 use crate::support::schema;
 use crate::watching::contents::files_under;
 
 /// The translations of the manifest's texts: `package.nls.json` and `package.nls.<locale>.json`.
-const TRANSLATION_PREFIX: &str = "package.nls";
 const TRANSLATION_SUFFIX: &str = ".json";
+/// What the extension's detail page shows.
+const DETAIL_FILES: [&str; 3] = ["README.md", "CHANGELOG.md", "LICENSE"];
 
 /// What names files: the icon, the translations' folder, and the contributions, whose shapes are
 /// VS Code's own and many, so every string in them is a candidate.
@@ -54,7 +56,7 @@ fn names_translation(value: &Value) -> bool {
         .any(|text| text.len() > 2 && text.starts_with('%') && text.ends_with('%'))
 }
 
-fn is_manifest_translation(name: &str) -> bool {
+pub(super) fn is_manifest_translation(name: &str) -> bool {
     let middle = name
         .strip_prefix(TRANSLATION_PREFIX)
         .and_then(|rest| rest.strip_suffix(TRANSLATION_SUFFIX));
@@ -131,10 +133,12 @@ pub(super) fn sync(folder: &Path, root: &Path, source: &Manifest) -> Result<bool
     }
     let is_own_translated = source
         .iter()
-        .filter(|(key, _)| *key != "contributes")
+        .filter(|(name, _)| *name != key::CONTRIBUTES)
         .any(|(_, value)| names_translation(value));
     let mut own: Vec<PathBuf> = icon.into_iter().map(PathBuf::from).collect();
     let mut others: Vec<PathBuf> = named.into_iter().map(PathBuf::from).collect();
+    // The detail page reads them each time it opens
+    others.extend(DETAIL_FILES.map(PathBuf::from));
     others.extend(bundles(root, l10n.as_deref()));
     if is_own_translated {
         own.extend(manifest_translations(root));

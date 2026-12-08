@@ -229,9 +229,9 @@ test("a renderer and a preview take the files of a package from beside their bun
   assert.equal(module.activate().toLowerCase(), folder.toLowerCase());
   const log: string[] = [];
   const document = {
-     currentScript: {
-     src: "https://host/out/preview/math.js?version=1" 
-  } 
+    currentScript: {
+      src: "https://host/out/preview/math.js?version=1"
+    }
   };
   runInContext(
     readFileSync(path.join(root, "out/preview/math.js"), "utf8"),

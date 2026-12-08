@@ -28,10 +28,12 @@ function dependenciesOf(folder: string) {
       from: folder
     });
     if (found !== undefined) {
-      return [{
-        name,
-        folder: found
-      }];
+      return [
+        {
+          name,
+          folder: found
+        }
+      ];
     }
 
     const isRequired = Object.hasOwn(dependencies, name) && !Object.hasOwn(optionalDependencies, name);

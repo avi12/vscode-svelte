@@ -8,7 +8,6 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
-use reqwest::Client;
 use tokio::sync::{mpsc, Semaphore};
 use tokio::task::JoinHandle;
 use tokio::time::Instant;
@@ -19,7 +18,7 @@ use crate::protocol::{
     parse, Abort, Command, Event, Failure, OnAbort, Pull, Refused, Request, RequestId,
 };
 use crate::reader::Reading;
-use crate::upstream;
+use crate::upstream::{self, Clients};
 
 /// How long a received response no one reads waits to be claimed.
 const UNCLAIMED: Duration = Duration::from_secs(120);
@@ -53,7 +52,7 @@ impl Drop for Reader {
 }
 
 pub(crate) struct Relay {
-    client: Client,
+    clients: Clients,
     budget: Arc<Budget>,
     /// Oldest first.
     entries: Vec<Entry>,
@@ -62,9 +61,9 @@ pub(crate) struct Relay {
 }
 
 impl Relay {
-    pub(crate) fn new(client: Client, limits: Limits, outbox: mpsc::Sender<Event>) -> Self {
+    pub(crate) fn new(clients: Clients, limits: Limits, outbox: mpsc::Sender<Event>) -> Self {
         Self {
-            client,
+            clients,
             budget: Arc::new(Budget::new(limits)),
             entries: Vec::new(),
             readers: HashMap::new(),
@@ -120,8 +119,13 @@ impl Relay {
             hold: Hold::new(Arc::clone(&body)),
             unread_since: None,
         });
-        let outgoing = upstream::outgoing(&self.client, request);
-        tokio::spawn(upstream::fetch(outgoing, Arc::clone(&body)));
+        match self.clients.get(&request.route) {
+            Ok(client) => {
+                let outgoing = upstream::outgoing(&client, request);
+                tokio::spawn(upstream::fetch(outgoing, Arc::clone(&body)));
+            }
+            Err(failure) => body.finish(Err(failure)),
+        }
         body
     }
 

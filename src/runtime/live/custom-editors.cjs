@@ -4,6 +4,7 @@
 "use strict";
 const { createStore } = require("../swap/kernel.cjs");
 const { createCustomDocuments } = require("./custom-documents.cjs");
+const { createRegistration } = require("./webviews/registration-options.cjs");
 
 /** @typedef {import("vscode").CustomTextEditorProvider} TextProvider */
 /** @typedef {import("vscode").CustomReadonlyEditorProvider} ReadonlyProvider */
@@ -21,6 +22,13 @@ const { createCustomDocuments } = require("./custom-documents.cjs");
 /**
  * @template P
  * @typedef {import("./surfaces.cjs").KeptType<P>} KeptType
+ */
+/**
+ * @typedef {object} EditorType A view type as it is registered.
+ * @property {EditorKind} kind  The provider's shape
+ * @property {KeptType<any>} kept  Its webviews and bound provider
+ * @property {ChangeEmitter | undefined} changes  What an editable one reports edits on
+ * @property {import("./webviews/registration-options.cjs").Registration} registration  The one VS Code holds
  */
 
 /** The provider shapes, which VS Code tells apart at registration and treats differently from then on. */
@@ -58,22 +66,25 @@ function kindOf(provider) {
  * @param {new () => ChangeEmitter} parts.vscode.EventEmitter
  * @param {import("./generation.cjs").Generation} parts.generation
  * @param {Surfaces} parts.surfaces
+ * @param {import("./webviews/registration-options.cjs").RegistrationOptions} parts.registrations
+ * @param {import("./custom-documents.cjs").Owners} parts.owners  Keeps what a custom document starts
+ * @param {(line: string) => void} [parts.note]  Says what a swap left pending
  * @param {Store} [parts.store]
  */
-function createCustomEditorRegistrar({ vscode, generation, surfaces, store = createStore() }) {
+function createCustomEditorRegistrar(parts) {
+  const { vscode, generation, surfaces, registrations, owners, note, store = createStore() } = parts;
   const state = store.state({
     name: "editors",
     create: () => ({
       errors: /** @type {unknown[]} */ ([]),
-      viewTypes:
-        /** @type {Map<string, { kind: EditorKind, kept: KeptType<any>, changes: ChangeEmitter | undefined }>} */ (
-          new Map()
-        )
+      viewTypes: /** @type {Map<string, EditorType>} */ (new Map())
     })
   });
   const { viewTypes } = state;
   const documents = createCustomDocuments({
+    owners,
     onError: error => state.errors.push(error),
+    note,
     store
   });
   const textStandIn = textStandIns({
@@ -98,6 +109,11 @@ function createCustomEditorRegistrar({ vscode, generation, surfaces, store = cre
     }
   });
 
+  const forgetting = store.delegating({
+    name: "editors.forget",
+    implementation: (/** @type {string} */ viewType) => viewTypes.delete(viewType)
+  });
+
   /**
    * @param {{ viewType: string, kind: EditorKind, options: EditorOptions }} parts
    */
@@ -111,14 +127,19 @@ function createCustomEditorRegistrar({ vscode, generation, surfaces, store = cre
               kept: type,
               changes
             });
-      const registration = vscode.window.registerCustomEditorProvider(viewType, standIn, options);
+      const registration = createRegistration({
+        register: next => vscode.window.registerCustomEditorProvider(viewType, standIn, next),
+        options
+      });
       return changes === undefined ? [registration] : [registration, changes];
     });
     const entry = {
       kind,
       kept,
-      changes
+      changes,
+      registration: /** @type {import("./webviews/registration-options.cjs").Registration} */ (kept.owned[0])
     };
+    kept.onRetired = forgetting(viewType);
     viewTypes.set(viewType, entry);
     return entry;
   }
@@ -135,8 +156,8 @@ function createCustomEditorRegistrar({ vscode, generation, surfaces, store = cre
     functions: {
       /**
        * Registers a view type with VS Code once for the loader's lifetime; each generation rebinds the provider the
-       * registration forwards to. The options are the first registration's. A provider of another kind registers the view
-       * type afresh, since VS Code fixes the kind at registration.
+       * registration forwards to. Other options register it anew once its editors are closed, as does a provider of another
+       * kind, since VS Code fixes the kind at registration.
        * @param {string} viewType
        * @param {any} provider
        * @param {EditorOptions} [options]
@@ -152,6 +173,12 @@ function createCustomEditorRegistrar({ vscode, generation, surfaces, store = cre
         entry ??= keepViewType({
           viewType,
           kind,
+          options
+        });
+        registrations.want({
+          viewType,
+          kept: entry.kept,
+          registration: entry.registration,
           options
         });
         const binding = surfaces.bind({
@@ -225,14 +252,19 @@ function documentStandIns({ surfaces, documents, store }) {
       throw new Error(`The extension's new version has no editor for ${handle.uri} yet`);
     }
 
+    const record = documents.recordOf(handle);
     const document = await documents.documentFor({
-      record: documents.recordOf(handle),
+      record,
       provider,
       token
     });
-    return call({
-      provider,
-      document
+    return documents.within({
+      record,
+      task: () =>
+        call({
+          provider,
+          document
+        })
     });
   }
 

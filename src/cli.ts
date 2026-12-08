@@ -16,7 +16,7 @@ import { packageExtension, publishExtension } from "./commands/publish/command.t
 import { serveWebBridge } from "./commands/web-dev/run.ts";
 import { runnableCopy } from "./runtime/native/runnable-copy.cjs";
 import { MANIFEST_FILE } from "./shared/manifest/manifest.ts";
-import { Binary, ensureServerBinary } from "./shared/native/native-binary.ts";
+import { Binary, ensureServerBinary, refreshServerBinaries } from "./shared/native/native-binary.ts";
 import { NODE_ENV } from "./shared/protocol.ts";
 import { SideKind } from "./shared/side-entries.ts";
 
@@ -25,6 +25,7 @@ const USAGE = [
   "       vscode-svelte create <name>",
   "       vscode-svelte dev --web",
   `       vscode-svelte test [--tests <file, default ${DEFAULT_TESTS_FILE}>] [--vscode-version <version>]`,
+  "                         [--workspace <folder or file>] [--web] [-- <runner arguments>]",
   "       vscode-svelte package [-- <vsce package arguments>]",
   "       vscode-svelte publish [-- <vsce publish arguments>]"
 ].join("\n");
@@ -39,7 +40,8 @@ const OPTION = {
   EXTENSIONS_DIR: "extensions-dir",
   TESTS: "tests",
   VSCODE_VERSION: "vscode-version",
-  WEB: "web"
+  WEB: "web",
+  WORKSPACE: "workspace"
 } as const;
 type Option = (typeof OPTION)[keyof typeof OPTION];
 
@@ -48,9 +50,11 @@ interface CommandOptions {
   /** The folder of the installed extensions. */
   extensionsDir: string;
   /** The integration tests' entry. */
-  tests: string;
+  tests: string | undefined;
   /** The VS Code version the tests run in. */
   vscodeVersion: string | undefined;
+  /** The folder the tests run in. */
+  workspace: string | undefined;
   /** Whether `dev` serves a web extension host. */
   isWeb: boolean;
   /** The arguments after the command, for a command that passes them on. */
@@ -89,7 +93,8 @@ const COMMANDS = {
   },
   test: {
     run: runTestCommand,
-    options: [OPTION.TESTS, OPTION.VSCODE_VERSION]
+    options: [OPTION.TESTS, OPTION.VSCODE_VERSION, OPTION.WEB, OPTION.WORKSPACE],
+    takesArguments: true
   },
   package: {
     run: packageCommand,
@@ -164,20 +169,24 @@ function handOver(args: string[]) {
 
 /** The dev loop. A package script can name `vscode-dev` itself, which keeps no Node process alive. */
 function dev({ extensionsDir, isWeb }: CommandOptions) {
-  handOver(["--extensions-dir", extensionsDir, ...(isWeb ? ["--web"] : [])]);
+  refreshServerBinaries();
+  handOver([`--${OPTION.EXTENSIONS_DIR}`, extensionsDir, ...(isWeb ? [`--${OPTION.WEB}`] : [])]);
 }
 
 /** Points the installed copy at the sources once, which `vscode-dev` does in Rust. */
 function install({ extensionsDir }: CommandOptions) {
-  handOver(["install", "--extensions-dir", extensionsDir]);
+  handOver(["install", `--${OPTION.EXTENSIONS_DIR}`, extensionsDir]);
 }
 
 /** Runs the integration tests against a fresh build. */
-async function runTestCommand({ tests, vscodeVersion }: CommandOptions) {
+async function runTestCommand({ tests, vscodeVersion, workspace, isWeb, rest }: CommandOptions) {
   process.exitCode = await runIntegrationTests({
     root: ROOT,
     tests,
     version: vscodeVersion,
+    workspace,
+    isWeb,
+    args: rest,
     build
   });
 }
@@ -242,6 +251,9 @@ function parseArguments() {
         [OPTION.VSCODE_VERSION]: {
           type: "string"
         },
+        [OPTION.WORKSPACE]: {
+          type: "string"
+        },
         [OPTION.WEB]: {
           type: "boolean"
         }
@@ -280,7 +292,8 @@ function parseCommand() {
     isOutsideExtension: command.isOutsideExtension ?? false,
     options: {
       extensionsDir: path.resolve(values[OPTION.EXTENSIONS_DIR] ?? path.join(homedir(), ".vscode", "extensions")),
-      tests: values[OPTION.TESTS] ?? DEFAULT_TESTS_FILE,
+      tests: values[OPTION.TESTS],
+      workspace: values[OPTION.WORKSPACE],
       vscodeVersion: values[OPTION.VSCODE_VERSION],
       isWeb: values[OPTION.WEB] ?? false,
       rest

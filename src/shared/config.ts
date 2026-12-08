@@ -26,6 +26,11 @@ export const devConfigSchema = z
     /** The port the webviews are served from; give each extension you develop at once its own. */
     port: z.int().min(1).max(MAX_PORT).default(DEFAULT_PORT),
     /**
+     * Has `dev` leave activation to the extension's events, as the published one does, rather than activate it in every
+     * window. A changed event applies at the next window reload.
+     */
+    lazyActivation: z.boolean().default(false),
+    /**
      * Opens the webviews' server to other machines, which it is closed to by default (loopback only). Every request then
      * needs a token: yours, or a random one the server prints once.
      */

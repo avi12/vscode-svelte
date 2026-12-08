@@ -2,11 +2,11 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::support::names::GIT_FOLDER;
 use crate::watching::contents::files_under;
 
 /// The folder cargo reads its configuration from.
 pub(super) const CARGO_FOLDER: &str = ".cargo";
-pub(super) const BUILD_OUTPUT: &str = "target";
 /// What cargo and rustup read besides the manifests, in a workspace and each folder up to the
 /// repository's root: the configuration and the toolchain pin.
 const BUILD_SETTING_FILES: [&str; 4] = [
@@ -20,7 +20,6 @@ const SOURCE_EXTENSIONS: [&str; 3] = ["rs", "toml", "js"];
 const CRATES: &str = "crates";
 /// How far above a workspace its repository's root is looked for.
 const MAX_REPOSITORY_DEPTH: usize = 4;
-const REPOSITORY_MARKER: &str = ".git";
 
 /// The workspace folder and each folder above it up to its repository's root; the workspace alone
 /// when none is found.
@@ -28,7 +27,7 @@ pub(super) fn setting_folders(workspace: &Path) -> Vec<PathBuf> {
     let mut folders = Vec::new();
     for folder in workspace.ancestors().take(MAX_REPOSITORY_DEPTH + 1) {
         folders.push(folder.to_path_buf());
-        if folder.join(REPOSITORY_MARKER).exists() {
+        if folder.join(GIT_FOLDER).exists() {
             return folders;
         }
     }

@@ -5,6 +5,8 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 use serde_json::Value;
 
+use crate::support::names::COMMON_JS_EXTENSION;
+
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Answer {
@@ -37,7 +39,7 @@ impl TryFrom<String> for CommonJsEntry {
     fn try_from(path: String) -> Result<Self, Self::Error> {
         let is_common_js = Path::new(&path)
             .extension()
-            .is_some_and(|found| found == "cjs");
+            .is_some_and(|found| found == COMMON_JS_EXTENSION);
         is_common_js
             .then_some(Self(path))
             .ok_or("`main` in package.json must name a .cjs file")
@@ -84,6 +86,47 @@ pub(crate) struct Settings {
     /// The signal that hands the running loader new options.
     pub(crate) reconfigure_signal: String,
     pub(crate) replace_signal: String,
+    pub(crate) companion_files: CompanionFiles,
+    /// Whether the extension activates by its events, as the published one does.
+    pub(crate) is_lazy_activation: bool,
+}
+
+/// The files by which the companions are followed.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct CompanionFiles {
+    /// The folder, in the installed extension, that holds the companions and their plan.
+    pub(crate) folder: String,
+    /// The list the loader follows.
+    pub(crate) plan: String,
+    /// Among the companions, names the bundles the host modules run, once they differ.
+    pub(crate) bundles: String,
+    /// Among the companions, names the files the host modules may read, once they differ.
+    pub(crate) assets: String,
+    /// VS Code's list of the installed extensions, whose change time dates its cache of manifests.
+    pub(crate) list: String,
+    /// Among the companions, written by the loader once they are listed.
+    pub(crate) seeded: String,
+    /// What the loader appends to the version for a moment to refresh the Extensions view.
+    pub(crate) refresh_suffix: String,
+    /// The TypeScript proxy plugin, from vscode-svelte's folder.
+    pub(crate) proxy_module: String,
+}
+
+#[cfg(test)]
+impl CompanionFiles {
+    pub(crate) fn sample() -> Self {
+        Self {
+            folder: "hot".to_owned(),
+            plan: "plan".to_owned(),
+            bundles: "bundles".to_owned(),
+            assets: "assets".to_owned(),
+            list: "list".to_owned(),
+            seeded: "seeded".to_owned(),
+            refresh_suffix: "-refresh".to_owned(),
+            proxy_module: "src/runtime/companions/typescript-proxy.cjs".to_owned(),
+        }
+    }
 }
 
 /// The programs of the host modules and pages built from Rust.

@@ -1,8 +1,11 @@
 // Keeps the dependencies that need their own files out of a Node bundle
 import { isBuiltin } from "node:module";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 
 import type { Plugin } from "vite";
+
+import { ModuleFormat } from "#commands/build/format.ts";
 
 import { needsItsFiles } from "./detect.ts";
 import { packageFolderOf, packageNameOf } from "./packages.ts";
@@ -29,10 +32,26 @@ interface Externals {
    * installed file itself, which only runs on this machine.
    */
   collect?: (dependency: ExternalDependency) => void;
+  /** The bundle's format, which decides how it names an installed file; CommonJS when not given. */
+  format?: ModuleFormat;
+}
+
+/** What {@link installedId} names. */
+interface InstalledFile {
+  file: string;
+  format: ModuleFormat | undefined;
+  /** How the bundler resolves it, its `kind` among them. */
+  options: object;
+}
+
+/** The installed file as what asks for it can load it: `require` takes a path, an ES module's `import` a URL. */
+function installedId({ file, format, options }: InstalledFile) {
+  const isImported = format === ModuleFormat.ES && Object(options).kind !== "require-call";
+  return isImported ? pathToFileURL(file).href : path.normalize(file);
 }
 
 /** A Vite plugin for a Node bundle: it keeps each such dependency a `require`. */
-export function externalsPlugin({ listed, collect }: Externals) {
+export function externalsPlugin({ listed, collect, format }: Externals) {
   const detected = new Map<string, Promise<boolean>>();
   function isExternal({ name, folder }: ExternalDependency) {
     const known = detected.get(folder) ?? needsItsFiles(folder);
@@ -64,10 +83,13 @@ export function externalsPlugin({ listed, collect }: Externals) {
         file,
         name
       });
-      if (folder === undefined || !(await isExternal({
-        name,
-        folder
-      }))) {
+      if (
+        folder === undefined ||
+        !(await isExternal({
+          name,
+          folder
+        }))
+      ) {
         return undefined;
       }
 
@@ -76,7 +98,14 @@ export function externalsPlugin({ listed, collect }: Externals) {
         folder
       });
       return {
-        id: collect === undefined ? path.normalize(file) : source,
+        id:
+          collect === undefined
+            ? installedId({
+                file,
+                format,
+                options
+              })
+            : source,
         external: true
       };
     }

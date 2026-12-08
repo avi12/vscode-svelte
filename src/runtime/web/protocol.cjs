@@ -18,6 +18,17 @@ const ROUTE = Object.freeze({
   TOUCH: "touch"
 });
 
+/** The parameters of the routes' query strings. */
+const QUERY = Object.freeze({
+  EPOCH: "epoch",
+  PLAN: "plan",
+  ID: "id",
+  URL: "url"
+});
+
+/** The method of a request that sends something; the rest are GETs. */
+const POST = "POST";
+
 /** The `type` of what `next` answers. */
 const EVENT = Object.freeze({
   /** Nothing changed while the request was held; ask again. */
@@ -27,6 +38,8 @@ const EVENT = Object.freeze({
   PLAN: "plan",
   /** Workers or servers the host modules run were bundled anew; `ids` names them. */
   BUNDLES: "bundles",
+  /** Files the host modules may read from the extension's folder differ; `ids` names them. */
+  ASSETS: "assets",
   /** The web runtime's own modules changed; `ids` names them from the runtime's folder. */
   RUNTIME: "runtime",
   /** The bridge started its server anew, so every module is stale. */
@@ -81,5 +94,7 @@ module.exports = {
   planKey,
   AWAIT_HOOKS,
   ROUTE,
+  QUERY,
+  POST,
   EVENT
 };

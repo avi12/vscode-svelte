@@ -9,16 +9,18 @@ use std::path::{Path, PathBuf};
 use notify::{RecommendedWatcher, RecursiveMode, Watcher};
 
 const SIGNAL: &str = "--settings-changed";
-const ROOT: &str = "--root";
+const TSCONFIG_STEM: &str = "tsconfig";
+const TSCONFIG_EXTENSION: &str = ".json";
+const ENV_FILE: &str = ".env";
 
 /// Whether `name` is a tsconfig or a `.env` file of any variant.
 fn is_settings(name: &str) -> bool {
     let is_tsconfig = name
-        .strip_prefix("tsconfig")
-        .and_then(|rest| rest.strip_suffix(".json"))
+        .strip_prefix(TSCONFIG_STEM)
+        .and_then(|rest| rest.strip_suffix(TSCONFIG_EXTENSION))
         .is_some_and(|middle| middle.is_empty() || middle.starts_with('.'));
     let is_env = name
-        .strip_prefix(".env")
+        .strip_prefix(ENV_FILE)
         .is_some_and(|rest| rest.is_empty() || rest.starts_with('.'));
     is_tsconfig || is_env
 }
@@ -87,7 +89,10 @@ pub(crate) fn take(arguments: &mut Vec<OsString>) -> Option<RecommendedWatcher> 
     let position = arguments.iter().position(|found| found == SIGNAL)?;
     let line = arguments.get(position + 1)?.clone();
     arguments.drain(position..position + 2);
-    let root = PathBuf::from(vscode_sources::value_of(arguments, ROOT)?);
+    let root = PathBuf::from(vscode_sources::value_of(
+        arguments,
+        vscode_sources::ROOT_FLAG,
+    )?);
     watch(root, line)
         .inspect_err(|error| eprintln!("The settings are not watched: {error}"))
         .ok()

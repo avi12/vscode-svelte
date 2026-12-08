@@ -9,6 +9,7 @@ export { keep, keepCanvas, placeCanvas, release, renderLoop, startWorker } from 
 export type { Keeping, Looping } from "./keep.ts";
 
 const isHostSwap = createGuard(z.object({ [HOST_SWAP_MESSAGE]: z.literal(true) }));
+const isStateRequest = createGuard(z.object({ [HOST_SWAP_MESSAGE]: z.literal(false) }));
 
 /** VS Code's webview API: the way to the host, and the state VS Code keeps for the page. */
 export interface WebviewApi {
@@ -62,8 +63,23 @@ export function publicUrl(file: string) {
  */
 export function getWebviewApi() {
   const kept: typeof globalThis & { [API_KEY]?: WebviewApi } = globalThis;
-  kept[API_KEY] ??= acquireVsCodeApi();
-  return kept[API_KEY];
+  if (kept[API_KEY]) {
+    return kept[API_KEY];
+  }
+
+  const api = acquireVsCodeApi();
+  kept[API_KEY] = api;
+  // A dev swap that hands this panel to a serializer asks for the state only the page holds
+  onHostMessage({
+    isMessage: isStateRequest,
+    onMessage() {
+      const answer = {
+        state: api.getState()
+      };
+      api.postMessage({ [HOST_SWAP_MESSAGE]: answer });
+    }
+  });
+  return api;
 }
 
 /** Listens to the page's messages that pass `isMessage`; returns the function that stops listening. */

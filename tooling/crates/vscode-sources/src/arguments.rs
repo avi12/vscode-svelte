@@ -3,9 +3,8 @@
 use std::ffi::{OsStr, OsString};
 use std::path::PathBuf;
 
-use crate::{argument, outside_sources};
+use crate::{argument, outside_sources, ROOT_FLAG};
 
-const ROOT: &str = "--root";
 const WATCH: &str = "--watch";
 
 /// The value that follows `flag`.
@@ -18,7 +17,7 @@ pub fn value_of<'a>(arguments: &'a [OsString], flag: &str) -> Option<&'a OsStr> 
 /// `arguments` with a `--watch` for each source folder outside the one `--root` names, other than
 /// below the folder the flag `covered` names, if any.
 pub fn watching_sources(mut arguments: Vec<OsString>, covered: Option<&str>) -> Vec<OsString> {
-    let Some(root) = value_of(&arguments, ROOT).map(PathBuf::from) else {
+    let Some(root) = value_of(&arguments, ROOT_FLAG).map(PathBuf::from) else {
         return arguments;
     };
     let covered: Vec<PathBuf> = covered
