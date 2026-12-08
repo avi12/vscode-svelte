@@ -67,6 +67,9 @@ pub(crate) struct Plan<'a> {
     /// when it differs.
     presentation: String,
     extensions: Vec<Companion>,
+    /// What the running code addresses a plugin behind the proxy by.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    typescript_proxy: Option<proxy::Address>,
 }
 
 /// Brings the companions of the extension in `root`, installed in `folder`, up to date with the
@@ -98,8 +101,11 @@ pub(crate) fn sync(
         .into_par_iter()
         .map(|part| source.write(part))
         .collect::<Result<Vec<_>>>()?;
+    let mut typescript_proxy = None;
     if let Some(plugins) = plugins {
-        extensions.push(proxy::write(&source, &plugins, files)?);
+        let (companion, address) = proxy::write(&source, &plugins, files)?;
+        extensions.push(companion);
+        typescript_proxy = Some(address);
     }
     let colors = ContributionKind::Colors.key();
     if contributes.contains_key(colors) {
@@ -129,6 +135,7 @@ pub(crate) fn sync(
         presentation: presentation(root, manifest, &source.messages),
         translations: source.messages.clone(),
         extensions,
+        typescript_proxy,
     };
     let mut text = serde_json::to_string_pretty(&plan).map_err(Error::Encode)?;
     text.push('\n');

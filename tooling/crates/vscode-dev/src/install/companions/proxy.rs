@@ -5,6 +5,7 @@
 use std::fs;
 use std::path::Path;
 
+use serde::Serialize;
 use serde_json::{json, Map, Value};
 
 use crate::install::companions::source::{slug, Companion, Source};
@@ -38,6 +39,13 @@ const ENTRY: &str = "index.js";
 /// The plugins that go behind the proxy.
 pub(super) struct Proxied {
     plugins: Vec<Value>,
+}
+
+/// The proxy's name to tsserver, and those of the plugins behind it.
+#[derive(Debug, Serialize)]
+pub(super) struct Address {
+    name: String,
+    plugins: Vec<String>,
 }
 
 /// Splits `contributes` into what companions hold directly and the plugins behind the proxy, which
@@ -105,12 +113,12 @@ fn copy_plugin(root: &Path, folder: &Path, name: &str) -> Result<()> {
     Ok(())
 }
 
-/// Writes the proxy's companion and the list it follows.
+/// Writes the proxy's companion and the list it follows; returns it and what addresses it.
 pub(super) fn write(
     source: &Source<'_>,
     proxied: &Proxied,
     files: &CompanionFiles,
-) -> Result<Companion> {
+) -> Result<(Companion, Address)> {
     let name = slug(&format!(
         "vscode-svelte-proxy-{}-{}",
         source.identity.publisher, source.identity.name
@@ -154,5 +162,9 @@ pub(super) fn write(
         &folder.join(vscode_sources::MANIFEST_FILE),
         manifest.to_string().as_bytes(),
     )?;
-    Ok(companion)
+    let address = Address {
+        name,
+        plugins: names(&proxied.plugins).map(str::to_owned).collect(),
+    };
+    Ok((companion, address))
 }

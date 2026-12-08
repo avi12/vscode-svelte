@@ -14,6 +14,7 @@ import * as z from "zod";
 
 import { buildExtension } from "#commands/build/build.ts";
 import { addPlugins } from "#commands/publish/plugins.ts";
+import createProxy from "#runtime/companions/typescript-proxy.cjs";
 import { devConfigSchema } from "#shared/config.ts";
 import { sideEntrypointsOf } from "#shared/side-entries.ts";
 
@@ -35,6 +36,25 @@ function plugin(label: string) {
     "});",
     ""
   ].join("\n");
+}
+
+/** A plugin that patches the host's method over what it finds, behind a flag that keeps it from patching twice. */
+function patching(label: string) {
+  const source = plugin(label).replace(
+    /create: .*/,
+    [
+      "create: ({ info }) => {",
+      "    const host = info.languageServiceHost as any;",
+      "    if (!host.isPatched) {",
+      "      host.isPatched = true;",
+      "      const previous = host.name.bind(host);",
+      `      host.name = () => previous() + " ${label}";`,
+      "    }",
+      "    return {};",
+      "  }"
+    ].join("\n")
+  );
+  return source;
 }
 
 function fixture(context: TestContext) {
@@ -148,6 +168,57 @@ test("dev's entry takes a new implementation in the service it already gave", as
   assert.equal(call("getProgram"), "second");
   assert.equal(call("dispose"), "base");
 });
+
+async function becomes({ read, expected }: { read: () => string; expected: string }) {
+  const end = Date.now() + SWAP_PATIENCE;
+  while (read() !== expected && Date.now() < end) {
+    await delay(POLL);
+  }
+
+  assert.equal(read(), expected);
+}
+
+for (const isProxied of [false, true]) {
+  const where = isProxied ? "behind the proxy" : "on its own";
+  test(`a swap runs create on a host without the previous patches, ${where}`, async context => {
+    const root = fixture(context);
+    const entry = path.join(root, "entrypoints", "hints.tsplugin.ts");
+    writeFileSync(entry, patching("first"));
+    await bundleForDev(root);
+    const host = {
+      name: () => "host"
+    };
+    const info = {
+      ...projectInfo,
+      languageServiceHost: host,
+      config: {}
+    };
+    const listFile = path.join(root, "list.json");
+    writeFileSync(
+      listFile,
+      JSON.stringify({
+        plugins: [
+          {
+            name: "hints",
+            entry: path.join(root, ENTRY)
+          }
+        ]
+      })
+    );
+    const load = createRequire(path.join(root, "package.json"));
+    const module = isProxied ? createProxy(Object({ listFile })) : Object(load(path.join(root, ENTRY)))({});
+    module.create(info);
+    assert.equal(host.name(), "host first");
+
+    writeFileSync(entry, patching("second"));
+    await bundleForDev(root);
+
+    await becomes({
+      read: () => host.name(),
+      expected: "host second"
+    });
+  });
+}
 
 test("a dependency of the plugin's name is not overwritten", async context => {
   const root = fixture(context);

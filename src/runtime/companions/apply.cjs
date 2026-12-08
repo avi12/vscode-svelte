@@ -3,6 +3,7 @@
 // the source manifest's entries as its own
 "use strict";
 const { noteCompanions } = require("./manifest/documented-ids.cjs");
+const { noteTypeScriptProxy } = require("./manifest/plugin-configurations.cjs");
 const { createRequirements } = require("./manifest/requirements.cjs");
 const { messagesFor, translate } = require("./manifest/translate.cjs");
 const { createReconciler } = require("./reconcile.cjs");
@@ -179,6 +180,7 @@ function createPlanApplier(parts) {
       extensions: plan.extensions
     });
     try {
+      noteTypeScriptProxy(plan.typescriptProxy);
       for (const description of descriptionsOf({
         vscode,
         context

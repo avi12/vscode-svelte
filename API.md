@@ -753,11 +753,11 @@ export default defineTypeScriptPlugin({
 - Import `typescript` for types only; use the one `create` is given
 - `build` writes `node_modules/<name>/` and `contributes.typescriptServerPlugins`
 - Package with `vscode-svelte package` (or `publish`): `vsce` alone leaves `node_modules` out, so these add the plugin
-- `dev` swaps an edit into the running tsserver; what `create` changes on `info.languageServiceHost` stays as first made
+- `dev` swaps an edit into the running tsserver: what `create` changed on `info.languageServiceHost` (its methods, and
+  flags it set to `true`) is put back, then `create` runs again
 - Under `dev` the plugins sit behind one proxy plugin, so adding, removing or changing one does not restart tsserver,
-  except for the first one. Behind the proxy a plugin has another name to tsserver, so `configurePlugin` calls by its
-  name do not reach it. A plugin with a `configNamespace` stays under its own name, and adding or removing one restarts
-  tsserver
+  except for the first one. `configurePlugin` by the plugin's name, from the extension's own code, reaches it there. A
+  plugin with a `configNamespace` stays under its own name, and adding or removing one restarts tsserver
 
 ## The manifest
 

@@ -149,6 +149,10 @@ fn typescript_plugins_come_and_go_behind_one_proxy_companion() -> Outcome {
     };
     let (id, list) = proxy()?;
     assert_eq!(list["plugins"][0]["name"], "hints");
+    assert_eq!(
+        plan(&fixture.installed)?["typescriptProxy"],
+        json!({ "name": "vscode-svelte-proxy-me-sample", "plugins": ["hints"] })
+    );
     manifest["contributes"] = json!({ "typescriptServerPlugins": [] });
     fixture.write_source(&manifest)?;
     fixture.install()?;

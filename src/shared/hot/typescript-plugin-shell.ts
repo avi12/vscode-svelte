@@ -6,23 +6,41 @@ import path from "node:path";
 
 import type typescript from "typescript";
 
+import { recordPatches } from "./host-patches.ts";
+
 type Factory = typescript.server.PluginModuleFactory;
 type Modules = Parameters<Factory>[0];
 
 /** How long a change settles before it is read, as a copy writes in parts. */
 const SETTLE_MILLISECONDS = 100;
 
+/** What `dev`'s proxy plugin adds to a project's info. */
+export interface HotCreateInfo extends typescript.server.PluginCreateInfo {
+  /** Makes every plugin's service for the project again, as the plugins are layers of one another. */
+  redecorate?: () => void;
+}
+
+/** What `dev`'s proxy plugin asks of the plugins behind it. */
+export interface HotPluginModule extends typescript.server.PluginModule {
+  /** Undoes what the plugin changed on the project's host. */
+  release?: (project: typescript.server.Project) => void;
+}
+
 /** One project the plugin decorates. */
 interface Decorated {
-  info: typescript.server.PluginCreateInfo;
+  info: HotCreateInfo;
   service: typescript.LanguageService;
+  /** Puts the host back as `create` found it. */
+  restore: () => void;
 }
 
 /** What one call of the shell's factory holds, so that it can be made again. */
 interface Instance {
   modules: Modules;
   module: typescript.server.PluginModule;
-  projects: Set<Decorated>;
+  projects: Map<typescript.server.Project, Decorated>;
+  /** The module that last made each project's service, for when a newer one throws. */
+  working: WeakMap<typescript.server.Project, typescript.server.PluginModule>;
   /** The last configuration VS Code sent. */
   config?: unknown;
 }
@@ -51,6 +69,34 @@ function forwarding({
   return Object.assign({ ...base }, Object.fromEntries(forwarded));
 }
 
+/** The project's service by the newest module, or by the last one that made it if that throws. */
+function decorate({ instance, info }: { instance: Instance; info: HotCreateInfo }) {
+  function make(module: typescript.server.PluginModule) {
+    const { result, restore } = recordPatches({
+      target: info.languageServiceHost,
+      run: () => module.create(info)
+    });
+    instance.working.set(info.project, module);
+    return {
+      info,
+      service: result,
+      restore
+    };
+  }
+
+  try {
+    return make(instance.module);
+  } catch (error) {
+    const previous = instance.working.get(info.project);
+    if (previous === undefined) {
+      throw error;
+    }
+
+    info.project.projectService.logger.info(String(error));
+    return make(previous);
+  }
+}
+
 /** The factory over the implementation file, which exports a factory of its own. */
 export function hotPluginFactory(implementation: string) {
   const load = createRequire(implementation);
@@ -70,26 +116,46 @@ export function hotPluginFactory(implementation: string) {
   let factory = read();
   let timer: NodeJS.Timeout | undefined;
 
+  function remake({ instance, decorated }: { instance: Instance; decorated: Decorated }) {
+    const { info } = decorated;
+    // Behind the proxy, which releases this and the other plugins and then asks each again
+    if (info.redecorate !== undefined) {
+      info.redecorate();
+      return;
+    }
+
+    decorated.restore();
+    Object.assign(
+      decorated,
+      decorate({
+        instance,
+        info
+      })
+    );
+    info.project.refreshDiagnostics();
+  }
+
   function replace(instance: Instance) {
-    const module = factory(instance.modules);
-    for (const decorated of instance.projects) {
-      if (isClosed(decorated.info.project)) {
-        instance.projects.delete(decorated);
+    instance.module = factory(instance.modules);
+    for (const [project, decorated] of Array.from(instance.projects)) {
+      if (isClosed(project)) {
+        instance.projects.delete(project);
         continue;
       }
 
       try {
-        decorated.service = module.create(decorated.info);
-        decorated.info.project.refreshDiagnostics();
+        remake({
+          instance,
+          decorated
+        });
       } catch (error) {
-        // This project keeps its old service; the next change tries again
-        decorated.info.project.projectService.logger.info(`${implementation}: ${String(error)}`);
+        // The next change tries again
+        project.projectService.logger.info(`${implementation}: ${String(error)}`);
       }
     }
-    instance.module = module;
 
     if (instance.config !== undefined) {
-      module.onConfigurationChanged?.(instance.config);
+      instance.module.onConfigurationChanged?.(instance.config);
     }
   }
 
@@ -130,20 +196,25 @@ export function hotPluginFactory(implementation: string) {
     const instance: Instance = {
       modules,
       module: factory(modules),
-      projects: new Set()
+      projects: new Map(),
+      working: new WeakMap()
     };
     instances.add(instance);
     return {
-      create(info: typescript.server.PluginCreateInfo) {
-        const decorated = {
-          info,
-          service: instance.module.create(info)
-        };
-        instance.projects.add(decorated);
+      create(info: HotCreateInfo) {
+        const decorated = decorate({
+          instance,
+          info
+        });
+        instance.projects.set(info.project, decorated);
         return forwarding({
           base: info.languageService,
           current: () => decorated.service
         });
+      },
+      release(project: typescript.server.Project) {
+        instance.projects.get(project)?.restore();
+        instance.projects.delete(project);
       },
       getExternalFiles: (project: typescript.server.Project, updateLevel: typescript.ProgramUpdateLevel) =>
         instance.module.getExternalFiles?.(project, updateLevel) ?? [],
@@ -151,7 +222,7 @@ export function hotPluginFactory(implementation: string) {
         instance.config = config;
         instance.module.onConfigurationChanged?.(config);
       }
-    } satisfies typescript.server.PluginModule;
+    } satisfies HotPluginModule;
   }
   return shell satisfies Factory;
 }
