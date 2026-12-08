@@ -5,8 +5,8 @@ import { setTimeout as delay } from "node:timers/promises";
 /** The query parameter that holds the end of an answer back, in milliseconds. */
 export const HOLD = "hold";
 
-/** The query parameter that holds a whole answer back, its headers too, in milliseconds. */
-export const WAIT = "wait";
+/** The query parameter that holds a whole answer back, its headers too, until `release` of its path. */
+export const GATE = "gate";
 
 /**
  * Answers every request with `body`; one with the `hold` parameter gets `first`, and `last` only that much later, so
@@ -14,10 +14,17 @@ export const WAIT = "wait";
  */
 export async function requestServer() {
   const asked = new Map<string, number>();
+  const gates = new Map<string, () => void>();
   const server = createServer(async (request, response) => {
     const url = new URL(request.url ?? "/", "http://localhost");
     asked.set(url.pathname, (asked.get(url.pathname) ?? 0) + 1);
-    await delay(Number(url.searchParams.get(WAIT)));
+
+    if (url.searchParams.has(GATE)) {
+      const gate = Promise.withResolvers<void>();
+      gates.set(url.pathname, gate.resolve);
+      await gate.promise;
+    }
+
     const held = Number(url.searchParams.get(HOLD));
     if (!held) {
       response.end("body");
@@ -41,6 +48,7 @@ export async function requestServer() {
     origin: `http://127.0.0.1:${port}`,
     /** How many requests named `path`. */
     hits: (path: string) => asked.get(path) ?? 0,
+    release: (path: string) => gates.get(path)?.(),
     close: () => server.close()
   };
 }
