@@ -48,6 +48,18 @@ function adopt({ description, plan, language }) {
 }
 
 /**
+ * The extension's description as its context holds it and as `vscode.extensions` hands it to every extension of this
+ * host, which VS Code may keep apart.
+ * @param {{ vscode: typeof import("vscode"), context: object }} parts
+ * @returns {(Record<string, unknown> | undefined)[]}
+ */
+function descriptionsOf({ vscode, context }) {
+  const own = Object(context).extension;
+  const listed = own && vscode.extensions?.getExtension(own.id)?.packageJSON;
+  return [...new Set([own?.packageJSON, listed])];
+}
+
+/**
  * `contributes` without the TypeScript server plugins: VS Code's TypeScript extension reads them off every extension
  * of this host, so it would load each one the companions contribute a second time.
  * @param {unknown} contributes
@@ -167,11 +179,17 @@ function createPlanApplier(parts) {
       extensions: plan.extensions
     });
     try {
-      adopt({
-        description: Object(context).extension?.packageJSON,
-        plan,
-        language: vscode.env?.language
-      });
+      for (const description of descriptionsOf({
+        vscode,
+        context
+      })) {
+        adopt({
+          description,
+          plan,
+          language: vscode.env?.language
+        });
+      }
+
       const { added, removed } = await (reconciler ??= createReconciler({
         vscode,
         io,

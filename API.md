@@ -775,7 +775,8 @@ read from it
 - `"browser": "./out/web.cjs"` is the web extension host's entry ([Web extensions](#web-extensions))
 - `dev` swaps every contribution, and the files it names, without a reload: they live in companion extensions without
   code, which VS Code adds and removes while it runs (README, "Contributions"). The installed copy itself holds no
-  `contributes`; `context.extension.packageJSON.contributes` is the source's (without `typescriptServerPlugins`), `extensions.getExtension(ownId)` is not
+  `contributes`; `context.extension.packageJSON.contributes` is the source's (without `typescriptServerPlugins`), as is that of
+  `extensions.getExtension(ownId)`; `context.extensionMode` is `Development`
 - Other keys apply live where VS Code allows, and `dev` says in one line what does not (README, "Manifest"). The limits:
   `extensionKind` and an added or removed `browser` apply when VS Code adds the extension; a new proposed API needs VS
   Code started with `--enable-proposed-api`; the window's own copy of the manifest (Running Extensions, the trust

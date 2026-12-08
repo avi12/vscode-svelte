@@ -181,6 +181,7 @@ async function start({ url, context, exports, log, replace, handed: released }) 
     note: log,
     panelState: context.workspaceState,
     manifest: () => Object(context).extension?.packageJSON,
+    ownId: () => Object(context).extension?.id,
     store
   });
   const clock = createGenerationClock(store);

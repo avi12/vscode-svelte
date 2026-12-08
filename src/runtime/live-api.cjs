@@ -6,6 +6,7 @@
 "use strict";
 const { entriesAt } = require("./entrypoints/contributions.cjs");
 const { createCustomEditorRegistrar } = require("./live/custom-editors.cjs");
+const { createExtensionLookups, developmentMode } = require("./live/extensions/own.cjs");
 const { createForward, isNamespace } = require("./live/forward.cjs");
 const { createGeneration } = require("./live/generation.cjs");
 const { createHandles, SET_CONTEXT } = require("./live/handles/registry.cjs");
@@ -25,6 +26,8 @@ const { createStore } = require("./swap/kernel.cjs");
  * @typedef {object} VscodeModule
  * @property {new (callOnDispose: () => unknown) => Disposable} Disposable  VS Code's disposable class
  * @property {new () => import("vscode").EventEmitter<any>} EventEmitter  VS Code's event emitter class
+ * @property {typeof import("vscode").ExtensionMode} [ExtensionMode]  VS Code's modes, which the context is given in
+ * @property {Parameters<typeof createExtensionLookups>[0]["extensions"]} [extensions]  Whose lookups answer for the source
  * @property {{ executeCommand?: (...args: any[]) => unknown, [name: string]: unknown }} [commands]  Whose `setContext` is noted
  * @property {{
  *   registerWebviewViewProvider: import("./live/views.cjs").Register,
@@ -48,10 +51,11 @@ const { createStore } = require("./swap/kernel.cjs");
  * @param {import("./swap/kernel.cjs").Store} [parts.store]  That of the version this one takes over from
  * @param {(item: any) => any} [parts.treeItem]  What VS Code is given for a tree item
  * @param {() => unknown} [parts.manifest]  The extension's description now, which holds the views it contributes
+ * @param {() => string | undefined} [parts.ownId]  The extension's id
  */
 function createLiveApi(parts) {
   const { vscode, swapMessage, ownerOf, panelState, l10n, note, store = createStore(), treeItem } = parts;
-  const { manifest } = parts;
+  const { manifest = () => undefined, ownId = () => undefined } = parts;
   const generation = createGeneration({
     ...(ownerOf && {
       ownerOf
@@ -118,19 +122,17 @@ function createLiveApi(parts) {
     ...(treeItem && {
       treeItem
     }),
-    ...(manifest && {
-      isContributed(viewId) {
-        const description = Object(manifest());
-        // With no description there is nothing to tell by
-        return (
-          description.contributes === undefined ||
-          entriesAt({
-            contributes: description.contributes,
-            key: "views"
-          }).some(view => view["id"] === viewId)
-        );
-      }
-    })
+    isContributed(viewId) {
+      const description = Object(manifest());
+      // With no description there is nothing to tell by
+      return (
+        description.contributes === undefined ||
+        entriesAt({
+          contributes: description.contributes,
+          key: "views"
+        }).some(view => view["id"] === viewId)
+      );
+    }
   });
 
   // Wrapped first, so the cached `window` wrapper is the one carrying the overrides. They take VS Code's own
@@ -178,7 +180,16 @@ function createLiveApi(parts) {
             }
           }
         }))
-    }
+    },
+    ...(vscode.extensions && {
+      extensions: createExtensionLookups({
+        extensions: vscode.extensions,
+        generation,
+        store,
+        manifest,
+        ownId
+      })
+    })
   };
   for (const [name, overrides] of Object.entries(namespaces)) {
     const real = modules[name];
@@ -233,13 +244,20 @@ function createLiveApi(parts) {
    */
   function wrapContext({ context, subscriptions }) {
     const wrapped = generation.wrap({ real: context });
-    return subscriptions === undefined
+    const extra = {
+      ...developmentMode({
+        vscode,
+        context
+      }),
+      ...(subscriptions && {
+        subscriptions
+      })
+    };
+    return Object.keys(extra).length === 0
       ? wrapped
       : forward({
           real: wrapped,
-          extra: {
-            subscriptions
-          },
+          extra,
           answer: answers.untouched
         });
   }
