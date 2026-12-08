@@ -886,6 +886,8 @@ navigation, ARIA labels, contrast and themeable elements)
 - A tree view the manifest does not contribute yet (the code was swapped in first) is not asked of VS Code, which
   would only show "No view is registered with id": it stands by, hidden, and the entrypoint runs again once the view
   is contributed
+- A comment thread asked for again after its controller's `options` (the reply box's prompt and placeholder) changed is
+  made anew, as VS Code reads them only as it draws the thread; a reply being typed there is lost
 - A tree view whose contribution is swapped is created anew: a reference kept to the earlier `TreeView` is disposed
 - A new dependency applies only while `dev` runs
 

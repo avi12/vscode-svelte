@@ -13,6 +13,8 @@ const { createKeptResources } = require("./resources.cjs");
  * @property {(args: any[]) => string} keyOf  What a later generation asks for it by
  * @property {(child: any, args: any[]) => void} [adopt]  Applies the later request
  * @property {boolean} isDropped  Whether one the new code does not create goes; a comment thread holds what users wrote
+ * @property {(controller: Controller) => unknown} [drawnWith]  What of the controller VS Code reads only as it draws
+ *   the child; once it differs, a child asked for again is made anew
  */
 /**
  * @typedef {object} Kind
@@ -41,9 +43,17 @@ const KINDS = [
     namespace: "comments",
     factory: "createCommentController",
     keyOf: args => args,
+    // What the previous code set and the new one leaves alone must not stay
+    adopt(controller) {
+      if (controller["options"] !== undefined) {
+        controller["options"] = undefined;
+      }
+    },
     child: {
       method: "createCommentThread",
       keyOf: ([uri, range]) => JSON.stringify([uri, range]),
+      // The reply box's prompt and placeholder
+      drawnWith: controller => controller["options"] ?? null,
       isDropped: false
     }
   },
@@ -121,8 +131,15 @@ function createControllers({ vscode, generation, store = createStore() }) {
       /** @type {any[]} */ ...args
     ) {
       const { child, kept } = childrenOf(family);
+      const place = child.keyOf(args);
+      const key = child.drawnWith ? JSON.stringify([place, child.drawnWith(controller)]) : place;
+      if (child.drawnWith) {
+        // `place` alone is the key of one an earlier runtime made
+        kept.discard(other => other !== key && (other === place || JSON.parse(other)[0] === place));
+      }
+
       return kept.claim({
-        key: child.keyOf(args),
+        key,
         create: () => controller[child.method](...args),
         adopt: made => child.adopt?.(made, args)
       });

@@ -234,6 +234,33 @@ test("a thread the old code disposed in the swap is handed to the new code", asy
   assert.equal(fake.controllers.length, 1);
 });
 
+test("a thread asked for again after the controller's options changed is made anew", async () => {
+  const { api, run, swap } = setUp();
+  function activate(prompt?: string) {
+    const controller = api.comments.createCommentController("sample", "Sample");
+    if (prompt !== undefined) {
+      Object.assign(controller, {
+        options: {
+          prompt
+        }
+      });
+    }
+
+    return controller.createCommentThread("file:///a");
+  }
+  const first = run(() => activate("old"));
+  const same = await swap(() => activate("old"));
+  assert.equal(same, first);
+
+  const changed = await swap(() => activate("new"));
+  assert.notEqual(changed, first);
+  assert.equal(first.isDisposed, true);
+
+  const removed = await swap(() => activate());
+  assert.notEqual(removed, changed);
+  assert.equal(changed.isDisposed, true);
+});
+
 test("a tree view VS Code does not know yet is asked for only once it is contributed", async () => {
   const views: { id: string }[] = [];
   const { fake, api, run, swap, forgetViews } = setUp(() => ({

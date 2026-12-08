@@ -608,7 +608,7 @@ removes it. Its buttons are commands: contribute them in `package.json` and plac
 `comments/comment/title` or `comments/commentThread/context` (reply box) menus, with `commentController == <id>` and the
 thread's `contextValue` (the `commentThread` key) in `when`, and hide them from the `commandPalette`. The view registers
 the commands of `actions` and `replies`; a reply handler gets the trimmed text. Under `dev` the thread stays through a hot
-swap, answered by the new handlers
+swap, answered by the new handlers; a changed `input` makes the thread anew, so its reply box shows the new text
 
 ```ts
 const view = createThreadView({
