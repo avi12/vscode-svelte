@@ -59,9 +59,31 @@ fn outcome(placed: &[String], is_first: bool, loaded: &BTreeSet<String>) -> Outc
     found
 }
 
+/// Whether `file`, from the extension folder, was written for `entry`: a plugin has its folder to
+/// itself, and beside the others each file is named after its entry.
+fn is_written_for(file: &str, entry: &Entry) -> bool {
+    let Some(folder) = Path::new(&entry.output).parent() else {
+        return false;
+    };
+    if entry.kind == EntryKind::TypeScriptPlugin {
+        return Path::new(file).starts_with(folder);
+    }
+    let is_beside = Path::new(file).parent() == Some(folder);
+    let is_named = Path::new(file)
+        .file_name()
+        .and_then(|name| name.to_str())
+        .and_then(|name| name.strip_prefix(&entry.name))
+        .is_some_and(|rest| rest.starts_with('.'));
+    is_beside && is_named
+}
+
 #[derive(Default)]
 pub(in crate::session) struct SideBuilds {
     entries: Vec<Entry>,
+    /// The files the bundles wrote, from the extension folder.
+    written: BTreeSet<String>,
+    /// The folders ever written to, which stay this loop's after their entry is deleted.
+    folders: BTreeSet<PathBuf>,
     inputs: BTreeSet<PathBuf>,
     /// Whether the last attempt failed, which the next change tries again.
     is_stale: bool,
@@ -74,10 +96,42 @@ pub(in crate::session) struct SideBuilds {
 impl SideBuilds {
     /// Whether `file` lies in a folder the bundles are written to.
     pub(in crate::session) fn is_output(&self, root: &Path, file: &Path) -> bool {
-        self.entries.iter().any(|entry| {
-            let folder = Path::new(&entry.output).parent();
-            folder.is_some_and(|folder| file.starts_with(root.join(folder)))
-        })
+        self.folders
+            .iter()
+            .any(|folder| file.starts_with(root.join(folder)))
+    }
+
+    /// Deletes what was bundled for the entries that are not among `entries`; returns what of it
+    /// the host modules run.
+    fn withdraw(
+        &mut self,
+        options: &Options,
+        names: &CompanionFiles,
+        entries: &[Entry],
+    ) -> Result<Vec<String>> {
+        let removed: Vec<&Entry> = self
+            .entries
+            .iter()
+            .filter(|old| !entries.iter().any(|next| next.output == old.output))
+            .collect();
+        let gone: Vec<String> = self
+            .written
+            .iter()
+            .filter(|file| removed.iter().any(|entry| is_written_for(file, entry)))
+            .cloned()
+            .collect();
+        if gone.is_empty() {
+            return Ok(Vec::new());
+        }
+        let folder =
+            install::running_folder(&options.root, &options.extensions_dir, options.is_web)?;
+        install::withdraw(&options.root, &folder, &gone, names)?;
+        self.written.retain(|file| !gone.contains(file));
+        println!("Removed: {}", gone.join(", "));
+        Ok(gone
+            .into_iter()
+            .filter(|file| EntryKind::of_output(file).is_some_and(EntryKind::is_run_by_host))
+            .collect())
     }
 
     fn rebuild(&mut self, options: &Options, names: &CompanionFiles) -> Result<Outcome> {
@@ -87,6 +141,8 @@ impl SideBuilds {
             install::running_folder(&options.root, &options.extensions_dir, options.is_web)?;
         let place = |files| install::place(&options.root, &folder, files, names);
         let placed = place(&bundled.outputs)?;
+        let written = bundled.outputs.iter().chain(&bundled.signals);
+        self.written.extend(written.cloned());
         // Only now, so nothing is told of a version that is not there yet
         place(&bundled.signals)?;
         let is_first = !std::mem::replace(&mut self.has_installed, true);
@@ -96,14 +152,21 @@ impl SideBuilds {
             .iter()
             .filter(|entry| entry.kind == EntryKind::TypeScriptPlugin);
         self.plugin_entries = plugins.map(|entry| entry.output.clone()).collect();
-        if !found.host_run.is_empty() {
-            install::announce(&folder, &found.host_run, names, &names.bundles)?;
-        }
         Ok(found)
     }
 
+    /// Tells the running loader of the bundles the host modules run that are new or deleted.
+    fn tell_host(options: &Options, names: &CompanionFiles, files: &[String]) -> Result<()> {
+        if files.is_empty() {
+            return Ok(());
+        }
+        let folder =
+            install::running_folder(&options.root, &options.extensions_dir, options.is_web)?;
+        install::announce(&folder, files, names, &names.bundles)
+    }
+
     /// Bundles again if the entrypoints differ, `changed` holds a source of one, or `is_forced`;
-    /// and says what they reach.
+    /// deletes what a deleted one was bundled to; and says what they reach.
     pub(in crate::session) fn update(
         &mut self,
         options: &Options,
@@ -111,23 +174,37 @@ impl SideBuilds {
         changed: &[PathBuf],
         is_forced: bool,
     ) {
+        let names = &settings.companion_files;
         let entries = discover(&settings.entrypoints_folder);
         let is_needed = is_forced
             || self.is_stale
             || entries != self.entries
             || changed.iter().any(|file| self.inputs.contains(file));
+        let mut host_run = self
+            .withdraw(options, names, &entries)
+            .unwrap_or_else(|error| {
+                eprintln!("{error}");
+                Vec::new()
+            });
         self.entries = entries;
-        if !is_needed || self.entries.is_empty() {
-            return;
+        let outputs = self.entries.iter().map(|entry| Path::new(&entry.output));
+        self.folders
+            .extend(outputs.filter_map(Path::parent).map(Path::to_path_buf));
+        if is_needed && !self.entries.is_empty() {
+            let built = self.rebuild(options, names);
+            self.is_stale = built.is_err();
+            let found = built.unwrap_or_else(|error| {
+                eprintln!("{error}");
+                Outcome::default()
+            });
+            for line in &found.lines {
+                println!("{line}");
+            }
+            host_run.extend(found.host_run);
         }
-        let built = self.rebuild(options, &settings.companion_files);
-        self.is_stale = built.is_err();
-        let found = built.unwrap_or_else(|error| {
+        // Once, since each announcement replaces the one before
+        if let Err(error) = Self::tell_host(options, names, &host_run) {
             eprintln!("{error}");
-            Outcome::default()
-        });
-        for line in &found.lines {
-            println!("{line}");
         }
     }
 }
@@ -135,8 +212,49 @@ impl SideBuilds {
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeSet;
+    use std::fs;
 
-    use crate::session::deliver::side::{outcome, Outcome};
+    use crate::command::{Mode, Options};
+    use crate::session::deliver::side::{outcome, Outcome, SideBuilds};
+    use crate::tasks::answer::Settings;
+
+    #[test]
+    fn a_deleted_server_leaves_the_running_folder_and_is_announced(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let base = tempfile::tempdir()?;
+        let root = base.path().join("extension");
+        let extensions_dir = base.path().join("staged");
+        fs::create_dir_all(root.join("entrypoints"))?;
+        let manifest = r#"{"name":"one","publisher":"me","version":"0.0.1"}"#;
+        fs::write(root.join("package.json"), manifest)?;
+        let server = root.join("entrypoints/lint.server.ts");
+        fs::write(&server, "console.log(1);")?;
+        let options = Options {
+            mode: Mode::Develop,
+            root: root.clone(),
+            extensions_dir: extensions_dir.clone(),
+            entrypoints: None,
+            is_web: true,
+        };
+        let settings = Settings::sample(&root, None);
+        let mut side = SideBuilds::default();
+        side.update(&options, &settings, &[], false);
+        let names = &settings.companion_files;
+        let folder = crate::install::running_folder(&root, &extensions_dir, options.is_web)?;
+        let bundles = ["out/servers/lint.cjs", "out/servers/lint.cjs.js"];
+        assert!(bundles.iter().all(|file| folder.join(file).is_file()));
+        let announced = folder.join(&names.folder).join(&names.bundles);
+        fs::remove_file(&announced)?;
+
+        fs::remove_file(&server)?;
+        side.update(&options, &settings, std::slice::from_ref(&server), false);
+
+        assert!(bundles.iter().all(|file| !folder.join(file).exists()));
+        assert!(bundles.iter().all(|file| !root.join(file).exists()));
+        assert!(fs::read_to_string(announced)?.contains("out/servers/lint.cjs"));
+        assert!(side.is_output(&root, &root.join("out/servers/lint.cjs")));
+        Ok(())
+    }
 
     #[test]
     fn names_what_the_host_runs_and_says_what_waits() {

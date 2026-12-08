@@ -158,3 +158,33 @@ pub(crate) struct PagesCommand {
     pub(crate) arguments: Vec<String>,
     pub(crate) port: u16,
 }
+
+#[cfg(test)]
+impl Settings {
+    /// Those of the extension in `root`, whose host modules' Vite config is `host_config_file`.
+    pub(crate) fn sample(root: &Path, host_config_file: Option<&str>) -> Self {
+        let server = || Server {
+            name: String::new(),
+            file: root.join("server"),
+        };
+        Self {
+            config_file: root.join("vscode-svelte.config.ts"),
+            pages_config_file: root.join("vite.config.ts"),
+            host_config_file: host_config_file.map(|name| root.join(name)),
+            entrypoints_folder: root.join("entrypoints"),
+            page_entry: "main.ts".to_owned(),
+            public_folder: root.join("public"),
+            servers: Servers {
+                host: server(),
+                pages: server(),
+                relay: server(),
+            },
+            runtime_folder: "runtime".to_owned(),
+            signal_file: "signal".to_owned(),
+            reconfigure_signal: "reconfigure".to_owned(),
+            replace_signal: "replace".to_owned(),
+            companion_files: CompanionFiles::sample(),
+            is_lazy_activation: false,
+        }
+    }
+}

@@ -51,6 +51,26 @@ pub(crate) fn place(
     Ok(copied.into_iter().flatten().collect())
 }
 
+/// Deletes the `files`, from the extension folder `root`, there and from `folder`.
+pub(crate) fn withdraw(
+    root: &Path,
+    folder: &Path,
+    files: &[String],
+    names: &CompanionFiles,
+) -> Result<()> {
+    let root = normalize(root);
+    let hot = folder.join(&names.folder);
+    for file in files {
+        let copies = [root.join(file), folder.join(file)];
+        for copy in copies.into_iter().chain(holders(&hot, file)) {
+            if copy.is_file() {
+                fs::remove_file(&copy).map_err(Error::on("cannot delete", &copy))?;
+            }
+        }
+    }
+    Ok(())
+}
+
 /// Tells the running loader, by the file `name` among the companions, of the new `files` its host
 /// modules run or read, so what names them restarts.
 pub(crate) fn announce(

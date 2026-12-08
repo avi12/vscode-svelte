@@ -28,7 +28,7 @@ mod tests;
 mod translations;
 
 use folder::find_installed;
-pub(crate) use folder::{announce, place, running_folder, stage, Shipped, IGNORE_FILE};
+pub(crate) use folder::{announce, place, running_folder, stage, withdraw, Shipped, IGNORE_FILE};
 
 /// The runtime module the installed entry requires.
 const LOADER_FILE: &str = "loader.cjs";

@@ -8,7 +8,7 @@ mod shipped;
 mod stage;
 
 pub(super) use locate::find_installed;
-pub(crate) use outputs::{announce, place, running_folder};
+pub(crate) use outputs::{announce, place, running_folder, withdraw};
 pub(crate) use packaged::IGNORE_FILE;
 pub(crate) use shipped::Shipped;
 pub(crate) use stage::stage;
