@@ -6,6 +6,7 @@ const { noteCompanions } = require("./manifest/documented-ids.cjs");
 const { noteTypeScriptProxy } = require("./manifest/plugin-configurations.cjs");
 const { createRequirements } = require("./manifest/requirements.cjs");
 const { messagesFor, translate } = require("./manifest/translate.cjs");
+const { adoptMarkdown, reloadMarkdown } = require("../swap/public-api.cjs");
 const { createReconciler } = require("./reconcile.cjs");
 const { formatRouteFailure, Route, RouteError } = require("./route-failure.cjs");
 
@@ -18,11 +19,12 @@ const { formatRouteFailure, Route, RouteError } = require("./route-failure.cjs")
  * @param {Record<string, unknown> | undefined} parts.description
  * @param {{ contributes: unknown, manifest?: Record<string, unknown>, translations?: any }} parts.plan
  * @param {string} [parts.language] The window's, which the `%key%` texts are shown in
+ * @returns {boolean} Whether the Markdown contribution came or went.
  * @throws {RouteError} When VS Code no longer lets it change.
  */
 function adopt({ description, plan, language }) {
   if (!description) {
-    return;
+    return false;
   }
 
   const messages = messagesFor({
@@ -30,6 +32,10 @@ function adopt({ description, plan, language }) {
     language
   });
   try {
+    const { contributes, isToggled } = adoptMarkdown({
+      description,
+      contributes: ownContributions(plan.contributes)
+    });
     Object.assign(
       description,
       translate({
@@ -38,11 +44,12 @@ function adopt({ description, plan, language }) {
       }),
       {
         contributes: translate({
-          value: ownContributions(plan.contributes),
+          value: contributes,
           messages
         })
       }
     );
+    return isToggled;
   } catch (error) {
     throw new RouteError(Route.MANIFEST, Object(error).message);
   }
@@ -181,14 +188,23 @@ function createPlanApplier(parts) {
     });
     try {
       noteTypeScriptProxy(plan.typescriptProxy);
-      for (const description of descriptionsOf({
-        vscode,
-        context
-      })) {
+      const descriptions = [
+        ...descriptionsOf({
+          vscode,
+          context
+        })
+      ];
+      const toggles = descriptions.map(description =>
         adopt({
           description,
           plan,
           language: vscode.env?.language
+        })
+      );
+      if (toggles.includes(true)) {
+        reloadMarkdown({
+          vscode,
+          log
         });
       }
 

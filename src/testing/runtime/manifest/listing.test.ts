@@ -213,3 +213,46 @@ describe("a renamed extension", () => {
     assert.deepEqual(steps, ["release", "hand over"]);
   });
 });
+
+describe("the Markdown contribution", () => {
+  it("stays in what VS Code reads, and only its coming or going refreshes the preview", async () => {
+    const run: string[] = [];
+    const description: Record<string, unknown> = {};
+    let plan = "";
+    const apply = createPlanApplier(
+      Object({
+        vscode: {
+          extensions: {
+            getExtension: () => undefined
+          },
+          commands: {
+            executeCommand: async (command: string) => run.push(command)
+          }
+        },
+        context: {
+          extension: {
+            id: OWN_ID,
+            packageJSON: description
+          }
+        },
+        visibleViews: () => [],
+        log() {},
+        onAdded() {},
+        readPlan: () => plan,
+        io: {}
+      })
+    );
+    const seen: number[] = [];
+    for (const [revision, contributes] of [{}, { "markdown.markdownItPlugins": true }, {}, {}].entries()) {
+      plan = JSON.stringify({
+        revision,
+        contributes,
+        extensions: []
+      });
+      await apply();
+      seen.push(run.filter(command => command === "markdown.api.reloadPlugins").length);
+      assert.deepEqual(description["contributes"], { "markdown.markdownItPlugins": true });
+    }
+    assert.deepEqual(seen, [0, 1, 2, 2]);
+  });
+});

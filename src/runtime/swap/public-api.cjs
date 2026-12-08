@@ -9,6 +9,8 @@ const { describeError } = require("../host/log.cjs");
 const MARKDOWN_PLUGINS = "markdown.markdownItPlugins";
 const EXTEND_MARKDOWN = "extendMarkdownIt";
 const RELOAD_MARKDOWN = "markdown.api.reloadPlugins";
+/** Whether the sources contribute it now: under dev the installed manifest, and so the description, always do. */
+const CONTRIBUTES_MARKDOWN = Symbol.for("vscode-svelte.contributes-markdown");
 
 /**
  * What outlives every session.
@@ -25,7 +27,38 @@ function isForwardable(value) {
 
 /** @param {unknown} context */
 function contributesMarkdown(context) {
-  return Boolean(Object(context).extension?.packageJSON?.contributes?.[MARKDOWN_PLUGINS]);
+  const description = Object(context).extension?.packageJSON;
+  return description?.[CONTRIBUTES_MARKDOWN] ?? Boolean(description?.contributes?.[MARKDOWN_PLUGINS]);
+}
+
+/**
+ * Notes on `description` whether `contributes`, the sources', name the Markdown contribution, and keeps it in what
+ * VS Code reads, so that adding or removing it is no more than a refresh of the preview.
+ * @param {{ description: Record<PropertyKey, any>, contributes: Record<string, unknown> }} parts
+ */
+function adoptMarkdown({ description, contributes }) {
+  const before = description[CONTRIBUTES_MARKDOWN];
+  const isContributed = Boolean(contributes[MARKDOWN_PLUGINS]);
+  // Not enumerable: no part of the manifest others read
+  Object.defineProperty(description, CONTRIBUTES_MARKDOWN, {
+    value: isContributed,
+    configurable: true
+  });
+  return {
+    contributes: {
+      ...contributes,
+      [MARKDOWN_PLUGINS]: true
+    },
+    isToggled: before !== undefined && before !== isContributed
+  };
+}
+
+/** Has the Markdown preview ask for `extendMarkdownIt` again. @param {{ vscode: any, log: (message: string) => void }} parts */
+function reloadMarkdown({ vscode, log }) {
+  // Not awaited: it may wait for this extension, and a swap must not wait for it
+  Promise.resolve(vscode.commands.executeCommand(RELOAD_MARKDOWN)).catch(error =>
+    log(`Could not refresh the Markdown preview\n${describeError(error)}`)
+  );
 }
 
 /** The `extendMarkdownIt` of an extension that returns none. @param {unknown} parser */
@@ -40,9 +73,9 @@ function callable() {}
  * An object, or a function if the first `exports` were one, that reads whatever `slot.current` is now.
  * @param {object} parts
  * @param {ApiSlot} parts.slot
- * @param {Record<string, unknown>} parts.fallbacks What it answers while `current` has no such property.
+ * @param {unknown} parts.context
  */
-function createForwarder({ slot, fallbacks }) {
+function createForwarder({ slot, context }) {
   /** @type {WeakMap<object, WeakMap<Function, Function>>} */
   const methods = new WeakMap();
 
@@ -71,8 +104,9 @@ function createForwarder({ slot, fallbacks }) {
   const forwarder = new Proxy(typeof slot.current === "function" ? callable.bind(null) : {}, {
     get(_, key) {
       const owner = current();
-      const isFallback = !(key in owner) && Object.hasOwn(fallbacks, key);
-      const value = isFallback ? fallbacks[String(key)] : owner[key];
+      // Markdown asks every extension under dev, so one whose sources do not contribute keeps the parser
+      const isKept = key === EXTEND_MARKDOWN && !(key in owner && contributesMarkdown(context));
+      const value = isKept ? keepParser : owner[key];
       return typeof value === "function"
         ? methodOf({
             method: value,
@@ -109,6 +143,11 @@ function createForwarder({ slot, fallbacks }) {
   return forwarder;
 }
 
+/** What `exports` the stand-in stands for: none yet is an object still to come. @param {ApiSlot} slot */
+function standFor(slot) {
+  return slot.current === undefined ? {} : slot.current;
+}
+
 /**
  * What the loader's `activate` returns: decided once, as VS Code takes it once.
  * @param {object} parts
@@ -119,21 +158,22 @@ function createForwarder({ slot, fallbacks }) {
  */
 function handOut({ slot, context, log }) {
   const isFirst = !("api" in slot);
+  const current = standFor(slot);
   if (isFirst) {
     slot.isStale = false;
-    slot.api = isForwardable(slot.current)
+    slot.api = isForwardable(current)
       ? createForwarder({
           slot,
-          fallbacks: contributesMarkdown(context) ? { [EXTEND_MARKDOWN]: keepParser } : {}
+          context
         })
-      : slot.current;
+      : current;
     return slot.api;
   }
 
   // A primitive is a copy, and whether the stand-in can be called is fixed when it is made
   const isOutdated = isForwardable(slot.api)
-    ? !isForwardable(slot.current) || (typeof slot.api === "function") !== (typeof slot.current === "function")
-    : slot.api !== slot.current;
+    ? !isForwardable(current) || (typeof slot.api === "function") !== (typeof current === "function")
+    : slot.api !== current;
   if (isOutdated) {
     log("The extension now exports a value of another kind; other extensions see it after a window reload");
   }
@@ -167,13 +207,15 @@ function refreshMarkdown({ slot, context, vscode, log }) {
     return;
   }
 
-  // Not awaited: it may wait for this extension, and a swap must not wait for it
-  Promise.resolve(vscode.commands.executeCommand(RELOAD_MARKDOWN)).catch(error =>
-    log(`Could not refresh the Markdown preview\n${describeError(error)}`)
-  );
+  reloadMarkdown({
+    vscode,
+    log
+  });
 }
 
 module.exports = {
+  adoptMarkdown,
+  reloadMarkdown,
   handOut,
   refreshMarkdown
 };

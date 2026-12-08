@@ -164,7 +164,9 @@ describe("companions", () => {
       displayName: "Sample 2",
       description: "A sample",
       contributes: {
-        notebookRenderer: []
+        notebookRenderer: [],
+        // Under dev every description holds it, so adding or removing it is a refresh of the preview
+        "markdown.markdownItPlugins": true
       }
     });
   });

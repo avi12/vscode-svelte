@@ -177,8 +177,8 @@ export default defineExtension({
 });
 ```
 
-`dev` swaps an edited plugin and refreshes the open previews. Adding or removing the contribution takes one window
-reload.
+`dev` swaps an edited plugin and refreshes the open previews, as it does when you add or remove the contribution: the
+installed copy always holds it, and keeps the preview's parser as it is while your manifest does not.
 
 ## Renderers, previews, servers and workers
 

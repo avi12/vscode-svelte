@@ -141,7 +141,7 @@ value; several must each return a plain object, and a key two of them export is 
 stand-in that forwards to the newest version (a stored method keeps the old code; a primitive, or a change between a
 function and an object, waits for a window reload). A markdown preview plugin is
 `activate: () => ({ extendMarkdownIt: md => md.use(plugin) })` with `"markdown.markdownItPlugins": true` contributed;
-`dev` swaps it and refreshes the previews.
+`dev` swaps it, also when the contribution is added or removed, and refreshes the previews.
 
 `<name>.node.ts` and `<name>.web.ts` (or `<name>/index.node.ts`, `index.web.ts`) run only in the desktop or remote
 extension host, or only in the web one; one of each may share a name. `build` and `dev` leave it out of the other host.
@@ -774,9 +774,10 @@ read from it
   `onLanguageModelTool:<name>`, `onWebviewPanel:<viewType>`), and menus or keybindings that run an own command nobody provides
 - `"browser": "./out/web.cjs"` is the web extension host's entry ([Web extensions](#web-extensions))
 - `dev` swaps every contribution, and the files it names, without a reload: they live in companion extensions without
-  code, which VS Code adds and removes while it runs (README, "Contributions"). The installed copy itself holds no
-  `contributes`; `context.extension.packageJSON.contributes` is the source's (without `typescriptServerPlugins`), as is that of
-  `extensions.getExtension(ownId)`; `context.extensionMode` is `Development`
+  code, which VS Code adds and removes while it runs (README, "Contributions"). The installed copy itself holds only
+  `markdown.markdownItPlugins` and `chatSessions`; `context.extension.packageJSON.contributes` is the source's (without
+  `typescriptServerPlugins`, with `markdown.markdownItPlugins` always), as is that of `extensions.getExtension(ownId)`;
+  `context.extensionMode` is `Development`
 - Other keys apply live where VS Code allows, and `dev` says in one line what does not (README, "Manifest"). The limits:
   `extensionKind` and an added or removed `browser` apply when VS Code adds the extension; a new proposed API needs VS
   Code started with `--enable-proposed-api`; the window's own copy of the manifest (Running Extensions, the trust

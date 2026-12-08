@@ -4,10 +4,12 @@ import { test } from "node:test";
 
 import type * as lifecycle from "#runtime/entrypoints/lifecycle.cjs";
 import type * as generationsModule from "#runtime/host/generations.cjs";
+import type * as publicApiModule from "#runtime/swap/public-api.cjs";
 
 const load = createRequire(import.meta.url);
 const { createExtension, publicApiOf }: typeof lifecycle = load("#runtime/entrypoints/lifecycle.cjs");
 const { createGenerations }: typeof generationsModule = load("#runtime/host/generations.cjs");
+const { adoptMarkdown }: typeof publicApiModule = load("#runtime/swap/public-api.cjs");
 
 class Api {
   readonly #name: string;
@@ -59,6 +61,7 @@ function dev({ isMarkdown = false } = {}) {
   });
   return {
     generations,
+    context,
     commands,
     messages,
     async swap(name: string, value: unknown) {
@@ -171,4 +174,20 @@ test("without the contribution nothing is refreshed", async () => {
   generations.handOut();
   await swap("a", {});
   assert.deepEqual(commands, []);
+});
+
+test("an extension that returns nothing yet can add extendMarkdownIt and the contribution while it runs", async () => {
+  const { generations, context, swap } = dev();
+  await swap("a", undefined);
+  const api: { extendMarkdownIt: (parser: string) => string } = generations.handOut();
+  await swap("a", { extendMarkdownIt: (parser: string) => `${parser}+plugin` });
+  // Not contributed, though the installed manifest has Markdown ask
+  assert.equal(api.extendMarkdownIt("md"), "md");
+  adoptMarkdown({
+    description: context.extension.packageJSON,
+    contributes: {
+      "markdown.markdownItPlugins": true
+    }
+  });
+  assert.equal(api.extendMarkdownIt("md"), "md+plugin");
 });

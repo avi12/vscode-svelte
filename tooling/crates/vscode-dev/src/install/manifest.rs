@@ -28,7 +28,10 @@ const IDENTITY_KEYS: [&str; 2] = [key::PUBLISHER, key::NAME];
 /// calls `extendMarkdownIt` of whoever contributes it, which a companion, having no code, cannot
 /// answer. `chatSessions` is read only off an extension whose proposed API VS Code enables, which
 /// `--enable-proposed-api` names by id, and a companion has another.
-pub(super) const OWN_CONTRIBUTIONS: [&str; 2] = ["markdown.markdownItPlugins", CHAT_SESSIONS];
+pub(super) const OWN_CONTRIBUTIONS: [&str; 2] = [MARKDOWN_PLUGINS, CHAT_SESSIONS];
+/// The own contribution the installed manifest always holds, so adding or removing it takes no
+/// reload: the runtime keeps the parser as it is while the sources do not contribute it.
+const MARKDOWN_PLUGINS: &str = "markdown.markdownItPlugins";
 /// The own contribution VS Code reads only when a window loads.
 const CHAT_SESSIONS: &str = "chatSessions";
 /// What the icon copied under a name of its content begins with.
@@ -73,13 +76,15 @@ pub(crate) fn identity(manifest: &Manifest, folder: &Path) -> Result<Identity> {
     view(value, &folder.join(MANIFEST_FILE))
 }
 
-/// The part of the source's contributions the installed manifest holds itself.
+/// The contributions the installed manifest holds itself.
 fn own_contributions(source: &Manifest) -> Manifest {
     let contributes = source.get(key::CONTRIBUTES).and_then(Value::as_object);
-    OWN_CONTRIBUTIONS
+    let mut own: Manifest = OWN_CONTRIBUTIONS
         .into_iter()
         .filter_map(|name| Some((name.to_owned(), contributes?.get(name)?.clone())))
-        .collect()
+        .collect();
+    own.insert(MARKDOWN_PLUGINS.into(), Value::Bool(true));
+    own
 }
 
 /// Copies the icon under a name of its content, since VS Code keeps a picture by its address, and
@@ -125,10 +130,10 @@ pub(super) fn sync(folder: &Path, source: &Manifest, written: Written<'_>) -> Re
         .map_or(version.clone(), str::to_owned);
     let mut next = source.clone();
     next.shift_remove(key::CONTRIBUTES);
-    let own = own_contributions(source);
-    if !own.is_empty() {
-        next.insert(key::CONTRIBUTES.into(), Value::Object(own));
-    }
+    next.insert(
+        key::CONTRIBUTES.into(),
+        Value::Object(own_contributions(source)),
+    );
     if let Some(icon) = dated_icon(folder, written.root, source)? {
         next.insert(key::ICON.into(), icon.into());
     }

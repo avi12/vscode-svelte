@@ -33,6 +33,13 @@ fn sample() -> Value {
     })
 }
 
+/// `manifest` as a copy `dev` has installed holds it, which always contributes the Markdown flag.
+fn as_installed(manifest: &Value) -> Value {
+    let mut installed = manifest.clone();
+    installed["contributes"]["markdown.markdownItPlugins"] = true.into();
+    installed
+}
+
 /// The extension's manifest, in the extension folder and in its installed copy.
 fn fixture(manifest: &Value) -> io::Result<Fixture> {
     let base = tempfile::tempdir()?;
@@ -41,9 +48,11 @@ fn fixture(manifest: &Value) -> io::Result<Fixture> {
     let installed = extensions_dir.join("me.sample-1.0.0");
     fs::create_dir(&root)?;
     fs::create_dir_all(installed.join("dist"))?;
-    for folder in [&root, &installed] {
-        fs::write(folder.join("package.json"), manifest.to_string())?;
-    }
+    fs::write(root.join("package.json"), manifest.to_string())?;
+    fs::write(
+        installed.join("package.json"),
+        as_installed(manifest).to_string(),
+    )?;
     Ok(Fixture {
         _base: base,
         root,
@@ -153,7 +162,7 @@ fn leaves_the_contributions_to_companions_and_activates_the_extension(
     assert!(fixture.install()?.is_contributions_changed);
     // VS Code reads the changed manifest on the next reload instead of its cached copy
     assert!(fs::metadata(&list)?.modified()? > SystemTime::UNIX_EPOCH + Duration::from_secs(1));
-    let mut expected = sample();
+    let mut expected = as_installed(&sample());
     expected["activationEvents"] = json!(["onUri", "onStartupFinished"]);
     assert_eq!(fixture.manifest()?, expected);
     assert!(fixture
@@ -165,7 +174,7 @@ fn leaves_the_contributions_to_companions_and_activates_the_extension(
 }
 
 #[test]
-fn keeps_the_markdown_plugin_flag_and_asks_for_a_reload_only_when_it_comes_or_goes(
+fn always_holds_the_markdown_plugin_flag_so_only_chat_sessions_change_the_manifest(
 ) -> Result<(), Box<dyn std::error::Error>> {
     let fixture = fixture(&sample())?;
     fixture.install()?;
@@ -186,7 +195,15 @@ fn keeps_the_markdown_plugin_flag_and_asks_for_a_reload_only_when_it_comes_or_go
     assert!(!fixture.install()?.is_manifest_changed);
     fixture.write_source(&sample())?;
     assert!(fixture.install()?.is_manifest_changed);
-    assert_eq!(fixture.manifest()?.get("contributes"), None);
+    let kept = json!({ "markdown.markdownItPlugins": true });
+    assert_eq!(fixture.manifest()?["contributes"], kept);
+    let mut markdown_only = sample();
+    markdown_only["contributes"] = kept.clone();
+    fixture.write_source(&markdown_only)?;
+    assert!(!fixture.install()?.is_manifest_changed);
+    fixture.write_source(&sample())?;
+    assert!(!fixture.install()?.is_manifest_changed);
+    assert_eq!(fixture.manifest()?["contributes"], kept);
     Ok(())
 }
 
@@ -204,7 +221,7 @@ fn keeps_the_installed_version_and_what_vs_code_added() -> Result<(), Box<dyn st
     source["description"] = "new".into();
     fixture.write_source(&source)?;
     assert!(fixture.install()?.is_manifest_changed);
-    let mut expected = source;
+    let mut expected = as_installed(&source);
     expected["version"] = "1.0.0".into();
     expected["activationEvents"] = json!(["onStartupFinished"]);
     expected["__metadata"] = json!({ "id": "x" });
