@@ -11,6 +11,7 @@ const { createOwnerLookup } = require("../host/module-graph.cjs");
 const { createSwapper } = require("../host/swapper.cjs");
 const { staleUnits } = require("../host/units.cjs");
 const { createLiveApi } = require("../live-api.cjs");
+const { isImageFile } = require("../live/kept/views/icon-files.cjs");
 const { createGenerationClock } = require("../relay/generation-clock.cjs");
 const { CORE_VERSION, takeOver } = require("../swap/handover.cjs");
 const { createStore } = require("../swap/kernel.cjs");
@@ -280,6 +281,11 @@ async function start({ url, context, exports, log, replace, handed: released }) 
     }
 
     if (event.type === EVENT.ASSETS) {
+      // The worker cannot rename an image, and VS Code keeps the one it has for a URL
+      if (event.ids.some(isImageFile)) {
+        log("Reload the window to see an edited icon that VS Code already shows");
+      }
+
       swapper.recordReaders(event.ids);
       return;
     }

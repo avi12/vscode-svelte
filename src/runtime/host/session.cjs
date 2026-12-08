@@ -6,6 +6,7 @@ const { stripVTControlCharacters } = require("node:util");
 const { followCompanions } = require("../companions/follow.cjs");
 const { VSCODE_SPECIFIER } = require("../native/options.cjs");
 const { createRelay } = require("../relay/relay.cjs");
+const { isImageFile } = require("../live/kept/views/icon-files.cjs");
 const { hookRequire } = require("../require-hook.cjs");
 const { takeOver } = require("../swap/handover.cjs");
 const { bindCore, createCore } = require("./core.cjs");
@@ -232,7 +233,14 @@ async function start({ options, context, exports, replace, handed: released }) {
     const stopFollowing = companions.watch(followPlan);
     const stopWorkspace = companions.watchWorkspace(settle);
     const stopBundles = companions.watchBundles(swapper.recordUsers);
-    const stopAssets = companions.watchAssets(swapper.recordReaders);
+    const stopAssets = companions.watchAssets(files => {
+      // What a tree shows is asked for again, for the icons' new content
+      if (files.some(isImageFile)) {
+        live.refreshTrees();
+      }
+
+      swapper.recordReaders(files);
+    });
     // Strings are already on screen, so a changed translation starts every entrypoint anew
     const stopTranslations = l10n?.watch(() => swapper.restart(() => discover().map(({ name }) => name)));
     if (handed) {

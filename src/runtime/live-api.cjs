@@ -45,8 +45,10 @@ const { createStore } = require("./swap/kernel.cjs");
  * @param {object} [parts.l10n]  Answers `vscode.l10n` in place of VS Code's, which never rereads its bundle
  * @param {(line: string) => void} [parts.note]  Says what a swap left pending
  * @param {import("./swap/kernel.cjs").Store} [parts.store]  That of the version this one takes over from
+ * @param {(item: any) => any} [parts.treeItem]  What VS Code is given for a tree item
  */
-function createLiveApi({ vscode, swapMessage, ownerOf, panelState, l10n, note, store = createStore() }) {
+function createLiveApi(parts) {
+  const { vscode, swapMessage, ownerOf, panelState, l10n, note, store = createStore(), treeItem } = parts;
   const generation = createGeneration({
     ...(ownerOf && {
       ownerOf
@@ -107,7 +109,10 @@ function createLiveApi({ vscode, swapMessage, ownerOf, panelState, l10n, note, s
     createPanel: panels.overrides.createWebviewPanel,
     registerSerializer: panels.overrides.registerWebviewPanelSerializer,
     swapMessage,
-    store
+    store,
+    ...(treeItem && {
+      treeItem
+    })
   });
 
   // Wrapped first, so the cached `window` wrapper is the one carrying the overrides. They take VS Code's own
@@ -273,6 +278,7 @@ function createLiveApi({ vscode, swapMessage, ownerOf, panelState, l10n, note, s
 
   return {
     releaseRegistrations,
+    refreshTrees: kept.refreshTrees,
     api,
     wrapContext,
     runInScope: generation.run,

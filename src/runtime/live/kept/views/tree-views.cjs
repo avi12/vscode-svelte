@@ -26,13 +26,16 @@ const VIEW_FIELDS = /** @type {const} */ (["title", "message", "description", "b
  * @param {object} parts
  * @param {new () => import("vscode").EventEmitter<any>} parts.emitterClass
  * @param {import("../../../swap/kernel.cjs").Store} parts.store
+ * @param {(item: any) => any} parts.treeItem  What VS Code is given for an item of the provider's
  */
-function createRelays({ emitterClass, store }) {
+function createRelays({ emitterClass, store, treeItem }) {
   const providers = store.facading({
     name: "tree.provider",
     call: {
-      getTreeItem: (/** @type {Relay} */ relay, element) =>
-        /** @type {Provider} */ (relay.provider).getTreeItem(element),
+      getTreeItem(/** @type {Relay} */ relay, element) {
+        const item = /** @type {Provider} */ (relay.provider).getTreeItem(element);
+        return "then" in item ? item.then(treeItem) : treeItem(item);
+      },
       getChildren: (/** @type {Relay} */ relay, element) => relay.provider?.getChildren(element),
       getParent: (/** @type {Relay} */ relay, element) => relay.provider?.getParent?.(element),
       resolveTreeItem: (/** @type {Relay} */ relay, item, element, token) =>
@@ -109,8 +112,10 @@ function fixedOptions({ treeDataProvider: _provider, dragAndDropController, ...o
  * @param {import("../../generation.cjs").Generation} parts.generation
  * @param {ReturnType<typeof import("../item-state.cjs").createItemStates>} parts.items
  * @param {import("../../../swap/kernel.cjs").Store} [parts.store]
+ * @param {(item: any) => any} [parts.treeItem]  As the relays take it; the item itself unless given
  */
-function createTreeViews({ window, emitterClass, generation, items, store = createStore() }) {
+function createTreeViews(parts) {
+  const { window, emitterClass, generation, items, store = createStore(), treeItem = item => item } = parts;
   const { entries, relays } = store.state({
     name: "treeViews",
     create: () => ({
@@ -125,7 +130,8 @@ function createTreeViews({ window, emitterClass, generation, items, store = crea
   });
   const relaying = createRelays({
     emitterClass,
-    store
+    store,
+    treeItem
   });
 
   /**
@@ -177,6 +183,12 @@ function createTreeViews({ window, emitterClass, generation, items, store = crea
   }
 
   return {
+    /** Has VS Code ask for every item again. */
+    refresh() {
+      for (const { resource } of /** @type {Set<{ resource: Disposable }>} */ (entries)) {
+        relays.get(resource)?.changed.fire(undefined);
+      }
+    },
     /**
      * Drops what is registered for the views, which VS Code contributed anew without a data provider.
      * @param {string[]} viewIds

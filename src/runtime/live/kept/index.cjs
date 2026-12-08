@@ -63,9 +63,11 @@ const LANGUAGE_STATUS_FIELDS = /** @type {const} */ ([
  * @param {(viewType: string, serializer: any) => unknown} parts.registerSerializer
  * @param {string} parts.swapMessage  Keys what a swap says to a page
  * @param {import("../../swap/kernel.cjs").Store} [parts.store]
+ * @param {(item: any) => any} [parts.treeItem]  What VS Code is given for a tree item
  */
 function createKept(parts) {
   const { vscode, generation, surfaces, createPanel, registerSerializer, swapMessage, store = createStore() } = parts;
+  const { treeItem } = parts;
   const { window, languages = {}, commands, EventEmitter: emitterClass } = vscode;
   const scopeOf = generation.currentScope;
   const channels = createOutputChannels({
@@ -102,7 +104,10 @@ function createKept(parts) {
     emitterClass,
     generation,
     items,
-    store
+    store,
+    ...(treeItem && {
+      treeItem
+    })
   });
   const ptys = createPtyRelays({
     emitterClass,
@@ -367,6 +372,7 @@ function createKept(parts) {
 
   return {
     releaseRegistrations,
+    refreshTrees: treeViews.refresh,
     openPanelCount: panels.openCount,
     forgetViews: treeViews.forget,
     namespaces,
