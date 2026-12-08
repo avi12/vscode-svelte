@@ -325,6 +325,23 @@ unless both are set, so show the page somewhere else then
 2. `"enable-proposed-api": ["publisher.name"]` in VS Code's `argv.json` (the command **Preferences: Configure Runtime
    Arguments**), then quit VS Code and start it again
 
+```ts
+import { InsetPlacement, showPageInset } from "vscode-svelte/inset";
+
+showPageInset({
+  editor,
+  lines: editor.selection,
+  placement: InsetPlacement.BELOW,
+  height: 8,
+  extensionUri,
+  page: "note"
+});
+```
+
+`lines` is one zero-based line or a span such as a `Range`, its end line included; `placement` is `"above"` or `"below"`
+(`InsetPlacement`). Above line 0 is the top of the file. Under `dev`, an edit of where the page goes takes effect on the
+swap: a new inset opens there and the old one closes a few seconds later
+
 ## Entrypoints
 
 An extension wires no entry module: `build` and the development loader discover the `entrypoints` folder and make VS

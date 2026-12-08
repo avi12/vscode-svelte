@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { createInsetKeeper } from "#runtime/live/insets.cjs";
+import { createInsetKeeper, HELD_MILLISECONDS } from "#runtime/live/insets.cjs";
 
 function fakeWindow() {
   const made: { disposed: boolean }[] = [];
@@ -76,5 +76,24 @@ test("an inset kept across a swap keeps its document when the policy changed", (
   // A later render of the new version is still the pending change
   second.webview.html = shell("connect-src b");
   assert.equal(second.webview.html, shell("connect-src a"));
+  keeper.dispose();
+});
+
+test("a swap that moves an inset opens it at the new line and closes the old one", context => {
+  context.mock.timers.enable({ apis: ["setTimeout"] });
+  const window = fakeWindow();
+  const keeper = createInsetKeeper({ window });
+  const first = keeper.create(editor, 2, 10);
+
+  keeper.beginSwap();
+  first.dispose();
+  keeper.create(editor, 5, 10);
+  keeper.endSwap();
+  context.mock.timers.tick(HELD_MILLISECONDS);
+
+  assert.deepEqual(
+    window.made.map(inset => inset.disposed),
+    [true, false]
+  );
   keeper.dispose();
 });

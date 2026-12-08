@@ -379,8 +379,12 @@ and opened again, and `dev` says what is pending.
 | `Page`               | `webview`, `extensionUri`, `page`, `preview?`, `csp?` (for `pageHtml`)                                                   |
 | `DevPage`            | `origin`, `page`, `cspSource`, `preview?`, `csp?` (for `devPageHtml`)                                                    |
 | `WebviewPublicFile`  | `webview`, `extensionUri`, `file` (for `publicUrl`)                                                                      |
-| `InsetPage<Message>` | `ShownPage` without `webview` and `onDidDispose`, plus `editor`, `line`, `height`                                        |
+| `InsetPage<Message>` | `ShownPage` without `webview` and `onDidDispose`, plus `editor`, `lines`, `placement`, `height`                          |
 | `PageInset`          | `editor`, `line`, `height`, `webview`, `onDidDispose`, `dispose()`                                                       |
+
+`vscode-svelte/inset` also exports `InsetPlacement` (`ABOVE: "above"`, `BELOW: "below"`) and `InsetLines`, a zero-based
+line or a `{ start: { line }, end: { line } }` span such as a `Range`. `above` goes before the first line and `below`
+after the last. `PageInset.line` is VS Code's own number, the line the inset is below: -1 above line 0
 
 `PAGES_OUT_FOLDER` (`out/pages`) is where `build` writes the pages
 
