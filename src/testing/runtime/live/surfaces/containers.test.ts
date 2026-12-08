@@ -214,6 +214,20 @@ test("a comment controller keeps its threads, with what users wrote", async () =
   assert.equal(thread.isDisposed, false);
 });
 
+test("a thread the old code disposed in the swap is handed to the new code", async () => {
+  const { fake, api, run, swap } = setUp();
+  function activate() {
+    return api.comments.createCommentController("sample").createCommentThread("file:///a");
+  }
+  const thread = run(activate);
+  thread.dispose();
+  const again = await swap(activate);
+
+  assert.equal(again, thread);
+  assert.equal(thread.isDisposed, false);
+  assert.equal(fake.controllers.length, 1);
+});
+
 test("source control keeps its message and groups; a group the new code drops goes", async () => {
   const { fake, api, run, swap } = setUp();
   function activate(groups: string[]) {

@@ -1,6 +1,8 @@
 // `vscode-svelte/native`: VS Code's own surfaces for what a webview should not draw, made from plain data: quick picks
 // with icons and buttons, input boxes that validate, notifications with actions, progress, status bar items,
-// Markdown tooltips and trees. They run in the extension host
+// Markdown tooltips, trees and comment threads. They run in the extension host
+export { createThreadView } from "./comment-thread.ts";
+export type { ThreadComment, ThreadState, ThreadView, ThreadViewOptions } from "./comment-thread.ts";
 export { askText } from "./input.ts";
 export type { TextQuestion, Validation } from "./input.ts";
 export { markdownTooltip } from "./markdown.ts";

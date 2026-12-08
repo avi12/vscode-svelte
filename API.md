@@ -566,16 +566,17 @@ call the swapped host can no longer answer rejects
 
 ### `vscode-svelte/native`
 
-| Function                                          | Resolves with or returns                     | Types                                                    |
-| ------------------------------------------------- | -------------------------------------------- | -------------------------------------------------------- |
-| `pickValue(options)`                              | the value chosen, `undefined` when dismissed | `PickOptions`, `PickItem`, `PickSeparator`, `PickButton` |
-| `pickValues(options)`                             | the values accepted, or `undefined`          | `PickControls` (`setItems`, `hide`), given to `onButton` |
-| `askText(question)`                               | the text, or `undefined`                     | `TextQuestion`, `Validation`                             |
-| `notify({ severity, message, actions })`          | the pressed action's value, or `undefined`   | `Notification`, `NotificationAction`, `Severity`         |
-| `runWithProgress({ title, place, task })`         | the task's result                            | `ProgressTask`, `ProgressReport`, `Place`                |
-| `showStatus({ item, view })`                      | nothing; redraws the status bar item         | `StatusView`, `Standing`                                 |
-| `markdownTooltip({ markdown, commands })`         | a `MarkdownString` without raw HTML          | `MarkdownTooltip`                                        |
-| `createDataTree({ roots, childrenOf, describe })` | `{ provider, refresh, dispose }`             | `DataTree`, `NodeView`, `NodeChildren`                   |
+| Function                                          | Resolves with or returns                     | Types                                                             |
+| ------------------------------------------------- | -------------------------------------------- | ----------------------------------------------------------------- |
+| `pickValue(options)`                              | the value chosen, `undefined` when dismissed | `PickOptions`, `PickItem`, `PickSeparator`, `PickButton`          |
+| `pickValues(options)`                             | the values accepted, or `undefined`          | `PickControls` (`setItems`, `hide`), given to `onButton`          |
+| `askText(question)`                               | the text, or `undefined`                     | `TextQuestion`, `Validation`                                      |
+| `notify({ severity, message, actions })`          | the pressed action's value, or `undefined`   | `Notification`, `NotificationAction`, `Severity`                  |
+| `runWithProgress({ title, place, task })`         | the task's result                            | `ProgressTask`, `ProgressReport`, `Place`                         |
+| `showStatus({ item, view })`                      | nothing; redraws the status bar item         | `StatusView`, `Standing`                                          |
+| `markdownTooltip({ markdown, commands })`         | a `MarkdownString` without raw HTML          | `MarkdownTooltip`                                                 |
+| `createThreadView(options)`                       | `{ show(state), hide(), dispose() }`         | `ThreadViewOptions`, `ThreadState`, `ThreadComment`, `ThreadView` |
+| `createDataTree({ roots, childrenOf, describe })` | `{ provider, refresh, dispose }`             | `DataTree`, `NodeView`, `NodeChildren`                            |
 
 ### `vscode-svelte/pade`
 

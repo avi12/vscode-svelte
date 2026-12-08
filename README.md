@@ -572,15 +572,16 @@ stays CommonJS. VS Code loads ES modules from 1.100, so set `engines.vscode` to 
 `vscode-svelte/native` makes VS Code's own surfaces from plain data, for what a webview should not draw. It runs in the
 extension host, where each call opens the real quick pick, input box, notification or tree
 
-| Function                                          | Surface                                                                                                                       |
-| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `pickValue`, `pickValues({ items, onButton, … })` | A quick pick with a codicon and buttons on each row, separators, several choices, and `onButton` that may replace the items   |
-| `askText({ validate, step, … })`                  | An input box that validates as the user types, even asynchronously, with an error, warning or info message and a step counter |
-| `notify({ severity, message, actions, modal })`   | A notification whose answer is the `value` of the action pressed                                                              |
-| `runWithProgress({ title, place, task })`         | Progress in a notification, the status bar, a source control view or a view of yours, reporting a percentage                  |
-| `showStatus({ item, view })`                      | What a status bar item shows: a codicon, text, a Markdown tooltip, a warning or error colour, a command                       |
-| `markdownTooltip({ markdown, commands })`         | Markdown for tooltips and hovers, with codicons, no raw HTML and `command:` links only for the commands named                 |
-| `createDataTree({ roots, childrenOf, describe })` | The data provider of a tree view from plain nodes: icon, tooltip, context value, command; `refresh(node)`                     |
+| Function                                            | Surface                                                                                                                       |
+| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `pickValue`, `pickValues({ items, onButton, … })`   | A quick pick with a codicon and buttons on each row, separators, several choices, and `onButton` that may replace the items   |
+| `askText({ validate, step, … })`                    | An input box that validates as the user types, even asynchronously, with an error, warning or info message and a step counter |
+| `notify({ severity, message, actions, modal })`     | A notification whose answer is the `value` of the action pressed                                                              |
+| `runWithProgress({ title, place, task })`           | Progress in a notification, the status bar, a source control view or a view of yours, reporting a percentage                  |
+| `showStatus({ item, view })`                        | What a status bar item shows: a codicon, text, a Markdown tooltip, a warning or error colour, a command                       |
+| `markdownTooltip({ markdown, commands })`           | Markdown for tooltips and hovers, with codicons, no raw HTML and `command:` links only for the commands named                 |
+| `createThreadView({ id, title, actions, replies })` | A comment thread in the editor that follows state: header, Markdown comments, title and reply-box buttons                     |
+| `createDataTree({ roots, childrenOf, describe })`   | The data provider of a tree view from plain nodes: icon, tooltip, context value, command; `refresh(node)`                     |
 
 A page asks the host for the same through `vscode-svelte/window`; its `showQuickPick` items take an `iconId` (a codicon)
 too. Buttons on quick pick rows need a host to stay open, so they are not in `window`
@@ -597,6 +598,26 @@ export default defineCommand({
       onButton: ({ item }, controls) => controls.setItems([])
     })
 });
+```
+
+### Comment threads
+
+`createThreadView` is the editor's own place for text, buttons and a reply box between lines of code. `show(state)`
+creates the thread below `range`, moves it when the place changes and rewrites only the comments that differ; `hide()`
+removes it. Its buttons are commands: contribute them in `package.json` and place them in the `comments/commentThread/title`,
+`comments/comment/title` or `comments/commentThread/context` (reply box) menus, with `commentController == <id>` and the
+thread's `contextValue` (the `commentThread` key) in `when`, and hide them from the `commandPalette`. The view registers
+the commands of `actions` and `replies`; a reply handler gets the trimmed text. Under `dev` the thread stays through a hot
+swap, answered by the new handlers
+
+```ts
+const view = createThreadView({
+  id: "demo.notes",
+  title: "Notes",
+  actions: { "demo.next": () => next() },
+  replies: { "demo.ask": text => ask(text) }
+});
+view.show({ uri, range, label: "Step 1 of 3", comments: [{ author: "Demo", markdown: "**Hi**" }] });
 ```
 
 ### Lifecycle

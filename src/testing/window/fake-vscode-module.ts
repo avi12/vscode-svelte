@@ -123,6 +123,7 @@ const FAKE_VSCODE = {
       };
     }
   },
+  Range: Value,
   ThemeIcon: Value,
   ThemeColor: Value,
   EventEmitter,
@@ -147,6 +148,17 @@ const FAKE_VSCODE = {
     Window: 10,
     Notification: 15
   },
+  CommentMode: {
+    Editing: 0,
+    Preview: 1
+  },
+  CommentThreadCollapsibleState: {
+    Collapsed: 0,
+    Expanded: 1
+  },
+  comments: {
+    createCommentController: synchronous("createCommentController")
+  },
   window: {
     ...Object.fromEntries(NAMES.map(name => [name, recorded(name)])),
     createQuickPick: synchronous("createQuickPick"),
@@ -160,7 +172,8 @@ const FAKE_VSCODE = {
     }
   },
   commands: {
-    executeCommand: recorded("executeCommand")
+    executeCommand: recorded("executeCommand"),
+    registerCommand: synchronous("registerCommand")
   }
 };
 
