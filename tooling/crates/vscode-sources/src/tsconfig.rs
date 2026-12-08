@@ -11,11 +11,20 @@ use crate::{candidates, is_installed, jsonc, normalize, OneOrMany, MANIFEST_FILE
 
 const TSCONFIG: &str = "tsconfig.json";
 
+/// The `paths` in effect, and the folder their targets are relative to.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Aliases {
+    base: PathBuf,
+    paths: BTreeMap<String, Vec<String>>,
+}
+
 /// What an extension's tsconfig chain names.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Chain {
     /// The files, nearest first.
     pub files: Vec<PathBuf>,
+    /// How its imports are aliased.
+    pub aliases: Option<Aliases>,
     /// The folders its `paths` lead to outside the extension, other than installed ones. A folder
     /// that holds the extension is kept: the server skips dependencies in every folder it watches.
     pub outside_folders: Vec<PathBuf>,
@@ -104,18 +113,18 @@ fn folder_of(base: &Path, target: &str) -> Option<PathBuf> {
     named.parent().map(Path::to_path_buf)
 }
 
-/// The folder the `paths` targets of `file` are relative to, and the targets.
-fn paths_of(file: &Path, options: CompilerOptions) -> Option<(PathBuf, Vec<String>)> {
-    let written = options.paths?;
+/// The `paths` of `file`.
+fn aliases_of(file: &Path, options: CompilerOptions) -> Option<Aliases> {
+    let paths = options.paths?;
     let base_url = options.base_url.unwrap_or_else(|| PathBuf::from("."));
     let base = normalize(&file.parent()?.join(base_url));
-    Some((base, written.into_values().flatten().collect()))
+    Some(Aliases { base, paths })
 }
 
 /// The chain of the extension in `root`.
 pub fn chain(root: &Path) -> Chain {
     let mut files = Vec::new();
-    let mut paths = None;
+    let mut aliases = None;
     let mut pending = VecDeque::from([root.join(TSCONFIG)]);
     // Nearest first, so the first `paths` found is the one in effect
     while let Some(file) = pending.pop_front() {
@@ -126,14 +135,17 @@ pub fn chain(root: &Path) -> Chain {
         // Of several, the last one wins, so it is looked at first
         let parents = config.extends.as_slice().iter().rev();
         pending.extend(parents.filter_map(|name| extended_file(&file, name)));
-        if paths.is_none() {
-            paths = paths_of(&file, config.compiler_options);
+        if aliases.is_none() {
+            aliases = aliases_of(&file, config.compiler_options);
         }
         files.push(file);
     }
-    let (base, targets) = paths.unwrap_or_default();
     let mut outside_folders: Vec<PathBuf> = Vec::new();
-    for folder in targets.iter().filter_map(|target| folder_of(&base, target)) {
+    let targets = aliases.iter().flat_map(|found: &Aliases| {
+        let all = found.paths.values().flatten();
+        all.filter_map(|target| folder_of(&found.base, target))
+    });
+    for folder in targets {
         let is_outside = folder.is_dir() && !is_installed(&folder) && !folder.starts_with(root);
         if is_outside && !outside_folders.contains(&folder) {
             outside_folders.push(folder);
@@ -141,6 +153,7 @@ pub fn chain(root: &Path) -> Chain {
     }
     Chain {
         files,
+        aliases,
         outside_folders,
     }
 }

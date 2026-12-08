@@ -77,8 +77,10 @@ impl Session {
 
     /// Has open pages fetch the changed public files; returns whether the pages' settings and the
     /// host modules' Vite config changed.
-    fn follow_changes(&mut self) -> (bool, bool) {
-        let report = self.follow.changes(&self.options.root, &self.settings);
+    fn follow_changes(&mut self, changed: &[PathBuf]) -> (bool, bool) {
+        let report = self
+            .follow
+            .changes(&self.options.root, &self.settings, changed);
         for file in &report.public_files {
             self.pages.public_changed(file);
         }
@@ -141,10 +143,10 @@ impl Session {
                 pages: Some(PagesStart::Always),
                 sync,
             });
-            self.follow_changes();
+            self.follow_changes(&changed);
             return read;
         }
-        let (is_pages_settings_change, is_host_config_change) = self.follow_changes();
+        let (is_pages_settings_change, is_host_config_change) = self.follow_changes(&changed);
         let is_serving = self.pages.is_serving();
         let is_first_page = !is_serving && entrypoints(&self.settings).1;
         // The server reads its settings and bundles each dependency once

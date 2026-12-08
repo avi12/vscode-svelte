@@ -14,7 +14,7 @@ mod workspace;
 pub use arguments::{value_of, watching_sources};
 pub use jsonc::read as read_jsonc;
 pub use shared::{normalize, OneOrMany, MANIFEST_FILE, NODE_MODULES, ROOT_FLAG, WEB_FLAG};
-pub use tsconfig::{chain, Chain};
+pub use tsconfig::{chain, Aliases, Chain};
 pub use workspace::workspace_folders;
 
 /// Whether some part of `path` is a `node_modules` folder.
