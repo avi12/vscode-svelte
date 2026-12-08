@@ -172,13 +172,14 @@ fn keeps_the_markdown_plugin_flag_and_asks_for_a_reload_only_when_it_comes_or_go
     let mut manifest = sample();
     manifest["contributes"] = json!({
         "markdown.markdownItPlugins": true,
+        "chatSessions": [{ "type": "sample" }],
         "commands": [{ "command": "sample.run" }]
     });
     fixture.write_source(&manifest)?;
     assert!(fixture.install()?.is_manifest_changed);
     assert_eq!(
         fixture.manifest()?["contributes"],
-        json!({ "markdown.markdownItPlugins": true })
+        json!({ "markdown.markdownItPlugins": true, "chatSessions": [{ "type": "sample" }] })
     );
     manifest["contributes"]["commands"] = json!([]);
     fixture.write_source(&manifest)?;

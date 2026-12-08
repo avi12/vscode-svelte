@@ -108,6 +108,7 @@ with `@ext:publisher.name`, called from your code, reach the companion that hold
 | `name`, `publisher`                                | A new extension is installed beside the old one and takes over once no view of the old one is open; state, secrets and settings do not follow |
 | `contributes.typescriptServerPlugins`              | Added and removed behind one proxy plugin, without restarting tsserver                                                                        |
 | `extensionKind`, a new or removed `browser`        | Said in one line: VS Code reads them when it adds the extension                                                                               |
+| `contributes.chatSessions` (proposed)              | Kept in the extension's own manifest, which VS Code reads when the window loads; said in one line                                             |
 | A proposed API in `enabledApiProposals`            | Said in one line: VS Code also needs `--enable-proposed-api` at start                                                                         |
 
 The window's own copy of the manifest, which Running Extensions and the trust banner show, stays until you reload it.

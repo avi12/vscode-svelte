@@ -24,9 +24,13 @@ pub(crate) type Manifest = Map<String, Value>;
 
 /// What names the extension, which stays as installed: a rename takes a reinstall.
 const IDENTITY_KEYS: [&str; 2] = [key::PUBLISHER, key::NAME];
-/// The contributions VS Code reads together with the extension's `exports`, which a companion,
-/// having no code, cannot answer for: Markdown calls `extendMarkdownIt` of whoever contributes it.
-pub(super) const OWN_CONTRIBUTIONS: [&str; 1] = ["markdown.markdownItPlugins"];
+/// The contributions a companion cannot hold, which the installed manifest keeps itself. Markdown
+/// calls `extendMarkdownIt` of whoever contributes it, which a companion, having no code, cannot
+/// answer. `chatSessions` is read only off an extension whose proposed API VS Code enables, which
+/// `--enable-proposed-api` names by id, and a companion has another.
+pub(super) const OWN_CONTRIBUTIONS: [&str; 2] = ["markdown.markdownItPlugins", CHAT_SESSIONS];
+/// The own contribution VS Code reads only when a window loads.
+const CHAT_SESSIONS: &str = "chatSessions";
 /// What the icon copied under a name of its content begins with.
 const ICON_PREFIX: &str = "vscode-svelte-icon-";
 /// What names the installed folder.
