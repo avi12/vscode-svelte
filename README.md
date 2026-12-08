@@ -96,19 +96,19 @@ with `@ext:publisher.name`, called from your code, reach the companion that hold
 
 `package.json` can change while the extension runs. Nothing reloads the window
 
-| Key                                                | Under `dev`                                                                                               |
-| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `version`, `engines`, `%key%` texts                | The running extension takes them; an `engines.vscode` newer than your VS Code is said                     |
-| `displayName`, `description`, `icon`, `categories` | The Extensions view reads them again: the loader sets the extension's listed version aside for a moment   |
-| `README.md`, `CHANGELOG.md`, `LICENSE`             | Copied; the detail page shows them when opened                                                            |
-| `extensionDependencies`, `extensionPack`           | New ones are installed by VS Code's own command; none is ever uninstalled                                 |
-| `capabilities`                                     | The entrypoints stop in an untrusted or virtual workspace you refuse; restricted settings stay restricted |
-| `type`, `imports`, `exports`                       | The host modules restart on a new module runner                                                           |
-| `main`                                             | Nothing to apply: the running loader stays where it is                                                    |
-| `name`, `publisher`                                | A new extension is installed beside the old one and takes over; state, secrets and settings do not follow |
-| `contributes.typescriptServerPlugins`              | Added and removed behind one proxy plugin, without restarting tsserver                                    |
-| `extensionKind`, a new or removed `browser`        | Said in one line: VS Code reads them when it adds the extension                                           |
-| A proposed API in `enabledApiProposals`            | Said in one line: VS Code also needs `--enable-proposed-api` at start                                     |
+| Key                                                | Under `dev`                                                                                                                                   |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `version`, `engines`, `%key%` texts                | The running extension takes them; an `engines.vscode` newer than your VS Code is said                                                         |
+| `displayName`, `description`, `icon`, `categories` | The Extensions view reads them again: the loader sets the extension's listed version aside for a moment                                       |
+| `README.md`, `CHANGELOG.md`, `LICENSE`             | Copied; the detail page shows them when opened                                                                                                |
+| `extensionDependencies`, `extensionPack`           | New ones are installed by VS Code's own command; none is ever uninstalled                                                                     |
+| `capabilities`                                     | The entrypoints stop in an untrusted or virtual workspace you refuse; restricted settings stay restricted                                     |
+| `type`, `imports`, `exports`                       | The host modules restart on a new module runner                                                                                               |
+| `main`                                             | Nothing to apply: the running loader stays where it is                                                                                        |
+| `name`, `publisher`                                | A new extension is installed beside the old one and takes over once no view of the old one is open; state, secrets and settings do not follow |
+| `contributes.typescriptServerPlugins`              | Added and removed behind one proxy plugin, without restarting tsserver                                                                        |
+| `extensionKind`, a new or removed `browser`        | Said in one line: VS Code reads them when it adds the extension                                                                               |
+| A proposed API in `enabledApiProposals`            | Said in one line: VS Code also needs `--enable-proposed-api` at start                                                                         |
 
 The window's own copy of the manifest, which Running Extensions and the trust banner show, stays until you reload it.
 The first TypeScript plugin restarts tsserver once. Behind the proxy a plugin has another name to tsserver, so

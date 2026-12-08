@@ -86,6 +86,8 @@ function createViewRegistrar({ window, surfaces, registrations, store = createSt
         [...viewTypes].flatMap(([viewType, { kept }]) =>
           [...kept.surfaces].some(surface => Object(surface.real).visible === true) ? [viewType] : []
         ),
+      /** The ids of the views that hold a page, on screen or not. */
+      openViews: () => [...viewTypes].flatMap(([viewType, { kept }]) => (kept.surfaces.size > 0 ? [viewType] : [])),
       /**
        * Registers a view type with VS Code once for the loader's lifetime; each generation only rebinds the provider the
        * registration forwards to. Other options register it anew once the view is closed.

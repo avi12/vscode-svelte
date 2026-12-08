@@ -288,6 +288,7 @@ function createLiveApi(parts) {
     handles,
     beginSwap: insets.beginSwap,
     visibleViews: views.visibleViews,
+    openViews: views.openViews,
     forgetViews: kept.forgetViews,
     adoptViews,
     closeOrphanPanels: panels.close,

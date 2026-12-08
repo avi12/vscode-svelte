@@ -165,4 +165,51 @@ describe("a renamed extension", () => {
     await reconcile.handOver();
     assert.deepEqual(steps, [`release for ${successor.id}`, "hand over", "hand over"]);
   });
+
+  it("waits for the open views before it releases or hands over", async () => {
+    const steps: string[] = [];
+    const lines: string[] = [];
+    let open = ["hot.sidebar"];
+    const plan = {
+      prefix: "me.sample-hot-",
+      overlapping: [],
+      contributes: {},
+      extensions: [],
+      successor: {
+        id: "me.renamed",
+        version: "1.0.0",
+        location: "renamed"
+      }
+    };
+    const reconcile = createPlanApplier({
+      vscode: Object({}),
+      context: {},
+      visibleViews: () => [],
+      openViews: () => open,
+      log: line => lines.push(line),
+      onAdded() {},
+      readPlan: () => JSON.stringify(plan),
+      io: Object({
+        readList: async () => [],
+        async changeList() {},
+        async handOver() {
+          steps.push("hand over");
+          return true;
+        }
+      }),
+      release: async () => steps.push("release")
+    });
+    await reconcile();
+    await reconcile();
+    await reconcile.handOver();
+    assert.deepEqual(steps, []);
+    assert.equal(reconcile.current(), undefined);
+    assert.equal(lines.length, 1);
+
+    open = [];
+    await reconcile();
+    await reconcile.handOver();
+    assert.equal(reconcile.isPending(), false);
+    assert.deepEqual(steps, ["release", "hand over"]);
+  });
 });

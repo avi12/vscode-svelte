@@ -75,9 +75,10 @@ function nodeIo({ vscode, context }) {
  * @param {number} [parts.timeout]
  * @param {() => void} [parts.onDependencies]  An extension the manifest now depends on was added
  * @param {(successor: string) => Promise<unknown>} [parts.release]  Gives up what a renamed extension's successor registers
+ * @param {() => string[]} [parts.openViews]  The ids of the webview views that hold a page, which a rename waits for
  */
 function followCompanions(parts) {
-  const { vscode, context, visibleViews, log, onAdded, timeout, onDependencies, release } = parts;
+  const { vscode, context, visibleViews, log, onAdded, timeout, onDependencies, release, openViews } = parts;
   // A context of no installed extension, as a test's, has no plan
   const file = path.join(context.extensionPath ?? "", ...PLAN_PATH);
   const reconcile = createPlanApplier({
@@ -96,6 +97,9 @@ function followCompanions(parts) {
     }),
     ...(release && {
       release
+    }),
+    ...(openViews && {
+      openViews
     }),
     ...(timeout !== undefined && {
       timeout
@@ -167,13 +171,21 @@ function followCompanions(parts) {
         name: ASSETS_FILE,
         onFiles: onAssets
       }),
-    /** @param {() => void} onChange  Called for each new plan */
+    /** @param {() => void} onChange  Called for each new plan, and while a rename waits for views to close */
     watch(onChange) {
       function listener() {
         return onChange();
       }
       watchFile(file, { interval: POLL_MILLISECONDS }, listener);
-      return () => unwatchFile(file, listener);
+      const waiting = setInterval(() => {
+        if (reconcile.isPending()) {
+          onChange();
+        }
+      }, POLL_MILLISECONDS);
+      return () => {
+        clearInterval(waiting);
+        unwatchFile(file, listener);
+      };
     }
   };
 }
