@@ -813,7 +813,7 @@ if (result?.status === PadeSendStatus.FAILED) window.showWarningMessage(result.m
 | Custom documents that were edited                     | Kept with their changes and undo history; move to the new code by handoff (below)   |
 | Output channels                                       | Kept, with their logs; `dispose()` on one is ignored                                |
 | Webview panels the extension opened                   | Kept with their pages and handed to the new code                                    |
-| Tree views                                            | Kept; the new data provider answers                                                 |
+| Tree views                                            | Kept; the new data provider answers; one not contributed yet waits for the manifest |
 | Terminals                                             | Kept open; the newest `pty` takes over, and can adopt the old one's process (below) |
 | Diagnostic collections                                | Kept with their problems                                                            |
 | Status bar and language status items                  | Kept; what changed while running stays unless the new code sets it differently      |

@@ -4,6 +4,7 @@
 // generation takes over. What is on screen is kept instead: webview views and custom editors stay registered once and
 // are resolved again by the new generation's provider (their pages keep their state), and `live/kept/` keeps the rest.
 "use strict";
+const { entriesAt } = require("./entrypoints/contributions.cjs");
 const { createCustomEditorRegistrar } = require("./live/custom-editors.cjs");
 const { createForward, isNamespace } = require("./live/forward.cjs");
 const { createGeneration } = require("./live/generation.cjs");
@@ -46,9 +47,11 @@ const { createStore } = require("./swap/kernel.cjs");
  * @param {(line: string) => void} [parts.note]  Says what a swap left pending
  * @param {import("./swap/kernel.cjs").Store} [parts.store]  That of the version this one takes over from
  * @param {(item: any) => any} [parts.treeItem]  What VS Code is given for a tree item
+ * @param {() => unknown} [parts.manifest]  The extension's description now, which holds the views it contributes
  */
 function createLiveApi(parts) {
   const { vscode, swapMessage, ownerOf, panelState, l10n, note, store = createStore(), treeItem } = parts;
+  const { manifest } = parts;
   const generation = createGeneration({
     ...(ownerOf && {
       ownerOf
@@ -114,6 +117,19 @@ function createLiveApi(parts) {
     lasting: handles.lasting,
     ...(treeItem && {
       treeItem
+    }),
+    ...(manifest && {
+      isContributed(viewId) {
+        const description = Object(manifest());
+        // With no description there is nothing to tell by
+        return (
+          description.contributes === undefined ||
+          entriesAt({
+            contributes: description.contributes,
+            key: "views"
+          }).some(view => view["id"] === viewId)
+        );
+      }
     })
   });
 

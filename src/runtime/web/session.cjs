@@ -180,6 +180,7 @@ async function start({ url, context, exports, log, replace, handed: released }) 
     ownerOf: () => ports.ownerOf(),
     note: log,
     panelState: context.workspaceState,
+    manifest: () => Object(context).extension?.packageJSON,
     store
   });
   const clock = createGenerationClock(store);

@@ -286,4 +286,7 @@ function checkContributions({ manifest, definitions }) {
   return [...missingContributions(reading), ...missingActivations(reading), ...strayCommands(reading)];
 }
 
-module.exports = { checkContributions };
+module.exports = {
+  checkContributions,
+  entriesAt
+};

@@ -883,6 +883,9 @@ navigation, ARIA labels, contrast and themeable elements)
 - `import.meta.hot` is not available in `dev --web`'s host modules
 - Other options of a webview view or custom editor registration apply once nothing of that type is open
 - A new version's other HTML or webview options do not reach an open page; close and open it
+- A tree view the manifest does not contribute yet (the code was swapped in first) is not asked of VS Code, which
+  would only show "No view is registered with id": it stands by, hidden, and the entrypoint runs again once the view
+  is contributed
 - A tree view whose contribution is swapped is created anew: a reference kept to the earlier `TreeView` is disposed
 - A new dependency applies only while `dev` runs
 

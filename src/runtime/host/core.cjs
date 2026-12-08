@@ -82,6 +82,7 @@ function bindCore({ core: { store, ports }, vscode, context, options }) {
     ownerOf: () => ports.ownerOf(),
     note: message => ports.log(message),
     panelState: context.workspaceState,
+    manifest: () => context.extension?.packageJSON,
     store,
     ...(vscode.Uri && {
       treeItem: createIconVersions({

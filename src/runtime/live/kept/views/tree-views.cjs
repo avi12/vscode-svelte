@@ -106,6 +106,27 @@ function fixedOptions({ treeDataProvider: _provider, dragAndDropController, ...o
 }
 
 /**
+ * What the extension holds for a view VS Code does not know yet. Asking VS Code for it would only show the error "No
+ * view is registered with id", so nothing is asked until the contribution is there.
+ */
+function pendingView() {
+  function event() {
+    return { dispose() {} };
+  }
+  return {
+    visible: false,
+    selection: [],
+    onDidExpandElement: event,
+    onDidCollapseElement: event,
+    onDidChangeSelection: event,
+    onDidChangeVisibility: event,
+    onDidChangeCheckboxState: event,
+    reveal: () => Promise.resolve(),
+    dispose() {}
+  };
+}
+
+/**
  * @param {object} parts
  * @param {Record<string, any>} parts.window  The real `vscode.window`
  * @param {new () => import("vscode").EventEmitter<any>} parts.emitterClass
@@ -113,9 +134,11 @@ function fixedOptions({ treeDataProvider: _provider, dragAndDropController, ...o
  * @param {ReturnType<typeof import("../item-state.cjs").createItemStates>} parts.items
  * @param {import("../../../swap/kernel.cjs").Store} [parts.store]
  * @param {(item: any) => any} [parts.treeItem]  As the relays take it; the item itself unless given
+ * @param {(viewId: string) => boolean} [parts.isContributed]  Whether VS Code knows the view; true unless given
  */
 function createTreeViews(parts) {
   const { window, emitterClass, generation, items, store = createStore(), treeItem = item => item } = parts;
+  const { isContributed = () => true } = parts;
   const { entries, relays } = store.state({
     name: "treeViews",
     create: () => ({
@@ -141,12 +164,20 @@ function createTreeViews(parts) {
    * @param {Options} parts.options
    */
   function claim({ method, viewId, options }) {
-    const key = JSON.stringify([viewId, method, ...fixedOptions(options)]);
+    const isPending = !isContributed(viewId);
+    const key = JSON.stringify([viewId, method, ...fixedOptions(options), ...(isPending ? ["pending"] : [])]);
     // VS Code holds one registration per view id
     kept.discard(other => other !== key && JSON.parse(other)[0] === viewId);
     const view = kept.claim({
       key,
       create() {
+        if (isPending) {
+          return items.track({
+            item: pendingView(),
+            fields: VIEW_FIELDS
+          });
+        }
+
         const relay = relaying.create();
         relaying.bind({
           relay,

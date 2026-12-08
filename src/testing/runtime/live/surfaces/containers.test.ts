@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { setImmediate as nextTurn } from "node:timers/promises";
 
+import type * as vscode from "vscode";
+
 import { createLiveApi } from "#runtime/live-api.cjs";
 import { createEventEmitter } from "#testing/runtime/fake-vscode.ts";
 import { fakeContainers } from "#testing/runtime/live/fakes/fake-containers.ts";
@@ -12,11 +14,14 @@ const VIEW_TYPE = "sample.panel";
 const COMMAND = "sample.open";
 const PAGE = "<!doctype html>";
 
-function setUp() {
+function setUp(manifest?: () => unknown) {
   const fake = fakeContainers();
   const live = createLiveApi({
     vscode: fake.module,
-    swapMessage: "liveSwap"
+    swapMessage: "liveSwap",
+    ...(manifest && {
+      manifest
+    })
   });
   /** One generation's code, run as the entrypoint's. */
   function run<T>(task: () => T) {
@@ -37,6 +42,7 @@ function setUp() {
   return {
     fake,
     api: live.api,
+    forgetViews: live.forgetViews,
     run,
     swap
   };
@@ -226,6 +232,38 @@ test("a thread the old code disposed in the swap is handed to the new code", asy
   assert.equal(again, thread);
   assert.equal(thread.isDisposed, false);
   assert.equal(fake.controllers.length, 1);
+});
+
+test("a tree view VS Code does not know yet is asked for only once it is contributed", async () => {
+  const views: { id: string }[] = [];
+  const { fake, api, run, swap, forgetViews } = setUp(() => ({
+    contributes: {
+      views: {
+        explorer: views
+      }
+    }
+  }));
+  function activate() {
+    const view: vscode.TreeView<string> = Object(
+      api.window.createTreeView("sample.tree", {
+        treeDataProvider: {
+          getChildren: () => [],
+          getTreeItem: (label: string) => ({ label })
+        }
+      })
+    );
+    view.onDidChangeSelection(() => undefined);
+    return view;
+  }
+  const pending = run(activate);
+  assert.equal(pending.visible, false);
+  await pending.reveal("row");
+  assert.equal(fake.trees.length, 0);
+
+  views.push({ id: "sample.tree" });
+  assert.deepEqual(forgetViews(["sample.tree"]), [SCOPE]);
+  await swap(activate);
+  assert.equal(fake.trees.length, 1);
 });
 
 test("source control keeps its message and groups; a group the new code drops goes", async () => {

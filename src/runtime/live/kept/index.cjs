@@ -65,10 +65,11 @@ const LANGUAGE_STATUS_FIELDS = /** @type {const} */ ([
  * @param {import("./pty-relay.cjs").Lasting} parts.lasting  Runs what outlives its generation
  * @param {import("../../swap/kernel.cjs").Store} [parts.store]
  * @param {(item: any) => any} [parts.treeItem]  What VS Code is given for a tree item
+ * @param {(viewId: string) => boolean} [parts.isContributed]  Whether VS Code knows a tree view
  */
 function createKept(parts) {
   const { vscode, generation, surfaces, createPanel, registerSerializer, swapMessage, store = createStore() } = parts;
-  const { treeItem, lasting } = parts;
+  const { treeItem, lasting, isContributed } = parts;
   const { window, languages = {}, commands, EventEmitter: emitterClass } = vscode;
   const scopeOf = generation.currentScope;
   const channels = createOutputChannels({
@@ -108,6 +109,9 @@ function createKept(parts) {
     store,
     ...(treeItem && {
       treeItem
+    }),
+    ...(isContributed && {
+      isContributed
     })
   });
   const ptys = createPtyRelays({
