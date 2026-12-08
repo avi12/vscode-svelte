@@ -34,6 +34,11 @@ impl DeclarationsGate {
         is_wanted
     }
 
+    /// The files of the last bundle.
+    pub(in crate::session) fn inputs(&self) -> impl Iterator<Item = &PathBuf> {
+        self.inputs.iter().flatten()
+    }
+
     /// Takes the files of the bundle just made, `None` when it failed.
     pub(in crate::session) fn record(&mut self, inputs: Option<Vec<PathBuf>>) {
         self.inputs = inputs.map(BTreeSet::from_iter);

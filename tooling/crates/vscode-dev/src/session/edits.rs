@@ -52,6 +52,8 @@ impl Session {
     pub(super) fn bundle_side(&mut self, changed: &[PathBuf], is_forced: bool) {
         self.side
             .update(&self.options, &self.settings, changed, is_forced);
+        // Bundled from folders that may not be watched yet
+        self.watch_outside();
     }
 
     /// The watched files whose contents differ from what was seen.

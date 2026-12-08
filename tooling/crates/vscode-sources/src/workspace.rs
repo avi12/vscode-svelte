@@ -16,6 +16,8 @@ use crate::{candidates, is_installed, jsonc, MANIFEST_FILE};
 struct Manifest {
     dependencies: BTreeMap<String, String>,
     dev_dependencies: BTreeMap<String, String>,
+    peer_dependencies: BTreeMap<String, String>,
+    optional_dependencies: BTreeMap<String, String>,
 }
 
 /// The real folders of the dependencies that are sources of the extension's workspace: linked
@@ -27,6 +29,8 @@ pub fn workspace_folders(root: &Path, covered: &[PathBuf]) -> Vec<PathBuf> {
         .dependencies
         .keys()
         .chain(manifest.dev_dependencies.keys())
+        .chain(manifest.peer_dependencies.keys())
+        .chain(manifest.optional_dependencies.keys())
         .collect();
     let mut folders: Vec<PathBuf> = names
         .par_iter()

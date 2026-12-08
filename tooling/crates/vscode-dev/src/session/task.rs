@@ -11,6 +11,7 @@ use crate::support::error::Result;
 use crate::support::framework;
 use crate::tasks::answer::{Answer, Settings};
 use crate::tasks::{self, Request};
+use crate::watching::contents::is_ignored;
 
 /// The folders of vscode-svelte's own sources.
 const OWN_SOURCE_FOLDERS: [&str; 2] = ["src", "scripts"];
@@ -41,9 +42,31 @@ pub(super) fn ask_task(options: &Options, config: Option<&Value>, ask: Ask) -> R
     })
 }
 
+/// The folders of sources outside the extension: its workspace's packages, where its `paths` lead,
+/// and those of the other `inputs` of what it bundles. Never one that holds the extension, whose
+/// whole tree would be watched.
+fn source_folders<'a>(root: &Path, inputs: impl Iterator<Item = &'a PathBuf>) -> Vec<PathBuf> {
+    let mut folders = vscode_sources::outside_sources(root, &[]);
+    folders.retain(|folder| !root.starts_with(folder));
+    for file in inputs {
+        let is_covered = file.starts_with(root)
+            || is_ignored(file)
+            || folders.iter().any(|folder| file.starts_with(folder));
+        let parent = file.parent().filter(|parent| !root.starts_with(parent));
+        if let Some(parent) = parent.filter(|_| !is_covered) {
+            folders.push(parent.to_path_buf());
+        }
+    }
+    folders
+}
+
 /// The folders to watch besides the extension's own: those of the config files it names, which may
-/// lie outside it, and vscode-svelte's own.
-fn outside_folders(root: &Path, settings: &Settings) -> Vec<PathBuf> {
+/// lie outside it, those of its sources, and vscode-svelte's own.
+fn outside_folders<'a>(
+    root: &Path,
+    settings: &Settings,
+    inputs: impl Iterator<Item = &'a PathBuf>,
+) -> Vec<PathBuf> {
     let config_files = [
         Some(&settings.pages_config_file),
         settings.host_config_file.as_ref(),
@@ -55,6 +78,7 @@ fn outside_folders(root: &Path, settings: &Settings) -> Vec<PathBuf> {
         .filter_map(|file| file.parent().map(PathBuf::from))
         .chain(own)
         .chain([framework::own_sources()])
+        .chain(source_folders(root, inputs))
         .filter(|folder| !folder.starts_with(root))
         .collect();
     folders.sort();
@@ -105,13 +129,51 @@ impl Session {
         self.pages.start(command)
     }
 
-    /// A config file the configuration names now may lie in a folder not watched yet.
-    fn watch_outside(&mut self) {
-        let folders = outside_folders(&self.options.root, &self.settings);
+    /// A config file or source named now may lie in a folder not watched yet.
+    pub(super) fn watch_outside(&mut self) {
+        let inputs = self.declarations.inputs().chain(self.side.inputs());
+        let folders = outside_folders(&self.options.root, &self.settings, inputs);
         let known: Vec<PathBuf> = self.outside.watched().cloned().collect();
         self.outside.update(&folders);
         let added = folders.into_iter().filter(|folder| !known.contains(folder));
         // Seen as they are now, so only a later edit counts
         self.contents.update(added);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    use super::outside_folders;
+    use crate::tasks::answer::Settings;
+
+    #[test]
+    fn watches_the_workspace_packages_and_the_folders_of_outside_inputs(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let base = tempfile::tempdir()?;
+        let workspace = hot_core::canonical(base.path())?;
+        let root = workspace.join("extension");
+        for folder in ["extension", "lib/src", "loose"] {
+            fs::create_dir_all(workspace.join(folder))?;
+        }
+        fs::write(
+            root.join("tsconfig.json"),
+            r#"{ "compilerOptions": { "paths": { "@lib/*": ["../lib/*"], "~/*": ["../*"] } } }"#,
+        )?;
+        let settings = Settings::sample(&root, None);
+        let inputs = [
+            root.join("entrypoints/a.ts"),
+            workspace.join("lib/src/b.ts"),
+            workspace.join("loose/c.ts"),
+            workspace.join("node_modules/d/e.js"),
+        ];
+        let found = outside_folders(&root, &settings, inputs.iter());
+        let inside: Vec<_> = found
+            .iter()
+            .filter(|folder| folder.starts_with(&workspace))
+            .collect();
+        assert_eq!(inside, [&workspace.join("lib"), &workspace.join("loose")]);
+        Ok(())
     }
 }

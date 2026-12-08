@@ -94,6 +94,11 @@ pub(in crate::session) struct SideBuilds {
 }
 
 impl SideBuilds {
+    /// The files the bundles are made from.
+    pub(in crate::session) fn inputs(&self) -> impl Iterator<Item = &PathBuf> {
+        self.inputs.iter()
+    }
+
     /// Whether `file` lies in a folder the bundles are written to.
     pub(in crate::session) fn is_output(&self, root: &Path, file: &Path) -> bool {
         self.folders

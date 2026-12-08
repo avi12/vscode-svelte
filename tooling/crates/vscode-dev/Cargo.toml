@@ -19,6 +19,7 @@ vscode-hot = { path = "../vscode-hot", version = "=0.0.1" }
 
 [dev-dependencies]
 tempfile.workspace = true
+hot-core.workspace = true
 
 # avi12-lint:begin rust-config (generated from lint-config rust-config; edit avi12-rust.local.toml)
 [lints]
