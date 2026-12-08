@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { appendFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
@@ -322,6 +322,33 @@ function defineLoaderTests() {
       description: "generation 7"
     });
     assert.deepEqual(sinceLastStep().events, ["deactivate 5", "dispose 5", "activate 7"]);
+  });
+
+  it("stops what it was handed when the changed runtime cannot take it over", async () => {
+    const runtime = path.join(fixture.folder, RUNTIME_FOLDER, "live-api.cjs");
+    const working = readFileSync(runtime, "utf8");
+    appendFileSync(
+      runtime,
+      `
+module.exports.createLiveApi = () => { throw new Error("broken runtime"); };
+`
+    );
+    const change = {
+      modules: ["live-api.cjs"],
+      isRestartNeeded: false
+    };
+    writeFileSync(
+      path.join(fixture.folder, SIGNAL_FILE),
+      `replace 10
+{}
+${JSON.stringify(change)}`
+    );
+    await waitFor({
+      condition: () => state.events.slice(eventMark).includes("activate 7"),
+      description: "the previous runtime to start again"
+    });
+    assert.deepEqual(sinceLastStep().events, ["deactivate 7", "dispose 7", "activate 7"]);
+    writeFileSync(runtime, working);
   });
 
   it("starts the entrypoints anew when what they hold changes", async () => {

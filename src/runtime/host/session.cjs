@@ -44,7 +44,30 @@ const { staleUnits } = require("./units.cjs");
  * @param {Startup} startup
  * @returns {Promise<Session>}
  */
-async function start({ options, context, exports, replace, handed: released }) {
+async function start(startup) {
+  const { handed } = startup;
+  const discard = handed?.discard;
+  try {
+    return await startSession(startup);
+  } catch (error) {
+    // What was handed over still holds its commands and views, which what starts next registers again
+    if (handed && discard) {
+      handed.output.appendLine(
+        `Could not take over the running extension
+${describeError(error)}`
+      );
+      await discard();
+    }
+
+    throw error;
+  }
+}
+
+/**
+ * @param {Startup} startup
+ * @returns {Promise<Session>}
+ */
+async function startSession({ options, context, exports, replace, handed: released }) {
   // Required from here, not from the host modules: VS Code answers by the requiring file's path, and this one
   // is inside the extension
   const vscode = require("vscode");
