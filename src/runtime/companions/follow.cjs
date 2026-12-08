@@ -45,11 +45,8 @@ function nodeIo({ vscode, context }) {
       return Promise.all(files.map(target => utimes(target, now, now)));
     },
     locate: location => location,
-    async markSeeded({ extensions }) {
-      if (extensions.length > 0) {
-        await writeFile(path.join(context.extensionPath, ...PLAN_PATH, "..", SEEDED_FILE), "");
-      }
-    },
+    // With no companion too: nothing is left for the loader to add, so activation may be left to its events
+    markSeeded: () => writeFile(path.join(context.extensionPath, ...PLAN_PATH, "..", SEEDED_FILE), ""),
     refreshListing: () =>
       refreshListing({
         list: file(),
