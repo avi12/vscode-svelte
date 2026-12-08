@@ -27,7 +27,7 @@ reqwest = { version = "=0.13.5", default-features = false, features = [
 ] }
 sha2 = "=0.11.3"
 tokio = { version = "=1.54.1", features = ["io-std", "io-util", "macros", "rt", "sync", "time"] }
-notify = "=8.2.0"
+notify = "=9.0.0"
 # Data-parallel file work: hashing the watched files, installing the runtime and contributed files
 rayon = "=1.12.0"
 # Schema errors that name the field at fault
