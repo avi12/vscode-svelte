@@ -8,6 +8,7 @@ import type { runTests, runVSCodeCommand } from "@vscode/test-electron";
 import * as z from "zod";
 
 import { HostTarget } from "#runtime/entrypoints/discover.cjs";
+import { isolatedVscode } from "#shared/isolated-vscode.ts";
 import { readManifest } from "#shared/manifest/manifest.ts";
 
 import { COMPILED_TESTS_FOLDER, compileTests } from "./compile.ts";
@@ -114,15 +115,20 @@ async function runOnDesktop(options: IntegrationTests) {
     cachePath: CACHE_FOLDER,
     ...(version === undefined ? {} : { version })
   };
-  const folders = [
-    `--user-data-dir=${path.join(profile, "user-data")}`,
-    `--extensions-dir=${path.join(profile, "extensions")}`
-  ];
+  const { args: folders, env } = isolatedVscode(profile);
   try {
     const dependencies = dependenciesOf(root);
     if (dependencies.length > 0) {
       const { runVSCodeCommand: command = downloadAndCommand } = options;
-      await command([...dependencies.flatMap(id => ["--install-extension", id]), ...folders], download);
+      await command([...dependencies.flatMap(id => ["--install-extension", id]), ...folders], {
+        ...download,
+        spawn: {
+          env: {
+            ...process.env,
+            ...env
+          }
+        }
+      });
     }
 
     const extensionTestsPath = TYPESCRIPT_FILE.test(file)
@@ -146,6 +152,7 @@ async function runOnDesktop(options: IntegrationTests) {
         ...args
       ],
       extensionTestsEnv: {
+        ...env,
         ELECTRON_RUN_AS_NODE: undefined
       }
     });

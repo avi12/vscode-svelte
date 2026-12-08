@@ -63,8 +63,11 @@ test("the tests run after the build, in a profile of their own that is removed a
   });
   assert.deepEqual(
     folders.map(({ flag }) => flag),
-    ["--user-data-dir", "--extensions-dir"]
+    ["--user-data-dir", "--extensions-dir", "--shared-data-dir"]
   );
+  // Portable mode keeps what no argument names, and takes its user data from inside its folder
+  const portable = given?.extensionTestsEnv?.["VSCODE_PORTABLE"] ?? "";
+  assert.equal(folders[0]?.folder, path.join(portable, "user-data"));
   for (const { folder } of folders) {
     assert.ok(folder.startsWith(tmpdir()), folder);
     assert.equal(existsSync(path.dirname(folder)), false);

@@ -40,7 +40,7 @@ import { devTools } from "./lib/cdp.ts";
 import { develop } from "./lib/dev.ts";
 import { assertInvisible, watchInvisibility } from "./lib/invisibility.ts";
 import { probe } from "./lib/probe.ts";
-import { launch, prepare } from "./lib/vscode.ts";
+import { launch, prepare, sandboxIn } from "./lib/vscode.ts";
 import { until } from "./lib/wait.ts";
 import { runWebCases } from "./lib/web-host.ts";
 
@@ -122,12 +122,10 @@ async function loaderLog(logs: string) {
 
 async function sandboxed() {
   const base = await mkdtemp(path.join(tmpdir(), "hot-matrix-"));
-  const sandbox = {
+  const sandbox = sandboxIn({
     base,
-    userData: path.join(base, "user-data"),
-    extensions: path.join(base, "extensions"),
-    workspace: path.join(base, "fixture")
-  };
+    workspace: "fixture"
+  });
   await mkdir(sandbox.extensions, { recursive: true });
   const port = BASE_PORT + Math.floor(Math.random() * PORT_SPAN);
   const fixture = await writeFixture({

@@ -11,7 +11,7 @@ import { writeWebExtension } from "#matrix/fixtures/web-extension.ts";
 import { devTools } from "./cdp.ts";
 import { develop } from "./dev.ts";
 import { assertInvisible } from "./invisibility.ts";
-import { launch, prepare } from "./vscode.ts";
+import { launch, prepare, sandboxIn } from "./vscode.ts";
 import { until } from "./wait.ts";
 
 /** What `vscode-dev --web` says once the loader is written. */
@@ -32,12 +32,10 @@ interface WebRun {
 /** Each case's name with why it failed, empty for one that swapped in place. */
 export async function runWebCases({ base, port, cases, loaderLog, patience }: WebRun) {
   const folder = path.join(base, "web");
-  const sandbox = {
+  const sandbox = sandboxIn({
     base: folder,
-    userData: path.join(folder, "user-data"),
-    extensions: path.join(folder, "extensions"),
-    workspace: path.join(folder, "workspace")
-  };
+    workspace: "workspace"
+  });
   await mkdir(sandbox.extensions, { recursive: true });
   const root = await writeWebExtension({
     base: folder,
