@@ -71,8 +71,13 @@ describe("the extension's own listing", () => {
     assert.equal(entries()[0]?.version, "1.0.0");
   });
 
-  function vscode({ list, isAdding }: { list: string; isAdding: boolean }) {
+  function vscode({ list, isAdding, ran = [] }: { list: string; isAdding: boolean; ran?: string[] }) {
     return Object({
+      commands: {
+        async executeCommand(command: string) {
+          ran.push(command);
+        }
+      },
       extensions: {
         getExtension(id: string) {
           const isListed = isAdding && readFileSync(list, "utf8").includes(id);
@@ -87,14 +92,17 @@ describe("the extension's own listing", () => {
 
   it("gives its place to the successor of a rename, once", async () => {
     const { list, entries } = folder();
+    const ran: string[] = [];
     const parts = {
       vscode: vscode({
         list,
-        isAdding: true
+        isAdding: true,
+        ran
       }),
       list,
       ownId: OWN_ID,
-      successor
+      successor,
+      async settle() {}
     };
     assert.equal(await handOver(parts), true);
     assert.deepEqual(
@@ -102,6 +110,8 @@ describe("the extension's own listing", () => {
       [successor.id]
     );
     assert.equal(await handOver(parts), false);
+    // The Extensions view drops the old row without its search being run by hand
+    assert.deepEqual(ran, ["workbench.extensions.action.refreshExtension"]);
   });
 
   it("keeps both listed when VS Code does not add the successor", async () => {

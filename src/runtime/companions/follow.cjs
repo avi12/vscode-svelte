@@ -9,7 +9,7 @@ const { POLL_MILLISECONDS } = require("../host/signals.cjs");
 const { createPlanApplier } = require("./apply.cjs");
 const { changeList, listFile, readList } = require("./extensions-list.cjs");
 const { ASSETS_FILE, BUNDLES_FILE, PLAN_PATH, SEEDED_FILE } = require("./files.cjs");
-const { handOver, refreshListing } = require("./listing.cjs");
+const { handOver, refreshListing, refreshView } = require("./listing.cjs");
 const { blockedReason } = require("./manifest/support.cjs");
 
 /** What `file` holds, nothing while it does not exist. @param {string} file */
@@ -47,12 +47,14 @@ function nodeIo({ vscode, context }) {
     locate: location => location,
     // With no companion too: nothing is left for the loader to add, so activation may be left to its events
     markSeeded: () => writeFile(path.join(context.extensionPath, ...PLAN_PATH, "..", SEEDED_FILE), ""),
-    refreshListing: () =>
-      refreshListing({
+    async refreshListing() {
+      await refreshListing({
         list: file(),
         extensionPath: context.extensionPath,
         id: context.extension.id
-      }),
+      });
+      await refreshView({ vscode });
+    },
     handOver: successor =>
       handOver({
         vscode,

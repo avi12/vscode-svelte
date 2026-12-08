@@ -14,10 +14,23 @@ const SETTLE_MILLISECONDS = 1000;
 /** How long VS Code may take to add the successor, and how often it is asked. */
 const ADD_TIMEOUT_MILLISECONDS = 15_000;
 const POLL_MILLISECONDS = 50;
+/** The Extensions view's own Refresh, which runs its search again while it is on screen and takes no focus. */
+const REFRESH_VIEW_COMMAND = "workbench.extensions.action.refreshExtension";
 
 /** @param {{ one: string, other: string }} ids VS Code tells extensions apart without case */
 function isSameId({ one, other }) {
   return one.toLowerCase() === other.toLowerCase();
+}
+
+/**
+ * Has the rows the Extensions view shows follow the list, which they otherwise do only at its next search.
+ * @param {object} given
+ * @param {typeof import("vscode")} given.vscode
+ * @param {() => Promise<unknown>} [given.settle] Resolves once VS Code has seen the last write
+ */
+async function refreshView({ vscode, settle = () => delay(SETTLE_MILLISECONDS) }) {
+  await settle();
+  await vscode.commands?.executeCommand(REFRESH_VIEW_COMMAND);
 }
 
 /**
@@ -89,9 +102,12 @@ async function refreshListing({ list, extensionPath, id, settle = () => delay(SE
  * @param {string} given.ownId The renamed extension's id
  * @param {{ id: string, version: string, location: string }} given.successor
  * @param {number} [given.timeout]
+ * @param {() => Promise<unknown>} [given.settle] As for the view's refresh
  * @throws {Error} When VS Code does not add it, which leaves both listed for a window reload.
  */
-async function handOver({ vscode, list, ownId, successor: { id, version, location }, timeout }) {
+async function handOver(given) {
+  const { vscode, list, ownId, successor, timeout, settle } = given;
+  const { id, version, location } = successor;
   const entries = await readList(list);
   const isListed = entries.some(entry =>
     isSameId({
@@ -150,10 +166,17 @@ async function handOver({ vscode, list, ownId, successor: { id, version, locatio
           })
       )
   });
+  await refreshView({
+    vscode,
+    ...(settle && {
+      settle
+    })
+  });
   return true;
 }
 
 module.exports = {
   handOver,
-  refreshListing
+  refreshListing,
+  refreshView
 };
