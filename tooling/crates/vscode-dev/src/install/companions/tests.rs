@@ -255,9 +255,11 @@ fn only_the_carrier_of_an_extension_with_proposals_is_built_in_and_the_rest_keep
         // Only the carrier ranks as built in: the others keep the names they always had
         let is_carrier = folder.starts_with("gated-");
         assert_eq!(manifest.get("isBuiltin").is_some(), is_carrier, "{folder}");
+        // The proposals are the carrier's to hold: VS Code enables them for no other companion
         assert_eq!(
-            manifest["enabledApiProposals"],
-            json!(["chatSessionsProvider"])
+            manifest.get("enabledApiProposals").is_some(),
+            is_carrier,
+            "{folder}"
         );
     }
     // The gated contribution travels in one companion of its own, off the others'

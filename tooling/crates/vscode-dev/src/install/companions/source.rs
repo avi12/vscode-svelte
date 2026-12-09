@@ -11,7 +11,9 @@ use xxhash_rust::xxh3::Xxh3;
 
 use crate::install::companions::assets::{assets, watch_themes, Assets, Reach};
 use crate::install::companions::links::{mentions, Links};
-use crate::install::companions::split::{view_ids, Part, GATED_PART};
+use crate::install::companions::split::{
+    container_ids, view_containers, view_ids, Part, GATED_PART,
+};
 use crate::install::contributed::strings_in;
 use crate::install::files::{copy_if_different, write_if_different};
 use crate::install::manifest::{Identity, Manifest};
@@ -26,6 +28,10 @@ pub(super) const NAME_MARK: &str = "-hot-";
 /// The version of every companion: its name already tells one content from another.
 const COMPANION_VERSION: &str = "0.0.1";
 const ENGINE: &str = "^1.74.0";
+/// What the name of a view container's keepalive part begins with.
+const KEEPALIVE_PART: &str = "keepalive-";
+/// What the id of a keepalive's view begins with.
+const KEEPALIVE_VIEW: &str = "vscodeSvelte.keepAlive";
 /// The part that makes VS Code apply the color theme again, which a new color needs.
 const RESTYLE_PART: &str = "restyle";
 /// The scope of the color customizations that part contributes: the name of no theme.
@@ -53,6 +59,10 @@ pub(super) struct Companion {
     kinds: Vec<String>,
     /// The views it contributes, shown again after it is swapped.
     views: Vec<String>,
+    /// The ids of the view containers it defines.
+    containers: Vec<String>,
+    /// The ids of the view containers its views join.
+    view_containers: Vec<String>,
     /// The theme files VS Code reads again once touched, after it is added.
     touch: Vec<PathBuf>,
     /// Whether it is added only after the others took effect.
@@ -211,6 +221,13 @@ fn mentions_translation(contributes: &Map<String, Value>) -> bool {
     }
 }
 
+impl Companion {
+    /// The ids of the view containers it defines.
+    pub(super) fn containers(&self) -> &[String] {
+        &self.containers
+    }
+}
+
 impl Source<'_> {
     fn name(&self, part: &str, hash: u64) -> String {
         format!(
@@ -237,11 +254,13 @@ impl Source<'_> {
         let display = format!("{title} (dev: {part})");
         manifest.insert(key::DISPLAY_NAME.into(), display.into());
         manifest.insert("engines".into(), json!({ "vscode": ENGINE }));
-        if let Some(proposals) = self.manifest.get(key::API_PROPOSALS) {
+        // Only the carrier: VS Code reads a proposal off an extension it enables it for, and a
+        // companion that gates nothing gains nothing from one but a log line about its use, and a
+        // name that changes with it
+        let proposals = self.manifest.get(key::API_PROPOSALS);
+        if let Some(proposals) = proposals.filter(|_| part == GATED_PART) {
             manifest.insert(key::API_PROPOSALS.into(), proposals.clone());
-            // Only the carrier: a companion that gates nothing gains nothing from ranking as
-            // built in, and its hash, so its name, would change once for every existing install
-            if part == GATED_PART && declares_proposals(proposals) {
+            if declares_proposals(proposals) {
                 manifest.insert(IS_BUILTIN.into(), true.into());
             }
         }
@@ -274,6 +293,8 @@ impl Source<'_> {
         }
         // The contributions are moved into the manifest that is hashed, and back
         let mut content = self.manifest_of(&part.name, std::mem::take(&mut part.contributes));
+        // What the part contributes names it: not the title the Extensions view shows
+        content.remove(key::DISPLAY_NAME);
         let fingerprinted = fingerprint(self.root, &content, &named);
         if let Some(Value::Object(contributes)) = content.remove(key::CONTRIBUTES) {
             part.contributes = contributes;
@@ -359,6 +380,8 @@ impl Source<'_> {
             .values_mut()
             .for_each(|value| links.value(value));
         let views = view_ids(&contributes);
+        let containers = container_ids(&contributes);
+        let view_containers = view_containers(&contributes);
         let kinds = contributes.keys().cloned().collect();
         let touch = watch_themes(&mut contributes, self.root, &folder);
         let name = self.name(&part, hash);
@@ -374,9 +397,29 @@ impl Source<'_> {
             location: folder,
             kinds,
             views,
+            containers,
+            view_containers,
             touch,
             is_after_others: false,
             is_builtin,
+        })
+    }
+
+    /// The companion that keeps `container` from being empty while its last view is swapped: VS
+    /// Code closes a container with no view, and a view cannot be added while its old one is
+    /// still there. The loader adds it for that moment only.
+    pub(super) fn keepalive(&self, container: &str) -> Result<Companion> {
+        let view = json!({ "id": format!("{KEEPALIVE_VIEW}.{container}"), "name": "Updating" });
+        let mut places = Map::new();
+        places.insert(container.to_owned(), Value::Array(vec![view]));
+        let mut contributes = Map::new();
+        contributes.insert(
+            ContributionKind::Views.key().to_owned(),
+            Value::Object(places),
+        );
+        self.write(Part {
+            name: format!("{KEEPALIVE_PART}{container}"),
+            contributes,
         })
     }
 

@@ -16,8 +16,14 @@ pub(super) struct Part {
     pub(super) contributes: Map<String, Value>,
 }
 
-/// What the name of a view container's part begins with.
-const CONTAINER_PART: &str = "container-";
+/// What the name of a view container's part begins with. The part holds the container and nothing
+/// else, so its id changes only with the container's own identity (id, title, icon, place).
+pub(super) const CONTAINER_PART: &str = "viewcontainer-";
+/// What the name of the part of a view container held views too begins with: the companions an
+/// older version wrote, which VS Code cannot hold beside the ones that replace them.
+pub(super) const LEGACY_CONTAINER_PART: &str = "container-";
+/// What the name of a view's part begins with, in a contributed container or in VS Code's own.
+const VIEW_PART: &str = "view-";
 /// The one part that carries the contributions VS Code reads only off an extension whose proposed
 /// API it enables. Its companion is written as a built-in one (see `source.rs`), which VS Code
 /// enables them for while a window runs, without `--enable-proposed-api`, but drops as a window
@@ -69,7 +75,7 @@ impl Parts {
         }
     }
 
-    /// Each view container with its views, so a change of one leaves the others' pages alone.
+    /// Each view container on its own: a view comes and goes without the container being swapped.
     fn containers(&mut self, value: &Value) {
         let Some(places) = value.as_object() else {
             return;
@@ -88,21 +94,16 @@ impl Parts {
         }
     }
 
-    /// The views of a contributed container join its part; a view in one of VS Code's own
-    /// containers is a part of its own.
+    /// Each view in a part of its own, so a change of one swaps that one and no other, and the
+    /// container it joins is never swapped by it.
     fn views(&mut self, value: &Value) {
         let Some(containers) = value.as_object() else {
             return;
         };
         let key = ContributionKind::Views.key();
         for (container, views) in containers {
-            let own = format!("{CONTAINER_PART}{container}");
             for view in views.as_array().into_iter().flatten() {
-                let part = if self.0.contains_key(&own) {
-                    own.clone()
-                } else {
-                    format!("view-{}", entry_name(view).unwrap_or_default())
-                };
+                let part = format!("{VIEW_PART}{}", entry_name(view).unwrap_or_default());
                 let places = self
                     .contributes(part)
                     .entry(key)
@@ -123,7 +124,6 @@ impl Parts {
 /// The parts of `contributes`, by name.
 pub(super) fn split(contributes: &Map<String, Value>) -> Vec<Part> {
     let mut parts = Parts::default();
-    // Containers first: the views look for theirs
     if let Some(value) = contributes.get(ContributionKind::ViewsContainers.key()) {
         parts.containers(value);
     }
@@ -172,6 +172,31 @@ pub(super) fn view_ids(contributes: &Map<String, Value>) -> Vec<String> {
         .collect()
 }
 
+/// The ids of the view containers `contributes` defines.
+pub(super) fn container_ids(contributes: &Map<String, Value>) -> Vec<String> {
+    contributes
+        .get(ContributionKind::ViewsContainers.key())
+        .and_then(Value::as_object)
+        .into_iter()
+        .flat_map(Map::values)
+        .filter_map(Value::as_array)
+        .flatten()
+        .filter_map(|container| container.get(key::ENTRY_ID).and_then(Value::as_str))
+        .map(str::to_owned)
+        .collect()
+}
+
+/// The ids of the containers the views of `contributes` join.
+pub(super) fn view_containers(contributes: &Map<String, Value>) -> Vec<String> {
+    contributes
+        .get(ContributionKind::Views.key())
+        .and_then(Value::as_object)
+        .into_iter()
+        .flat_map(Map::keys)
+        .cloned()
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::{json, Value};
@@ -198,7 +223,7 @@ mod tests {
     }
 
     #[test]
-    fn a_container_takes_its_views_and_themes_and_other_views_stand_alone() {
+    fn a_container_stands_alone_and_each_view_is_a_part_of_its_own() {
         let contributes = json!({
             "commands": [{ "command": "a" }],
             "menus": {},
@@ -215,11 +240,12 @@ mod tests {
         let names: Vec<&str> = parts.iter().map(|part| part.name.as_str()).collect();
         let expected = [
             "commands",
-            "container-box",
             "menus",
             "themes-Day",
             "themes-Night",
+            "view-one",
             "view-two",
+            "viewcontainer-box",
         ];
         assert_eq!(names, expected);
         let views: Vec<Vec<String>> = parts
@@ -227,5 +253,8 @@ mod tests {
             .map(|part| view_ids(&part.contributes))
             .collect();
         assert_eq!(views.iter().flatten().collect::<Vec<_>>(), ["one", "two"]);
+        let container = parts.iter().find(|part| part.name == "viewcontainer-box");
+        let held: Vec<&String> = container.map_or_default(|part| part.contributes.keys().collect());
+        assert_eq!(held, ["viewsContainers"]);
     }
 }

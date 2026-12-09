@@ -140,7 +140,8 @@ fn a_new_icon_takes_a_new_name_and_the_refresh_suffix_is_never_kept() -> Outcome
 }
 
 #[test]
-fn companions_follow_the_display_name_the_proposals_and_the_restricted_settings() -> Outcome {
+fn companions_follow_the_restricted_settings_and_not_the_proposals_or_the_display_name() -> Outcome
+{
     let mut manifest = sample();
     manifest["displayName"] = "%title%".into();
     manifest["contributes"] = json!({ "configuration": { "properties": {} } });
@@ -156,20 +157,22 @@ fn companions_follow_the_display_name_the_proposals_and_the_restricted_settings(
         "Sample"
     );
     manifest["capabilities"] = json!({ "untrustedWorkspaces": { "supported": false, "restrictedConfigurations": ["a.b"] } });
-    manifest["enabledApiProposals"] = json!(["terminalDataWriteEvent"]);
     fixture.write_source(&manifest)?;
     let installed = fixture.install()?;
-    // The trust banner and the launch flag are what no live change reaches
-    assert_eq!(installed.notices.len(), 2);
+    // The trust banner is what no live change reaches
+    assert_eq!(installed.notices.len(), 1);
     let second = companions(&fixture)?;
     assert_ne!(second[0]["name"], first[0]["name"]);
     assert_eq!(
         second[0]["capabilities"]["untrustedWorkspaces"]["restrictedConfigurations"],
         json!(["a.b"])
     );
+    // The title is not what the part contributes, so a new one renames no companion
     fs::write(&nls, r#"{ "title": "Renamed" }"#)?;
     fixture.install()?;
-    assert_ne!(companions(&fixture)?[0]["name"], second[0]["name"]);
+    let third = companions(&fixture)?;
+    assert_eq!(third[0]["name"], second[0]["name"]);
+    assert_eq!(third[0]["displayName"], "Renamed (dev: configuration)");
     Ok(())
 }
 
