@@ -1,12 +1,14 @@
 // `bun run pack`: a dry run of the npm tarball that proves it holds what a published install needs, and nothing that
 // would run at install time or ship test code
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 import * as z from "zod";
 
+import { Binary, ensureServerBinary } from "#shared/native/native-binary.ts";
 import { platformPackageName, PLATFORMS } from "#shared/native/platforms.ts";
+import { FRAMEWORK_FOLDER_ENV } from "#shared/protocol.ts";
 
 const REPOSITORY = path.resolve(import.meta.dirname, "..");
 // A package that needs these at install time fetches or builds something, which this one never does
@@ -27,6 +29,8 @@ const REQUIRED = [
   "src/commands/create/template/package.json.tpl"
 ];
 const FORBIDDEN = [/\.test\.[cm]?[jt]s$/u, /^src\/testing\//u, /\.exe$/u];
+const RUNTIME = "src/runtime";
+const RUNTIME_MODULE = /^(?!.*\.(?:d|test)\.ts$).*\.ts$/u;
 const manifestSchema = z.object({
   scripts: z.record(z.string(), z.string()).default({}),
   bin: z.record(z.string(), z.string()),
@@ -34,6 +38,39 @@ const manifestSchema = z.object({
   exports: z.record(z.string(), z.union([z.string(), z.record(z.string(), z.string())]))
 });
 const PACKED_LINE = /^packed \S+ (.+)$/u;
+
+// `vscode-dev compile runtime`: the runtime's `.ts` modules next to the `.cjs` files Node can require under `node_modules`
+function compileRuntime(...flags: string[]) {
+  const { status, stderr } = spawnSync(
+    ensureServerBinary({
+      name: Binary.DEV
+    }),
+    ["compile", "runtime", ...flags],
+    {
+      cwd: REPOSITORY,
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        [FRAMEWORK_FOLDER_ENV]: REPOSITORY
+      }
+    }
+  );
+  if (status !== 0) {
+    throw new Error(`vscode-dev compile runtime failed: ${stderr}`);
+  }
+}
+
+// Every runtime module written in TypeScript, by its path from the package root
+function runtimeSources() {
+  const folder = path.join(REPOSITORY, RUNTIME);
+
+  return readdirSync(folder, {
+    recursive: true,
+    encoding: "utf8"
+  })
+    .filter(name => RUNTIME_MODULE.test(name))
+    .map(name => `${RUNTIME}/${name.replaceAll("\\", "/")}`);
+}
 
 function packedFiles() {
   const { stdout, status, stderr } = spawnSync("bun", ["pm", "pack", "--dry-run", "--ignore-scripts"], {
@@ -57,6 +94,10 @@ function problems(files: readonly string[]) {
   const found: string[] = [];
   for (const file of REQUIRED.filter(required => !files.includes(required))) {
     found.push(`missing from the tarball: ${file}`);
+  }
+
+  for (const source of runtimeSources().filter(name => !files.includes(name.replace(/\.ts$/u, ".cjs")))) {
+    found.push(`missing from the tarball: the compiled ${source.replace(/\.ts$/u, ".cjs")}`);
   }
 
   for (const file of files.filter(name => FORBIDDEN.some(pattern => pattern.test(name)))) {
@@ -89,7 +130,14 @@ function problems(files: readonly string[]) {
   return found;
 }
 
-const files = packedFiles();
+compileRuntime();
+let files: string[];
+try {
+  files = packedFiles();
+} finally {
+  compileRuntime("--clean");
+}
+
 const found = problems(files);
 if (found.length > 0) {
   console.error(found.join("\n"));

@@ -29,6 +29,13 @@ pub(crate) enum Error {
     Manifest { file: PathBuf, reason: String },
     #[error("{0}")]
     Api(vscode_api::Error),
+    #[error("{0}")]
+    Transpile(crate::install::Failures),
+    #[error("{} and {} would both be the module {}", typescript.display(), commonjs.display(), commonjs.display())]
+    Colliding {
+        typescript: PathBuf,
+        commonjs: PathBuf,
+    },
     #[error("cannot write JSON: {0}")]
     Encode(serde_json::Error),
     #[error("cannot watch {}: {source}", path.display())]

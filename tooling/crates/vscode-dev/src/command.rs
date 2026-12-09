@@ -13,6 +13,9 @@ use crate::support::framework;
 const START: &str = "start";
 const INSTALL: &str = "install";
 const CHECK: &str = "check";
+const COMPILE: &str = "compile";
+const COMPILE_RUNTIME: &str = "runtime";
+const CLEAN_FLAG: &str = "--clean";
 const GEN: &str = "gen";
 const GEN_API: &str = "api";
 const CHECK_FLAG: &str = "--check";
@@ -35,8 +38,18 @@ pub(crate) enum Mode {
     Install,
     /// Prints what is wrong with the extension, and ends.
     Check(Kind),
+    /// Writes the runtime's `.cjs` files beside its `.ts` modules, or with `--clean` removes them,
+    /// and ends.
+    CompileRuntime(CompileRuntime),
     /// Generates the tables of the VS Code API surface into the current folder, and ends.
     GenApi(vscode_api::Mode),
+}
+
+/// What `compile runtime` does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum CompileRuntime {
+    Write,
+    Clean,
 }
 
 /// What the dev loop works on.
@@ -71,6 +84,16 @@ fn given(arguments: impl IntoIterator<Item = OsString>) -> Result<Given> {
     let is_start = arguments.next_if(|first| first == START).is_some();
     if !is_start && arguments.next_if(|first| first == INSTALL).is_some() {
         given.mode = Mode::Install;
+    } else if !is_start && arguments.next_if(|first| first == COMPILE).is_some() {
+        arguments
+            .next_if(|name| name == COMPILE_RUNTIME)
+            .ok_or(Error::Usage)?;
+        let is_clean = arguments.next_if(|flag| flag == CLEAN_FLAG).is_some();
+        given.mode = Mode::CompileRuntime(if is_clean {
+            CompileRuntime::Clean
+        } else {
+            CompileRuntime::Write
+        });
     } else if !is_start && arguments.next_if(|first| first == GEN).is_some() {
         arguments
             .next_if(|name| name == GEN_API)
@@ -183,7 +206,8 @@ pub(crate) fn parse(arguments: impl IntoIterator<Item = OsString>) -> Result<Opt
     if is_set_up_wanted {
         set_up(&options)?;
     }
-    if !options.root.join(MANIFEST_FILE).is_file() {
+    let is_manifest_needed = !matches!(options.mode, Mode::CompileRuntime(_));
+    if is_manifest_needed && !options.root.join(MANIFEST_FILE).is_file() {
         return Err(Error::NoManifest(options.root));
     }
     Ok(options)
@@ -194,11 +218,21 @@ mod tests {
     use std::ffi::OsString;
 
     use crate::check::Kind;
-    use crate::command::{given, Given, Mode};
+    use crate::command::{given, CompileRuntime, Given, Mode};
     use crate::install::Consent;
 
     fn parsed(arguments: &[&str]) -> Option<Given> {
         given(arguments.iter().map(OsString::from)).ok()
+    }
+
+    #[test]
+    fn compile_runtime_writes_or_cleans() {
+        let mode = |arguments: &[&str]| parsed(arguments).map(|found| found.mode);
+        let write = Some(Mode::CompileRuntime(CompileRuntime::Write));
+        assert_eq!(mode(&["compile", "runtime"]), write);
+        let clean = Some(Mode::CompileRuntime(CompileRuntime::Clean));
+        assert_eq!(mode(&["compile", "runtime", "--clean"]), clean);
+        assert_eq!(mode(&["compile"]), None);
     }
 
     #[test]

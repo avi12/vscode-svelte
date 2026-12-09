@@ -26,13 +26,18 @@ const PARTIAL_SUFFIX: &str = ".partial";
 /// the old content or the new, never a part of it.
 pub(super) fn replace_if_different(source: &Path, target: &Path) -> Result<bool> {
     let bytes = fs::read(source).map_err(Error::on("cannot read", source))?;
-    if holds(target, &bytes) {
+    replace_bytes_if_different(&bytes, target)
+}
+
+/// As [`replace_if_different`], for bytes that are not in a file.
+pub(super) fn replace_bytes_if_different(bytes: &[u8], target: &Path) -> Result<bool> {
+    if holds(target, bytes) {
         return Ok(false);
     }
     let mut partial = target.as_os_str().to_owned();
     partial.push(PARTIAL_SUFFIX);
     let partial = PathBuf::from(partial);
-    write_if_different(&partial, &bytes)?;
+    write_if_different(&partial, bytes)?;
     fs::rename(&partial, target).map_err(Error::on("cannot replace", target))?;
     Ok(true)
 }

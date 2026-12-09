@@ -29,11 +29,16 @@ mod runtime;
 #[cfg(test)]
 mod tests;
 mod translations;
+mod transpile;
 
 pub(crate) use argv::{apply as enable_proposed_api, Consent};
 use folder::find_installed;
 pub(crate) use folder::{announce, place, running_folder, stage, withdraw, Shipped, IGNORE_FILE};
 use registry::{relist, rename};
+pub(crate) use runtime::{
+    compile_command as compile_runtime_command, is_source as is_runtime_source,
+};
+pub(crate) use transpile::Failures;
 
 /// The runtime module the installed entry requires.
 const LOADER_FILE: &str = "loader.cjs";

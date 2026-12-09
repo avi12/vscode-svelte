@@ -6,6 +6,7 @@
 //! `vscode-dev --web` serves it to a web extension host;
 //! `vscode-dev start <example or folder>` first does what a fresh clone needs;
 //! `vscode-dev install` points the installed copy at the sources once;
+//! `vscode-dev compile runtime [--clean]` writes the runtime's `.cjs` beside its `.ts`, or removes them;
 //! `vscode-dev gen api [--check]` writes the API tables from `@types/vscode`, or fails on drift;
 //! `vscode-dev check <manifest|i18n>` prints what is wrong with the extension, and
 //! `vscode-dev check entries --entrypoints <folder>` its entrypoints beside the host modules.
@@ -29,6 +30,7 @@ fn run() -> Result<()> {
     match options.mode {
         Mode::Develop => session::develop(options),
         Mode::Install => install::install_once(&options),
+        Mode::CompileRuntime(mode) => install::compile_runtime_command(mode),
         Mode::GenApi(mode) => {
             let count = vscode_api::run(&options.root, mode).map_err(Error::Api)?;
             println!("{count} files of the API surface");
