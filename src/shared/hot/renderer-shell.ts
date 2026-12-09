@@ -19,7 +19,7 @@ interface RendererModule {
 }
 
 /** Where the shell finds the renderer, from its own folder. */
-interface ShellParts {
+export interface ShellParts {
   /** The renderer's bundle. */
   bundle: string;
   /** The file that says which version the bundle is. */
@@ -53,29 +53,49 @@ function afterAWhile(check: () => Promise<void>) {
   setTimeout(check, POLL_MILLISECONDS);
 }
 
-/** The `activate` of a renderer that takes each new version of its bundle. */
-export function hotRenderer({
-  bundle,
-  versionFile,
-  load = importModule,
-  read = fetchVersion,
-  later = afterAWhile
-}: ShellParts) {
+/** Gives `take` the bundle's module now, and again each time the version file names another. */
+export async function followBundle({
+  parts: { bundle, versionFile, load = importModule, read = fetchVersion, later = afterAWhile },
+  take
+}: {
+  parts: ShellParts;
+  take: (module: RendererModule) => Promise<void>;
+}) {
   const here = import.meta.url;
-  return async function activate(context: unknown) {
-    function urlOf(file: string) {
-      return new URL(file, here).href;
-    }
-    function latest() {
-      return read(urlOf(`${versionFile}?t=${Date.now()}`));
-    }
-    async function start(version: string) {
-      const module = await load(urlOf(`${bundle}?v=${version}`));
-      return module.activate(context);
+  function urlOf(file: string) {
+    return new URL(file, here).href;
+  }
+  function latest() {
+    return read(urlOf(`${versionFile}?t=${Date.now()}`));
+  }
+  async function start(version: string) {
+    await take(await load(urlOf(`${bundle}?v=${version}`)));
+  }
+
+  let running = await latest();
+  await start(running);
+
+  async function check() {
+    try {
+      const next = await latest();
+      if (next !== running) {
+        // Taken even if it fails, so a broken version is tried once and the running one stays
+        running = next;
+        await start(next);
+      }
+    } catch (error) {
+      console.error("The new version of the renderer was not taken", error);
     }
 
-    let running = await latest();
-    let api = await start(running);
+    later(check);
+  }
+  later(check);
+}
+
+/** The `activate` of a renderer that takes each new version of its bundle. */
+export function hotRenderer(parts: ShellParts) {
+  return async function activate(context: unknown) {
+    let api: RendererApi | undefined;
     const shown = new Map<string, Shown>();
 
     /** In a child of its own, so a new version starts on an element nothing has touched. */
@@ -86,33 +106,24 @@ export function hotRenderer({
       });
       const host = element.ownerDocument.createElement("div");
       element.replaceChildren(host);
-      await api.renderOutputItem(item, host, signal);
+      await api?.renderOutputItem(item, host, signal);
     }
 
-    async function swap() {
-      const next = await latest();
-      if (next === running) {
-        return;
+    await followBundle({
+      parts,
+      async take(module) {
+        const replacement = await module.activate(context);
+        const previous = api;
+        api = replacement;
+
+        if (!previous) {
+          return;
+        }
+
+        previous.disposeOutputItem?.();
+        await Promise.all([...shown.values()].map(({ item, element }) => renderOutputItem(item, element)));
       }
-
-      // Taken even if it fails, so a broken version is tried once and the running one stays
-      running = next;
-      const replacement = await start(next);
-      api.disposeOutputItem?.();
-      api = replacement;
-      await Promise.all([...shown.values()].map(({ item, element }) => renderOutputItem(item, element)));
-    }
-
-    async function check() {
-      try {
-        await swap();
-      } catch (error) {
-        console.error("The new version of the renderer was not taken", error);
-      }
-
-      later(check);
-    }
-    later(check);
+    });
 
     return {
       renderOutputItem,
@@ -123,7 +134,7 @@ export function hotRenderer({
           shown.delete(id);
         }
 
-        api.disposeOutputItem?.(id);
+        api?.disposeOutputItem?.(id);
       }
     } satisfies RendererApi;
   };

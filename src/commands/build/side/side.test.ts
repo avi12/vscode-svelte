@@ -243,3 +243,31 @@ test("a renderer and a preview take the files of a package from beside their bun
   );
   assert.deepEqual(log, ["https://host/out/preview/node_modules/words/"]);
 });
+
+test("dev builds an extending renderer with the shell that swaps it inside its parent", async context => {
+  const root = fixture({
+    context,
+    files: {
+      "package.json": JSON.stringify({
+        name: "fixture",
+        publisher: "test",
+        version: "0.0.1",
+        type: "module",
+        contributes: {
+          notebookRenderer: [
+            {
+              entrypoint: {
+                extends: "vscode.markdown-it-renderer",
+                path: "./out/renderers/chart.js"
+              }
+            }
+          ]
+        }
+      }),
+      "entrypoints/chart.renderer.ts": renderer("first")
+    }
+  });
+  const { outputs } = await bundleForDev(root);
+  assert.ok(outputs.includes("out/renderers/chart.impl.js"));
+  assert.match(readFileSync(path.join(root, "out/renderers/chart.js"), "utf8"), /getRenderer/u);
+});

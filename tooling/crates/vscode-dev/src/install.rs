@@ -11,9 +11,11 @@ use std::time::SystemTime;
 use vscode_sources::normalize;
 
 use crate::command::Options;
+use crate::support::entries;
 use crate::support::error::{Error, Result};
 use crate::support::framework;
 use crate::tasks::answer::{CompanionFiles, Loader};
+use crate::tasks::bundle::bundle;
 use crate::tasks::{self, PageImports, Request};
 
 mod companions;
@@ -284,6 +286,14 @@ pub(crate) fn install_once(options: &Options) -> Result<()> {
         companion_files: &answer.settings.companion_files,
         is_lazy_activation: answer.settings.is_lazy_activation,
     })?;
+    // What swaps the bundles is in place before the window loads them, so none waits for a reopen
+    let entries = entries::discover(&answer.settings.entrypoints_folder);
+    if !entries.is_empty() {
+        let bundled = bundle(&options.root, &entries, options.is_web)?;
+        let names = &answer.settings.companion_files;
+        place(&options.root, &installed.folder, &bundled.outputs, names)?;
+        place(&options.root, &installed.folder, &bundled.signals, names)?;
+    }
     println!(
         "{} now runs the extension from {}. Reload the window once. Run `vscode-svelte dev` while you edit.",
         installed.folder.display(),

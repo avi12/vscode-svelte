@@ -14,6 +14,7 @@ import { buildFile, specifierOf, writeSignal } from "./file.ts";
 import type { EntryBuild } from "./file.ts";
 
 const RENDERER_SHELL = fileURLToPath(new URL("../../../../shared/hot/renderer-shell.ts", import.meta.url));
+const EXTENSION_SHELL = fileURLToPath(new URL("../../../../shared/hot/renderer-extension-shell.ts", import.meta.url));
 const RENDERER_ENTRY_ID = "virtual:vscode-svelte/renderer";
 
 const renderersSchema = z.looseObject({
@@ -29,7 +30,7 @@ const extendingSchema = z.looseObject({
   path: z.string()
 });
 
-/** Whether the manifest says the renderer extends another, which hooks into it once and cannot be run again. */
+/** Whether the manifest says the renderer extends another, whose shell hands the parent stand-ins. */
 function isExtendingRenderer({ root, entry }: EntryBuild) {
   const { contributes } = readManifest({
     folder: root,
@@ -44,16 +45,7 @@ function isExtendingRenderer({ root, entry }: EntryBuild) {
 /** Builds the renderer, and for `dev` the shell that swaps it. */
 export async function buildRenderer(build: EntryBuild) {
   const { entry, root, isDev } = build;
-  const isExtending = isDev && isExtendingRenderer(build);
-  const isSwapped = isDev && !isExtending;
-  if (isExtending) {
-    console.warn(
-      `Pending until you close and reopen the notebook: ${entry.output} extends another renderer, which VS Code ` +
-        "hooks up once"
-    );
-  }
-
-  const bundle = isSwapped ? `${entry.name}.impl.js` : path.posix.basename(entry.output);
+  const bundle = isDev ? `${entry.name}.impl.js` : path.posix.basename(entry.output);
   await buildFile({
     ...build,
     input: entry.file,
@@ -70,9 +62,12 @@ export async function buildRenderer(build: EntryBuild) {
     ]
   });
 
-  if (!isSwapped) {
+  if (!isDev) {
     return;
   }
+
+  const factory = isExtendingRenderer(build) ? "hotRendererExtension" : "hotRenderer";
+  const module = factory === "hotRenderer" ? RENDERER_SHELL : EXTENSION_SHELL;
 
   const versionFile = `${entry.name}.version.json`;
   const parts = JSON.stringify({
@@ -80,8 +75,8 @@ export async function buildRenderer(build: EntryBuild) {
     versionFile
   });
   const shell = [
-    `import { hotRenderer } from ${specifierOf(RENDERER_SHELL)};`,
-    `export const activate = hotRenderer(${parts});`,
+    `import { ${factory} } from ${specifierOf(module)};`,
+    `export const activate = ${factory}(${parts});`,
     ""
   ].join("\n");
   await buildFile({
