@@ -9,7 +9,7 @@ import { stageSchema } from "#commands/web-dev/staged.ts";
 import type * as runner from "#runtime/native/options.cjs";
 
 /** What `vscode-dev` writes: the options of the dev task's answer, which wrote them from their one definition. */
-const lineSchema = z.object({
+export const lineSchema = z.object({
   options: z.custom<runner.LoaderOptions>(value => typeof value === "object" && value !== null),
   isRestartNeeded: z.boolean(),
   staged: stageSchema

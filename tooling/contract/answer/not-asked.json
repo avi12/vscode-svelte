@@ -1,0 +1,52 @@
+{
+  "config": {
+    "lazyActivation": false
+  },
+  "declarations": null,
+  "settings": {
+    "configFile": "/ext/vscode-svelte.config.ts",
+    "pagesConfigFile": "/ext/vite.config.ts",
+    "hostConfigFile": null,
+    "entrypointsFolder": "/ext/entrypoints",
+    "pageEntry": "main.ts",
+    "folderEntries": ["index.ts", "index.node.ts", "index.web.ts"],
+    "moduleExtensions": [".ts", ".js"],
+    "publicFolder": "/ext/public",
+    "runtimeFolder": "vscode-svelte-runtime",
+    "companionFiles": {
+      "folder": "vscode-svelte-hot",
+      "plan": "plan",
+      "bundles": "bundles",
+      "assets": "assets",
+      "list": "extensions.json",
+      "seeded": "seeded",
+      "active": "active",
+      "refreshSuffix": "-refresh",
+      "proxyModule": "src/runtime/companions/typescript-proxy.cjs",
+      "idCommands": {
+        "walkthroughs": ["workbench.action.openWalkthrough"],
+        "settings": ["workbench.action.openSettings"]
+      }
+    },
+    "isLazyActivation": false,
+    "signalFile": "vscode-svelte.signal",
+    "reconfigureSignal": "reconfigure",
+    "replaceSignal": "replace",
+    "servers": {
+      "host": {
+        "name": "vscode-hot",
+        "file": "/fw/tooling/target/release/vscode-hot"
+      },
+      "pages": {
+        "name": "vscode-web",
+        "file": "/fw/tooling/target/release/vscode-web"
+      },
+      "relay": {
+        "name": "vscode-relay",
+        "file": "/fw/tooling/target/release/vscode-relay"
+      }
+    }
+  },
+  "pages": null,
+  "loader": null
+}

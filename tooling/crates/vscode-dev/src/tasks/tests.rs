@@ -2,7 +2,11 @@
 
 use crate::support::framework;
 
-use super::{run_on, Request};
+use crate::support::schema;
+
+use super::answer::Answer;
+use super::bundle::BUNDLE_MODULE;
+use super::{contract_file, run_on, Request, TASK_SCRIPT, WEB_BRIDGE_COMMAND};
 
 /// An example with host modules and a page, so every part of the answer is filled in.
 const EXAMPLE: &str = "examples/counter-view";
@@ -38,5 +42,43 @@ fn the_dev_tasks_answer_reads_as_these_types() -> Result<(), Box<dyn std::error:
     assert!(answer.pages.and_then(|found| found.command).is_some());
     assert!(answer.loader.is_some());
     assert_ne!(answer.settings.companion_files.refresh_suffix, "");
+    Ok(())
+}
+
+#[test]
+fn each_answer_fixture_reads_as_these_types() -> Result<(), Box<dyn std::error::Error>> {
+    for file in ["full", "minimal", "not-asked"] {
+        let bytes = std::fs::read(contract_file(&format!("answer/{file}.json")))?;
+        let answer: Answer =
+            schema::from_json(&bytes).map_err(|error| format!("{file}: {error}"))?;
+        let is_full = file == "full";
+        assert_eq!(answer.loader.is_some(), is_full, "{file}");
+        assert_eq!(answer.declarations.is_some(), file != "not-asked", "{file}");
+        assert_eq!(
+            answer.pages.and_then(|pages| pages.command).is_some(),
+            is_full,
+            "{file}"
+        );
+    }
+    Ok(())
+}
+
+/// The names both sides need are in one list, which the `TypeScript` side is read against too.
+#[test]
+fn the_names_both_sides_need_are_the_lists() -> Result<(), Box<dyn std::error::Error>> {
+    let text = std::fs::read_to_string(contract_file("names.json"))?;
+    let names: std::collections::BTreeMap<String, String> = serde_json::from_str(&text)?;
+    let ours = [
+        ("devTaskScript", TASK_SCRIPT),
+        ("bundleTaskScript", BUNDLE_MODULE),
+        ("cliScript", framework::CLI_SCRIPT),
+        ("webBridgeCommand", WEB_BRIDGE_COMMAND),
+        ("nodeEnv", framework::NODE_ENV),
+        ("folderEnv", framework::FOLDER_ENV),
+    ];
+    assert_eq!(names.len(), ours.len());
+    for (key, value) in ours {
+        assert_eq!(names.get(key).map(String::as_str), Some(value), "{key}");
+    }
     Ok(())
 }

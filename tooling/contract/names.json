@@ -1,0 +1,8 @@
+{
+  "devTaskScript": "src/commands/tasks/dev-task.ts",
+  "bundleTaskScript": "src/commands/build/side/task.ts",
+  "cliScript": "src/cli.ts",
+  "webBridgeCommand": "web-bridge",
+  "nodeEnv": "VSCODE_SVELTE_NODE",
+  "folderEnv": "VSCODE_SVELTE_FOLDER"
+}

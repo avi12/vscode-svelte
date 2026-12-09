@@ -1,0 +1,10 @@
+{
+  "options": {
+    "root": "/ext"
+  },
+  "isRestartNeeded": false,
+  "staged": {
+    "folder": "/staged/me.one-0.0.1",
+    "extensionsDir": "/staged"
+  }
+}
