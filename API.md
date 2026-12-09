@@ -896,10 +896,8 @@ navigation, ARIA labels, contrast and themeable elements)
 
 - Two extensions developed at once need different `port` values
 - `import.meta.hot` is not available in `dev --web`'s host modules
-- Other options of a webview view or custom editor registration apply once nothing of that type is open
-- A new version's other HTML or webview options do not reach a page while it is shown; hide it (if it is not retained) or
-  close it. `csp`, `enableCommandUris` of a page that imports `vscode-svelte/page`, `retainContextWhenHidden`, and local
-  roots inside the extension or the workspace apply at once
+- A webview under `dev` runs a script of `dev`'s ahead of the page's, always has scripts and forms (held back where the
+  code leaves them off) and, as a custom editor, a find widget and more than one editor for each document
 - The development page allows any network source and warns of one `csp` does not declare, which the build blocks
 - A tree view the manifest does not contribute yet (the code was swapped in first) is not asked of VS Code, which
   would only show "No view is registered with id": it stands by, hidden, and the entrypoint runs again once the view

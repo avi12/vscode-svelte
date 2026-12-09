@@ -18,9 +18,9 @@ const RETAINED = {
     retainContextWhenHidden: true
   }
 };
-/** What VS Code is given: every type retains, and a page the code does not retain is discarded when hidden. */
-const REGISTERED = RETAINED;
-const REGISTERED_SEARCHABLE = {
+/** What VS Code is given for every custom editor, whatever the code asks. */
+const EDITOR = {
+  supportsMultipleEditorsPerDocument: true,
   webviewOptions: {
     ...SEARCHABLE.webviewOptions,
     ...RETAINED.webviewOptions
@@ -83,84 +83,49 @@ function setUp() {
   };
 }
 
-test("a view type with nothing open is registered again at once", async () => {
-  const { registered, lines, swap, view } = setUp();
-  await swap(view());
-  await swap(view(SEARCHABLE));
-  assert.deepEqual(registered, [REGISTERED, REGISTERED_SEARCHABLE]);
-  assert.equal(lines.length, 0);
-});
-
-test("a default said out loud changes nothing", async () => {
+test("a view type is registered once, retaining, whatever its options become", async () => {
   const { fake, registered, lines, swap, view } = setUp();
   await swap(view());
   await fake.showView(VIEW_TYPE);
-  await swap(
-    view({
-      webviewOptions: {
-        retainContextWhenHidden: false
-      }
-    })
-  );
-  assert.equal(registered.length, 1);
+  await swap(view(SEARCHABLE));
+  await swap(view(RETAINED));
+  assert.deepEqual(registered, [RETAINED]);
   assert.equal(lines.length, 0);
 });
 
-test("an open view is left alone until the user closes it, with one line saying so", async () => {
-  const { fake, registered, lines, swap, view } = setUp();
-  await swap(view());
-  const shown = await fake.showView(VIEW_TYPE);
-  await swap(view(SEARCHABLE));
-  await swap(view(SEARCHABLE));
-  assert.equal(registered.length, 1);
-  assert.equal(shown.webview.htmlLoads, 1);
-  assert.deepEqual(lines, [`Pending: the new options of ${VIEW_TYPE} apply once you close what is open of it`]);
-
-  shown.close();
-  assert.deepEqual(registered, [REGISTERED, REGISTERED_SEARCHABLE]);
-});
-
-test("going back to the registered options drops the wait", async () => {
-  const { fake, registered, swap, view } = setUp();
-  await swap(view());
-  const shown = await fake.showView(VIEW_TYPE);
-  await swap(view(SEARCHABLE));
-  await swap(view());
-  shown.close();
-  assert.equal(registered.length, 1);
-});
-
-test("custom editor options wait until the last editor of the type is closed", async () => {
+test("a custom editor's options change with editors open, without registering it again", async () => {
   const { fake, live, registered, lines, swap } = setUp();
-  const options = {
-    supportsMultipleEditorsPerDocument: true
-  };
+  let reveals = 0;
+  let closes = 0;
   const provider: vscode.CustomTextEditorProvider = {
     resolveCustomTextEditor(_document, panel) {
       panel.webview.html = "<p></p>";
     }
   };
-  function editor(next?: typeof options) {
-    return () => live.api.window.registerCustomEditorProvider(VIEW_TYPE, provider, next);
+  function editor(isMultiple: boolean) {
+    const options = { supportsMultipleEditorsPerDocument: isMultiple };
+    return () => live.api.window.registerCustomEditorProvider(VIEW_TYPE, provider, options);
   }
-  await swap(editor());
-  const panels = [createPanel(), createPanel()];
-  for (const panel of panels) {
-    await fake.textEditor(VIEW_TYPE).resolveCustomTextEditor(fakeTextDocument(), panel.asPanel(), fake.token);
+  const document = fakeTextDocument();
+  async function openEditor() {
+    const panel = createPanel().asPanel();
+    Object.assign(panel, {
+      reveal: () => reveals++,
+      dispose: () => closes++
+    });
+    await fake.textEditor(VIEW_TYPE).resolveCustomTextEditor(document, panel, fake.token);
   }
+  await swap(editor(false));
+  await openEditor();
+  await openEditor();
+  // The second editor of a document gives way to the first
+  assert.deepEqual([reveals, closes], [1, 1]);
 
-  await swap(editor(options));
-  assert.equal(lines.length, 1);
-  panels[0]?.dispose();
-  assert.equal(registered.length, 1);
-  panels[1]?.dispose();
-  assert.deepEqual(registered, [
-    REGISTERED,
-    {
-      ...options,
-      ...RETAINED
-    }
-  ]);
+  await swap(editor(true));
+  await openEditor();
+  assert.deepEqual([reveals, closes], [1, 1]);
+  assert.deepEqual(registered, [EDITOR]);
+  assert.equal(lines.length, 0);
 });
 
 test("whether a hidden page is retained changes with the view open, at once", async () => {

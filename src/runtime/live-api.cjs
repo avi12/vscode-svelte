@@ -17,7 +17,6 @@ const { createOrphanPanels } = require("./live/orphan-panels.cjs");
 const { createSurfaces } = require("./live/surfaces.cjs");
 const { createViewRegistrar } = require("./live/views.cjs");
 const { createCommandLinks, createLinkCommands } = require("./live/webviews/command-links.cjs");
-const { createRegistrationOptions } = require("./live/webviews/registration-options.cjs");
 const { createWidening } = require("./live/webviews/document-options.cjs");
 const { createPageClients } = require("./live/webviews/page-client/clients.cjs");
 const { createShownPages } = require("./live/webviews/shown-pages.cjs");
@@ -110,14 +109,9 @@ function createLiveApi(parts) {
     store,
     pages
   });
-  const registrations = createRegistrationOptions({
-    note,
-    store
-  });
   const views = createViewRegistrar({
     window: vscode.window,
     surfaces,
-    registrations,
     store
   });
   /** Where the extension may write, noted from its context. */
@@ -137,7 +131,6 @@ function createLiveApi(parts) {
     vscode,
     generation,
     surfaces,
-    registrations,
     owners: handles,
     note,
     store

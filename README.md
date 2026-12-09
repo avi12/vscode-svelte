@@ -872,8 +872,9 @@ if (result?.status === PadeSendStatus.FAILED) window.showWarningMessage(result.m
   until code creates that view type
 - `retainContextWhenHidden` of a webview view or custom editor applies at once: `dev` registers every one retained, and
   gives a page you do not retain a new document when it is hidden
-- Their other registration options (`enableFindWidget`, `supportsMultipleEditorsPerDocument`) apply without a window
-  reload: at once when nothing of that type is open, otherwise once you have closed what is, and `dev` says so
+- So do `enableFindWidget` and `supportsMultipleEditorsPerDocument`, with editors open: `dev` registers both on, keeps
+  Ctrl+F from VS Code where the code has no find widget, and shows the editor already open in place of a second one
+  where it allows one of each document
 - A dependency in `node_modules` that calls `require("vscode")` or, as an ES module, imports `vscode` gets the same
   live API
 - A page calls `onHostSwap` from `vscode-svelte/page` to send its "ready" or state request again to the new host

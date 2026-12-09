@@ -32,9 +32,10 @@ const { createShownPages } = require("./webviews/shown-pages.cjs");
  * @property {string | undefined} scope  The entrypoint that registered it
  * @property {Set<Surface<P>>} surfaces  Its webviews VS Code resolved and has not disposed yet
  * @property {Disposable[]} owned  The registration and what lives as long as it
- * @property {() => unknown} [onClosed]  Told each time VS Code disposes one of its webviews
  * @property {() => unknown} [onRetired]  Told when the registration ends, so the type is registered anew when asked
  * @property {boolean} [isDiscarding]  Whether the code registers it without `retainContextWhenHidden`
+ * @property {boolean} [isFindOff]  Whether the code registers it without `enableFindWidget`
+ * @property {boolean} [isSingle]  Whether the code allows one editor of each document
  */
 /**
  * How a provider resolves one webview.
@@ -157,7 +158,6 @@ function createSurfaces(parts) {
     name: "surfaces.forget",
     implementation(/** @type {Surface<any>} */ surface) {
       surface.kept.surfaces.delete(surface);
-      surface.kept.onClosed?.();
     }
   });
 
@@ -182,6 +182,7 @@ function createSurfaces(parts) {
   function resolveWith({ surface, provider, token, isAgain }) {
     const { kept, wrapped, resolver, request } = surface;
     const resolve = /** @type {Resolve} */ (resolvers.get(resolver));
+    pages.setFind(surface.webview, !kept.isFindOff);
     return generation.run({
       scope: kept.scope,
       task: () =>
@@ -207,6 +208,14 @@ function createSurfaces(parts) {
    * @param {import("vscode").CancellationToken} parts.token
    */
   function open({ kept, real, resolver, request, token }) {
+    const shown = kept.isSingle ? [...kept.surfaces].find(surface => surface.request === request) : undefined;
+    if (shown) {
+      // As VS Code does with an editor that allows one of each document: the one already open is shown instead
+      Object(shown.real).reveal?.();
+      Object(real).dispose?.();
+      return undefined;
+    }
+
     /** @type {Surface<P>} */
     const surface = {
       webview: real.webview,

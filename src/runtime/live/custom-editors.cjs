@@ -5,7 +5,7 @@
 const { createStore } = require("../swap/kernel.cjs");
 const { createCustomDocuments } = require("./custom-documents.cjs");
 const { documentStandIns, textStandIns } = require("./editors/stand-ins.cjs");
-const { createRegistration } = require("./webviews/registration-options.cjs");
+const { editorOptions, wantEditor } = require("./webviews/registration-options.cjs");
 
 /** @typedef {import("vscode").CustomTextEditorProvider} TextProvider */
 /** @typedef {import("vscode").CustomReadonlyEditorProvider} ReadonlyProvider */
@@ -28,7 +28,6 @@ const { createRegistration } = require("./webviews/registration-options.cjs");
  * @property {EditorKind} kind  The provider's shape
  * @property {KeptType<any>} kept  Its webviews and bound provider
  * @property {ChangeEmitter | undefined} changes  What an editable one reports edits on
- * @property {import("./webviews/registration-options.cjs").Registration} registration  The one VS Code holds
  */
 
 /** The provider shapes, which VS Code tells apart at registration and treats differently from then on. */
@@ -58,14 +57,13 @@ function kindOf(provider) {
  * @param {new () => ChangeEmitter} parts.vscode.EventEmitter
  * @param {import("./generation.cjs").Generation} parts.generation
  * @param {Surfaces} parts.surfaces
- * @param {import("./webviews/registration-options.cjs").RegistrationOptions} parts.registrations
  * @param {import("./custom-documents.cjs").Owners} parts.owners  Keeps what a custom document starts
  * @param {(line: string) => void} [parts.note]  Says what a swap left pending
  * @param {Store} [parts.store]
  * @param {import("./document-restore.cjs").Destination} [parts.destination]  Where a document's backup may be written
  */
 function createCustomEditorRegistrar(parts) {
-  const { vscode, generation, surfaces, registrations, owners, note, store = createStore() } = parts;
+  const { vscode, generation, surfaces, owners, note, store = createStore() } = parts;
   const state = store.state({
     name: "editors",
     create: () => ({
@@ -112,9 +110,9 @@ function createCustomEditorRegistrar(parts) {
   });
 
   /**
-   * @param {{ viewType: string, kind: EditorKind, options: EditorOptions }} parts
+   * @param {{ viewType: string, kind: EditorKind }} parts
    */
-  function keepViewType({ viewType, kind, options }) {
+  function keepViewType({ viewType, kind }) {
     const changes = kind === EditorKind.EDITABLE ? new vscode.EventEmitter() : undefined;
     const kept = surfaces.keep(type => {
       const standIn =
@@ -124,17 +122,13 @@ function createCustomEditorRegistrar(parts) {
               kept: type,
               changes
             });
-      const registration = createRegistration({
-        register: next => vscode.window.registerCustomEditorProvider(viewType, standIn, next),
-        options
-      });
+      const registration = vscode.window.registerCustomEditorProvider(viewType, standIn, editorOptions());
       return changes === undefined ? [registration] : [registration, changes];
     });
     const entry = {
       kind,
       kept,
-      changes,
-      registration: /** @type {import("./webviews/registration-options.cjs").Registration} */ (kept.owned[0])
+      changes
     };
     kept.onRetired = forgetting(viewType);
     viewTypes.set(viewType, entry);
@@ -153,8 +147,8 @@ function createCustomEditorRegistrar(parts) {
     functions: {
       /**
        * Registers a view type with VS Code once for the loader's lifetime; each generation rebinds the provider the
-       * registration forwards to. Other options register it anew once its editors are closed, as does a provider of another
-       * kind, since VS Code fixes the kind at registration.
+       * registration forwards to. A provider of another kind registers it anew, since VS Code fixes the kind at
+       * registration.
        * @param {string} viewType
        * @param {any} provider
        * @param {EditorOptions} [options]
@@ -169,13 +163,10 @@ function createCustomEditorRegistrar(parts) {
 
         entry ??= keepViewType({
           viewType,
-          kind,
-          options
+          kind
         });
-        registrations.want({
-          viewType,
+        wantEditor({
           kept: entry.kept,
-          registration: entry.registration,
           options
         });
         const binding = surfaces.bind({
