@@ -302,3 +302,14 @@ test("the page's types leave out what is refused", () => {
   assert.equal(api.authentication, undefined);
   assert.equal(typeof api.window.createStatusBarItem, "function");
 });
+
+test("a fake Uri carries what the host's Uri guard looks for", () => {
+  const uri = new FakeUri({
+    scheme: "file",
+    authority: "",
+    path: "/w",
+    query: "",
+    fragment: ""
+  });
+  assert.equal(uri.with(), uri);
+});
