@@ -1,0 +1,67 @@
+// What a custom document or editor lookup answers, so only the provider VS Code calls throws.
+
+/** Why a lookup found nothing. */
+export const Missing = Object.freeze({
+  DOCUMENT: "no-document",
+  EDITOR: "no-editor"
+} as const);
+
+type MissingReason = (typeof Missing)[keyof typeof Missing];
+interface Failure {
+  reason: MissingReason;
+  uri: import("vscode").Uri;
+}
+/**
+ *
+ */
+export type Outcome<T> =
+  | {
+      ok: true;
+      value: T;
+    }
+  | {
+      ok: false;
+      error: Failure;
+    };
+
+/**
+ *
+ */
+export function found<T>(value: T): {
+  ok: true;
+  value: T;
+} {
+  return {
+    ok: true,
+    value
+  };
+}
+
+/**
+ *
+ */
+export function missing(error: Failure): {
+  ok: false;
+  error: Failure;
+} {
+  return {
+    ok: false,
+    error
+  };
+}
+
+/** What the message of an error says about a failure. */
+export function describe({ reason, uri }: Failure): string {
+  return reason === Missing.DOCUMENT
+    ? `No custom document is open for ${uri}`
+    : `The extension's new version has no editor for ${uri} yet`;
+}
+
+/** The adapter edge: VS Code expects a provider to throw, so this is where a failure becomes one. */
+export function orThrow<T>(outcome: Outcome<T>): T {
+  if (!outcome.ok) {
+    throw new Error(describe(outcome.error));
+  }
+
+  return outcome.value;
+}

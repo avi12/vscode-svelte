@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { setImmediate as settled } from "node:timers/promises";
 
-import { createGenerationClock } from "#runtime/relay/generation-clock.cjs";
-import { createWebRelay } from "#runtime/web/relay.cjs";
+import { createGenerationClock } from "#runtime/relay/generation-clock.ts";
+import { createWebRelay } from "#runtime/web/relay.ts";
 
 const URL_ASKED = "https://example.test/data";
 const SCOPE = "status";

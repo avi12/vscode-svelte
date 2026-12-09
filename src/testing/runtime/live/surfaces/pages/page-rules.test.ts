@@ -6,9 +6,9 @@ import type { TestContext } from "node:test";
 
 import type * as vscode from "vscode";
 
-import { createLiveApi } from "#runtime/live-api.cjs";
-import { createWidening } from "#runtime/live/webviews/document-options.cjs";
-import { createStore } from "#runtime/swap/kernel.cjs";
+import { createLiveApi } from "#runtime/live-api.ts";
+import { createWidening } from "#runtime/live/webviews/document-options.ts";
+import { createStore } from "#runtime/swap/kernel.ts";
 import { DECLARED_SOURCES_META, DEV_ORIGIN_GLOBAL, HOST_SWAP_MESSAGE } from "#shared/protocol.ts";
 import { createFakeVscode } from "#testing/runtime/fake-vscode.ts";
 import { fakeUri } from "#testing/window/fake-uri.ts";

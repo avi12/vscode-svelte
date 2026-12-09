@@ -1,4 +1,4 @@
-// Writes `src/runtime/relay/wire.generated.cjs` from the schema `vscode-relay` derives from its types
+// Writes `src/runtime/relay/wire.generated.ts` from the schema `vscode-relay` derives from its types
 import * as z from "zod/mini";
 
 /** What the schema holds of a tagged enum: each variant is a string or an object of one key. */
@@ -41,18 +41,16 @@ function frozen({
   description: string;
   variants: z.infer<typeof variantSchema>[];
 }) {
-  const members = variants.map(variant => `    ${constantName(tagOf(variant))}: "${tagOf(variant)}"`);
-  return `/** ${description} */\nconst ${name} = Object.freeze(\n  /** @type {const} */ ({\n${members.join(",\n")}\n  })\n);\n`;
+  const members = variants.map(variant => `  ${constantName(tagOf(variant))}: "${tagOf(variant)}"`);
+  return `/** ${description} */\nexport const ${name} = Object.freeze({\n${members.join(",\n")}\n} as const);\n`;
 }
 
 /** The module's text. */
 export function generateWireModule(schema: unknown) {
   const { command, event } = wireSchema.parse(schema);
   return [
-    "// @ts-check",
     "// Generated from `tooling/contract/relay/relay.schema.json` by the relay contract test: do not edit. Run the tests",
-    "// with UPDATE_CONTRACT=1 after `cargo test -p vscode-relay` rewrote the schema",
-    '"use strict";\n',
+    "// with UPDATE_CONTRACT=1 after `cargo test -p vscode-relay` rewrote the schema\n",
     frozen({
       name: "RelayCommand",
       description: "What the loader asks.",
@@ -77,7 +75,6 @@ export function generateWireModule(schema: unknown) {
       name: "FailureReason",
       description: "Why a request got no whole response: the `reason` of an error event.",
       variants: event.$defs.Reason.oneOf
-    }),
-    "module.exports = {\n  RelayCommand,\n  RelayEvent,\n  OnAbort,\n  ProxyRoute,\n  FailureReason\n};\n"
+    })
   ].join("\n");
 }

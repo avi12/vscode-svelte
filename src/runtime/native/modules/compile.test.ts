@@ -5,7 +5,7 @@ import path from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import compile from "./compile.cjs";
+import * as compile from "./compile.ts";
 
 const PACKAGE_FOLDER = fileURLToPath(new URL("../../../..", import.meta.url));
 /** The smallest WebAssembly module: its magic number and version. */

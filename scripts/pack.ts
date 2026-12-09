@@ -6,9 +6,8 @@ import path from "node:path";
 
 import * as z from "zod";
 
-import { Binary, ensureServerBinary } from "#shared/native/native-binary.ts";
+import { compileRuntime } from "#shared/native/compile-runtime.ts";
 import { platformPackageName, PLATFORMS } from "#shared/native/platforms.ts";
-import { FRAMEWORK_FOLDER_ENV } from "#shared/protocol.ts";
 
 const REPOSITORY = path.resolve(import.meta.dirname, "..");
 // A package that needs these at install time fetches or builds something, which this one never does
@@ -38,27 +37,6 @@ const manifestSchema = z.object({
   exports: z.record(z.string(), z.union([z.string(), z.record(z.string(), z.string())]))
 });
 const PACKED_LINE = /^packed \S+ (.+)$/u;
-
-// `vscode-dev compile runtime`: the runtime's `.ts` modules next to the `.cjs` files Node can require under `node_modules`
-function compileRuntime(...flags: string[]) {
-  const { status, stderr } = spawnSync(
-    ensureServerBinary({
-      name: Binary.DEV
-    }),
-    ["compile", "runtime", ...flags],
-    {
-      cwd: REPOSITORY,
-      encoding: "utf8",
-      env: {
-        ...process.env,
-        [FRAMEWORK_FOLDER_ENV]: REPOSITORY
-      }
-    }
-  );
-  if (status !== 0) {
-    throw new Error(`vscode-dev compile runtime failed: ${stderr}`);
-  }
-}
 
 // Every runtime module written in TypeScript, by its path from the package root
 function runtimeSources() {
@@ -130,12 +108,15 @@ function problems(files: readonly string[]) {
   return found;
 }
 
-compileRuntime();
+compileRuntime({ folder: REPOSITORY });
 let files: string[];
 try {
   files = packedFiles();
 } finally {
-  compileRuntime("--clean");
+  compileRuntime({
+    folder: REPOSITORY,
+    isClean: true
+  });
 }
 
 const found = problems(files);

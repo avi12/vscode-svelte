@@ -5,8 +5,8 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import { pathToFileURL } from "node:url";
 
-import { HOT_FOLDER, LIST_FILE, PLAN_FILE } from "#runtime/companions/files.cjs";
-import { followCompanions } from "#runtime/companions/follow.cjs";
+import { HOT_FOLDER, LIST_FILE, PLAN_FILE } from "#runtime/companions/files.ts";
+import { followCompanions } from "#runtime/companions/follow.ts";
 
 const PREFIX = "me.sample-hot-";
 const CARRIER = `${PREFIX}gated-1`;

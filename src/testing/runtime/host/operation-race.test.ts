@@ -5,10 +5,10 @@ import path from "node:path";
 import { test } from "node:test";
 import { setImmediate as turn } from "node:timers/promises";
 
-import type * as generationsModule from "#runtime/host/generations.cjs";
-import { createGenerationClock } from "#runtime/relay/generation-clock.cjs";
+import type * as generationsModule from "#runtime/host/generations.ts";
+import { createGenerationClock } from "#runtime/relay/generation-clock.ts";
 
-const { createGenerations }: typeof generationsModule = createRequire(import.meta.url)("#runtime/host/generations.cjs");
+const { createGenerations }: typeof generationsModule = createRequire(import.meta.url)("#runtime/host/generations.ts");
 
 const ENTRY = {
   name: "main",

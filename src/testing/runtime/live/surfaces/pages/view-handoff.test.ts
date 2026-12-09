@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import type * as vscode from "vscode";
 
-import { createLiveApi } from "#runtime/live-api.cjs";
+import { createLiveApi } from "#runtime/live-api.ts";
 import { createFakeVscode } from "#testing/runtime/fake-vscode.ts";
 
 const SWAP_MESSAGE = "liveSwap";

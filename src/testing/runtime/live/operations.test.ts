@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { createHandles, Lifetime } from "#runtime/live/handles/registry.cjs";
-import type { OperationKindName, SwapPolicyName } from "#runtime/live/operations.cjs";
-import { createOperations, OperationKind, SwapPolicy } from "#runtime/live/operations.cjs";
-import { createGenerationClock } from "#runtime/relay/generation-clock.cjs";
-import { createStore } from "#runtime/swap/kernel.cjs";
+import { createHandles, Lifetime } from "#runtime/live/handles/registry.ts";
+import type { OperationKindName, SwapPolicyName } from "#runtime/live/operations.ts";
+import { createOperations, OperationKind, SwapPolicy } from "#runtime/live/operations.ts";
+import { createGenerationClock } from "#runtime/relay/generation-clock.ts";
+import { createStore } from "#runtime/swap/kernel.ts";
 
 const SCOPE = "entry";
 

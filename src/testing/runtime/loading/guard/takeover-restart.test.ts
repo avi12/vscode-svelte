@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { isRestart, restart, restartOf, RestartReason, SWAP } from "#runtime/host/changes/plan.cjs";
-import { addPending, settlePending } from "#runtime/host/guard/takeover.cjs";
+import { isRestart, restart, restartOf, RestartReason, SWAP } from "#runtime/host/changes/plan.ts";
+import { addPending, settlePending } from "#runtime/host/guard/takeover.ts";
 
 type Ledger = Parameters<typeof addPending>[0]["ledger"];
 

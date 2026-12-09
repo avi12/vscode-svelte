@@ -34,7 +34,7 @@
       }
     },
     {
-      "files": ["src/runtime/**/*.cjs", "scripts/hot-matrix/probe/*.cjs"],
+      "files": ["scripts/hot-matrix/probe/*.cjs"],
       "rules": {
         "typescript/no-require-imports": "off"
       }

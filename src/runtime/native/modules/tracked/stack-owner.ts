@@ -1,0 +1,120 @@
+// Whether the call that is about to make a handle is the extension's, and which module being evaluated makes it. The
+// host is shared, so the nearest caller that is neither Node nor this runtime decides
+
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+import type { Claimant } from "./process-handles.ts";
+
+/** How many frames of a stack are looked at. */
+const STACK_FRAMES = 40;
+/** The location at the end of a frame: a file URL or a path, then line and column. */
+const LOCATION = /(?:\(|at (?:async )?)((?:file:\/\/|node:|[A-Za-z]:[\\/]|\/)[^()]*?):\d+:\d+\)?$/u;
+/** Node's own `fetch`: what it makes serves its pool, which the whole host shares, whoever asked first. */
+const NODE_FETCH = "node:internal/deps/undici/";
+/** The owner of a connection a session holds: no generation's end reaches it, as with `handles.lasting`. */
+const SESSION = Object.freeze({
+  key: "lasting",
+  file: "lasting"
+});
+const RUNTIME_FOLDER = `${path.resolve(__dirname, "../../..")}${path.sep}`;
+
+/** @param below - The function whose callers are wanted. */
+function callersOf(below: Function) {
+  const limit = Error.stackTraceLimit;
+  Error.stackTraceLimit = STACK_FRAMES;
+  const holder = { stack: "" };
+  Error.captureStackTrace(holder, below);
+  const { stack } = holder;
+  Error.stackTraceLimit = limit;
+  return stack.split("\n").flatMap(frame => {
+    const location = LOCATION.exec(frame)?.[1];
+    return location === undefined ? [] : [location];
+  });
+}
+
+/** @returns The file a frame names, without a version's query. */
+function fileOf(location: string): string {
+  if (!location.startsWith("file:")) {
+    return location.startsWith("node:") ? location : path.resolve(location);
+  }
+
+  return fileURLToPath(location.split("?")[0] ?? location);
+}
+
+/**
+ *
+ */
+export function createStackOwner({
+  handles,
+  isDependency,
+  fetch: ownFetch
+}: {
+  handles: import("../../../live/handles/registry.ts").Handles;
+  isDependency: ((file: string) => boolean) | undefined;
+  fetch: typeof fetch | undefined;
+}) {
+  /** The files of the project's modules. */
+  const files: Set<string> = new Set();
+  /** The versions not evaluated yet, by URL. */
+  const pending: Map<string, string> = new Map();
+
+  /** The outermost module being evaluated is the one that runs the statement. */
+  function evaluatingIn(callers: string[]) {
+    for (const location of callers.toReversed()) {
+      for (const [url, file] of pending) {
+        const isNamed = location === url || fileOf(location) === file;
+        if (isNamed) {
+          return {
+            key: url,
+            file
+          };
+        }
+      }
+    }
+    return undefined;
+  }
+
+  return {
+    added({ url, file }: { url: string; file: string }) {
+      files.add(path.resolve(file));
+      pending.set(url, path.resolve(file));
+    },
+    settled(url: string) {
+      pending.delete(url);
+    },
+    claim({ isFrequent, below }: Parameters<Claimant>[0]): ReturnType<Claimant> {
+      // A stack costs too much for every timer of the host, so only code entered as the extension's is looked at
+      const isSkipped = isFrequent && pending.size === 0 && !handles.isEntered();
+      if (isSkipped) {
+        return undefined;
+      }
+
+      const callers = callersOf(below);
+      const called = callers.map(fileOf);
+      const index = called.findIndex(file => !file.startsWith("node:") && !file.startsWith(RUNTIME_FOLDER));
+      const isPooled = called.slice(0, index).some(file => file.startsWith(NODE_FETCH));
+      if (isPooled) {
+        return undefined;
+      }
+
+      const caller = called[index];
+      const isOwn = caller !== undefined && (files.has(caller) || isDependency?.(caller) === true);
+      if (!isOwn) {
+        return undefined;
+      }
+
+      const module = evaluatingIn(callers);
+      return {
+        own: ({ handle, cancel, isResource }) =>
+          handles.own({
+            handle,
+            cancel,
+            module: isResource ? SESSION : module
+          }),
+        forget: handle => handles.forget(handle),
+        fetch: ownFetch
+      };
+    }
+  };
+}

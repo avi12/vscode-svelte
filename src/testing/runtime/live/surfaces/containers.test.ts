@@ -5,7 +5,7 @@ import { setImmediate as nextTurn } from "node:timers/promises";
 
 import type * as vscode from "vscode";
 
-import { createLiveApi } from "#runtime/live-api.cjs";
+import { createLiveApi } from "#runtime/live-api.ts";
 import { createEventEmitter } from "#testing/runtime/fake-vscode.ts";
 import { fakeContainers } from "#testing/runtime/live/fakes/fake-containers.ts";
 

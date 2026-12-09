@@ -10,16 +10,16 @@ import { setTimeout as sleep } from "node:timers/promises";
 import * as z from "zod";
 
 import { createGuard } from "#lib/zod-guard.ts";
-import { createHandles } from "#runtime/live/handles/registry.cjs";
-import { createTimers } from "#runtime/live/handles/timers.cjs";
-import { currentInvocation, currentOwner, invoke } from "#runtime/live/invocations.cjs";
-import { createOperations } from "#runtime/live/operations.cjs";
-import { createWithProgress } from "#runtime/live/progress.cjs";
-import { claimWith } from "#runtime/native/modules/tracked/process-handles.cjs";
-import { createStackOwner } from "#runtime/native/modules/tracked/stack-owner.cjs";
-import { createTrackedBuiltins } from "#runtime/native/modules/tracked/tracked-builtins.cjs";
-import { createGenerationClock } from "#runtime/relay/generation-clock.cjs";
-import { createStore } from "#runtime/swap/kernel.cjs";
+import { createHandles } from "#runtime/live/handles/registry.ts";
+import { createTimers } from "#runtime/live/handles/timers.ts";
+import { currentInvocation, currentOwner, invoke } from "#runtime/live/invocations.ts";
+import { createOperations } from "#runtime/live/operations.ts";
+import { createWithProgress } from "#runtime/live/progress.ts";
+import { claimWith } from "#runtime/native/modules/tracked/process-handles.ts";
+import { createStackOwner } from "#runtime/native/modules/tracked/stack-owner.ts";
+import { createTrackedBuiltins } from "#runtime/native/modules/tracked/tracked-builtins.ts";
+import { createGenerationClock } from "#runtime/relay/generation-clock.ts";
+import { createStore } from "#runtime/swap/kernel.ts";
 
 const waitSchema = z.custom<(milliseconds: number, value: string) => Promise<string>>(
   value => value instanceof Function

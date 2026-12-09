@@ -9,9 +9,9 @@ import { setTimeout as sleep } from "node:timers/promises";
 import * as z from "zod";
 
 import { createGuard } from "#lib/zod-guard.ts";
-import { invoke, retiredUnlessPending } from "#runtime/live/invocations.cjs";
-import { createGenerationClock } from "#runtime/relay/generation-clock.cjs";
-import { createStore } from "#runtime/swap/kernel.cjs";
+import { invoke, retiredUnlessPending } from "#runtime/live/invocations.ts";
+import { createGenerationClock } from "#runtime/relay/generation-clock.ts";
+import { createStore } from "#runtime/swap/kernel.ts";
 import { Continuity } from "#shared/native/operations/types.ts";
 import { useSessionVscode } from "#testing/operations/fake-session.ts";
 

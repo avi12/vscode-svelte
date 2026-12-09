@@ -4,12 +4,12 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 
-import { viteConfigOf } from "./container.cjs";
-import { digestOf, isFile, writeStub } from "./file-io.cjs";
-import { sha256Hex } from "./hash.cjs";
-import { applyEdits, editOf } from "./import-edits.cjs";
-import { slashed, splitQuery } from "./module-ids.cjs";
-import { isStub, STUB_SUFFIX, stubNameOf } from "./stub-names.cjs";
+import { viteConfigOf } from "./container.ts";
+import { digestOf, isFile, writeStub } from "./file-io.ts";
+import { sha256Hex } from "./hash.ts";
+import { applyEdits, editOf } from "./import-edits.ts";
+import { slashed, splitQuery } from "./module-ids.ts";
+import { isStub, STUB_SUFFIX, stubNameOf } from "./stub-names.ts";
 
 test("hashes text as SHA-256 in hex", () => {
   assert.equal(sha256Hex("abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");

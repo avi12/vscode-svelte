@@ -6,8 +6,8 @@ import { fileURLToPath } from "node:url";
 
 import { PAGES_SETTINGS } from "#commands/pages/transform/hook.mjs";
 import { loadDevSettings } from "#commands/vite-config.ts";
-import { rootAliases } from "#runtime/host/root-alias.cjs";
-import { runnableCopy } from "#runtime/native/runnable-copy.cjs";
+import { rootAliases } from "#runtime/host/root-alias.ts";
+import { runnableCopy } from "#runtime/native/runnable-copy.ts";
 import { pagesConfigFile } from "#shared/config.ts";
 import type { ConfiguredExtension, DevConfig } from "#shared/config.ts";
 import { entrypointsOf } from "#shared/entrypoints.ts";

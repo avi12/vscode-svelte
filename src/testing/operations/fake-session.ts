@@ -2,11 +2,11 @@
 // calls this before it imports what reads it
 import { registerHooks } from "node:module";
 
-import { createHandles } from "#runtime/live/handles/registry.cjs";
-import { OPERATIONS_MEMBER } from "#runtime/live/invocations.cjs";
-import { createOperations } from "#runtime/live/operations.cjs";
-import { createGenerationClock } from "#runtime/relay/generation-clock.cjs";
-import { createStore } from "#runtime/swap/kernel.cjs";
+import { createHandles } from "#runtime/live/handles/registry.ts";
+import { OPERATIONS_MEMBER } from "#runtime/live/invocations.ts";
+import { createOperations } from "#runtime/live/operations.ts";
+import { createGenerationClock } from "#runtime/relay/generation-clock.ts";
+import { createStore } from "#runtime/swap/kernel.ts";
 
 const FAKE_URL = "vscode-svelte-test:vscode";
 

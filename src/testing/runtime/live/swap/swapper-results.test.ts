@@ -3,8 +3,8 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { describe, it } from "node:test";
 
-import type * as generationsModule from "#runtime/host/generations.cjs";
-import { Reason } from "#runtime/host/state/result.cjs";
+import type * as generationsModule from "#runtime/host/generations.ts";
+import { Reason } from "#runtime/host/state/result.ts";
 import {
   adoptSwapperState,
   createSwapperState,
@@ -12,14 +12,14 @@ import {
   EntryStatus,
   failedEdits,
   failedNames
-} from "#runtime/host/state/states.cjs";
-import type { LegacySwapperState } from "#runtime/host/state/states.cjs";
-import type * as swapperModule from "#runtime/host/swapper.cjs";
-import { createGenerationClock } from "#runtime/relay/generation-clock.cjs";
+} from "#runtime/host/state/states.ts";
+import type { LegacySwapperState } from "#runtime/host/state/states.ts";
+import type * as swapperModule from "#runtime/host/swapper.ts";
+import { createGenerationClock } from "#runtime/relay/generation-clock.ts";
 
 const load = createRequire(import.meta.url);
-const { createGenerations }: typeof generationsModule = load("#runtime/host/generations.cjs");
-const { createSwapper }: typeof swapperModule = load("#runtime/host/swapper.cjs");
+const { createGenerations }: typeof generationsModule = load("#runtime/host/generations.ts");
+const { createSwapper }: typeof swapperModule = load("#runtime/host/swapper.ts");
 
 const MAIN = {
   name: "main",

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { setImmediate as nextTurn } from "node:timers/promises";
 
-import { createLiveApi } from "#runtime/live-api.cjs";
+import { createLiveApi } from "#runtime/live-api.ts";
 import { createFakeVscode, createPanel } from "#testing/runtime/fake-vscode.ts";
 
 const SCOPE = "background";

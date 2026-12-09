@@ -6,7 +6,7 @@ import * as z from "zod";
 
 import { startBridge } from "#commands/web-dev/bridge/bridge.ts";
 import { stageSchema } from "#commands/web-dev/staged.ts";
-import type * as runner from "#runtime/native/options.cjs";
+import type * as runner from "#runtime/native/options.ts";
 
 /** What `vscode-dev` writes: the options of the dev task's answer, which wrote them from their one definition. */
 export const lineSchema = z.object({

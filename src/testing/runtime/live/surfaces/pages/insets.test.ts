@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { createInsetKeeper, HELD_MILLISECONDS } from "#runtime/live/insets.cjs";
+import { createInsetKeeper, HELD_MILLISECONDS } from "#runtime/live/insets.ts";
 
 function fakeWindow() {
   const made: { disposed: boolean }[] = [];

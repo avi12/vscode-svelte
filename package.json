@@ -81,7 +81,7 @@
   "scripts": {
     "dev": "cargo build --release --manifest-path tooling/Cargo.toml --target-dir tooling/target && ./tooling/target/release/vscode-dev start",
     "check": "tsc && svelte-check --tsconfig src/components/tsconfig.json --fail-on-warnings && bun run gen:api:check",
-    "test": "node --import=\"data:text/javascript,setTimeout(process.exit,600000,1).unref()\" --test --test-timeout=120000 --test-force-exit \"src/**/*.test.ts\" \"scripts/**/*.test.ts\"",
+    "test": "node --import=\"data:text/javascript,setTimeout(process.exit,600000,1).unref()\" --import=./src/testing/runtime/module-globals.ts --test --test-timeout=120000 --test-force-exit \"src/**/*.test.ts\" \"scripts/**/*.test.ts\"",
     "lint": "avi12-lint",
     "lint:fix": "avi12-lint --fix",
     "lint:rust": "cargo fmt --manifest-path tooling/Cargo.toml --check && cargo clippy --manifest-path tooling/Cargo.toml --all-targets -- -D warnings",
@@ -129,9 +129,6 @@
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.75.0"
   },
-  "trustedDependencies": [
-    "@ast-grep/cli"
-  ],
   "peerDependencies": {
     "@types/chrome": "0.3.10",
     "svelte": "^5.0.0",
@@ -158,5 +155,8 @@
   },
   "engines": {
     "node": ">=24"
-  }
+  },
+  "trustedDependencies": [
+    "@ast-grep/cli"
+  ]
 }

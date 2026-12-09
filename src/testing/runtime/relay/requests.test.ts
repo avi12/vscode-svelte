@@ -4,10 +4,10 @@ import { createRequire } from "node:module";
 import { test } from "node:test";
 
 import { defineRequest } from "#entrypoint/define.ts";
-import type * as lifecycle from "#runtime/entrypoints/lifecycle.cjs";
+import type * as lifecycle from "#runtime/entrypoints/lifecycle.ts";
 import { until, upstream } from "#testing/runtime/relay/upstream-server.ts";
 
-const { createExtension }: typeof lifecycle = createRequire(import.meta.url)("#runtime/entrypoints/lifecycle.cjs");
+const { createExtension }: typeof lifecycle = createRequire(import.meta.url)("#runtime/entrypoints/lifecycle.ts");
 
 test("a built extension hands each response, or failure, to the request's handlers", async context => {
   const server = await upstream(context);

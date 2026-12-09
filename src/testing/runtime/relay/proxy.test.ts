@@ -5,9 +5,9 @@ import { createServer } from "node:http";
 import type { TestContext } from "node:test";
 import { describe, it } from "node:test";
 
-import { createGenerationClock } from "#runtime/relay/generation-clock.cjs";
-import { createRelay } from "#runtime/relay/relay.cjs";
-import { ProxyRoute, routeFor } from "#runtime/relay/route.cjs";
+import { createGenerationClock } from "#runtime/relay/generation-clock.ts";
+import { createRelay } from "#runtime/relay/relay.ts";
+import { ProxyRoute, routeFor } from "#runtime/relay/route.ts";
 import { Binary, ensureServerBinary } from "#shared/native/native-binary.ts";
 import { HOST_VITE_FOLDER } from "#shared/vite/own-vite.ts";
 

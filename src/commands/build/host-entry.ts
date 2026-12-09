@@ -2,13 +2,13 @@ import { fileURLToPath } from "node:url";
 
 import type { Plugin } from "vite";
 
-import type { HostEntrypoint } from "#runtime/entrypoints/discover.cjs";
+import type { HostEntrypoint } from "#runtime/entrypoints/discover.ts";
 
 /** The generated module the host bundle starts from. */
 export const HOST_ENTRY_ID = "virtual:vscode-svelte/extension";
 /** The prefix by which Rollup plugins mark a module that is not a file. */
 const RESOLVED_ID = `\0${HOST_ENTRY_ID}`;
-const LIFECYCLE = fileURLToPath(new URL("../../runtime/entrypoints/lifecycle.cjs", import.meta.url));
+const LIFECYCLE = fileURLToPath(new URL("../../runtime/entrypoints/lifecycle.ts", import.meta.url));
 
 /** A file as an import specifier. */
 function specifierOf(file: string) {
@@ -25,7 +25,7 @@ export function hostEntryPlugin(entrypoints: readonly HostEntrypoint[]) {
   );
   const source = [
     'import * as vscode from "vscode";',
-    `import lifecycle from ${specifierOf(LIFECYCLE)};`,
+    `import * as lifecycle from ${specifierOf(LIFECYCLE)};`,
     "export const { activate, deactivate } = lifecycle.createExtension({",
     "  vscode,",
     `  entrypoints: [${loaders.join(", ")}]`,

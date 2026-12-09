@@ -1,0 +1,131 @@
+import { createStore } from "../swap/kernel.ts";
+import { leaveViews, takeView } from "./webviews/handoff.ts";
+import { viewOptions, wantView } from "./webviews/registration-options.ts";
+
+/** Names how a view is resolved. */
+const RESOLVER = "view";
+
+import type { Surfaces } from "./surfaces.ts";
+
+type Provider = import("vscode").WebviewViewProvider;
+type KeptViewType = import("./surfaces.ts").KeptType<Provider>;
+type ViewOptions = Parameters<typeof import("vscode").window.registerWebviewViewProvider>[2];
+/**
+ *
+ */
+export type Register = (
+  viewType: string,
+  provider: Provider,
+  options?: ViewOptions
+) => import("./disposables.ts").Disposable;
+
+/** The live `window.registerWebviewViewProvider`. */
+export function createViewRegistrar({
+  window,
+  surfaces,
+  store = createStore()
+}: {
+  window: {
+    registerWebviewViewProvider: Register;
+  };
+  surfaces: Surfaces;
+  store?: import("../swap/kernel.ts").Store;
+}) {
+  const viewTypes = store.state({
+    name: "views",
+    create: () => new Map() as Map<string, KeptViewType>
+  });
+
+  surfaces.resolving({
+    resolver: RESOLVER,
+    resolve: ({ provider, wrapped, request, token, isAgain }) =>
+      provider.resolveWebviewView(wrapped, isAgain ? { state: undefined } : request, token)
+  });
+  const resolveView = store.delegating({
+    name: "views.resolve",
+    implementation: (
+      kept: KeptViewType,
+      view: import("vscode").WebviewView,
+      context: unknown,
+      token: import("vscode").CancellationToken
+    ) =>
+      surfaces.open({
+        kept,
+        real: view,
+        resolver: RESOLVER,
+        request: context,
+        token
+      })
+  });
+
+  const forgetting = store.delegating({
+    name: "views.forget",
+    implementation: (viewType: string) => viewTypes.delete(viewType)
+  });
+
+  /**
+   * The kept type of a view type: the one a predecessor left, whose open views this version resolves again, or a new
+   * registration with VS Code. The stand-in forwards to `route`, which the loader that holds the type sets.
+   */
+  function keepViewType(viewType: string) {
+    const handed = takeView(viewType);
+    const kept = handed
+      ? surfaces.reclaim(handed)
+      : surfaces.keep((type: KeptViewType) => {
+          const standIn = {
+            resolveWebviewView: (
+              view: import("vscode").WebviewView,
+              context: unknown,
+              token: import("vscode").CancellationToken
+            ) => type.route?.(view, context, token)
+          };
+          return [window.registerWebviewViewProvider(viewType, standIn, viewOptions())];
+        });
+    kept.route = resolveView(kept);
+    kept.onRetired = forgetting(viewType);
+    viewTypes.set(viewType, kept);
+    return kept;
+  }
+
+  return store.escape({
+    prefix: "views",
+    functions: {
+      /** The ids of the registered views on screen. */
+      visibleViews: () =>
+        [...viewTypes].flatMap(([viewType, kept]) =>
+          [...kept.surfaces].some(surface => Object(surface.real).visible === true) ? [viewType] : []
+        ),
+      /**
+       * Leaves the view types for the loader of the renamed extension, which takes them with their open views.
+       * @returns How many pages stay open in them
+       */
+      handOff(): number {
+        const left = new Map(viewTypes);
+        let pages = 0;
+        for (const [viewType, kept] of left) {
+          pages += kept.surfaces.size;
+          surfaces.release(kept);
+          kept.onRetired = undefined;
+          viewTypes.delete(viewType);
+        }
+        leaveViews(left);
+        return pages;
+      },
+      /**
+       * Registers a view type with VS Code once for the loader's lifetime; each generation only rebinds the provider the
+       * registration forwards to.
+       */
+      registerWebviewViewProvider(viewType: string, provider: Provider, options?: ViewOptions) {
+        const kept = viewTypes.get(viewType) ?? keepViewType(viewType);
+        wantView({
+          kept,
+          options
+        });
+        return surfaces.bind({
+          kept,
+          provider
+        });
+      }
+    }
+  });
+}

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { PlanKind, planSwap, restart, RestartReason, RestartScope, SWAP } from "#runtime/host/changes/plan.cjs";
-import type { EditState, RuntimeChange } from "#runtime/host/changes/plan.cjs";
+import { PlanKind, planSwap, restart, RestartReason, RestartScope, SWAP } from "#runtime/host/changes/plan.ts";
+import type { EditState, RuntimeChange } from "#runtime/host/changes/plan.ts";
 
 const MAIN = {
   name: "main",

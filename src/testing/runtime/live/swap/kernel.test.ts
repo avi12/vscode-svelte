@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { createStore } from "#runtime/swap/kernel.cjs";
+import { createStore } from "#runtime/swap/kernel.ts";
 
 test("a stand-in made before a swap runs the implementation given after it", () => {
   const store = createStore();

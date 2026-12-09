@@ -2,10 +2,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { createPlanApplier } from "#runtime/companions/apply.cjs";
-import { noteTypeScriptProxy } from "#runtime/companions/manifest/plugin-configurations.cjs";
-import { createLiveApi } from "#runtime/live-api.cjs";
-import { createStore } from "#runtime/swap/kernel.cjs";
+import { createPlanApplier } from "#runtime/companions/apply.ts";
+import { noteTypeScriptProxy } from "#runtime/companions/manifest/plugin-configurations.ts";
+import { createLiveApi } from "#runtime/live-api.ts";
+import { createStore } from "#runtime/swap/kernel.ts";
 import { createFakeVscode } from "#testing/runtime/fake-vscode.ts";
 
 const OWN_ID = "me.sample";

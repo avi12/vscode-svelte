@@ -19,6 +19,6 @@
     "types": ["node", "vscode"],
     "allowJs": true
   },
-  "include": ["src/**/*.ts", "src/**/*.cjs", "scripts/**/*.ts"],
+  "include": ["src/**/*.ts", "scripts/**/*.ts"],
   "exclude": ["src/components"]
 }

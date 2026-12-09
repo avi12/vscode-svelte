@@ -9,7 +9,7 @@ import { mkdirSync, realpathSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { createPluginCompiler } from "#runtime/native/plugins/compiler.cjs";
+import { createPluginCompiler } from "#runtime/native/plugins/compiler.ts";
 
 /** The variable the pages' server is started with, which holds {@link PagesSettings} as JSON. */
 export const PAGES_SETTINGS = "VSCODE_SVELTE_PAGES";

@@ -153,7 +153,7 @@ async function build() {
 /** Hands over to `vscode-dev`, which runs `args` in the extension folder, and waits for it. */
 async function handOver(args: string[]) {
   const [copier, binaries] = await Promise.all([
-    import("./runtime/native/runnable-copy.cjs"),
+    import("./runtime/native/runnable-copy.ts"),
     import("./shared/native/native-binary.ts")
   ]);
   const program = copier.runnableCopy({ binary: binaries.ensureServerBinary({ name: binaries.Binary.DEV }) });

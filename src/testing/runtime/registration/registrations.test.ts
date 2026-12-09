@@ -3,12 +3,12 @@ import { createRequire } from "node:module";
 import { describe, it } from "node:test";
 
 import { EntrypointKind } from "#entrypoint/kinds.ts";
-import type * as lifecycle from "#runtime/entrypoints/lifecycle.cjs";
-import type * as registrations from "#runtime/entrypoints/registrations.cjs";
+import type * as lifecycle from "#runtime/entrypoints/lifecycle.ts";
+import type * as registrations from "#runtime/entrypoints/registrations.ts";
 
 const load = createRequire(import.meta.url);
-const { activateEntrypoint, definitionOf }: typeof lifecycle = load("#runtime/entrypoints/lifecycle.cjs");
-const { REGISTRATIONS }: typeof registrations = load("#runtime/entrypoints/registrations.cjs");
+const { activateEntrypoint, definitionOf }: typeof lifecycle = load("#runtime/entrypoints/lifecycle.ts");
+const { REGISTRATIONS }: typeof registrations = load("#runtime/entrypoints/registrations.ts");
 
 /** A `vscode` module whose every function records its call and answers a disposable. */
 function recordingVscode() {

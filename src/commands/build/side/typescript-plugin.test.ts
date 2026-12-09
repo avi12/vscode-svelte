@@ -14,7 +14,7 @@ import * as z from "zod";
 
 import { buildExtension } from "#commands/build/build.ts";
 import { addPlugins } from "#commands/publish/plugins.ts";
-import createProxy from "#runtime/companions/typescript-proxy.cjs";
+import createProxy from "#runtime/companions/typescript-proxy.ts";
 import { devConfigSchema } from "#shared/config.ts";
 import { sideEntrypointsOf } from "#shared/side-entries.ts";
 

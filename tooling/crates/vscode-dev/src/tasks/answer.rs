@@ -150,7 +150,7 @@ impl CompanionFiles {
             seeded: "seeded".to_owned(),
             active: "active".to_owned(),
             refresh_suffix: "-refresh".to_owned(),
-            proxy_module: "src/runtime/companions/typescript-proxy.cjs".to_owned(),
+            proxy_module: "src/runtime/companions/typescript-proxy.ts".to_owned(),
             id_commands: IdCommands::sample(),
         }
     }

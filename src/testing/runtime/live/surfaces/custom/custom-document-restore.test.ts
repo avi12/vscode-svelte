@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { createLiveApi } from "#runtime/live-api.cjs";
+import { createLiveApi } from "#runtime/live-api.ts";
 import { createEventEmitter, createFakeVscode, createPanel, fakeUri } from "#testing/runtime/fake-vscode.ts";
 
 type Any = ReturnType<typeof JSON.parse>;

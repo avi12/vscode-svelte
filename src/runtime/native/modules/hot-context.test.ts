@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import hotContext from "./hot-context.cjs";
+import * as hotContext from "./hot-context.ts";
 
 test("tells the server what a module accepts, and hands the new version to its callbacks", async () => {
   const accepted: unknown[] = [];

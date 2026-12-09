@@ -2,12 +2,12 @@
 import { createRequire } from "node:module";
 import { setImmediate as nextTurn } from "node:timers/promises";
 
-import type * as generationsModule from "#runtime/host/generations.cjs";
-import { createLiveApi } from "#runtime/live-api.cjs";
+import type * as generationsModule from "#runtime/host/generations.ts";
+import { createLiveApi } from "#runtime/live-api.ts";
 import { createFakeVscode } from "#testing/runtime/fake-vscode.ts";
 
 const load = createRequire(import.meta.url);
-const { createGenerations }: typeof generationsModule = load("#runtime/host/generations.cjs");
+const { createGenerations }: typeof generationsModule = load("#runtime/host/generations.ts");
 
 const SCOPE = "background";
 

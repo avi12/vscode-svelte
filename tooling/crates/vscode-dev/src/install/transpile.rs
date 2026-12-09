@@ -24,6 +24,8 @@ use oxc_semantic::SemanticBuilder;
 use oxc_span::SourceType;
 use oxc_transformer::{TransformOptions, Transformer, TypeScriptOptions};
 
+use crate::install::files::replace_bytes_if_different;
+
 pub(crate) use diagnostic::{Diagnostic, Failure, Failures};
 
 /// `source`, which holds only types that can be erased, as plain JavaScript that is still a module.
@@ -72,6 +74,16 @@ fn strip_types(source: &str, file: &Path) -> Result<String, Failure> {
 /// The same text always compiles to the same module.
 pub(crate) fn transpile(source: &str, file: &Path) -> Result<String, Failure> {
     cjs::to_commonjs(&strip_types(source, file)?, file)
+}
+
+/// Writes at `to` the module that the `TypeScript` file `from` compiles to, unless it is there.
+pub(crate) fn write_compiled(from: &Path, to: &Path) -> crate::support::error::Result<()> {
+    let text = std::fs::read_to_string(from)
+        .map_err(crate::support::error::Error::on("cannot read", from))?;
+    let compiled = transpile(&text, from)
+        .map_err(|found| crate::support::error::Error::Transpile(Failures(vec![found])))?;
+    replace_bytes_if_different(compiled.as_bytes(), to)?;
+    Ok(())
 }
 
 #[cfg(test)]

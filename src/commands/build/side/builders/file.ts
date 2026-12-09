@@ -9,7 +9,7 @@ import { ModuleFormat } from "#commands/build/format.ts";
 import { minifyByDefault } from "#commands/build/minify.ts";
 import { noVscodePlugin, recordPlugin } from "#commands/build/side/plugins.ts";
 import type { BuildRecord } from "#commands/build/side/plugins.ts";
-import { rootAliases } from "#runtime/host/root-alias.cjs";
+import { rootAliases } from "#runtime/host/root-alias.ts";
 import { hostConfigFile, pagesConfigFile } from "#shared/config.ts";
 import type { ConfiguredExtension } from "#shared/config.ts";
 import type { SideEntry } from "#shared/side-entries.ts";

@@ -8,7 +8,7 @@ import { WEB_LIMITS } from "#commands/web-dev/limits.ts";
 import { watchRuntime } from "#commands/web-dev/runtime-changes.ts";
 import { companionRoutes, watchStaged } from "#commands/web-dev/staged.ts";
 import type { Stage } from "#commands/web-dev/staged.ts";
-import type * as runner from "#runtime/native/options.cjs";
+import type * as runner from "#runtime/native/options.ts";
 import { webEntryFiles } from "#shared/manifest/manifest.ts";
 import { importHostVite } from "#shared/vite/own-vite.ts";
 

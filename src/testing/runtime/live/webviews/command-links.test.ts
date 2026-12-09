@@ -3,11 +3,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { TestContext } from "node:test";
 
-import { noteCompanions } from "#runtime/companions/manifest/documented-ids.cjs";
-import { createMarkdownString } from "#runtime/live/markdown-string.cjs";
-import { createCommandLinks, createLinkCommands } from "#runtime/live/webviews/command-links.cjs";
-import { createShownPages } from "#runtime/live/webviews/shown-pages.cjs";
-import { createStore } from "#runtime/swap/kernel.cjs";
+import { noteCompanions } from "#runtime/companions/manifest/documented-ids.ts";
+import { createMarkdownString } from "#runtime/live/markdown-string.ts";
+import { createCommandLinks, createLinkCommands } from "#runtime/live/webviews/command-links.ts";
+import { createShownPages } from "#runtime/live/webviews/shown-pages.ts";
+import { createStore } from "#runtime/swap/kernel.ts";
 import { HOST_SWAP_MESSAGE } from "#shared/protocol.ts";
 import { routeCommandLinks } from "#webview/command-links.ts";
 

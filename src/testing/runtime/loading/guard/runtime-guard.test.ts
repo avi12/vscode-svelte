@@ -5,7 +5,7 @@ import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import { setTimeout } from "node:timers/promises";
 
-import type * as loaderModule from "#runtime/loader.cjs";
+import type * as loaderModule from "#runtime/loader.ts";
 import { ensureServerBinary } from "#shared/native/native-binary.ts";
 import { ENTRYPOINTS_FOLDER, PAGE_ENTRY, RUNTIME_FOLDER, SIGNAL_FILE } from "#shared/protocol.ts";
 import { HOST_VITE_FOLDER } from "#shared/vite/own-vite.ts";

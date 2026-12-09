@@ -4,9 +4,9 @@ import path from "node:path";
 
 import * as z from "zod";
 
-import { HostTarget, runsOn } from "#runtime/entrypoints/discover.cjs";
-import type { Target } from "#runtime/entrypoints/discover.cjs";
-import { rootAliases } from "#runtime/host/root-alias.cjs";
+import { HostTarget, runsOn } from "#runtime/entrypoints/discover.ts";
+import type { Target } from "#runtime/entrypoints/discover.ts";
+import { rootAliases } from "#runtime/host/root-alias.ts";
 import { hostConfigFile } from "#shared/config.ts";
 import type { ConfiguredExtension } from "#shared/config.ts";
 import type { entrypointsOf } from "#shared/entrypoints.ts";

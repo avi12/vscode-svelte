@@ -104,7 +104,11 @@ impl Fixture {
 fn relative_modules(folder: &Path) -> Vec<PathBuf> {
     files_under(folder)
         .into_iter()
-        .filter(|file| file.extension().is_some_and(|found| found == "cjs"))
+        .filter(|file| file.extension().is_some_and(|found| found == "ts"))
+        .filter(|file| {
+            !file.to_string_lossy().ends_with(".test.ts")
+                && !file.to_string_lossy().ends_with(".d.ts")
+        })
         .filter_map(|file| file.strip_prefix(folder).ok().map(Path::to_path_buf))
         .collect()
 }
@@ -131,10 +135,7 @@ fn copies_the_runtime_beside_the_entry_which_starts_the_loader(
     let modules = relative_modules(&source);
     assert!(modules.iter().any(|name| name.starts_with("live")));
     for name in &modules {
-        assert_eq!(
-            fs::read(fixture.runtime().join(name))?,
-            fs::read(source.join(name))?
-        );
+        assert!(fixture.runtime().join(name.with_extension("cjs")).is_file());
     }
     let text = fs::read_to_string(entry)?;
     let options = text

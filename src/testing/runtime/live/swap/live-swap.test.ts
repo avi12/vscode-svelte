@@ -6,12 +6,12 @@ import { fileURLToPath } from "node:url";
 
 import type * as vscode from "vscode";
 
-import type { createLiveApi } from "#runtime/live-api.cjs";
-import { createStore } from "#runtime/swap/kernel.cjs";
+import type { createLiveApi } from "#runtime/live-api.ts";
+import { createStore } from "#runtime/swap/kernel.ts";
 import { createFakeVscode } from "#testing/runtime/fake-vscode.ts";
 
 const RUNTIME_FOLDER = fileURLToPath(new URL("../../../../runtime/", import.meta.url));
-const KERNEL = path.join(RUNTIME_FOLDER, "swap", "kernel.cjs");
+const KERNEL = path.join(RUNTIME_FOLDER, "swap", "kernel.ts");
 const VIEW_TYPE = "sample.view";
 const COMMAND = "sample.run";
 const SCOPE = "sample";
@@ -27,7 +27,7 @@ function requireLiveApiAnew() {
     }
   }
 
-  const loaded: { createLiveApi: typeof createLiveApi } = nodeRequire(path.join(RUNTIME_FOLDER, "live-api.cjs"));
+  const loaded: { createLiveApi: typeof createLiveApi } = nodeRequire(path.join(RUNTIME_FOLDER, "live-api.ts"));
   return loaded;
 }
 

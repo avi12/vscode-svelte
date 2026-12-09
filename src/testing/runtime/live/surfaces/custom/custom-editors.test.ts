@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import type * as vscode from "vscode";
 
-import { createLiveApi } from "#runtime/live-api.cjs";
+import { createLiveApi } from "#runtime/live-api.ts";
 import {
   createEventEmitter,
   createFakeVscode,

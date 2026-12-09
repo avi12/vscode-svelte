@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { after, describe, it } from "node:test";
 import { setTimeout } from "node:timers/promises";
 
-import { createGenerationClock } from "#runtime/relay/generation-clock.cjs";
-import { createRelay, MAX_REQUEST_BYTES } from "#runtime/relay/relay.cjs";
+import { createGenerationClock } from "#runtime/relay/generation-clock.ts";
+import { createRelay, MAX_REQUEST_BYTES } from "#runtime/relay/relay.ts";
 import { Binary, ensureServerBinary } from "#shared/native/native-binary.ts";
 import { HOST_VITE_FOLDER } from "#shared/vite/own-vite.ts";
 import { until, upstream } from "#testing/runtime/relay/upstream-server.ts";

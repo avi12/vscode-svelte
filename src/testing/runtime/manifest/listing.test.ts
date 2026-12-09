@@ -6,9 +6,9 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import { pathToFileURL } from "node:url";
 
-import { createPlanApplier } from "#runtime/companions/apply.cjs";
-import { handOver, refreshListing } from "#runtime/companions/extensions/listing.cjs";
-import { REFRESH_SUFFIX } from "#runtime/companions/files.cjs";
+import { createPlanApplier } from "#runtime/companions/apply.ts";
+import { handOver, refreshListing } from "#runtime/companions/extensions/listing.ts";
+import { REFRESH_SUFFIX } from "#runtime/companions/files.ts";
 
 const OWN_ID = "me.sample";
 const ADD_TIMEOUT_MILLISECONDS = 200;

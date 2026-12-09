@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { Reason } from "#runtime/host/state/result.cjs";
+import { Reason } from "#runtime/host/state/result.ts";
 import {
   adoptSwapperState,
   createSwapperState,
@@ -16,7 +16,7 @@ import {
   isLegalPhase,
   moveEdit,
   moveEntry
-} from "#runtime/host/state/states.cjs";
+} from "#runtime/host/state/states.ts";
 
 const PHASES = Object.values(GenerationPhase);
 const STATUSES = Object.values(EntryStatus);

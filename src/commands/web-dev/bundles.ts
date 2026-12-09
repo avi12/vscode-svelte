@@ -17,11 +17,11 @@ function runtimeFile(file: string) {
 
 /** The Node modules the shared runtime names, each answered by its stand-in for a web worker. */
 const SHIMS = [
-  ["node:async_hooks", "shims/async-hooks.cjs"],
-  ["node:fs", "shims/fs.cjs"],
-  ["node:path", "shims/path.cjs"],
-  ["node:perf_hooks", "shims/perf-hooks.cjs"],
-  ["node:util", "shims/util.cjs"]
+  ["node:async_hooks", "shims/async-hooks.ts"],
+  ["node:fs", "shims/fs.ts"],
+  ["node:path", "shims/path.ts"],
+  ["node:perf_hooks", "shims/perf-hooks.ts"],
+  ["node:util", "shims/util.ts"]
 ] as const;
 
 interface Bundled {
@@ -109,7 +109,7 @@ function bundleSource({ vite, root, source }: { vite: Vite; root: string; source
 /** The extension's entry in `dev --web`: the bootstrap of the web runtime, told where the bridge is. */
 export function bundleLoader({ vite, root, url }: { vite: Vite; root: string; url: string }) {
   const source = [
-    `import { createWebLoader } from ${JSON.stringify(runtimeFile("loader.cjs"))};`,
+    `import { createWebLoader } from ${JSON.stringify(runtimeFile("loader.ts"))};`,
     `export const { activate, deactivate } = createWebLoader({ url: ${JSON.stringify(url)} });`
   ].join("\n");
   return bundleSource({
@@ -124,6 +124,6 @@ export function bundleRuntime({ vite, root }: { vite: Vite; root: string }) {
   return bundleSource({
     vite,
     root,
-    source: `export { start } from ${JSON.stringify(runtimeFile("session.cjs"))};`
+    source: `export { start } from ${JSON.stringify(runtimeFile("session.ts"))};`
   });
 }

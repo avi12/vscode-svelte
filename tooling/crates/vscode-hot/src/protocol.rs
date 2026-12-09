@@ -4,7 +4,7 @@
 use std::ffi::OsString;
 
 const FLAG: &str = "--protocol";
-/// Read by the build script from the loader's `protocol.cjs`, its one home.
+/// Read by the build script from the loader's `protocol.ts`, its one home.
 const VERSION: &str = env!("VSCODE_HOT_PROTOCOL");
 
 /// Takes the loader's flag out of `arguments`.

@@ -3,11 +3,12 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { test } from "node:test";
 
-import { createLiveApi } from "#runtime/live-api.cjs";
+import { createLiveApi } from "#runtime/live-api.ts";
 import { createFakeVscode } from "#testing/runtime/fake-vscode.ts";
+import { replaceModule } from "#testing/runtime/replace-module.ts";
 
 const require = createRequire(import.meta.url);
-const LAZY = ["views.cjs", "insets.cjs", "markdown-string.cjs", "custom/custom-editors.cjs"].map(name =>
+const LAZY = ["views.ts", "insets.ts", "markdown-string.ts", "custom/custom-editors.ts"].map(name =>
   require.resolve(`#runtime/live/${name}`)
 );
 
@@ -39,24 +40,26 @@ test("a surface loads on its first touch, and no other does", () => {
 
   const live = setUp();
   live.beginSwap();
-  assert.deepEqual(loaded(), [require.resolve("#runtime/live/insets.cjs")]);
+  assert.deepEqual(loaded(), [require.resolve("#runtime/live/insets.ts")]);
   live.visibleViews();
   assert.equal(loaded().length, 2);
 });
 
 test("a version swapped in before the first touch is the one used", () => {
-  const file = require.resolve("#runtime/live/insets.cjs");
-  const exported: { createInsetKeeper: unknown } = require(file);
-  const original = exported.createInsetKeeper;
   const live = setUp();
   let begun = 0;
-  exported.createInsetKeeper = () => ({
-    beginSwap: () => (begun += 1)
+  const restore = replaceModule({
+    file: require.resolve("#runtime/live/insets.ts"),
+    overrides: {
+      createInsetKeeper: () => ({
+        beginSwap: () => (begun += 1)
+      })
+    }
   });
   try {
     live.beginSwap();
     assert.equal(begun, 1);
   } finally {
-    exported.createInsetKeeper = original;
+    restore();
   }
 });

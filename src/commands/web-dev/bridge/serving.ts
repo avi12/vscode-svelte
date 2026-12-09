@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { bundleDependency, bundleRuntime } from "#commands/web-dev/bundles.ts";
 import { startHot } from "#commands/web-dev/hot.ts";
 import type { Hot } from "#commands/web-dev/hot.ts";
-import type * as runner from "#runtime/native/options.cjs";
+import type * as runner from "#runtime/native/options.ts";
 import type { importHostVite } from "#shared/vite/own-vite.ts";
 
 import type { EventQueue } from "./events.ts";

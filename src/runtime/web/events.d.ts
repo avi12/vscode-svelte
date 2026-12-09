@@ -1,2 +1,2 @@
-// The `events` package, which `events/` names so that Node's own module does not answer it
-declare module "events/";
+// The `events` package, by its file so that Node's own module does not answer it
+declare module "events/events.js";

@@ -2,14 +2,14 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { test } from "node:test";
 
-import type * as lifecycle from "#runtime/entrypoints/lifecycle.cjs";
-import type * as generationsModule from "#runtime/host/generations.cjs";
-import type * as publicApiModule from "#runtime/swap/public-api.cjs";
+import type * as lifecycle from "#runtime/entrypoints/lifecycle.ts";
+import type * as generationsModule from "#runtime/host/generations.ts";
+import type * as publicApiModule from "#runtime/swap/public-api.ts";
 
 const load = createRequire(import.meta.url);
-const { createExtension, publicApiOf }: typeof lifecycle = load("#runtime/entrypoints/lifecycle.cjs");
-const { createGenerations }: typeof generationsModule = load("#runtime/host/generations.cjs");
-const { adoptMarkdown }: typeof publicApiModule = load("#runtime/swap/public-api.cjs");
+const { createExtension, publicApiOf }: typeof lifecycle = load("#runtime/entrypoints/lifecycle.ts");
+const { createGenerations }: typeof generationsModule = load("#runtime/host/generations.ts");
+const { adoptMarkdown }: typeof publicApiModule = load("#runtime/swap/public-api.ts");
 
 class Api {
   readonly #name: string;

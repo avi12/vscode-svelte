@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 
 import type * as z from "zod";
 
-import { runnableCopy } from "#runtime/native/runnable-copy.cjs";
+import { runnableCopy } from "#runtime/native/runnable-copy.ts";
 import { Binary, ensureServerBinary } from "#shared/native/native-binary.ts";
 import { ENTRYPOINTS_FOLDER } from "#shared/protocol.ts";
 

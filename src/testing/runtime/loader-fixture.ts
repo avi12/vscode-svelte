@@ -1,12 +1,9 @@
-import { cpSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 
 import { ENTRYPOINTS_FOLDER, RUNTIME_FOLDER } from "#shared/protocol.ts";
-
-/** The loader runtime's sources, copied into the fixture as `install` copies them. */
-const RUNTIME_SOURCE = fileURLToPath(new URL("../../runtime/", import.meta.url));
+import { installRuntime } from "#testing/runtime/compiled-runtime.ts";
 
 /** What the fixture's host modules and its `vscode` stub record, on a global both sides reach. */
 export interface FixtureState {
@@ -111,7 +108,7 @@ export function createFixture() {
     mkdirSync(path.join(folder, subfolder), { recursive: true });
   }
   writeFileSync(path.join(folder, "node_modules/vscode/index.js"), VSCODE_STUB);
-  cpSync(RUNTIME_SOURCE, path.join(folder, RUNTIME_FOLDER), { recursive: true });
+  installRuntime(path.join(folder, RUNTIME_FOLDER));
   writeFileSync(path.join(folder, "node_modules/dependency/package.json"), DEPENDENCY_MANIFEST);
   writeFileSync(path.join(folder, "node_modules/dependency/index.js"), DEPENDENCY_SOURCE);
 

@@ -1,8 +1,8 @@
 // The extension's files as the web extension host names them
 import { realpathSync } from "node:fs";
 
-import { discoverEntrypoints, HostTarget } from "#runtime/entrypoints/discover.cjs";
-import type * as runner from "#runtime/native/options.cjs";
+import { discoverEntrypoints, HostTarget } from "#runtime/entrypoints/discover.ts";
+import type * as runner from "#runtime/native/options.ts";
 
 /** The file's real path, with `/`. */
 export function portable(file: string) {

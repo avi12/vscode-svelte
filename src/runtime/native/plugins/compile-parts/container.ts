@@ -1,0 +1,94 @@
+// A plugin container of the host Vite config, with the plugins of Vite's own that it needs
+
+/**
+ * Vite's plugins that run beside the config's: resolution and TypeScript. The rest of what Vite does, such as
+ * `define`, globs and the environment, is the server's.
+ */
+export const VITE_PLUGINS = [
+  "alias",
+  "vite:resolve-builtin:get-environment",
+  "builtin:vite-resolve",
+  "builtin:oxc-runtime",
+  "vite:oxc"
+];
+/** The Svelte plugin, which host modules have no use for. */
+const SVELTE_PLUGIN = "vite-plugin-svelte";
+/** The environment the plugins run in: the extension host's is a server's, the pages' a browser's. */
+export const Environment = {
+  HOST: "ssr",
+  PAGES: "client"
+} as const;
+
+/**
+ *
+ */
+export type Vite = typeof import("vite");
+
+/** A plugin container of the config, with Vite's own plugins it needs. */
+export async function openContainer({
+  vite,
+  config,
+  names,
+  name
+}: {
+  vite: Vite;
+  config: import("vite").InlineConfig;
+  names: ReadonlySet<string>;
+  name: string;
+}) {
+  const resolved = await vite.resolveConfig(config, "serve");
+  const environment = new vite.DevEnvironment(name, resolved, { hot: false });
+  const plugins = environment.plugins as import("vite").Plugin[];
+  plugins.splice(0, plugins.length, ...plugins.filter(({ name }) => names.has(name)));
+  // Vite runs the start and end hooks for its client environment alone, and this one is the only one here
+  for (const plugin of plugins) {
+    plugin.perEnvironmentStartEndDuringDev = true;
+  }
+  await environment.init();
+  await environment.pluginContainer.buildStart();
+  return Object.assign(environment, { resolved });
+}
+
+/** The plugins of `written`, which Vite takes nested to any depth and as promises. */
+export async function pluginNames(written: unknown): Promise<string[]> {
+  const plugin = await written;
+  if (Array.isArray(plugin)) {
+    return (await Promise.all(plugin.map(pluginNames))).flat();
+  }
+
+  const name = plugin ? String(Object(plugin).name) : "";
+  return name && !name.startsWith(SVELTE_PLUGIN) ? [name] : [];
+}
+
+/**
+ * The config the plugins run under: the one written, with what the server answers itself taken out of Vite's hands.
+ */
+export function viteConfigOf({
+  written,
+  isPages,
+  root
+}: {
+  written: import("vite").UserConfig;
+  isPages: boolean;
+  root: string;
+}): import("vite").InlineConfig {
+  return {
+    ...written,
+    // The pages' server scopes the names of a CSS module itself
+    ...(isPages
+      ? {
+          css: {
+            ...written.css,
+            modules: false as const
+          },
+          // Nothing is pre-bundled: an import resolves to the file the server serves
+          optimizeDeps: {
+            noDiscovery: true,
+            include: []
+          }
+        }
+      : {}),
+    root: written.root ?? root,
+    configFile: false as const
+  };
+}

@@ -8,10 +8,10 @@ import { moduleRunnerTransform } from "vite";
 import * as z from "zod/mini";
 
 import { keepScopeOverAwaits } from "#commands/web-dev/awaits.ts";
-import type * as runner from "#runtime/native/options.cjs";
-import { startPluginSidecar } from "#runtime/native/plugins/link.cjs";
-import { ENTRY_FILE, entrySource, serverArguments } from "#runtime/native/server/server-command.cjs";
-import { createServerSession } from "#runtime/native/server/server-session.cjs";
+import type * as runner from "#runtime/native/options.ts";
+import { startPluginSidecar } from "#runtime/native/plugins/link.ts";
+import { ENTRY_FILE, entrySource, serverArguments } from "#runtime/native/server/server-command.ts";
+import { createServerSession } from "#runtime/native/server/server-session.ts";
 
 /** The flag with which `vscode-hot` resolves dependencies for a web worker. */
 const WEB_FLAG = "--web";

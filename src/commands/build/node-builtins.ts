@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 
 import type { Plugin } from "vite";
 
-import { WEB_BUILTINS } from "#runtime/web/builtins.cjs";
+import { WEB_BUILTINS } from "#runtime/web/builtins.ts";
 
 /** How the id Vite gives an import it stubs for the browser starts. */
 const BROWSER_STUB = "__vite-browser-external";

@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { advance, MOVES, Phase } from "#runtime/live/disposables.cjs";
-import { createHandles } from "#runtime/live/handles/registry.cjs";
-import { createGenerationClock } from "#runtime/relay/generation-clock.cjs";
-import { createStore } from "#runtime/swap/kernel.cjs";
+import { advance, MOVES, Phase } from "#runtime/live/disposables.ts";
+import { createHandles } from "#runtime/live/handles/registry.ts";
+import { createGenerationClock } from "#runtime/relay/generation-clock.ts";
+import { createStore } from "#runtime/swap/kernel.ts";
 
 const PHASES = Object.values(Phase);
 

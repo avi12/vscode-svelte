@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 
-import { createL10n } from "#runtime/live/l10n.cjs";
+import { createL10n } from "#runtime/live/l10n.ts";
 
 const LANGUAGE = "pt-br";
 

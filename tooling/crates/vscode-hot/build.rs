@@ -1,9 +1,9 @@
-//! Hands the binary the protocol version the loader speaks, which `protocol.cjs` alone defines.
+//! Hands the binary the protocol version the loader speaks, which `protocol.ts` alone defines.
 
 use std::path::Path;
 
-const SOURCE: &str = "../../../src/runtime/native/server/protocol.cjs";
-const DEFINITION: &str = "const PROTOCOL_VERSION = ";
+const SOURCE: &str = "../../../src/runtime/native/server/protocol.ts";
+const DEFINITION: &str = "export const PROTOCOL_VERSION = ";
 
 fn main() -> Result<(), String> {
     println!("cargo::rerun-if-changed={SOURCE}");

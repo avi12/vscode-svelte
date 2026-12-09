@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { loadedSessions, standInForSessions } from "#runtime/companions/chat-sessions.cjs";
+import { loadedSessions, standInForSessions } from "#runtime/companions/chat-sessions.ts";
 
 test("only a type the window did not load with gets an item, which goes with it", () => {
   const items: {

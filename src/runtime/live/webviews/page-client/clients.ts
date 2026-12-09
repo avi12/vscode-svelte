@@ -1,0 +1,145 @@
+// The development webviews whose pages hold the client, and what each is told. Every one is given scripts and forms,
+// so that the code can switch them with the page open; what the code leaves off, the client and the policy hold back
+
+import { createStore } from "../../../swap/kernel.ts";
+import { answer, routesFor } from "./bridge.ts";
+import { CLIENT_MARK, withClient } from "./inject.ts";
+
+/** What the swap message's key takes for the client's messages. */
+const PAGE_SUFFIX = "/page";
+
+import type { Webview } from "vscode";
+
+type Options = import("vscode").WebviewOptions;
+
+/**
+ *
+ */
+export function createPageClients({
+  vscode,
+  swapMessage,
+  note = () => {},
+  store = createStore()
+}: {
+  vscode: any;
+  swapMessage: string;
+  note?: ((line: string) => void) | undefined;
+  store?: import("../../../swap/kernel.ts").Store;
+}) {
+  const key = `${swapMessage}${PAGE_SUFFIX}`;
+  const records = store.state({
+    name: "pageClients",
+    create: () =>
+      new WeakMap() as WeakMap<
+        Webview,
+        {
+          nonce: string;
+          isFind: boolean;
+          routes: import("./bridge.ts").Route[];
+          isHeard: boolean;
+        }
+      >
+  });
+
+  function recordOf(webview: Webview) {
+    let record = records.get(webview);
+    if (!record) {
+      record = {
+        nonce: globalThis.crypto.randomUUID().replaceAll("-", ""),
+        isFind: true,
+        routes: [],
+        isHeard: false
+      };
+      records.set(webview, record);
+    }
+
+    return record;
+  }
+
+  /** What the code lets the page do. */
+  function flags({ webview, options }: { webview: Webview; options: Options }) {
+    const isScripted = options.enableScripts === true;
+    return {
+      scripts: isScripted,
+      forms: options.enableForms ?? isScripted,
+      find: recordOf(webview).isFind
+    };
+  }
+
+  const heard = store.delegating({
+    name: "pageClients.heard",
+    implementation(webview: Webview, message: unknown) {
+      answer({
+        vscode,
+        key,
+        routesOf: shown => recordOf(shown).routes,
+        webview,
+        message
+      }).catch(error => note(`Could not serve an open page: ${Object(error).message}`));
+    }
+  });
+
+  return {
+    flags,
+    /** The options a webview is really given. */
+    real(options: Options) {
+      // The same object's own hidden marks stay: `mergedOptions` notes what the caller set on it
+      const real = Object.defineProperties({}, Object.getOwnPropertyDescriptors(options));
+      return Object.assign(real, {
+        enableScripts: true,
+        enableForms: true
+      });
+    },
+    /** The page a webview is really given. */
+    inject({ webview, html, options }: { webview: Webview; html: string; options: Options }) {
+      return withClient({
+        html,
+        settings: {
+          key,
+          nonce: recordOf(webview).nonce,
+          ...flags({
+            webview,
+            options
+          })
+        }
+      });
+    },
+    holds: (webview: Webview) => webview.html.includes(CLIENT_MARK),
+    setFind(webview: Webview, isFind: boolean) {
+      const record = recordOf(webview);
+      const isChanged = record.isFind !== isFind;
+      record.isFind = isFind;
+      return isChanged;
+    },
+    /** Routes for what an open page's document does not give it. */
+    route(parts: Parameters<typeof routesFor>[0]) {
+      const record = recordOf(parts.webview);
+      record.routes = routesFor(parts);
+
+      if (!record.isHeard) {
+        record.isHeard = true;
+        // Not a generation's: the webview and its page outlive them
+        parts.webview.onDidReceiveMessage?.(heard(parts.webview));
+      }
+    },
+    /** Tells the open page its new options, with its new source if that is what changed. */
+    update({ webview, options, from, to }: { webview: Webview; options: Options; from?: string; to?: string }) {
+      webview.postMessage({
+        [key]: {
+          options: flags({
+            webview,
+            options
+          }),
+          proxied: recordOf(webview).routes.map(({ prefix }) => prefix),
+          from,
+          to
+        }
+      });
+    }
+  };
+}
+
+/**
+ *
+ */
+export type PageClients = ReturnType<typeof createPageClients>;
