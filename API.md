@@ -594,6 +594,83 @@ A `NodeView` takes `id`, `label`, `description`, `tooltip`, `iconId` with `iconC
 `isHighlighted`, `isChecked` (a checkbox), `contextValue`, `command` and `children`. `DataTree` also takes `parentOf`,
 which `TreeView.reveal` needs
 
+#### Long-lived work that a swap must not cut short
+
+Anything that runs long, whether an upload, a sync loop, a poller, a server loop, a child process, a session or
+indexing, can run detached: outside the generation that started it, so a hot swap leaves it running. Its `signal`
+aborts only on the user's cancel (`cancel()`), the end of the extension, or `maxMinutes` (default 30)
+
+| Function                                                      | Returns                                                                              |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `runDetached(name, task, { reuse?, maxMinutes? })`            | `DetachedHandle<Result>`: `done`, `port(guard)`, `cancel()`, `id`, `isReused`        |
+| `operations.running(name)` / `operations.all()`               | the running `OperationView` (`done`, `port(guard)`, `cancel()`), or none             |
+| `holdResource({ name, continuity, open, close, isResource })` | `Promise<HeldResource<Resource>>`: `resource`, `isTaken`, `port(guard)`, `release()` |
+
+`task({ signal, post })` posts progress or state; any code reads it back with `port(guard)`, and values the zod guard
+rejects are never read, so a changed shape from older code cannot leak through. `reuse: Reuse.BY_NAME` returns the
+operation of that name that already runs, rather than a second. `holdResource` keeps what must outlive a generation
+until released, by `Continuity`: `KEEP` (new code gets the same resource), `TRANSFER` (the same, and read the old code's
+state through `port(guard).latest()`), `CLOSE_ON_SWAP` (closed at the swap; new code opens its own)
+
+```ts
+// A stream consumer
+runDetached("upload", ({ signal, post }) => pipeline(source, sink, { signal }), { reuse: Reuse.BY_NAME });
+// A poller loop
+runDetached("poll", async ({ signal }) => {
+  while (!signal.aborted) await tick(signal);
+});
+// A child process, kept across swaps
+const server = await holdResource({
+  name: "lsp",
+  continuity: Continuity.KEEP,
+  isResource: isChild,
+  open: start,
+  close: stop
+});
+// A session whose state the next version resumes
+const session = await holdResource({
+  name: "chat",
+  continuity: Continuity.TRANSFER,
+  isResource: isSession,
+  open,
+  close
+});
+const resumeFrom = session.port(isSessionState).latest();
+```
+
+A language server and a debug adapter, so that running code in debug mode keeps its breakpoints and stepping through an
+edit of the extension:
+
+```ts
+// The server process and its client: KEEP, so editing the extension never restarts the language server
+const server = await holdResource({
+  name: "lang-server",
+  continuity: Continuity.KEEP,
+  isResource: isServerProcess,
+  open: signal => startServer({ signal }),
+  close: stopServer
+});
+// The debug adapter belongs to one debug session: TRANSFER hands the new code the adapter and the breakpoints and
+// stack the old code posted, and the session's end closes it
+const adapter = await holdResource({
+  name: `debug:${session.id}`,
+  continuity: Continuity.TRANSFER,
+  isResource: isAdapter,
+  open: () => startAdapter(session),
+  close: stopAdapter
+});
+adapter.port(isDebugState).post({ breakpoints, frame });
+const sessionEnded = debug.onDidTerminateDebugSession(ended => ended.id === session.id && void adapter.release());
+// A throwaway helper that should follow the code: CLOSE_ON_SWAP
+await holdResource({
+  name: "preview-watcher",
+  continuity: Continuity.CLOSE_ON_SWAP,
+  isResource: isWatcher,
+  open,
+  close
+});
+```
+
 ### `vscode-svelte/pade`
 
 `PadeSession` is `{ agent, send(text) }`; `send` resolves with a `PadeSendResult`, whose `status` is a

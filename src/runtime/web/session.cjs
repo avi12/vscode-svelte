@@ -11,6 +11,7 @@ const { createOwnerLookup } = require("../host/module-graph.cjs");
 const { createSwapperState } = require("../host/state/states.cjs");
 const { createSwapper } = require("../host/swapper.cjs");
 const { staleUnits } = require("../host/changes/units.cjs");
+const { shutdownOperations } = require("../../shared/native/operations/key.cjs");
 const { createLiveApi } = require("../live-api.cjs");
 const { isImageFile } = require("../live/kept/views/icon-files.cjs");
 const { createGenerationClock } = require("../relay/generation-clock.cjs");
@@ -340,6 +341,8 @@ async function start({ url, context, exports, log, replace, handed: released }) 
   async function stop() {
     await detach();
     await generations.stopAll();
+    // Only the end of the extension aborts what runs detached; a swap leaves it
+    shutdownOperations();
     logDisposeErrors({
       errors: live.dispose(),
       log
