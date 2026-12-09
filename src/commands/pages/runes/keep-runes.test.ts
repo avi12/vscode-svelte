@@ -47,6 +47,7 @@ function startCompiler() {
       child.stdin.write(
         `${JSON.stringify({
           requestId: 1,
+          kind: "svelte",
           id: "/project/counter.svelte.js",
           source: text
         })}\n`
