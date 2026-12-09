@@ -18,11 +18,15 @@ const { createSurfaces } = require("./live/surfaces.cjs");
 const { createViewRegistrar } = require("./live/views.cjs");
 const { createCommandLinks } = require("./live/webviews/command-links.cjs");
 const { createRegistrationOptions } = require("./live/webviews/registration-options.cjs");
+const { createWidening } = require("./live/webviews/document-options.cjs");
 const { createShownPages } = require("./live/webviews/shown-pages.cjs");
 const { createGenerationClock } = require("./relay/generation-clock.cjs");
 const { createStore } = require("./swap/kernel.cjs");
 
 /** @typedef {import("./live/disposables.cjs").Disposable} Disposable */
+/** What the swap message's key takes for the declared sources of a development page. */
+const SOURCES_SUFFIX = "/csp";
+
 /**
  * What the live API calls on the `vscode` module itself; every other property is forwarded untouched.
  * @typedef {object} VscodeModule
@@ -71,14 +75,22 @@ function createLiveApi(parts) {
     isEntered: generation.isEntered,
     resetContext: key => vscode.commands?.executeCommand?.(SET_CONTEXT, key, undefined)
   });
+  const sources = `${swapMessage}${SOURCES_SUFFIX}`;
   const pages = createShownPages({
     note,
     store,
+    sources,
+    widen: createWidening({
+      vscode,
+      ownId
+    }),
     links: createCommandLinks({
       vscode,
       swapMessage,
       note,
-      store
+      store,
+      shell: `<meta name="${sources}"`,
+      optionsOf: webview => pages.readOptions(webview)
     })
   });
   const surfaces = createSurfaces({

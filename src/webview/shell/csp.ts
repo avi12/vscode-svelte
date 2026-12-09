@@ -39,3 +39,37 @@ export function policyText({ directives, csp = {} }: Policy) {
   }
   return [...merged].map(([name, sources]) => [name, ...sources].join(" ")).join("; ");
 }
+
+/** The network schemes the development shell allows from the start, so an edited `csp` reaches an open page. */
+const NETWORK = ["https:", "http:"];
+const SOCKETS = ["wss:", "ws:"];
+/** What `NETWORK` and `SOCKETS` cover: those schemes, and a source that is only a host. */
+const COVERED = /^(?:(?:https?|wss?):|[^':]+(?::(?:\d+|\*))?(?:\/|$))/u;
+
+/**
+ * The caller's `csp` in a development shell. Chromium never loosens the policy of a document, so the shell allows any
+ * network source from the start: `directives` to add to it, `csp` what that does not cover, and `declared`, the
+ * caller's own list as text, which the page warns by.
+ */
+export function developmentSources(csp: PageCsp = {}) {
+  const declared = policyText({
+    directives: {},
+    csp
+  });
+  const uncovered = Object.entries(csp).map(([kind, sources = []]) => [
+    kind,
+    sources.filter((source: string) => !COVERED.test(source))
+  ]);
+  const rest: PageCsp = Object.fromEntries(uncovered);
+  return {
+    directives: {
+      "connect-src": [...NETWORK, ...SOCKETS],
+      "img-src": NETWORK,
+      "font-src": NETWORK,
+      "media-src": NETWORK,
+      "frame-src": NETWORK
+    },
+    csp: rest,
+    declared
+  };
+}

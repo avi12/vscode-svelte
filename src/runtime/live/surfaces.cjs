@@ -22,6 +22,7 @@ const { createShownPages } = require("./webviews/shown-pages.cjs");
  * @property {unknown} request  What that way of resolving takes
  * @property {P | undefined} resolvedBy  The provider that last resolved it
  * @property {Disposable | undefined} subscription  Forgets the surface once VS Code disposes it
+ * @property {Disposable | undefined} [visibility]  Discards its page when hidden, if the code does not retain it
  */
 /**
  * The one real registration of a view type, for the loader's lifetime.
@@ -33,6 +34,7 @@ const { createShownPages } = require("./webviews/shown-pages.cjs");
  * @property {Disposable[]} owned  The registration and what lives as long as it
  * @property {() => unknown} [onClosed]  Told each time VS Code disposes one of its webviews
  * @property {() => unknown} [onRetired]  Told when the registration ends, so the type is registered anew when asked
+ * @property {boolean} [isDiscarding]  Whether the code registers it without `retainContextWhenHidden`
  */
 /**
  * How a provider resolves one webview.
@@ -159,6 +161,17 @@ function createSurfaces(parts) {
     }
   });
 
+  const hidden = store.delegating({
+    name: "surfaces.hidden",
+    implementation(/** @type {Surface<any>} */ surface) {
+      const isDiscarded = !Object(surface.real).visible && surface.kept.isDiscarding;
+      const isOpenAndDiscarded = isDiscarded && surface.kept.surfaces.has(surface);
+      if (isOpenAndDiscarded) {
+        pages.discard(surface.webview);
+      }
+    }
+  });
+
   /**
    * @param {object} parts
    * @param {Surface<any>} parts.surface
@@ -207,6 +220,8 @@ function createSurfaces(parts) {
     };
     // Owned by the loader, not by a generation: the webview outlives them
     surface.subscription = real.onDidDispose(forget(surface));
+    const onVisibility = Object(real).onDidChangeVisibility ?? Object(real).onDidChangeViewState;
+    surface.visibility = onVisibility?.call(real, hidden(surface));
     kept.surfaces.add(surface);
     const provider = surface.resolvedBy;
     return provider === undefined
@@ -294,7 +309,8 @@ function createSurfaces(parts) {
     types.delete(kept);
     kept.onRetired?.();
     const subscriptions = [...kept.surfaces].map(surface => /** @type {Disposable} */ (surface.subscription));
-    return disposeAll([...subscriptions, ...kept.owned]);
+    const watches = [...kept.surfaces].flatMap(surface => surface.visibility ?? []);
+    return disposeAll([...subscriptions, ...watches, ...kept.owned]);
   }
 
   /** @returns {unknown[]} The errors the disposes threw */

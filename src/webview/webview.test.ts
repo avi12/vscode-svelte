@@ -241,7 +241,8 @@ test("a caller's sources reach the built and the development policy, which both 
   context.after(() => delete GLOBALS[DEV_ORIGIN_GLOBAL]);
   const served = pageHtml(page);
   assert.ok(built.includes(`connect-src ${CSP_SOURCE} wss://api.example.com; frame-src https://example.com`));
-  assert.ok(
-    served.includes(`connect-src ${PAGE.origin} ${CSP_SOURCE} wss://api.example.com; frame-src https://example.com`)
-  );
+  // Any network source is allowed from the start, so an edited list needs no new document
+  assert.ok(served.includes(`connect-src ${PAGE.origin} ${CSP_SOURCE} https: http: wss: ws:`));
+  assert.ok(served.includes("frame-src https: http:;"));
+  assert.ok(served.includes('content="connect-src wss://api.example.com; frame-src https://example.com"'));
 });

@@ -7,6 +7,9 @@ export const DEV_ORIGIN_GLOBAL = "vscodeSvelteDevOrigin";
 /** The key of the message the installed loader posts to every re-resolved webview after a host swap. */
 export const HOST_SWAP_MESSAGE = "vscodeSvelteHostSwap";
 
+/** The `meta` of a development shell that holds the declared `csp`, and the key of the message that updates it. */
+export const DECLARED_SOURCES_META = `${HOST_SWAP_MESSAGE}/csp`;
+
 /**
  * The file, beside the installed extension's entry, by which `dev` asks the loader to start its host modules anew.
  * Must match the loader runtime.

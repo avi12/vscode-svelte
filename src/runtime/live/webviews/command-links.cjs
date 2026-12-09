@@ -9,6 +9,8 @@ const { createStore } = require("../../swap/kernel.cjs");
 const HEAD = /<head(?:\s[^>]*)?>/iu;
 /** What the swap message's key takes for a link sent to the host. */
 const LINK_SUFFIX = "/link";
+/** What makes the page send every command link, in a development page shell. */
+const EVERY = "*";
 
 /** @typedef {import("vscode").Webview} Webview */
 
@@ -18,12 +20,31 @@ function documentedIds() {
 }
 
 /**
- * Whether the webview's options let a link run `command`.
- * @param {{ webview: Webview, command: unknown }} parts
+ * Whether the options the code set let a link run `command`.
+ * @param {{ options: import("vscode").WebviewOptions | undefined, command: unknown }} parts
  */
-function isAllowed({ webview, command }) {
-  const allowed = webview.options?.enableCommandUris;
+function isAllowed({ options, command }) {
+  const allowed = options?.enableCommandUris;
   return Array.isArray(allowed) ? allowed.includes(String(command)) : allowed === true;
+}
+
+/**
+ * A `command:` link's command and arguments, read as VS Code reads them.
+ * @param {string} link
+ * @returns {[string, ...unknown[]]}
+ */
+function parseLink(link) {
+  const [command = "", ...query] = link.slice("command:".length).split("?");
+  const text = query.join("?");
+  for (const read of [() => JSON.parse(decodeURIComponent(text)), () => JSON.parse(text)]) {
+    try {
+      const parsed = read();
+      return [command, ...(Array.isArray(parsed) ? parsed : [parsed])];
+    } catch {
+      // Not JSON this way
+    }
+  }
+  return [command];
 }
 
 /**
@@ -32,8 +53,12 @@ function isAllowed({ webview, command }) {
  * @param {string} parts.swapMessage
  * @param {(line: string) => void} [parts.note]
  * @param {import("../../swap/kernel.cjs").Store} [parts.store]
+ * @param {(webview: Webview) => import("vscode").WebviewOptions | undefined} [parts.optionsOf]  Those the code set
+ * @param {string} [parts.shell]  What only a development page shell's HTML holds
  */
-function createCommandLinks({ vscode, swapMessage, note = () => {}, store = createStore() }) {
+function createCommandLinks(parts) {
+  const { vscode, swapMessage, note = () => {}, store = createStore(), shell } = parts;
+  const { optionsOf = (/** @type {Webview} */ webview) => webview.options } = parts;
   const key = `${swapMessage}${LINK_SUFFIX}`;
   const heard = store.state({
     name: "commandLinks",
@@ -46,13 +71,15 @@ function createCommandLinks({ vscode, swapMessage, note = () => {}, store = crea
       /** @param {Webview} webview @param {any} message */
       follow(/** @type {Webview} */ webview, /** @type {any} */ message) {
         const link = message?.[key];
-        const read = typeof link === "string" ? documentedIds().readLink(link) : undefined;
-        const isRun =
-          read !== undefined &&
-          isAllowed({
-            webview,
-            command: read[0]
-          });
+        if (typeof link !== "string") {
+          return;
+        }
+
+        const read = documentedIds().readLink(link) ?? parseLink(link);
+        const isRun = isAllowed({
+          options: optionsOf(webview),
+          command: read[0]
+        });
         if (!isRun) {
           return;
         }
@@ -69,7 +96,9 @@ function createCommandLinks({ vscode, swapMessage, note = () => {}, store = crea
       write(/** @type {Webview} */ webview, /** @type {string} */ html) {
         const { ID_COMMANDS: idCommands, rewriteLinks } = documentedIds();
         const rewritten = rewriteLinks(html);
-        if (!webview.options?.enableCommandUris) {
+        const isShell = shell !== undefined && rewritten.includes(shell);
+        const isUnrouted = !isShell && !optionsOf(webview)?.enableCommandUris;
+        if (isUnrouted) {
           return rewritten;
         }
 
@@ -79,7 +108,7 @@ function createCommandLinks({ vscode, swapMessage, note = () => {}, store = crea
           webview.onDidReceiveMessage?.(message => follow(webview, message));
         }
 
-        const content = [key, ...Object.values(idCommands).flat()].join(" ");
+        const content = [key, ...(isShell ? [EVERY] : Object.values(idCommands).flat())].join(" ");
         return rewritten.replace(HEAD, head => `${head}\n<meta name="${swapMessage}" content="${content}">`);
       }
     }

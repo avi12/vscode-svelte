@@ -122,7 +122,8 @@ test("an open text editor is resolved again by the new provider, keeping its pag
   await fake.textEditor(VIEW_TYPE).resolveCustomTextEditor(fakeTextDocument(), panel.asPanel(), fake.token);
 
   live.disposeGeneration();
-  assert.equal(panel.viewStateListeners, 0);
+  // The one left is the loader's, which outlives generations
+  assert.equal(panel.viewStateListeners, 1);
   // The fake throws on a second real registration of the view type
   api.window.registerCustomEditorProvider(
     VIEW_TYPE,
@@ -134,7 +135,7 @@ test("an open text editor is resolved again by the new provider, keeping its pag
   assert.deepEqual(await live.adoptViews(), []);
 
   assert.deepEqual(resolved, ["first", "second"]);
-  assert.equal(panel.viewStateListeners, 1);
+  assert.equal(panel.viewStateListeners, 2);
   assert.equal(panel.webview.htmlLoads, 1);
   assert.deepEqual(panel.webview.posted, [{ [SWAP_MESSAGE]: true }]);
 

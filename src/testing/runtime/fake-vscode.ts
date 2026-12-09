@@ -147,6 +147,10 @@ class FakeWebviewView implements vscode.WebviewView {
     this.#isVisible = true;
     this.#visibilityChanged.fire();
   }
+  hide() {
+    this.#isVisible = false;
+    this.#visibilityChanged.fire();
+  }
   close() {
     this.#disposed.fire();
   }

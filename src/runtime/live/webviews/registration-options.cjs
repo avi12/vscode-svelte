@@ -1,7 +1,7 @@
 // @ts-check
 // VS Code fixes a webview view's or custom editor's options when it is registered, and an open webview keeps those it
 // was resolved with. So other options register the view type anew at once only with none of it open, and otherwise once
-// the user has closed what is open
+// the user has closed what is open. Whether a hidden page is retained is the exception, which applies at once
 "use strict";
 const { createStore } = require("../../swap/kernel.cjs");
 
@@ -40,6 +40,21 @@ function significant(options) {
   return entries.length === 0 ? undefined : Object.fromEntries(entries);
 }
 
+/**
+ * What VS Code registers with: always retaining, so that `retainContextWhenHidden` can change with webviews open. A
+ * page the code does not retain is given a new document when it is hidden, as VS Code itself would.
+ * @param {any} options
+ */
+function retaining(options) {
+  return {
+    ...options,
+    webviewOptions: {
+      ...options?.webviewOptions,
+      retainContextWhenHidden: true
+    }
+  };
+}
+
 /** @param {unknown} options */
 function stampOf(options) {
   return JSON.stringify(significant(options) ?? {});
@@ -52,8 +67,8 @@ function stampOf(options) {
 function createRegistration({ register, options }) {
   /** @type {Registration} */
   const registration = {
-    stamp: stampOf(options),
-    current: register(options),
+    stamp: stampOf(retaining(options)),
+    current: register(retaining(options)),
     register,
     dispose: () => registration.current.dispose()
   };
@@ -74,8 +89,8 @@ function createRegistrationOptions({ note = () => {}, store = createStore() } = 
   /** Registers with the wished options, which ends the wish. @param {Wish} wish */
   function renew({ viewType, registration, options }) {
     registration.current.dispose();
-    registration.current = registration.register(options);
-    registration.stamp = stampOf(options);
+    registration.current = registration.register(retaining(options));
+    registration.stamp = stampOf(retaining(options));
     pending.delete(viewType);
   }
 
@@ -102,7 +117,9 @@ function createRegistrationOptions({ note = () => {}, store = createStore() } = 
         const previous = pending.get(viewType);
         pending.delete(viewType);
 
-        if (registration.stamp === stampOf(options)) {
+        kept.isDiscarding = !Object(options).webviewOptions?.retainContextWhenHidden;
+
+        if (registration.stamp === stampOf(retaining(options))) {
           return;
         }
 

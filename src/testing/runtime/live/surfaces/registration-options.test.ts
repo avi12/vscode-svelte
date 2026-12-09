@@ -8,9 +8,22 @@ import { createFakeVscode, createPanel, fakeTextDocument } from "#testing/runtim
 
 const VIEW_TYPE = "sample.surface";
 const SCOPE = "background";
+const SEARCHABLE = {
+  webviewOptions: {
+    enableFindWidget: true
+  }
+};
 const RETAINED = {
   webviewOptions: {
     retainContextWhenHidden: true
+  }
+};
+/** What VS Code is given: every type retains, and a page the code does not retain is discarded when hidden. */
+const REGISTERED = RETAINED;
+const REGISTERED_SEARCHABLE = {
+  webviewOptions: {
+    ...SEARCHABLE.webviewOptions,
+    ...RETAINED.webviewOptions
   }
 };
 
@@ -48,7 +61,7 @@ function setUp() {
     assert.deepEqual(await live.adoptViews(), []);
   }
   /** A generation's registration of the view with `options`. */
-  function view(options?: typeof RETAINED) {
+  function view(options?: object) {
     return () =>
       live.api.window.registerWebviewViewProvider(
         VIEW_TYPE,
@@ -73,8 +86,8 @@ function setUp() {
 test("a view type with nothing open is registered again at once", async () => {
   const { registered, lines, swap, view } = setUp();
   await swap(view());
-  await swap(view(RETAINED));
-  assert.deepEqual(registered, [undefined, RETAINED]);
+  await swap(view(SEARCHABLE));
+  assert.deepEqual(registered, [REGISTERED, REGISTERED_SEARCHABLE]);
   assert.equal(lines.length, 0);
 });
 
@@ -97,21 +110,21 @@ test("an open view is left alone until the user closes it, with one line saying 
   const { fake, registered, lines, swap, view } = setUp();
   await swap(view());
   const shown = await fake.showView(VIEW_TYPE);
-  await swap(view(RETAINED));
-  await swap(view(RETAINED));
+  await swap(view(SEARCHABLE));
+  await swap(view(SEARCHABLE));
   assert.equal(registered.length, 1);
   assert.equal(shown.webview.htmlLoads, 1);
   assert.deepEqual(lines, [`Pending: the new options of ${VIEW_TYPE} apply once you close what is open of it`]);
 
   shown.close();
-  assert.deepEqual(registered, [undefined, RETAINED]);
+  assert.deepEqual(registered, [REGISTERED, REGISTERED_SEARCHABLE]);
 });
 
 test("going back to the registered options drops the wait", async () => {
   const { fake, registered, swap, view } = setUp();
   await swap(view());
   const shown = await fake.showView(VIEW_TYPE);
-  await swap(view(RETAINED));
+  await swap(view(SEARCHABLE));
   await swap(view());
   shown.close();
   assert.equal(registered.length, 1);
@@ -141,5 +154,33 @@ test("custom editor options wait until the last editor of the type is closed", a
   panels[0]?.dispose();
   assert.equal(registered.length, 1);
   panels[1]?.dispose();
-  assert.deepEqual(registered, [undefined, options]);
+  assert.deepEqual(registered, [
+    REGISTERED,
+    {
+      ...options,
+      ...RETAINED
+    }
+  ]);
+});
+
+test("whether a hidden page is retained changes with the view open, at once", async () => {
+  const { fake, registered, lines, swap, view } = setUp();
+  await swap(view(RETAINED));
+  const shown = await fake.showView(VIEW_TYPE);
+  shown.show();
+  shown.hide();
+  assert.equal(shown.webview.htmlLoads, 1);
+
+  await swap(view());
+  shown.show();
+  shown.hide();
+  assert.equal(shown.webview.htmlLoads, 2);
+  assert.match(shown.webview.html, /^<p><\/p>/u);
+
+  await swap(view(RETAINED));
+  shown.show();
+  shown.hide();
+  assert.equal(shown.webview.htmlLoads, 2);
+  assert.equal(registered.length, 1);
+  assert.equal(lines.length, 0);
 });

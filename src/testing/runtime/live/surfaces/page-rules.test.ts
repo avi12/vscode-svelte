@@ -7,8 +7,9 @@ import type { TestContext } from "node:test";
 import type * as vscode from "vscode";
 
 import { createLiveApi } from "#runtime/live-api.cjs";
+import { createWidening } from "#runtime/live/webviews/document-options.cjs";
 import { createStore } from "#runtime/swap/kernel.cjs";
-import { DEV_ORIGIN_GLOBAL } from "#shared/protocol.ts";
+import { DECLARED_SOURCES_META, DEV_ORIGIN_GLOBAL, HOST_SWAP_MESSAGE } from "#shared/protocol.ts";
 import { createFakeVscode } from "#testing/runtime/fake-vscode.ts";
 import { fakeUri } from "#testing/window/fake-uri.ts";
 import { useFakeVscode } from "#testing/window/fake-vscode-module.ts";
@@ -50,7 +51,7 @@ function setUp(context: TestContext) {
   function swapIn(version: Version) {
     const live = createLiveApi({
       vscode: fake.module,
-      swapMessage: "swap",
+      swapMessage: HOST_SWAP_MESSAGE,
       note: line => lines.push(line),
       store
     });
@@ -73,8 +74,17 @@ test("an open view keeps its document and options, and says once what is pending
   await swapIn({}).adoptViews();
   assert.equal(lines.length, 0);
 
+  // The declared sources are only told to the page
+  await swapIn({ csp: EXTRA_CSP }).adoptViews();
+  assert.equal(lines.length, 0);
+  assert.deepEqual(
+    webview.posted.find(message => DECLARED_SOURCES_META in Object(message)),
+    {
+      [DECLARED_SOURCES_META]: "connect-src https://api.example.com"
+    }
+  );
+
   const changes: Version[] = [
-    { csp: EXTRA_CSP },
     {
       options: {
         localResourceRoots: [fakeUri({ filePath: "/media" })]
@@ -87,7 +97,7 @@ test("an open view keeps its document and options, and says once what is pending
   assert.equal(webview.htmlLoads, 1);
   assert.equal(webview.html, html);
   assert.equal(webview.options, options);
-  assert.equal(lines.length, 2);
+  assert.equal(lines.length, 1);
   assert.match(lines[0] ?? "", /^Pending: sample\.view keeps the page it shows/);
 });
 
@@ -105,7 +115,40 @@ test("the next view opened gets the new policy and options", async context => {
   first.close();
 
   const { webview } = await fake.showView(VIEW_TYPE);
-  assert.match(webview.html, /connect-src [^;"]* https:\/\/api\.example\.com/);
-  assert.deepEqual(webview.options.localResourceRoots?.map(String), ["/extension/out/pages", "/media"]);
+  assert.match(webview.html, /content="connect-src https:\/\/api\.example\.com">/);
+  assert.deepEqual(webview.options.localResourceRoots?.map(String).slice(0, 2), ["/extension/out/pages", "/media"]);
   live.dispose();
+});
+
+test("a hidden page that is not retained gets what was pending for it", async context => {
+  const { fake, swapIn } = setUp(context);
+  swapIn({});
+  const shown = await fake.showView(VIEW_TYPE);
+  shown.show();
+  await swapIn({
+    options: {
+      localResourceRoots: [fakeUri({ filePath: "/media" })]
+    }
+  }).adoptViews();
+  assert.equal(shown.webview.options.localResourceRoots?.map(String).includes("/media"), false);
+
+  shown.hide();
+  assert.equal(shown.webview.htmlLoads, 2);
+  assert.ok(shown.webview.options.localResourceRoots?.map(String).includes("/media"));
+});
+
+test("a development webview's roots take in the extension and the workspace, and nothing else", () => {
+  const widen = createWidening({
+    vscode: {
+      extensions: {
+        getExtension: () => ({ extensionUri: "/extension" })
+      },
+      workspace: {
+        workspaceFolders: [{ uri: "/workspace" }]
+      }
+    },
+    ownId: () => "me.sample"
+  });
+  const widened = widen({ localResourceRoots: [fakeUri({ filePath: "/media" })] });
+  assert.deepEqual(widened.localResourceRoots?.map(String), ["/media", "/extension", "/workspace"]);
 });

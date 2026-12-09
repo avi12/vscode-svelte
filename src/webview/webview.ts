@@ -2,11 +2,11 @@ import type { Event, Uri, Webview, WebviewOptions } from "vscode";
 import * as z from "zod/mini";
 
 import { createGuard } from "#lib/zod-guard.ts";
-import { PAGE_ENTRY, PAGES_OUT_FOLDER, PUBLIC_BASE_META } from "#shared/protocol.ts";
+import { DECLARED_SOURCES_META, PAGE_ENTRY, PAGES_OUT_FOLDER, PUBLIC_BASE_META } from "#shared/protocol.ts";
 import { PREVIEW_ATTRIBUTE } from "#shared/vite/preview.ts";
 import { publicHref } from "#shared/vite/public-url.ts";
 
-import { policyText } from "./shell/csp.ts";
+import { developmentSources, policyText } from "./shell/csp.ts";
 import type { PageCsp } from "./shell/csp.ts";
 import { mergedOptions } from "./shell/options.ts";
 import type { PageOptions } from "./shell/options.ts";
@@ -214,9 +214,12 @@ export function pageOptions(extensionUri: Uri) {
 /**
  * The webview shell that loads `page` from the development server, with hot module replacement. It carries no
  * per-call nonce: a host swap re-resolves the view with the same HTML, which VS Code skips, so the page keeps its
- * state; scripts are trusted by the development server's origin instead.
+ * state; scripts are trusted by the development server's origin instead. It allows any network source, since an open
+ * document's policy cannot be loosened later; the page warns of one that `csp` does not declare.
  */
 export function devPageHtml({ origin, page, cspSource, preview, csp }: DevPage) {
+  const sources = developmentSources(csp);
+  const any = sources.directives;
   return shellHtml({
     policy: policyText({
       directives: {
@@ -224,16 +227,17 @@ export function devPageHtml({ origin, page, cspSource, preview, csp }: DevPage) 
         // VS Code injects its theme variables and default styles inline, and the dev server each component's styles
         "style-src": [cspSource, origin, "'unsafe-inline'"],
         "script-src": [cspSource, origin, "blob:", "'wasm-unsafe-eval'"],
-        "img-src": [cspSource, origin, "data:", "blob:"],
-        "font-src": [cspSource, origin],
-        "media-src": [cspSource, origin, "data:", "blob:"],
+        "img-src": [cspSource, origin, "data:", "blob:", ...any["img-src"]],
+        "font-src": [cspSource, origin, ...any["font-src"]],
+        "media-src": [cspSource, origin, "data:", "blob:", ...any["media-src"]],
+        "frame-src": any["frame-src"],
         "worker-src": [origin, "blob:"],
         // The page's own resources too, as in the build: `fetch(asWebviewUri(...))`
-        "connect-src": [origin, cspSource]
+        "connect-src": [origin, cspSource, ...any["connect-src"]]
       },
-      csp
+      csp: sources.csp
     }),
-    head: [publicBaseMeta(`${origin}/`)],
+    head: [publicBaseMeta(`${origin}/`), `<meta name="${DECLARED_SOURCES_META}" content="${sources.declared}">`],
     preview,
     body: [`<script type="module" src="${origin}/${page}/${PAGE_ENTRY}"></script>`]
   });

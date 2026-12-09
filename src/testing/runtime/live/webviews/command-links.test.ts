@@ -147,3 +147,33 @@ test("MarkdownString names the companion however its text is given, and stays VS
   assert.ok(text instanceof Markdown && text instanceof wrapped);
   assert.ok(new Markdown() instanceof wrapped);
 });
+
+test("a development page sends every command link, and the options set last decide", context => {
+  const ran: unknown[][] = [];
+  let enabled: boolean | string[] = false;
+  const shown = new Map<string, (message: unknown) => void>();
+  const write = createCommandLinks({
+    vscode: {
+      commands: {
+        executeCommand: (...args: unknown[]) => ran.push(args)
+      }
+    },
+    swapMessage: HOST_SWAP_MESSAGE,
+    shell: "<meta name=shell>",
+    optionsOf: () => ({ enableCommandUris: enabled })
+  });
+  const webview: Parameters<typeof write>[0] = Object({
+    options: {},
+    onDidReceiveMessage: (listener: (message: unknown) => void) => shown.set("page", listener)
+  });
+  const html = write(webview, "<head></head><meta name=shell>");
+  context.after(() => shown.clear());
+  assert.ok(html.includes(`content="${HOST_SWAP_MESSAGE}/link *"`));
+
+  const link = `command:other.run?${encodeURIComponent('["one"]')}`;
+  shown.get("page")?.({ [`${HOST_SWAP_MESSAGE}/link`]: link });
+  assert.equal(ran.length, 0);
+  enabled = ["other.run"];
+  shown.get("page")?.({ [`${HOST_SWAP_MESSAGE}/link`]: link });
+  assert.deepEqual(ran, [["other.run", "one"]]);
+});

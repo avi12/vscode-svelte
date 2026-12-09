@@ -6,6 +6,7 @@ import { PREVIEW_ATTRIBUTE } from "#shared/vite/preview.ts";
 import { publicHref } from "#shared/vite/public-url.ts";
 
 import { routeCommandLinks } from "./command-links.ts";
+import { watchDeclaredSources } from "./dev-sources.ts";
 
 export { keep, keepCanvas, placeCanvas, release, renderLoop, startWorker } from "./keep.ts";
 export type { Keeping, Looping } from "./keep.ts";
@@ -72,6 +73,7 @@ export function getWebviewApi() {
   const api = acquireVsCodeApi();
   kept[API_KEY] = api;
   routeCommandLinks(message => api.postMessage(message));
+  watchDeclaredSources();
   // A dev swap that hands this panel to a serializer asks for the state only the page holds
   onHostMessage({
     isMessage: isStateRequest,

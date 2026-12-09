@@ -3,6 +3,8 @@
 import { HOST_SWAP_MESSAGE } from "#shared/protocol.ts";
 
 const SCHEME = "command:";
+/** What a development page shell names to route every command link, so edited `enableCommandUris` apply at once. */
+const EVERY = "*";
 
 /** The link a click lands on, if it is a `command:` one; a link inside a shadow root too. */
 function linkOf(event: Event) {
@@ -29,7 +31,8 @@ export function routeCommandLinks(post: (message: unknown) => void) {
     event => {
       const link = linkOf(event);
       const [command = ""] = link?.slice(SCHEME.length).split("?") ?? [];
-      const isRouted = link !== undefined && link.includes("?") && commands.includes(command);
+      const isNamed = link?.includes("?") && commands.includes(command);
+      const isRouted = link !== undefined && (commands.includes(EVERY) || isNamed);
       if (!isRouted) {
         return;
       }
