@@ -70,7 +70,7 @@ export function wrapObject<T extends object>({ real, namespace, recording }: Wra
   }
 
   function answer(key: string | symbol) {
-    const value = real[key];
+    const value: unknown = Reflect.get(real, key);
     if (!isName(key)) {
       return value;
     }
@@ -124,8 +124,9 @@ function callerOf({ fn, owner, isEvent, hasHandle, recording }: Caller) {
       return call([listener, thisArgs, disposables]);
     }
 
+    const callback = listener;
     function guarded(...args: unknown[]) {
-      return tracker.isActive() ? listener.apply(thisArgs, args) : undefined;
+      return tracker.isActive() ? callback.apply(thisArgs, args) : undefined;
     }
 
     const subscription = call([guarded]);

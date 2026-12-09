@@ -59,7 +59,7 @@ export function createTrackedVscode<Vscode extends object>(real: Vscode) {
   }
 
   function read(key: string | symbol) {
-    const value = key === "default" ? vscode : real[key];
+    const value = key === "default" ? vscode : Reflect.get(real, key);
     const isNamespace = isName(key) && isNamespaceName(key) && isObject(value);
     return isNamespace
       ? namespaceOf({

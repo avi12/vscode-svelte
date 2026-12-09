@@ -15,7 +15,7 @@ export interface HandleRegistry {
 }
 
 /** A registry whose ids start with `prefix`, so ids of two generations never collide. */
-export function createHandleRegistry(prefix: string) {
+export function createHandleRegistry(prefix: string): HandleRegistry {
   const byId = new Map<HandleId, object>();
   const ids = new WeakMap<object, HandleId>();
   let next = 0;

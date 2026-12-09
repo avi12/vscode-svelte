@@ -129,7 +129,7 @@ test("plain reads, classes and non-disposable results pass through untouched", a
   assert.equal(vscode.Disposable, FakeDisposable);
   assert.deepEqual(await vscode.commands.getCommands(), []);
   assert.equal(vscode.commands.registerCommand, vscode.commands.registerCommand);
-  assert.equal(vscode.default, vscode);
+  assert.equal(Reflect.get(vscode, "default"), vscode);
   assert.ok("window" in vscode);
   assert.ok(Object.keys(vscode.window).includes("createStatusBarItem"));
 });
