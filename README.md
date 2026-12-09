@@ -98,20 +98,20 @@ link needs `enableCommandUris` and `vscode-svelte/page`
 
 `package.json` can change while the extension runs. Nothing reloads the window
 
-| Key                                                | Under `dev`                                                                                                                                   |
-| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `version`, `engines`, `%key%` texts                | The running extension takes them; an `engines.vscode` newer than your VS Code is said                                                         |
-| `displayName`, `description`, `icon`, `categories` | The Extensions view reads them again: the loader sets the extension's listed version aside for a moment                                       |
-| `README.md`, `CHANGELOG.md`, `LICENSE`             | Copied; the detail page shows them when opened                                                                                                |
-| `extensionDependencies`, `extensionPack`           | New ones are installed by VS Code's own command; none is ever uninstalled                                                                     |
-| `capabilities`                                     | The entrypoints stop in an untrusted or virtual workspace you refuse; restricted settings stay restricted                                     |
-| `type`, `imports`, `exports`                       | The host modules restart on a new module runner                                                                                               |
-| `main`                                             | Nothing to apply: the running loader stays where it is                                                                                        |
-| `name`, `publisher`                                | A new extension is installed beside the old one and takes over once no view of the old one is open; state, secrets and settings do not follow |
-| `contributes.typescriptServerPlugins`              | Added and removed behind one proxy plugin, without restarting tsserver                                                                        |
-| `extensionKind`, a new or removed `browser`        | Said in one line: VS Code reads them when it adds the extension                                                                               |
-| `contributes.chatSessions` (proposed)              | Kept in the extension's own manifest, which VS Code reads when the window loads; said in one line                                             |
-| A proposed API in `enabledApiProposals`            | Said in one line: VS Code also needs `--enable-proposed-api` at start                                                                         |
+| Key                                                | Under `dev`                                                                                                               |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `version`, `engines`, `%key%` texts                | The running extension takes them; an `engines.vscode` newer than your VS Code is said                                     |
+| `displayName`, `description`, `icon`, `categories` | The Extensions view reads them again: the loader sets the extension's listed version aside for a moment                   |
+| `README.md`, `CHANGELOG.md`, `LICENSE`             | Copied; the detail page shows them when opened                                                                            |
+| `extensionDependencies`, `extensionPack`           | New ones are installed by VS Code's own command; none is ever uninstalled                                                 |
+| `capabilities`                                     | The entrypoints stop in an untrusted or virtual workspace you refuse; restricted settings stay restricted                 |
+| `type`, `imports`, `exports`                       | The host modules restart on a new module runner                                                                           |
+| `main`                                             | Nothing to apply: the running loader stays where it is                                                                    |
+| `name`, `publisher`                                | A new extension takes over once no view of the old one is open, with its state and storage folders; secrets do not follow |
+| `contributes.typescriptServerPlugins`              | Added and removed behind one proxy plugin, without restarting tsserver                                                    |
+| `extensionKind`, a new or removed `browser`        | Said in one line: VS Code reads them when it adds the extension                                                           |
+| `contributes.chatSessions` (proposed)              | Kept in the extension's own manifest, which VS Code reads when the window loads; said in one line                         |
+| A proposed API in `enabledApiProposals`            | Your code can call it at once; a contribution VS Code gates on it needs `--enable-proposed-api` at start                  |
 
 The window's own copy of the manifest, which Running Extensions and the trust banner show, stays until you reload it.
 The first TypeScript plugin restarts tsserver once. Behind the proxy a plugin has another name to tsserver, so
@@ -198,7 +198,11 @@ extension host only. While `dev` runs:
 - A preview script should `export function dispose()` that undoes what it added
 - A server or worker edit restarts the entrypoints whose modules name its file (all of them when none does), so stop
   your client or worker when disposed
-- Renderers that extend another renderer need the notebook reopened
+- A renderer that extends another swaps inside its parent: what it registered is replaced, a `markdown-it` it extended
+  is put back first, and the parent's outputs are rendered again. A script that adds to the page itself should
+  `export function dispose()`
+- `vscode-svelte install` puts what swaps these bundles in place before the window loads them
+- A changed TypeScript plugin shell restarts the TypeScript server by itself, and nothing else
 - `dev` writes unminified bundles to `out/`; run `build` before packaging
 
 ## Previews
@@ -225,20 +229,26 @@ showPage({
 - `csp` takes `connect`, `img`, `font`, `media` and `frame`, one source in each entry
 - Options already set on the webview stay, and the built pages stay a local root. A file outside the local roots does
   not load, so name its folder to show it through `webview.asWebviewUri` or to `fetch` it
-- VS Code loads a new document for an edit of either, so under `dev` an open page keeps what it had: the edit applies
-  once you close the page and open it again, and `dev` says what is pending
+- Under `dev` an edited `csp` applies to the open page at once: the page there allows any network source, and warns in
+  its console of one `csp` does not declare, which the build blocks
+- So do `enableCommandUris` (in a page that imports `vscode-svelte/page`) and local roots inside the extension or the
+  workspace. VS Code loads a new document for any other option, so that one applies
+  once the page is hidden and not retained, or closed, and `dev` says what is pending
 
 ## Page imports and Vite plugins in `dev`
 
-The pages' dev server runs without Vite, so a pages' Vite plugin (Tailwind, UnoCSS, MDX) and the `css` option are
-refused, naming them, and a PostCSS config is not applied. Pages import Svelte, TypeScript, JavaScript, plain CSS and
-JSON. An import `dev` cannot compile (`.scss`, `.less`, `.tsx`, `.vue`, CSS modules and the like) is reported instead of
-quietly becoming a URL. For Sass in a component, use `<style lang="scss">` with `preprocess` in `svelte.config.js`.
+The pages' own dev server runs without Vite. Pages with a Vite plugin (Tailwind, UnoCSS, MDX), a `css` option, a PostCSS
+config or an import only Vite compiles (`.scss`, `.less`, `.tsx`, CSS modules, `?worker` and the like) are served by the
+extension's Vite instead, which hot swaps them too.
+For Sass in a component, use `<style lang="scss">` with `preprocess` in `svelte.config.js`.
 
 ## State across hot swaps
 
-A swap never loads a new document into an open view, editor, panel or inset: a new version's different HTML, `csp` or
-webview options wait until you close and open it, and `dev` says so. A remounted page gets back what was typed in it.
+A swap never loads a new document into a view, editor, panel or inset you see: a new version's different HTML or
+webview options wait until it is hidden and not retained, or closed, and `dev` says so. A remounted page gets back what was typed in it.
+
+An edited rune module (`*.svelte.ts` or `*.svelte.js`) keeps its `$state`: each value goes on in the new code, unless you
+edited its initial value, which then applies. State made after the module was evaluated is not carried.
 
 A swapped host module starts over. `swapMemory(name)` of `vscode-svelte/entrypoint` keeps plain data for the next
 version: `keep` it in a disposable or `deactivate`, `take` it in `activate`, and check what comes back
@@ -814,7 +824,7 @@ if (result?.status === PadeSendStatus.FAILED) window.showWarningMessage(result.m
 | Webview views                                         | Kept: the new provider resolves each open one, and its page stays as it is          |
 | Custom text editors                                   | Kept: the new provider resolves each open one on the same document                  |
 | Custom editors with their own documents, never edited | Kept: the new provider opens the document again and resolves the open editor        |
-| Custom documents that were edited                     | Kept with their changes and undo history; move to the new code by handoff (below)   |
+| Custom documents that were edited                     | Kept with their changes and undo history; move to the new code as below             |
 | Output channels                                       | Kept, with their logs; `dispose()` on one is ignored                                |
 | Webview panels the extension opened                   | Kept with their pages and handed to the new code                                    |
 | Tree views                                            | Kept; the new data provider answers; one not contributed yet waits for the manifest |
@@ -823,6 +833,8 @@ if (result?.status === PadeSendStatus.FAILED) window.showWarningMessage(result.m
 | Status bar and language status items                  | Kept; what changed while running stays unless the new code sets it differently      |
 | Test, comment, source control, notebook controllers   | Kept, with test items and runs, threads, commit message and resource groups         |
 | Open quick picks and input boxes                      | Stay open; `define*` ones are set up by the new code, others keep their handlers    |
+| Pending questions: `show*` picks, inputs, messages    | The command that asked runs again, with the earlier answers (below)                 |
+| Test runs in progress                                 | Ended and run again by the new handler of the same profile                          |
 | Other registrations: commands, providers              | Disposed and registered again                                                       |
 | Event listeners, the context's events included        | Disposed and subscribed again, also on objects without `dispose`, such as messaging |
 
@@ -830,23 +842,28 @@ if (result?.status === PadeSendStatus.FAILED) window.showWarningMessage(result.m
   make both a `HandoffPseudoterminal` from `vscode-svelte/entrypoint` with the same `handoffVersion`: the old one's
   `handoff()` detaches its listeners and returns its state, such as the child process, and the new one's
   `adopt(state, dimensions)` takes it. Either happens when the new code creates the terminal again
-- An edited custom document keeps the code that opened it until you close it, and `dev` says so. To move it to the new
-  code, make both providers a `HandoffCustomEditorProvider` with the same `handoffVersion`, and give every edit it fires
-  an `edit` (a `HandoffEditEvent`): `handoff(document)` returns the unsaved state as data, `adopt(uri, state)` makes the
-  new document from it, and `undoEdit` and `redoEdit` apply the history made before the swap. If any of that is missing
-  or throws, the document stays as it was
+- An edited custom document moves to the new code by handoff when both providers are a `HandoffCustomEditorProvider`
+  with the same `handoffVersion` and every edit it fires has an `edit` (a `HandoffEditEvent`): `handoff(document)` returns
+  the unsaved state as data, `adopt(uri, state)` makes the new document from it, and `undoEdit` and `redoEdit` apply the
+  history made before the swap. Without that, the new provider opens the backup `backupCustomDocument` writes, and the
+  old document stays behind it for its undo history. With neither, or with differing versions, the document keeps the
+  code that opened it until you close it, and `dev` says so
 - What the new code does not create again in `activate` is disposed, except terminals. Your own `dispose()` on a kept
   resource applies a moment later
-- A box opened without `define*`, a pending `showQuickPick` or `showInputBox` and a test run in progress finish with the
-  old code. An open `define*` box stays: the new command sets that same box up, so a multi-step flow restarts. What you
+- A box opened without `define*` finishes with the old code. A command waiting on `showQuickPick` or `showInputBox` is
+  asked again right after the swap, with what was typed in an input box; one waiting on a message or dialog runs again once
+  you answer it. Earlier answers of that run are given again. A question asked outside a command finishes with the old code
+- A test run in progress is ended and its request goes to the new handler of the profile with the same label and kind
+- An open `define*` box stays: the new command sets that same box up, so a multi-step flow restarts. What you
   typed and the rows you were on stay, and `onDidChangeValue` does not fire for them. If the new command makes the other
   kind of box, a new one opens with what you typed
 - A webview panel handed to a serializer gets the state its page saved with `setState`, if the page got its API from
   `vscode-svelte/page` and is alive (shown, or `retainContextWhenHidden`); otherwise `undefined`. One with neither a command nor a serializer stays unanswered
   until code creates that view type
-- Other options of a webview view or custom editor registration (`retainContextWhenHidden`, `enableFindWidget`,
-  `supportsMultipleEditorsPerDocument`) apply without a window reload: at once when nothing of that type is open,
-  otherwise once you have closed what is, and `dev` says so
+- `retainContextWhenHidden` of a webview view or custom editor applies at once: `dev` registers every one retained, and
+  gives a page you do not retain a new document when it is hidden
+- Their other registration options (`enableFindWidget`, `supportsMultipleEditorsPerDocument`) apply without a window
+  reload: at once when nothing of that type is open, otherwise once you have closed what is, and `dev` says so
 - A dependency in `node_modules` that calls `require("vscode")` or, as an ES module, imports `vscode` gets the same
   live API
 - A page calls `onHostSwap` from `vscode-svelte/page` to send its "ready" or state request again to the new host

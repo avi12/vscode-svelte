@@ -262,10 +262,14 @@ A hot swap closes a kept terminal's old `pty` and opens the new one, unless both
 (`{ handoffVersion, handoff(), adopt(state, dimensions) }` on top of `Pseudoterminal`) of one version: then the running
 process moves to the new code
 
-An edited custom document likewise keeps the old code until closed, unless both editable providers are a
+An edited custom document moves with its unsaved changes and undo history when both editable providers are a
 `HandoffCustomEditorProvider<Document, State, Edit>` (`{ handoffVersion, handoff(document), adopt(uri, state, token),
 undoEdit(document, edit), redoEdit(document, edit) }` on top of `CustomEditorProvider`) of one version and every edit
-the document fired was a `HandoffEditEvent` (it has `edit`): then it moves with its unsaved changes and undo history
+the document fired was a `HandoffEditEvent` (it has `edit`). Otherwise the new provider opens its backup
+(`backupCustomDocument`); differing handoff versions keep the old code until the document is closed
+
+A command waiting on a question (`showQuickPick`, `showInputBox`, a message or dialog) runs again with the earlier
+answers, and a test run in progress is run again by the new handler, so both should be safe to repeat
 
 ```ts
 import { workspace } from "vscode";
@@ -779,10 +783,11 @@ read from it
   `typescriptServerPlugins`, with `markdown.markdownItPlugins` always), as is that of `extensions.getExtension(ownId)`;
   `context.extensionMode` is `Development`
 - Other keys apply live where VS Code allows, and `dev` says in one line what does not (README, "Manifest"). The limits:
-  `extensionKind` and an added or removed `browser` apply when VS Code adds the extension; a new proposed API needs VS
-  Code started with `--enable-proposed-api`; the window's own copy of the manifest (Running Extensions, the trust
+  `extensionKind` and an added or removed `browser` apply when VS Code adds the extension; your code can call a new
+  proposed API at once, while a contribution VS Code gates on one needs it started with `--enable-proposed-api`; the window's own copy of the manifest (Running Extensions, the trust
   banner) stays until a window reload; with `lazyActivation`, changed events apply at the next window; a new `name` or
-  `publisher` installs another extension that takes over, without the old one's state, secrets and settings
+  `publisher` installs another extension that takes over with the old one's global state and storage folders, and the open
+  workspace's state, but without its secrets (settings are kept by their own names)
 
 ## Web extensions
 
@@ -873,7 +878,7 @@ navigation, ARIA labels, contrast and themeable elements)
 - A file the host reads from the extension's folder goes in `public/`, `assets/`, `icons/`, `media/`, `resources/` or
   `templates/` (or any folder the VSIX has): `dev` copies it in and restarts the entrypoints that name it
 - A dependency's `vscode`, whether it `require`s or `import`s it, is the live one
-- Anything held only in a module is lost in a swap. Keep it with `swapMemory`, `workspaceState` or a custom document
+- Anything held only in a host module is lost in a swap (a page's rune module keeps its `$state`). Keep it with `swapMemory`, `workspaceState` or a custom document
 - Validate every message on the receiving side; both directions carry untyped data
 - A page calls `getWebviewApi()` or `linkToHost`, never `acquireVsCodeApi()`
 - After `onHostSwap`, a page asks the host for its state again
@@ -892,7 +897,10 @@ navigation, ARIA labels, contrast and themeable elements)
 - Two extensions developed at once need different `port` values
 - `import.meta.hot` is not available in `dev --web`'s host modules
 - Other options of a webview view or custom editor registration apply once nothing of that type is open
-- A new version's other HTML or webview options do not reach an open page; close and open it
+- A new version's other HTML or webview options do not reach a page while it is shown; hide it (if it is not retained) or
+  close it. `csp`, `enableCommandUris` of a page that imports `vscode-svelte/page`, `retainContextWhenHidden`, and local
+  roots inside the extension or the workspace apply at once
+- The development page allows any network source and warns of one `csp` does not declare, which the build blocks
 - A tree view the manifest does not contribute yet (the code was swapped in first) is not asked of VS Code, which
   would only show "No view is registered with id": it stands by, hidden, and the entrypoint runs again once the view
   is contributed
@@ -933,18 +941,21 @@ that speaks another protocol version
 `intellij-svelte` repository checked out beside this one. `install` and `dev` build it with `cargo` when it is missing
 (`bun run dev` at the root keeps it current); `VSCODE_SVELTE_HOT` names a binary built elsewhere. Webview pages are
 served by `vscode-web` (`web-hot` of the same repository, `tooling/PROTOCOL.md` there; `VSCODE_SVELTE_WEB_HOT`), which
-never reloads an open page. Vite only builds. What differs from the build:
+never reloads an open page. Pages that need more than it compiles are served by the extension's own Vite instead, as
+below; otherwise Vite only builds. What differs from the build:
 
-- A pages' Vite config may set `resolve.alias` (strings and `{ find, replacement }` with a string `find`), `define`,
-  `dedupe`, `tsconfigPaths`, `build` and the Svelte plugin;
-  anything else is an error. Options passed to the plugin itself are not read: put them in `svelte.config.js`
-- No other Vite plugin (Tailwind, UnoCSS, MDX), no `css` option and no PostCSS config applies to pages in `dev`. Pages
-  compile Svelte, TypeScript, JavaScript, plain CSS and JSON: an import of `.scss`, `.sass`, `.less`, `.styl`, `.pcss`,
-  `.module.css`, `.tsx`, `.jsx`, `.vue`, `.astro` or `.mdx` stops `dev` at its start, and one added later is reported
-  while the pages keep running. `<style lang="scss">` works through `preprocess` in `svelte.config.js`
-- Pages import `?raw` and `?url`; other Vite queries and a named import of a `CommonJS`
-  dependency do not work, nor does a dependency that ships `.svelte` sources unless it is linked
-- An edit of the pages' Vite or Svelte config starts the pages' server anew; open pages take it without a reload
+- Under `vscode-web`, a pages' Vite config's `resolve.alias` (strings), `define`, `dedupe`, `tsconfigPaths` and `build`
+  are honoured, and Svelte plugin options are not read: put them in `svelte.config.js`
+- Vite serves the pages when their config has anything else (a plugin such as Tailwind, UnoCSS or MDX, a `css` option),
+  when there is a PostCSS config, or when a source imports `.scss`, `.sass`, `.less`, `.styl`, `.pcss`, `.module.css`,
+  `.tsx`, `.jsx`, `.vue`, `.astro`, `.mdx`, `?inline`, `?worker`, `?sharedworker`, `?init` or names an export of a
+  `CommonJS` package. The first such import hands the open pages over without a reload, and Vite stays until `dev`
+  ends. Page entries and modules that call Svelte's `mount` run again in place where Vite would reload.
+  `dev.remote` does not work with it
+- Under `vscode-web`, pages import `?raw` and `?url`. A dependency that ships `.svelte` sources is compiled like the pages' own, from a copy in
+  the temporary folder that a lockfile change refreshes
+- A changed `svelte.config.*`, preprocessor partial or tsconfig `paths` swaps into the open pages; an edit of the pages'
+  Vite config starts their server anew, which they take without a reload
 
 - `hostConfigFile` is honoured as the pages' config is: `dev` evaluates it in Node and hands `vscode-hot` its
   `resolve.alias` and `define` as plain data (oxc's global defines; pre-bundled page dependencies get them too); a
@@ -964,9 +975,11 @@ never reloads an open page. Vite only builds. What differs from the build:
 - `import.meta.hot` works in host modules: `accept` (own updates and dependencies'), `dispose`, `data`, `invalidate`,
   `on`/`off`/`send` to and from the plugins; `prune` and `decline` do nothing. An accepted update restarts no
   entrypoint, so dispose what the old version registered. Not in `dev --web`
-- Imports are those of the server: TypeScript, JavaScript, JSON, `?raw` and `?url`; other files do not import
-- `vscode-svelte` must be linked, not copied into `node_modules`: Node loads dependencies as published, TypeScript
-  sources in `node_modules` included
+- Host modules import TypeScript, TSX, JavaScript, JSON, assets (their path on disk, as `?url` gives), `?raw`,
+  `?inline` and `?init` (WebAssembly). A worker is a `<name>.worker.ts` entrypoint, not `?worker`. `.tsx` is imported
+  with its extension. The first `?inline` or `?init` import starts the host modules anew
+- Node loads dependencies as published, so one that ships TypeScript sources must be linked. An installed
+  `vscode-svelte` is compiled from a copy in the temporary folder
 - Edits are watched in the extension folder, `vscode-svelte/src` and the linked sibling packages the extension's
   `package.json` depends on; a dependency added while `dev` runs is watched after a lockfile or settings change
 - The tsconfig chain is followed through `extends` by path and by package (`@scope/pkg/tsconfig.json`, the package's
