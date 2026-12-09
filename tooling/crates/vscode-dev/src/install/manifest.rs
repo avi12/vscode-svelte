@@ -26,14 +26,14 @@ pub(crate) type Manifest = Map<String, Value>;
 const IDENTITY_KEYS: [&str; 2] = [key::PUBLISHER, key::NAME];
 /// The contributions a companion cannot hold, which the installed manifest keeps itself. Markdown
 /// calls `extendMarkdownIt` of whoever contributes it, which a companion, having no code, cannot
-/// answer. `chatSessions` is read only off an extension whose proposed API VS Code enables, which
-/// `--enable-proposed-api` names by id, and a companion has another.
-pub(super) const OWN_CONTRIBUTIONS: [&str; 2] = [MARKDOWN_PLUGINS, CHAT_SESSIONS];
+/// answer. `chatSessions` is not among them: the one built-in carrier companion holds it (see
+/// `companions/split.rs`), so that a window started with `--enable-proposed-api` for the installed
+/// id does not register the same type twice, and the runtime stands in for it when the carrier
+/// does not keep its proposals.
+pub(super) const OWN_CONTRIBUTIONS: [&str; 1] = [MARKDOWN_PLUGINS];
 /// The own contribution the installed manifest always holds, so adding or removing it takes no
 /// reload: the runtime keeps the parser as it is while the sources do not contribute it.
 const MARKDOWN_PLUGINS: &str = "markdown.markdownItPlugins";
-/// The own contribution VS Code reads only when a window loads.
-const CHAT_SESSIONS: &str = "chatSessions";
 /// What the icon copied under a name of its content begins with.
 const ICON_PREFIX: &str = "vscode-svelte-icon-";
 /// What names the installed folder.

@@ -224,3 +224,69 @@ fn written(
     }
     Ok(found)
 }
+
+fn sync_sample(source: &Value) -> Result<Vec<(String, Value)>, Box<dyn std::error::Error>> {
+    let root = tempfile::tempdir()?;
+    let installed = tempfile::tempdir()?;
+    fs::write(root.path().join("package.json"), source.to_string())?;
+    let manifest = manifest::read(root.path())?;
+    let identity = manifest::identity(&manifest, root.path())?;
+    let names = CompanionFiles::sample();
+    sync(installed.path(), root.path(), &identity, &manifest, &names)?;
+    written(installed.path(), &names)
+}
+
+#[test]
+fn only_the_carrier_of_an_extension_with_proposals_is_built_in_and_the_rest_keep_their_names(
+) -> Result<(), Box<dyn std::error::Error>> {
+    let source = json!({
+        "publisher": "me",
+        "name": "sample",
+        "version": "1.0.0",
+        "enabledApiProposals": ["chatSessionsProvider"],
+        "contributes": {
+            "commands": [{ "command": "a", "title": "A" }],
+            "chatSessions": [{ "type": "agent" }]
+        }
+    });
+    let companions = sync_sample(&source)?;
+    assert_eq!(companions.len(), 2);
+    for (folder, manifest) in &companions {
+        // Only the carrier ranks as built in: the others keep the names they always had
+        let is_carrier = folder.starts_with("gated-");
+        assert_eq!(manifest.get("isBuiltin").is_some(), is_carrier, "{folder}");
+        assert_eq!(
+            manifest["enabledApiProposals"],
+            json!(["chatSessionsProvider"])
+        );
+    }
+    // The gated contribution travels in one companion of its own, off the others'
+    let carrier: Vec<_> = companions
+        .iter()
+        .filter(|(_, manifest)| manifest["contributes"].get("chatSessions").is_some())
+        .collect();
+    assert_eq!(carrier.len(), 1);
+    assert!(carrier[0].0.starts_with("gated-"));
+    Ok(())
+}
+
+#[test]
+fn nothing_is_built_in_without_proposals() -> Result<(), Box<dyn std::error::Error>> {
+    for proposals in [None, Some(json!([]))] {
+        let mut source = json!({
+            "publisher": "me",
+            "name": "sample",
+            "version": "1.0.0",
+            "contributes": { "commands": [{ "command": "a", "title": "A" }] }
+        });
+        if let Some(proposals) = proposals {
+            source["enabledApiProposals"] = proposals;
+        }
+        let companions = sync_sample(&source)?;
+        assert_eq!(companions.len(), 1);
+        assert!(companions
+            .iter()
+            .all(|(_, manifest)| manifest.get("isBuiltin").is_none()));
+    }
+    Ok(())
+}
