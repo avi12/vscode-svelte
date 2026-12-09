@@ -11,7 +11,7 @@ const { changeList, listFile, readList } = require("./extensions/extensions-list
 const { ACTIVE_FILE, ASSETS_FILE, BUNDLES_FILE, PLAN_PATH, SEEDED_FILE } = require("./files.cjs");
 const { handOver, refreshListing, refreshView } = require("./extensions/listing.cjs");
 const { blockedReason } = require("./manifest/support.cjs");
-const { POLL_MILLISECONDS, pollContents } = require("./poll-file.cjs");
+const { pollContents } = require("./poll-file.cjs");
 
 /** How often the running loader says so. */
 const BEAT_MILLISECONDS = 2000;
@@ -89,10 +89,9 @@ function nodeIo({ vscode, context }) {
  * @param {number} [parts.timeout]
  * @param {() => void} [parts.onDependencies]  An extension the manifest now depends on was added
  * @param {(successor: string) => Promise<unknown>} [parts.release]  Gives up what a renamed extension's successor registers
- * @param {() => string[]} [parts.openViews]  The ids of the webview views that hold a page, which a rename waits for
  */
 function followCompanions(parts) {
-  const { vscode, context, visibleViews, log, onAdded, timeout, onDependencies, release, openViews } = parts;
+  const { vscode, context, visibleViews, log, onAdded, timeout, onDependencies, release } = parts;
   // A context of no installed extension, as a test's, has no plan
   const file = path.join(context.extensionPath ?? "", ...PLAN_PATH);
   const reconcile = createPlanApplier({
@@ -111,9 +110,6 @@ function followCompanions(parts) {
     }),
     ...(release && {
       release
-    }),
-    ...(openViews && {
-      openViews
     }),
     ...(timeout !== undefined && {
       timeout
@@ -214,7 +210,7 @@ function followCompanions(parts) {
         name: ASSETS_FILE,
         onFiles: onAssets
       }),
-    /** @param {() => void} onChange  Called for each new plan, and while a rename waits for views to close */
+    /** @param {() => void} onChange  Called for each new plan */
     watch(onChange) {
       const stopPolling = pollContents({
         file,
@@ -226,13 +222,7 @@ function followCompanions(parts) {
       }
       beat();
       const beating = setInterval(beat, BEAT_MILLISECONDS);
-      const waiting = setInterval(() => {
-        if (reconcile.isPending()) {
-          onChange();
-        }
-      }, POLL_MILLISECONDS);
       return () => {
-        clearInterval(waiting);
         clearInterval(beating);
         stopPolling();
       };

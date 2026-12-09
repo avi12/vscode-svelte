@@ -126,7 +126,7 @@ test("a diagnostic collection keeps its problems while the next generation asks 
   assert.equal(fake.collections[0]?.isDisposed, true);
 });
 
-test("a rename gives up every registration, and leaves the open panel", () => {
+test("a rename gives up every registration but the views, which go to the successor, and leaves the open panel", () => {
   const { fake, live, run, api } = setUp();
   const provider = Object({ resolveCustomTextEditor() {} });
   const view = Object({ resolveWebviewView() {} });
@@ -144,8 +144,9 @@ test("a rename gives up every registration, and leaves the open panel", () => {
   assert.deepEqual(errors, []);
   assert.equal(openPages, 1);
   assert.equal(isClosed, false);
-  // The successor registers the same view types, as does this one again after a rename is taken back
+  // The successor registers the same custom editor, as does this one again after a rename is taken back; the view type
+  // stays registered, and whoever registers it next takes it over instead of registering it twice
   fake.module.window.registerCustomEditorProvider("lab.counter", provider).dispose();
-  fake.module.window.registerWebviewViewProvider("lab.view", view).dispose();
+  assert.equal(fake.providers.has("lab.view"), true);
   run(register);
 });

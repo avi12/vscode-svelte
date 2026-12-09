@@ -127,11 +127,9 @@ function ownContributions(contributes) {
  * @param {number} [parts.timeout]
  * @param {() => void} [parts.onDependencies]  An extension the manifest now depends on was added
  * @param {(successor: string) => Promise<unknown>} [parts.release]  Gives up what the successor will register
- * @param {() => string[]} [parts.openViews]  The ids of the webview views that hold a page
  */
 function createPlanApplier(parts) {
   const { vscode, context, visibleViews, log, onAdded, readPlan, io, timeout, onDependencies, release } = parts;
-  const { openViews = () => [] } = parts;
   /** The last plan read whole. @type {Plan | undefined} */
   let current;
   /** What the Extensions view was last given. @type {string | undefined} */
@@ -166,29 +164,7 @@ function createPlanApplier(parts) {
   let settled = "";
   /** @type {Promise<void>} */
   let running = Promise.resolve();
-  /** The successor a rename is said to wait for, while views of this extension are open. @type {string | undefined} */
-  let pendingFor;
-
-  /**
-   * Handing over removes this extension, and VS Code closes the views it contributes with it: a rename waits for them,
-   * and until then the plan before it stays in force.
-   * @param {Plan} plan
-   */
-  function isHeldByViews({ successor }) {
-    const views = successor ? openViews() : [];
-    const isHeld = views.length > 0;
-    const isNews = isHeld && pendingFor !== successor?.id;
-    if (isNews) {
-      log(
-        `Pending: the rename to ${successor?.id} waits for the open views ${views.join(", ")}; hide them or reload the window`
-      );
-    }
-
-    pendingFor = isHeld ? successor?.id : undefined;
-    return isHeld;
-  }
-
-  /** The plan to apply now; nothing when it was applied, is half written or has to wait. */
+  /** The plan to apply now; nothing when it was applied or is half written. */
   function unsettled() {
     const text = readPlan();
     if (text === "" || text === settled) {
@@ -203,12 +179,10 @@ function createPlanApplier(parts) {
       return undefined;
     }
 
-    return isHeldByViews(plan)
-      ? undefined
-      : {
-          text,
-          plan
-        };
+    return {
+      text,
+      plan
+    };
   }
 
   async function apply() {
@@ -330,8 +304,6 @@ function createPlanApplier(parts) {
   }
 
   return Object.assign(reconcile, {
-    /** Whether a rename waits for open views, so the plan is to be looked at again. */
-    isPending: () => pendingFor !== undefined,
     /** The last plan applied or being applied. */
     current: () => current,
     handOver

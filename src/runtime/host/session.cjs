@@ -105,7 +105,6 @@ async function startSession({ options, context, exports, replace, handed: releas
     vscode,
     context: /** @type {import("vscode").ExtensionContext} */ (context),
     visibleViews: live.visibleViews,
-    openViews: live.openViews,
     log,
     onAdded: views => refresh?.(views),
     onDependencies: () => restartAll?.(),
