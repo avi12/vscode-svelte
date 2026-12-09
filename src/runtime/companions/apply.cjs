@@ -237,6 +237,7 @@ function createPlanApplier(parts) {
         });
       }
 
+      const planned = standInSessions?.isLoadedEnabled ? withoutCarriers(plan) : plan;
       const { added, removed } = await (reconciler ??= createReconciler({
         vscode,
         io,
@@ -244,7 +245,14 @@ function createPlanApplier(parts) {
         ...(timeout !== undefined && {
           timeout
         })
-      })).reconcile(standInSessions?.isLoadedEnabled ? withoutCarriers(plan) : plan);
+      })).reconcile(planned);
+      const isLegacyReplaced = removed.some(id =>
+        (plan.legacy ?? []).some((/** @type {string} */ start) => id.startsWith(start))
+      );
+      if (isLegacyReplaced) {
+        log("View containers are held apart from their views from now on: the panel may close once now");
+      }
+
       await io.markSeeded?.(plan);
       const isDependencyAdded = io.isInstalling !== false && (await meet(plan.manifest ?? {}));
       await refreshShown(plan);
