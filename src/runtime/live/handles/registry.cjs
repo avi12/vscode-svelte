@@ -11,11 +11,19 @@ const LASTING = Object.freeze({
   key: "lasting",
   file: "lasting"
 });
+/** How long what a handle holds lasts: until its generation is swapped out, or until the operation that made it settles. */
+const Lifetime = Object.freeze(
+  /** @type {const} */ ({
+    GENERATION: "generation",
+    OPERATION: "operation"
+  })
+);
+/** @typedef {typeof Lifetime[keyof typeof Lifetime]} LifetimeName */
 /** The command by which an extension sets a context key. */
 const SET_CONTEXT = "setContext";
 
 /**
- * @typedef {{ key: string, file: string, isEnded?: boolean }} OwningModule One version of one module, and its file, or
+ * @typedef {{ key: string, file: string, isEnded?: boolean, lifetime?: LifetimeName }} OwningModule One version of one module, and its file, or
  *   another owner that ends apart from any generation, such as a custom document
  */
 /** @typedef {import("../../relay/generation-clock.cjs").Tag} Tag */
@@ -85,6 +93,11 @@ function createHandles({ store, clock, currentScope, resetContext, isEntered = (
     }
   }
 
+  /** @param {OwningModule | undefined} owner */
+  function lifetimeOf(owner) {
+    return owner?.lifetime === Lifetime.OPERATION ? Lifetime.OPERATION : Lifetime.GENERATION;
+  }
+
   return store.escape({
     prefix: "handles",
     functions: {
@@ -132,6 +145,19 @@ function createHandles({ store, clock, currentScope, resetContext, isEntered = (
         owner.isEnded = true;
         cancelWhere(entry => entry.module === owner);
       },
+      /** The lifetime of what an owner holds: an operation's outlasts a swap, anything else's ends with it. */
+      lifetimeOf,
+      /** How many live handles the owner holds. */
+      countOwned(/** @type {OwningModule} */ owner) {
+        let count = 0;
+        for (const entry of owned.values()) {
+          const isHeld = entry.module === owner && phaseOf(entry) === Phase.LIVE;
+          if (isHeld) {
+            count += 1;
+          }
+        }
+        return count;
+      },
       /** The handle ended by itself. */
       forget(/** @type {unknown} */ handle) {
         const entry = owned.get(handle);
@@ -178,6 +204,7 @@ function createHandles({ store, clock, currentScope, resetContext, isEntered = (
 }
 
 module.exports = {
+  Lifetime,
   SET_CONTEXT,
   createHandles
 };
