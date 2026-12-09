@@ -4,7 +4,7 @@ use std::fs;
 
 use serde_json::{json, Value};
 
-use crate::install::tests::{fixture, loader, sample, Fixture};
+use crate::install::tests::{fixture, loader, sample, Fixture, PORT};
 use crate::tasks::answer::CompanionFiles;
 
 type Outcome = Result<(), Box<dyn std::error::Error>>;
@@ -43,7 +43,7 @@ fn the_companion_ids_stay_pinned_to_the_first_install_across_renames() -> Outcom
     let mut manifest = sample();
     manifest["contributes"] = json!({ "commands": [{ "command": "a", "title": "A" }] });
     let fixture = fixture(&manifest)?;
-    let mut options = loader(5173)?;
+    let mut options = loader(PORT)?;
     options.options["root"] = fixture.root.to_string_lossy().into_owned().into();
     fixture.install_with(&options)?;
     let first = plan(&fixture.installed)?;
@@ -75,7 +75,7 @@ fn the_companion_ids_stay_pinned_to_the_first_install_across_renames() -> Outcom
 #[test]
 fn a_rename_installs_a_successor_and_a_rename_back_returns() -> Outcome {
     let fixture = fixture(&sample())?;
-    let mut options = loader(5173)?;
+    let mut options = loader(PORT)?;
     options.options["root"] = fixture.root.to_string_lossy().into_owned().into();
     fixture.install_with(&options)?;
     let mut manifest = sample();
@@ -103,7 +103,7 @@ fn a_rename_installs_a_successor_and_a_rename_back_returns() -> Outcome {
 fn a_moved_main_leaves_the_running_loader_where_it_is() -> Outcome {
     let fixture = fixture(&sample())?;
     fixture.install()?;
-    let mut moved = loader(5173)?;
+    let mut moved = loader(PORT)?;
     moved.main = crate::tasks::answer::CommonJsEntry::try_from("./out/other.cjs".to_owned())?;
     let installed = fixture.install_with(&moved)?;
     assert_eq!(
@@ -216,7 +216,7 @@ fn lazy_activation_starts_once_the_companions_were_listed() -> Outcome {
     let mut manifest = sample();
     manifest["contributes"] = json!({ "commands": [{ "command": "sample.run" }] });
     let fixture = fixture(&manifest)?;
-    let options = loader(5173)?;
+    let options = loader(PORT)?;
     let names = CompanionFiles::sample();
     let lazy = || {
         crate::install::install(&crate::install::Install {

@@ -10,6 +10,9 @@ use crate::session::deliver::reader::{
 };
 
 const ALIVE: u32 = 4242;
+const ENDED: u32 = 7;
+/// How much of an announcement a read in the middle of its write sees.
+const WRITTEN_PART: usize = 20;
 
 fn running(pid: u32) -> bool {
     pid == ALIVE
@@ -35,13 +38,17 @@ fn chooses_the_format_from_what_the_reader_announced() {
         ),
         (
             "a later reader",
-            Some(announcement(3, ALIVE)),
+            Some(announcement(ENVELOPE_FORMAT + 1, ALIVE)),
             Format::Envelope,
         ),
-        ("an ended process", Some(announcement(2, 7)), Format::Lines),
+        (
+            "an ended process",
+            Some(announcement(2, ENDED)),
+            Format::Lines,
+        ),
         (
             "partly written",
-            Some(announcement(2, ALIVE)[..20].to_owned()),
+            Some(announcement(2, ALIVE)[..WRITTEN_PART].to_owned()),
             Format::Lines,
         ),
         ("not JSON", Some("garbage".to_owned()), Format::Lines),

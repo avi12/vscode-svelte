@@ -15,6 +15,9 @@ use crate::watching::contents::files_under;
 mod live;
 
 const RUNTIME_FOLDER: &str = "vscode-svelte-runtime";
+/// The port the dev server of a sample loader serves on, and one it moves to.
+const PORT: u16 = 5173;
+const MOVED_PORT: u16 = 5000;
 const ENTRY_SUFFIX: &str = ");\n";
 
 struct Fixture {
@@ -81,7 +84,7 @@ impl Fixture {
     }
 
     fn install(&self) -> Result<Installed, Box<dyn std::error::Error>> {
-        Ok(self.install_with(&loader(5173)?)?)
+        Ok(self.install_with(&loader(PORT)?)?)
     }
 
     fn runtime(&self) -> PathBuf {
@@ -140,7 +143,7 @@ fn copies_the_runtime_beside_the_entry_which_starts_the_loader(
         .ok_or("not the loader's entry")?;
     assert_eq!(
         serde_json::from_str::<Value>(options)?,
-        loader(5173)?.options
+        loader(PORT)?.options
     );
     Ok(())
 }
@@ -322,17 +325,17 @@ fn the_running_loader_takes_new_options_and_names_the_changed_modules(
             "// as an older install left it",
         )
     };
-    changes(5173)?;
+    changes(PORT)?;
     assert_eq!(
-        changes(5000)?,
+        changes(MOVED_PORT)?,
         (LoaderChange::Reconfigured, false, Vec::new())
     );
     edit("live/views.cjs")?;
     let replaced = |name: &str| (LoaderChange::Replaced, false, vec![name.to_owned()]);
-    assert_eq!(changes(5000)?, replaced("live/views.cjs"));
+    assert_eq!(changes(MOVED_PORT)?, replaced("live/views.cjs"));
     edit("loader.cjs")?;
     assert_eq!(
-        changes(5000)?,
+        changes(MOVED_PORT)?,
         (LoaderChange::Same, true, vec!["loader.cjs".to_owned()])
     );
     Ok(())

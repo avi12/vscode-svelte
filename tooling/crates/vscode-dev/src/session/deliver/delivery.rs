@@ -137,6 +137,10 @@ mod tests {
         plan_delivery, Delivery, Installed, Observed, Pending,
     };
 
+    /// What a file holds after an edit, and what a new one holds.
+    const EDITED: u64 = 3;
+    const ADDED: u64 = 4;
+
     fn seen(path: &str, hash: Option<u64>) -> Observed<'_> {
         Observed {
             path: Path::new(path),
@@ -150,7 +154,11 @@ mod tests {
         let mut installed = Installed::default();
         installed.follow(Path::new("running"));
         installed.record(&[seen("a", Some(1)), seen("b", Some(2))]);
-        let changed = [seen("a", Some(1)), seen("b", Some(3)), seen("c", Some(4))];
+        let changed = [
+            seen("a", Some(1)),
+            seen("b", Some(EDITED)),
+            seen("c", Some(ADDED)),
+        ];
         let expected = Delivery::Mirror(vec![Path::new("b"), Path::new("c")]);
         assert_eq!(plan_delivery(&changed, &installed), expected);
         assert_eq!(

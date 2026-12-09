@@ -7,6 +7,7 @@ use crate::tasks::contract_file;
 use crate::session::report::model::{Operation, OperationKind, Report};
 use crate::session::report::tail::Tail;
 
+const RUNNING_SECONDS: u64 = 5;
 const KINDS: [OperationKind; 5] = [
     OperationKind::Invocation,
     OperationKind::Progress,
@@ -26,7 +27,7 @@ fn operation(kind: OperationKind) -> Operation {
         name: "job".to_owned(),
         kind,
         origin: "command.job".to_owned(),
-        seconds: 5,
+        seconds: RUNNING_SECONDS,
     }
 }
 

@@ -15,6 +15,9 @@ use crate::support::framework;
 
 type Outcome = Result<(), Box<dyn std::error::Error>>;
 
+/// Enough modules that the threads compile several at once.
+const PARALLEL_MODULES: usize = 64;
+
 fn write(folder: &Path, name: &str, text: &str) -> io::Result<()> {
     let file = folder.join(name);
     if let Some(parent) = file.parent() {
@@ -165,7 +168,7 @@ fn a_module_that_does_not_compile_writes_nothing_and_every_problem_is_said() -> 
 
 #[test]
 fn compiling_in_parallel_is_compiling_in_turn() -> Outcome {
-    let sources: Vec<String> = (0..64)
+    let sources: Vec<String> = (0..PARALLEL_MODULES)
         .map(|index| {
             format!(
                 "import {{ v{index} }} from \"./m{index}.ts\";\nexport default function f{index}(): number {{ return v{index}; }}\nexport const k{index}: number = {index};\n"
