@@ -138,8 +138,9 @@ names is hand-written in `package.json` unless it is declared in code (below), a
 
 What `defineExtension`'s `activate` returns is the extension's `exports`, as it is when only one entrypoint returns a
 value; several must each return a plain object, and a key two of them export is an error. In `dev` other extensions get a
-stand-in that forwards to the newest version (a stored method keeps the old code; a primitive, or a change between a
-function and an object, waits for a window reload). A markdown preview plugin is
+stand-in that forwards to the newest version (a stored method keeps the old code). A change to a primitive, or between a
+function and an object, needs no reload: their next read of `exports` gets it, while a stored object silently loses its
+methods. A markdown preview plugin is
 `activate: () => ({ extendMarkdownIt: md => md.use(plugin) })` with `"markdown.markdownItPlugins": true` contributed;
 `dev` swaps it, also when the contribution is added or removed, and refreshes the previews.
 

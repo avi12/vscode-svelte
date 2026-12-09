@@ -166,8 +166,11 @@ class instance with its methods, a function or a primitive. When several do, eac
 properties are merged; a key two of them export is an error.
 
 Under `dev`, other extensions get a stand-in that forwards to what the newest version returned. A method they stored in
-a variable keeps running the old code, and the stand-in cannot be cloned or sent as it is. A primitive, or a change between a function and an object, reaches them after a
-window reload.
+a variable keeps running the old code, and the stand-in cannot be cloned or sent as it is. A change to a primitive, or
+between a function and an object, reaches them on their next read of `exports`, with no reload. A stand-in they stored
+before the change keeps the kind it had: an object silently loses its methods, and calling a function that is now
+something else throws. Where `dev` cannot redirect VS Code's `exports`, the output channel says a window reload is
+needed.
 
 ### Markdown preview plugins
 
