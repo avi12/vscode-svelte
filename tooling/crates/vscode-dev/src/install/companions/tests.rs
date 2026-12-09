@@ -119,6 +119,61 @@ fn a_link_that_names_the_extension_names_the_companion_that_holds_its_target(
 }
 
 #[test]
+fn after_a_rename_a_link_naming_the_new_id_still_names_the_pinned_companion(
+) -> Result<(), Box<dyn std::error::Error>> {
+    let root = tempfile::tempdir()?;
+    let installed = tempfile::tempdir()?;
+    let link = "[Open](command:workbench.action.openWalkthrough?%22me.renamed%23intro%22)";
+    let source = |name: &str| {
+        json!({
+            "publisher": "me",
+            "name": name,
+            "version": "1.0.0",
+            "contributes": {
+                "viewsWelcome": [{ "view": "v", "contents": "%welcome%" }],
+                "walkthroughs": [{ "id": "intro", "steps": [{ "id": "s", "title": "t" }] }]
+            }
+        })
+    };
+    fs::write(
+        root.path().join("package.nls.json"),
+        json!({ "welcome": link }).to_string(),
+    )?;
+    let names = CompanionFiles::sample();
+    for name in ["sample", "renamed"] {
+        fs::write(root.path().join("package.json"), source(name).to_string())?;
+        let manifest = manifest::read(root.path())?;
+        let identity = manifest::identity(&manifest, root.path())?;
+        sync(installed.path(), root.path(), &identity, &manifest, &names)?;
+    }
+    let found = written(installed.path(), &names)?;
+    let ids = ids(installed.path())?;
+    // Pinned to the first install, so a rename made no companion of its own
+    assert!(
+        ids.iter().all(|id| id.starts_with("me.sample-hot-")),
+        "{ids:?}"
+    );
+    let walkthroughs = ids
+        .iter()
+        .find(|id| id.contains("-hot-walkthroughs-"))
+        .ok_or("no walkthroughs")?;
+    let welcome = found
+        .iter()
+        .find(|(folder, _)| folder.starts_with("viewswelcome"))
+        .ok_or("no welcome")?;
+    let text = fs::read_to_string(
+        installed
+            .path()
+            .join(&names.folder)
+            .join(&welcome.0)
+            .join("package.nls.json"),
+    )?;
+    assert!(text.contains(walkthroughs.as_str()), "{text}");
+    assert!(!text.to_ascii_lowercase().contains("me.renamed"));
+    Ok(())
+}
+
+#[test]
 fn an_edited_command_title_renews_the_menus_too() -> Result<(), Box<dyn std::error::Error>> {
     let root = tempfile::tempdir()?;
     let installed = tempfile::tempdir()?;
@@ -149,4 +204,23 @@ fn an_edited_command_title_renews_the_menus_too() -> Result<(), Box<dyn std::err
     assert_eq!(renewed.len(), 2, "{renewed:?}");
     assert!(renewed.iter().any(|id| id.contains("-hot-menus-")));
     Ok(())
+}
+
+/// The manifests of the companions `sync` wrote, by the part their folder is named for.
+fn written(
+    installed: &Path,
+    names: &CompanionFiles,
+) -> Result<Vec<(String, Value)>, Box<dyn std::error::Error>> {
+    let mut found = Vec::new();
+    for entry in fs::read_dir(installed.join(&names.folder))? {
+        let path = entry?.path();
+        let Ok(text) = fs::read_to_string(path.join("package.json")) else {
+            continue;
+        };
+        let name = path
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned());
+        found.push((name.unwrap_or_default(), serde_json::from_str(&text)?));
+    }
+    Ok(found)
 }

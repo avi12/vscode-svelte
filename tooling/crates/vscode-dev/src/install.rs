@@ -23,8 +23,7 @@ mod contributed;
 mod files;
 mod folder;
 mod manifest;
-mod relist;
-mod rename;
+mod registry;
 mod runtime;
 #[cfg(test)]
 mod tests;
@@ -32,6 +31,7 @@ mod translations;
 
 use folder::find_installed;
 pub(crate) use folder::{announce, place, running_folder, stage, withdraw, Shipped, IGNORE_FILE};
+use registry::{relist, rename};
 
 /// The runtime module the installed entry requires.
 const LOADER_FILE: &str = "loader.cjs";

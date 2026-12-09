@@ -70,7 +70,10 @@ pub(super) struct Draft {
 pub(super) struct Source<'a> {
     pub(super) root: &'a Path,
     pub(super) hot: PathBuf,
+    /// The identity the companions are named by: pinned to the first install, so a rename keeps it.
     pub(super) identity: &'a Identity,
+    /// The extension's own identity now, which a link in the docs names it by.
+    pub(super) current: &'a Identity,
     pub(super) manifest: &'a Manifest,
     /// The manifest's translation files, read once for every part that names one.
     pub(super) translations: OnceLock<Vec<PathBuf>>,
@@ -298,7 +301,7 @@ impl Source<'_> {
         Links {
             commands: self.commands,
             sources,
-            own: format!("{}.{}", self.identity.publisher, self.identity.name),
+            own: format!("{}.{}", self.current.publisher, self.current.name),
             walkthroughs,
             settings,
         }
