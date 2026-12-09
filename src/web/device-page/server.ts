@@ -7,13 +7,17 @@ import type { IncomingMessage, Server, ServerResponse } from "node:http";
 
 import * as z from "zod";
 
-import { keepOverSwaps } from "#runtime/native/modules/tracked/lasting-handles.cjs";
 import { createChannel } from "#web/core/channel.ts";
 import type { Channel } from "#web/core/channel.ts";
 
 const TOKEN_BYTES = 24;
 const LOOPBACK = "127.0.0.1";
 const UNAVAILABLE = 503;
+/**
+ * `lasting-handles.cjs` of the runtime reads this set of the handles no swap closes. A host module under `dev` cannot
+ * import a CommonJS file, so the two share the set by its symbol.
+ */
+const LASTING_HANDLES: unique symbol = Symbol.for("vscode-svelte.lasting-handles");
 
 const address = z.object({ port: z.number() });
 
@@ -28,6 +32,13 @@ export interface DeviceServer {
   /** What the page sent. */
   incoming: Channel<[message: unknown]>;
   handle: ((request: IncomingMessage, response: ServerResponse) => void) | undefined;
+}
+
+/** Keeps the handle over swaps: its maker closes it itself. */
+function keepOverSwaps(handle: object) {
+  const shared: Record<symbol, WeakSet<object> | undefined> = Object(globalThis);
+  shared[LASTING_HANDLES] ??= new WeakSet();
+  shared[LASTING_HANDLES]?.add(handle);
 }
 
 /** A server on a free port of the loopback address. */
