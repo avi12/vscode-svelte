@@ -4444,6 +4444,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "vscode-api"
+version = "0.0.1"
+dependencies = [
+ "oxc_allocator 0.162.0",
+ "oxc_ast 0.162.0",
+ "oxc_parser 0.162.0",
+ "oxc_span 0.162.0",
+ "rayon",
+ "schemars",
+ "serde",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
 name = "vscode-dev"
 version = "0.0.1"
 dependencies = [
@@ -4455,6 +4470,7 @@ dependencies = [
  "serde_path_to_error",
  "tempfile",
  "thiserror",
+ "vscode-api",
  "vscode-hot",
  "vscode-sources",
  "xxhash-rust",

@@ -6,13 +6,14 @@
 //! `vscode-dev --web` serves it to a web extension host;
 //! `vscode-dev start <example or folder>` first does what a fresh clone needs;
 //! `vscode-dev install` points the installed copy at the sources once;
+//! `vscode-dev gen api [--check]` writes the API tables from `@types/vscode`, or fails on drift;
 //! `vscode-dev check <manifest|i18n>` prints what is wrong with the extension, and
 //! `vscode-dev check entries --entrypoints <folder>` its entrypoints beside the host modules.
 
 use std::process::ExitCode;
 
 use crate::command::Mode;
-use crate::support::error::Result;
+use crate::support::error::{Error, Result};
 
 mod check;
 mod command;
@@ -28,6 +29,11 @@ fn run() -> Result<()> {
     match options.mode {
         Mode::Develop => session::develop(options),
         Mode::Install => install::install_once(&options),
+        Mode::GenApi(mode) => {
+            let count = vscode_api::run(&options.root, mode).map_err(Error::Api)?;
+            println!("{count} files of the API surface");
+            Ok(())
+        }
         Mode::Check(kind) => check::print(kind, &options.root, options.entrypoints.as_deref()),
     }
 }

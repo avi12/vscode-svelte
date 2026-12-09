@@ -1,0 +1,162 @@
+{
+  "env.clipboard": {
+    "decision": "web",
+    "parity": "web-1"
+  },
+  "env.openExternal": {
+    "decision": "web",
+    "parity": "web-2"
+  },
+  "window.showOpenDialog": {
+    "decision": "web",
+    "parity": "web-3"
+  },
+  "window.showWorkspaceFolderPick": {
+    "decision": "web",
+    "parity": "web-4"
+  },
+  "window.showSaveDialog": {
+    "decision": "web",
+    "parity": "web-5"
+  },
+  "workspace.fs": {
+    "decision": "web",
+    "parity": "web-6"
+  },
+  "env.language": {
+    "decision": "web",
+    "parity": "web-15"
+  },
+  "window.activeColorTheme": {
+    "decision": "web",
+    "parity": "web-17"
+  },
+  "window.onDidChangeActiveColorTheme": {
+    "decision": "web",
+    "parity": "web-17"
+  },
+  "window.state": {
+    "decision": "web",
+    "parity": "web-18"
+  },
+  "window.onDidChangeWindowState": {
+    "decision": "web",
+    "parity": "web-18"
+  },
+  "commands.registerCommand": {
+    "decision": "chrome",
+    "parity": "chrome-6"
+  },
+  "commands.executeCommand": {
+    "decision": "chrome",
+    "parity": "chrome-6"
+  },
+  "l10n.t": {
+    "decision": "chrome",
+    "parity": "chrome-7"
+  },
+  "extensions.getExtension": {
+    "decision": "chrome",
+    "parity": "chrome-8"
+  },
+  "window.createStatusBarItem": {
+    "decision": "chrome",
+    "parity": "chrome-13"
+  },
+  "Uri": {
+    "decision": "vscode",
+    "parity": "web-23"
+  },
+  "CancellationTokenSource": {
+    "decision": "vscode",
+    "parity": "web-24"
+  },
+  "Disposable": {
+    "decision": "vscode",
+    "parity": "web-26"
+  },
+  "EventEmitter": {
+    "decision": "vscode",
+    "parity": "web-25"
+  },
+  "workspace.createFileSystemWatcher": {
+    "decision": "vscode",
+    "parity": "web-8"
+  },
+  "window.showInformationMessage": {
+    "decision": "vscode",
+    "parity": "web-12"
+  },
+  "window.showInputBox": {
+    "decision": "vscode",
+    "parity": "web-14"
+  },
+  "env.uiKind": {
+    "decision": "vscode",
+    "parity": "web-16"
+  },
+  "env.machineId": {
+    "decision": "vscode",
+    "parity": "web-20"
+  },
+  "env.sessionId": {
+    "decision": "vscode",
+    "parity": "web-20"
+  },
+  "workspace.getConfiguration": {
+    "decision": "vscode",
+    "parity": "web-10"
+  },
+  "workspace.onDidChangeConfiguration": {
+    "decision": "vscode",
+    "parity": "web-11"
+  },
+  "window.createOutputChannel": {
+    "decision": "vscode",
+    "parity": "web-30"
+  },
+  "window.createWebviewPanel": {
+    "decision": "vscode",
+    "parity": "web-31"
+  },
+  "window.createTreeView": {
+    "decision": "vscode",
+    "parity": "chrome-14"
+  },
+  "window.showWarningMessage": {
+    "decision": "vscode",
+    "parity": "chrome-15"
+  },
+  "window.showErrorMessage": {
+    "decision": "vscode",
+    "parity": "chrome-15"
+  },
+  "window.createQuickPick": {
+    "decision": "vscode",
+    "parity": "chrome-19"
+  },
+  "window.showQuickPick": {
+    "decision": "vscode",
+    "parity": "chrome-19"
+  },
+  "authentication.getSession": {
+    "decision": "vscode",
+    "parity": "chrome-17"
+  },
+  "window.tabGroups": {
+    "decision": "vscode",
+    "parity": "chrome-11"
+  },
+  "window.visibleTextEditors": {
+    "decision": "vscode",
+    "parity": "chrome-11"
+  },
+  "window.showTextDocument": {
+    "decision": "vscode",
+    "parity": "chrome-11"
+  },
+  "window.activeTextEditor": {
+    "decision": "vscode",
+    "parity": "web-34"
+  }
+}
