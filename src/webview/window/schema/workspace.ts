@@ -37,6 +37,22 @@ export const transferSchema = z.object({
   overwrite: z.optional(z.boolean())
 });
 
+/** A request the host sends for a page whose own `fetch` CORS stops; the body crosses as base64. */
+export const relayFetchSchema = z.object({
+  url: z.url(),
+  method: z.string(),
+  headers: z.array(z.tuple([z.string(), z.string()])),
+  body: z.optional(z.string())
+});
+
+/** What the host answers of it, the body again as base64. */
+export const relayedResponseSchema = z.object({
+  status: z.int(),
+  statusText: z.string(),
+  headers: z.array(z.tuple([z.string(), z.string()])),
+  body: z.string()
+});
+
 const countSchema = z.int().check(z.gte(0));
 
 const positionSchema = z.object({

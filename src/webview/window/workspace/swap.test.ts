@@ -1,9 +1,10 @@
-// Every call and event of `vscode-svelte/window` across a host swap and a page component swap
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import { setImmediate } from "node:timers/promises";
 
 import { fakeEditor } from "#testing/window/fake-vscode-module.ts";
+// Every call and event of `vscode-svelte/window` across a host swap and a page component swap
+import { hostFetch } from "#webview/window/fetch.ts";
 import type { WindowAllowance } from "#webview/window/host/allowance.ts";
 import { ProgressLocation, WINDOW_EVENT, WINDOW_METHOD } from "#webview/window/schema/names.ts";
 import type { WindowEvent, WindowMethod } from "#webview/window/schema/names.ts";
@@ -54,7 +55,15 @@ const ALLOW_EVERYTHING: WindowAllowance = {
   configuration: ["editor"],
   writableConfiguration: ["editor"],
   files: ["docs"],
-  writableFiles: ["docs"]
+  writableFiles: ["docs"],
+  fetchOrigins: ["https://example.test"]
+};
+
+// The host's own `fetch` answers from here, never from the network
+globalThis.fetch = async (input: RequestInfo | URL) => {
+  const answer = new Response("ok");
+  Object.defineProperty(answer, "url", { value: String(input) });
+  return answer;
 };
 
 /** One call of each method; the type makes a new method fail to compile until it is here. */
@@ -82,6 +91,12 @@ const CALLS: Record<WindowMethod, () => Promise<unknown>> = {
   [WINDOW_METHOD.DELETE]: () => workspace.fs.delete("docs/a.md"),
   [WINDOW_METHOD.RENAME]: () => workspace.fs.rename("docs/a.md", "docs/b.md"),
   [WINDOW_METHOD.COPY]: () => workspace.fs.copy("docs/a.md", "docs/c.md"),
+  [WINDOW_METHOD.FETCH]: () =>
+    hostFetch({
+      url: "https://example.test/a",
+      method: "GET",
+      headers: []
+    }),
   [WINDOW_METHOD.LANGUAGE]: () => env.language(),
   [WINDOW_METHOD.APP_NAME]: () => env.appName(),
   [WINDOW_METHOD.UI_KIND]: () => env.uiKind(),

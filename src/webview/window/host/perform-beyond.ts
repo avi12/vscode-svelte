@@ -9,6 +9,7 @@ import { isSchemeAllowed } from "./allowance.ts";
 import type { WindowAllowance } from "./allowance.ts";
 import { copyTarget, createDirectory, deleteTarget, renameTarget } from "./file-changes.ts";
 import { readDirectory, readTextFile, statTarget, writeTextFile } from "./files.ts";
+import { relayFetch } from "./relay-fetch.ts";
 
 /** The calls outside the `window` namespace. */
 type BeyondWindowCall = Exclude<WindowCall, { method: `window.${string}` }>;
@@ -47,6 +48,11 @@ export async function performBeyondWindow({ call, allow }: { call: BeyondWindowC
       return renameTarget(call.args);
     case WINDOW_METHOD.COPY:
       return copyTarget(call.args);
+    case WINDOW_METHOD.FETCH:
+      return relayFetch({
+        request: call.args,
+        allow
+      });
     case WINDOW_METHOD.LANGUAGE:
       return env.language;
     case WINDOW_METHOD.APP_NAME:

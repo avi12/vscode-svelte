@@ -62,7 +62,10 @@ export async function deleteTarget({ recursive, ...target }: FileTarget & { recu
   });
 }
 
-type TransferTarget = FileTarget & { to: string; overwrite?: boolean | undefined };
+type TransferTarget = FileTarget & {
+  to: string;
+  overwrite?: boolean | undefined;
+};
 
 /** The source and the destination of a transfer, both inside the folder and through no link. */
 async function endsOf({ to, overwrite, ...source }: TransferTarget) {

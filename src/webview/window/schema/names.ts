@@ -24,6 +24,7 @@ export const WINDOW_METHOD = {
   DELETE: "workspace.fs.delete",
   RENAME: "workspace.fs.rename",
   COPY: "workspace.fs.copy",
+  FETCH: "fetch",
   LANGUAGE: "env.language",
   APP_NAME: "env.appName",
   UI_KIND: "env.uiKind",

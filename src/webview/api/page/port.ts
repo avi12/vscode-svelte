@@ -7,6 +7,7 @@ import { createGuard } from "#lib/zod-guard.ts";
 import { denialOf } from "#webview/api/denylist.ts";
 import { isCallable, isObject } from "#webview/api/guards.ts";
 import { MEMBERS } from "#webview/api/members.ts";
+import { hostFetch } from "#webview/window/fetch.ts";
 import { commands, env, window as legacyWindow, workspace } from "#webview/window/window.ts";
 
 import { createCaller } from "./caller.ts";
@@ -26,7 +27,8 @@ const SCOPED: Readonly<Record<string, unknown>> = {
   window: legacyWindow,
   env,
   commands,
-  workspace
+  workspace,
+  fetch: hostFetch
 };
 
 const isStopper = createGuard(z.looseObject({ dispose: z.custom<() => void>(value => isCallable(value)) }));

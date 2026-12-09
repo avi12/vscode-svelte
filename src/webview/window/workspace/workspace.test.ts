@@ -1,9 +1,10 @@
-// The workspace, editor and event calls of `vscode-svelte/window`, from a page to a fake VS Code
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import { setImmediate } from "node:timers/promises";
 
 import { fakeEditor } from "#testing/window/fake-vscode-module.ts";
+// The workspace, editor and event calls of `vscode-svelte/window`, from a page to a fake VS Code
+import { hostFetch } from "#webview/window/fetch.ts";
 
 import { afterBurst, createFakeHost, EDITOR } from "./fake-host.ts";
 
@@ -262,4 +263,17 @@ test("folders, deletes, moves and copies need writable files at both ends and st
   await assert.rejects(workspace.fs.delete(""), /cannot be deleted|may not write ""/);
   await assert.rejects(workspace.fs.rename("docs/a.md", "docs/link/x"), /symbolic link/);
   assert.equal(changes.length, 5);
+});
+
+test("the host fetches only for the origins it names", async context => {
+  context.mock.method(console, "warn", () => undefined);
+  startHost({ fetchOrigins: ["https://api.example.test"] });
+  await assert.rejects(
+    hostFetch({
+      url: "https://other.example.test/x",
+      method: "GET",
+      headers: []
+    }),
+    /may not fetch from "https:\/\/other.example.test"/
+  );
 });
