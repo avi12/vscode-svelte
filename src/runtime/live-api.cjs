@@ -328,6 +328,8 @@ function createLiveApi(parts) {
     releaseRegistrations,
     refreshTrees: kept.refreshTrees,
     api,
+    /** VS Code's own, whose `Extension` class every extension reads `exports` through. */
+    extensions: vscode.extensions,
     wrapContext,
     runInScope: generation.run,
     currentScope: generation.currentScope,

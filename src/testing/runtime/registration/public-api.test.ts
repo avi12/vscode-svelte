@@ -123,7 +123,7 @@ test("under the loader the same stand-in follows each swap", async () => {
   assert.ok(api instanceof Api);
   await swap("a", new Api("second"));
   assert.equal(api.greet(), "second");
-  assert.equal(held.call(api), "first");
+  assert.equal(held.call(api), "second");
   await swap("b", { extra: true });
   assert.equal(api.greet(), "second");
   await generations.stop("a");
@@ -190,4 +190,81 @@ test("an extension that returns nothing yet can add extendMarkdownIt and the con
     }
   });
   assert.equal(api.extendMarkdownIt("md"), "md+plugin");
+});
+
+/** VS Code's class, whose `exports` getter every extension reads through. */
+class Extension {
+  held: ReturnType<typeof JSON.parse>;
+  readonly id: string;
+
+  constructor(id: string) {
+    this.id = id;
+  }
+
+  get exports() {
+    return this.held;
+  }
+}
+
+function reading(id: string) {
+  const { generations, context, messages, swap } = dev();
+  const extension = new Extension(id);
+  context.extension = extension;
+  Object.assign(extension, {
+    packageJSON: {
+      contributes: {}
+    }
+  });
+  return {
+    swap,
+    messages,
+    /** As VS Code does: what `activate` returned is held for the extension's life. */
+    activate() {
+      extension.held = generations.handOut();
+    },
+    exports: () => extension.exports,
+    others() {
+      const other = new Extension("some.other");
+      other.held = 1;
+      return other.exports;
+    }
+  };
+}
+
+test("a stored method or nested object calls the newest code", async () => {
+  const { swap, activate, exports } = reading("publisher.stored");
+  function returned(word: string) {
+    return {
+      greet: () => word,
+      nested: {
+        greet: () => `nested ${word}`
+      }
+    };
+  }
+  await swap("a", returned("first"));
+  activate();
+  const { greet, nested } = exports();
+  const nestedGreet = nested.greet;
+  await swap("a", returned("second"));
+  assert.equal(greet(), "second");
+  assert.equal(nested.greet(), "nested second");
+  assert.equal(nestedGreet(), "nested second");
+});
+
+test("each read of exports follows a change of their kind, and data can be cloned", async () => {
+  const { swap, activate, exports, others, messages } = reading("publisher.kinds");
+  await swap("a", 1);
+  activate();
+  assert.equal(exports(), 1);
+  await swap("a", 2);
+  assert.equal(exports(), 2);
+  await swap("a", () => 3);
+  assert.equal(exports()(), 3);
+  await swap("a", { list: [4] });
+  assert.deepEqual(structuredClone(exports()), { list: [4] });
+  await swap("a", new Api("five"));
+  assert.equal(exports().greet(), "five");
+  assert.ok(exports() instanceof Api);
+  assert.equal(others(), 1);
+  assert.deepEqual(messages, []);
 });

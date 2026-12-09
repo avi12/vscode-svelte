@@ -23,6 +23,7 @@ function lifecycle() {
  * What a generation needs of the live API.
  * @typedef {object} LiveGenerations
  * @property {any} api The live `vscode` module.
+ * @property {any} [extensions] VS Code's own `extensions`.
  * @property {(parts: { context: ExtensionContext, subscriptions: ExtensionContext["subscriptions"] }) => ExtensionContext} wrapContext The context with its event subscriptions tracked, and its own `subscriptions`.
  * @property {<T>(parts: { scope: string, task: () => T }) => T} runInScope Runs `task`, attributing what it registers to the entrypoint `scope`.
  * @property {(scope: string) => unknown[]} disposeGeneration Disposes what the entrypoint registered; returns what that threw.
@@ -285,6 +286,7 @@ function createGenerations({
       slot,
       context,
       vscode: live.api,
+      extensions: live.extensions,
       log
     });
     const errors = await live.adoptViews();
@@ -317,6 +319,7 @@ function createGenerations({
       handOut({
         slot,
         context,
+        extensions: live.extensions,
         log
       }),
     stopAll,
