@@ -1,9 +1,9 @@
-// @ts-check
 // A swap evaluates an edited rune module anew, which would start its `$state` over. In the compiled module, each state
 // made while the module is evaluated takes the value its predecessor has now, unless its initial value was edited.
-// Plain JavaScript, as the compiler's process loads it from under `node_modules`
 import { createRequire } from "node:module";
 import path from "node:path";
+
+import * as z from "zod/mini";
 
 /** The runtime's functions that make state, and those that name what they make. */
 const MAKERS = new Set(["state", "proxy"]);
@@ -28,38 +28,62 @@ const KEEPER = [
   "})"
 ].join(" ");
 
-/** @param {any} node @returns {string | undefined} The runtime's function a call is of. */
-function runtimeCallee(node) {
-  const isCall = node.type === "CallExpression" && node.callee.type === "MemberExpression";
-  return isCall && node.callee.object.name === "$" ? node.callee.property.name : undefined;
+/** The parts of the parser's syntax nodes that are read here. */
+const nodeSchema = z.looseObject({
+  type: z.string(),
+  start: z.number(),
+  end: z.number()
+});
+const callSchema = z.extend(nodeSchema, {
+  type: z.literal("CallExpression"),
+  callee: z.looseObject({
+    type: z.literal("MemberExpression"),
+    object: z.looseObject({ name: z.literal("$") }),
+    property: z.looseObject({ name: z.string() })
+  }),
+  arguments: z.array(
+    z.looseObject({
+      start: z.number(),
+      end: z.number(),
+      value: z.optional(z.unknown())
+    })
+  )
+});
+const programSchema = z.looseObject({ body: z.array(nodeSchema) });
+const parserSchema = z.looseObject({
+  parse: z.custom<(code: string, options: { ecmaVersion: "latest"; sourceType: "module" }) => unknown>(
+    value => typeof value === "function"
+  )
+});
+
+interface StateCall {
+  call: z.infer<typeof callSchema>;
+  label: string;
 }
 
-/**
- * @param {any} tree
- * @returns {{ call: any, label: string }[]} The outermost calls that make state.
- */
-function stateCalls(tree) {
-  /** @type {{ call: any, label: string }[]} */
-  const calls = [];
+/** The outermost calls that make state. */
+function stateCalls(tree: unknown) {
+  const calls: StateCall[] = [];
 
-  /** @param {{ node: any, label: string }} parts */
-  function visit({ node, label }) {
-    const isNode = typeof node?.type === "string";
-    if (!isNode) {
+  function visit({ node, label }: { node: unknown; label: string }) {
+    const found = nodeSchema.safeParse(node);
+    if (!found.success) {
       return;
     }
 
-    const name = runtimeCallee(node);
-    if (name !== undefined && MAKERS.has(name)) {
+    const call = callSchema.safeParse(node);
+    const name = call.data?.callee.property.name;
+    if (call.data && name !== undefined && MAKERS.has(name)) {
       calls.push({
-        call: node,
+        call: call.data,
         label
       });
       return;
     }
 
-    const named = name !== undefined && TAGS.has(name) ? String(node.arguments[1]?.value) : label;
-    for (const child of Object.values(node).flat()) {
+    const isTag = name !== undefined && TAGS.has(name);
+    const named = isTag ? String(call.data?.arguments[1]?.value) : label;
+    for (const child of Object.values(found.data).flat()) {
       visit({
         node: child,
         label: named
@@ -76,23 +100,24 @@ function stateCalls(tree) {
 
 /**
  * Rewrites compiled rune modules with the parser Svelte itself uses.
- * @param {string} root The folder Svelte resolves from.
+ * @param root - The folder Svelte resolves from.
  */
-export function createRuneKeeper(root) {
+export function createRuneKeeper(root: string) {
   const own = createRequire(path.join(root, "package.json"));
-  const { parse } = createRequire(own.resolve("svelte/compiler"))("acorn");
+  const { parse } = parserSchema.parse(createRequire(own.resolve("svelte/compiler"))("acorn"));
 
-  /** @param {{ code: string, id: string }} module */
-  return function keepRunes({ code, id }) {
-    const tree = parse(code, {
-      ecmaVersion: "latest",
-      sourceType: "module"
-    });
+  return function keepRunes({ code, id }: { code: string; id: string }) {
+    const tree = programSchema.parse(
+      parse(code, {
+        ecmaVersion: "latest",
+        sourceType: "module"
+      })
+    );
     const calls = stateCalls(tree).filter(({ call }) => {
       const [initial] = call.arguments;
       return initial !== undefined && !/\bawait\b/u.test(code.slice(initial.start, initial.end));
     });
-    const lastImport = tree.body.findLast((/** @type {any} */ node) => node.type === "ImportDeclaration");
+    const lastImport = tree.body.findLast(node => node.type === "ImportDeclaration");
     if (calls.length === 0 || !lastImport) {
       return code;
     }
@@ -101,6 +126,10 @@ export function createRuneKeeper(root) {
     // From the end, so that the earlier positions stay
     for (const { call, label } of calls.toSorted((first, second) => second.call.start - first.call.start)) {
       const [initial] = call.arguments;
+      if (!initial) {
+        continue;
+      }
+
       const text = code.slice(initial.start, initial.end);
       const maker = call.callee.property.name;
       const read = maker === "state" ? ", $.get" : "";

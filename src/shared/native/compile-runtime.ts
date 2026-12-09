@@ -5,9 +5,7 @@ import { spawnSync } from "node:child_process";
 import { Binary, ensureServerBinary } from "#shared/native/native-binary.ts";
 import { FRAMEWORK_FOLDER_ENV } from "#shared/protocol.ts";
 
-/**
- *
- */
+/** Compiles the runtime of the vscode-svelte in `folder`, or with `isClean` removes what that wrote. */
 export function compileRuntime({ folder, isClean = false }: { folder: string; isClean?: boolean }) {
   const { status, stderr } = spawnSync(
     ensureServerBinary({

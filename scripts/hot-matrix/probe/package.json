@@ -2,7 +2,8 @@
   "name": "hot-matrix-probe",
   "version": "0.0.1",
   "publisher": "matrix",
-  "main": "./extension.cjs",
+  "type": "module",
+  "main": "./extension.mjs",
   "activationEvents": [
     "*"
   ],

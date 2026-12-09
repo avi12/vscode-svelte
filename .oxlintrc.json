@@ -22,7 +22,7 @@
   ],
   "overrides": [
     {
-      "files": ["src/typescript-hook.mjs"],
+      "files": ["src/typescript-hook.ts"],
       "rules": {
         "house/positional-parameters": "off"
       }
@@ -31,12 +31,6 @@
       "files": ["examples/*/entrypoints/*.ts", "examples/*/entrypoints/*/index.ts"],
       "rules": {
         "no-restricted-exports": "off"
-      }
-    },
-    {
-      "files": ["scripts/hot-matrix/probe/*.cjs"],
-      "rules": {
-        "typescript/no-require-imports": "off"
       }
     },
     {
@@ -58,7 +52,14 @@
       }
     },
     {
-      "files": ["src/cli.ts", "src/commands/tasks/dev-task.ts"],
+      "files": [
+        "src/cli.ts",
+        "src/commands/tasks/dev-task.ts",
+        "src/launch.ts",
+        "src/register-typescript.ts",
+        "src/commands/pages/runes/compiler-hook.ts",
+        "src/testing/runtime/module-globals.ts"
+      ],
       "rules": {
         "house/tree-shaking": "off"
       }

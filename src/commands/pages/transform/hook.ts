@@ -1,26 +1,29 @@
-// @ts-check
 // `vscode-web`'s transform: what it cannot make of a file by itself is made with the pages' own Vite config, as `build`
 // makes it. Its plugins, preprocessors and PostCSS run over stylesheets and other files, a `?worker` is bundled and
 // `?inline`, `?init` and what a plugin answers are the file's module. Components are Svelte's, not this hook's. It all
 // runs in the server compiler's thread for project settings, which is replaced once a module it loaded changes.
-// Plain JavaScript, as the compiler's process loads it from under `node_modules`
 import { createHash } from "node:crypto";
 import { mkdirSync, realpathSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+
+import * as z from "zod/mini";
 
 import { createPluginCompiler } from "#runtime/native/plugins/compiler.ts";
 
 /** The variable the pages' server is started with, which holds {@link PagesSettings} as JSON. */
 export const PAGES_SETTINGS = "VSCODE_SVELTE_PAGES";
 
-/**
- * @typedef {object} PagesSettings
- * @property {string} root The extension folder, whose Vite runs.
- * @property {string} folder The pages' folder, the root of their Vite config.
- * @property {string} packageFolder vscode-svelte's folder.
- * @property {string} [configFile] The pages' Vite config, where there is one.
- */
+const settingsSchema = z.object({
+  /** The extension folder, whose Vite runs. */
+  root: z.string(),
+  /** The pages' folder, the root of their Vite config. */
+  folder: z.string(),
+  /** vscode-svelte's folder. */
+  packageFolder: z.string(),
+  /** The pages' Vite config, where there is one. */
+  configFile: z.optional(z.string())
+});
 
 const STUBS_FOLDER = "vscode-svelte-pages-stubs";
 const KEY_LENGTH = 12;
@@ -43,9 +46,8 @@ const POSTCSS_CONFIGS = [
   "postcss.config.mts"
 ];
 
-/** @returns {PagesSettings} */
 function settings() {
-  return JSON.parse(process.env[PAGES_SETTINGS] ?? "{}");
+  return settingsSchema.parse(JSON.parse(process.env[PAGES_SETTINGS] ?? "{}"));
 }
 
 /** The configs that are there, with when each was written. */
@@ -68,11 +70,15 @@ function configs() {
   });
 }
 
-/** @type {{ compiling: ReturnType<typeof createPluginCompiler>, stamp: string } | undefined} */
-let running;
+interface Running {
+  compiling: ReturnType<typeof createPluginCompiler>;
+  stamp: string;
+}
+
+let running: Running | undefined;
 
 /** The plugins' compiler, made anew once a config differs, which it reads once. */
-function compilerFor(/** @type {string} */ stamp) {
+function compilerFor(stamp: string) {
   if (running?.stamp === stamp) {
     return running.compiling;
   }
@@ -99,8 +105,8 @@ function compilerFor(/** @type {string} */ stamp) {
   return compiling;
 }
 
-/** @param {{ id: string, source: string }} module */
-export async function transform({ id, source }) {
+/** What `vscode-web` calls on each file it cannot compile itself. */
+export async function transform({ id, source }: { id: string; source: string }) {
   const [file = id, query = ""] = id.split("?");
   // Installed scripts are finished ones, which the plugins leave to the server
   const isInstalledScript = query === "" && SCRIPT.test(file) && file.includes("/node_modules/");

@@ -3,15 +3,10 @@ import { readFile } from "node:fs/promises";
 
 import * as z from "zod";
 
+import { PROBE } from "#matrix/probe/names.ts";
+
 const answerSchema = z.object({ value: z.unknown().optional() });
 const ASK_MILLISECONDS = 15_000;
-
-/** The names the probe and the matrix share. Must match `probe/extension.cjs`. */
-export const PROBE = {
-  PORT_FILE_VARIABLE: "HOT_MATRIX_PORT_FILE",
-  TOKEN_VARIABLE: "HOT_MATRIX_TOKEN",
-  TOKEN_HEADER: "x-hot-matrix-token"
-} as const;
 
 /** Runs `code`, an async function body with `vscode` and `require`, in the extension host. */
 export function probe({ portFile, token }: { portFile: string; token: string }) {

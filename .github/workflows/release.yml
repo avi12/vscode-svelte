@@ -98,6 +98,9 @@ jobs:
         env:
           VSCODE_SVELTE_FOLDER: ${{ github.workspace }}/vscode-svelte
         run: ${{ github.workspace }}/packages/bin-linux-x64/bin/vscode-dev compile runtime
+      - name: Compile the command line's entry modules
+        working-directory: vscode-svelte
+        run: node scripts/release/bin-modules.ts
       - name: Publish the platform packages, then the main package
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

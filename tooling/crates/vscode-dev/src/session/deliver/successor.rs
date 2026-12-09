@@ -16,10 +16,12 @@ use crate::support::framework;
 const PACKAGE: &str = env!("CARGO_PKG_NAME");
 /// A package's command line, from its folder, and the command that develops.
 const LAUNCH_SCRIPT: &str = "src/launch.mjs";
+/// The same, in a checkout, which has not compiled it.
+const LAUNCH_SOURCE: &str = "src/launch.ts";
 const DEVELOP: &str = "dev";
 const NODE_OPTIONS: &str = "NODE_OPTIONS";
 /// The module the command line has every Node it starts import.
-const TYPES_HOOK: &str = "register-typescript.mjs";
+const TYPES_HOOK: &str = "register-typescript.";
 
 mod rebuild;
 
@@ -39,7 +41,7 @@ pub(in crate::session) enum Successor {
 fn without_hook(options: &str) -> String {
     let kept: Vec<&str> = options
         .split_whitespace()
-        .filter(|option| !option.ends_with(TYPES_HOOK))
+        .filter(|option| !option.contains(TYPES_HOOK))
         .collect();
     kept.join(" ")
 }
@@ -47,8 +49,14 @@ fn without_hook(options: &str) -> String {
 /// The command line of the vscode-svelte in `folder`, developing what this one does.
 fn package_command(folder: &Path, options: &Options) -> Command {
     let mut command = framework::node();
+    let published = folder.join(LAUNCH_SCRIPT);
+    let launch = if published.is_file() {
+        published
+    } else {
+        folder.join(LAUNCH_SOURCE)
+    };
     command
-        .arg(folder.join(LAUNCH_SCRIPT))
+        .arg(launch)
         .arg(DEVELOP)
         .arg(EXTENSIONS_DIRECTORY)
         .arg(&options.extensions_directory)

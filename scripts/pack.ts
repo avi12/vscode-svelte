@@ -9,12 +9,15 @@ import * as z from "zod";
 import { compileRuntime } from "#shared/native/compile-runtime.ts";
 import { platformPackageName, PLATFORMS } from "#shared/native/platforms.ts";
 
+import { compileBinModules } from "./release/bin-modules.ts";
+
 const REPOSITORY = path.resolve(import.meta.dirname, "..");
 // A package that needs these at install time fetches or builds something, which this one never does
 const INSTALL_SCRIPTS = ["preinstall", "install", "postinstall"];
 const REQUIRED = [
   "src/launch.mjs",
   "src/typescript-hook.mjs",
+  "src/register-typescript.mjs",
   "src/cli.ts",
   "src/runtime/loader.cjs",
   "src/runtime/native/plugins/sidecar.cjs",
@@ -109,6 +112,7 @@ function problems(files: readonly string[]) {
 }
 
 compileRuntime({ folder: REPOSITORY });
+compileBinModules();
 let files: string[];
 try {
   files = packedFiles();
@@ -117,6 +121,7 @@ try {
     folder: REPOSITORY,
     isClean: true
   });
+  compileBinModules({ isClean: true });
 }
 
 const found = problems(files);

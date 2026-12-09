@@ -27,7 +27,7 @@ export function version() { edited += 0; return edited; }
 
 /** Compiles in the process `web-hot` compiles in, with the hook `dev` preloads. */
 function startCompiler() {
-  const hook = pathToFileURL(fileURLToPath(new URL("compiler-hook.mjs", import.meta.url))).href;
+  const hook = pathToFileURL(fileURLToPath(new URL("compiler-hook.ts", import.meta.url))).href;
   const child = spawn(
     process.execPath,
     ["--input-type=module", "--eval", readFileSync(compilerScript, "utf8"), "--", root],

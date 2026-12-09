@@ -4,7 +4,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { PAGES_SETTINGS } from "#commands/pages/transform/hook.mjs";
+import { PAGES_SETTINGS } from "#commands/pages/transform/hook.ts";
 import { loadDevSettings } from "#commands/vite-config.ts";
 import { rootAliases } from "#runtime/host/root-alias.ts";
 import { runnableCopy } from "#runtime/native/runnable-copy.ts";
@@ -66,7 +66,7 @@ export async function pagesCommand({ root, config }: ConfiguredExtension) {
       ["--port", String(config.port)],
       ["--public", path.join(root, PUBLIC_FOLDER)],
       ["--node", process.execPath],
-      ["--transform", fileURLToPath(new URL("transform/hook.mjs", import.meta.url))],
+      ["--transform", fileURLToPath(new URL("transform/hook.ts", import.meta.url))],
       hasPlugins ? SCRIPT_SUFFIXES.flatMap(suffix => ["--compile", suffix]) : [],
       [...aliases, ...own].flatMap(([find, replacement]) => ["--alias", `${find}=${replacement}`]),
       defines.flatMap(([name, value]) => ["--define", `${name}=${value}`]),
@@ -87,7 +87,7 @@ export async function pagesCommand({ root, config }: ConfiguredExtension) {
 
 /** Node's options with the hook that has `vscode-web`'s compiler keep the state of rune modules. */
 function withRuneHook(options: string | undefined) {
-  const hook = new URL("runes/compiler-hook.mjs", import.meta.url).href;
+  const hook = new URL("runes/compiler-hook.ts", import.meta.url).href;
   return [options, `--import=${hook}`].filter(Boolean).join(" ");
 }
 
