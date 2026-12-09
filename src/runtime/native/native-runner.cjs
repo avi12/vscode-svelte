@@ -12,6 +12,7 @@ const { dependencyFiles } = require("../require-hook.cjs");
 const { createHotContexts } = require("./modules/hot-context.cjs");
 const { createModuleGraph } = require("./modules/module-graph.cjs");
 const { startPluginSidecar } = require("./plugins/link.cjs");
+const { hasQueriedImport, hasQueriedImports } = require("./plugins/queried-imports.cjs");
 const { ENTRY_FILE, entrySource, serverArguments } = require("./server/server-command.cjs");
 const { MESSAGE } = require("./server/protocol.cjs");
 const { createServerSession } = require("./server/server-session.cjs");
@@ -85,8 +86,10 @@ async function createNativeRunner(parts) {
     token: randomUUID().slice(0, TOKEN_LENGTH)
   });
   const hooks = registerHooks(graph.hooks);
-  // Only a config with plugins pays for them
-  const plugins = options.pluginConfig
+  // Only a config with plugins, or an import only the host can answer, pays for them
+  // Fixed for this runner: the server is started with it
+  const isCompilingScripts = options.pluginConfig !== undefined || hasQueriedImports(root);
+  const plugins = isCompilingScripts
     ? startPluginSidecar({
         root,
         packageFolder: options.packageFolder,
@@ -100,6 +103,14 @@ async function createNativeRunner(parts) {
 
   /** Hands the edited modules to the swapper; the server holds further changes until they are applied. */
   async function apply(/** @type {import("./server/server-session.cjs").Command} */ command) {
+    // Such an import arrived: this server has already dropped its query, so a fresh runner takes over
+    const isCompilerNeeded = !isCompilingScripts && command.invalidated.some(hasQueriedImport);
+    if (isCompilerNeeded) {
+      // Not awaited: replacing this runner waits for the command to end
+      onReconfigured();
+      return;
+    }
+
     const entryId = entry.replaceAll("\\", "/");
     graph.supply(command.modules.filter(({ id }) => id !== entryId));
     const isAccepted = command.type === MESSAGE.UPDATE && command.boundaries.length > 0;
@@ -124,10 +135,12 @@ async function createNativeRunner(parts) {
     args: serverArguments({
       options,
       root,
-      entry
+      entry,
+      isCompilingScripts
     }),
     root,
     z,
+    packageFolder: options.packageFolder,
     plugins,
     log,
     // Fetched, so the server learns what it imports; never run, so a broken entrypoint fails alone

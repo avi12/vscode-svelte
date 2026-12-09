@@ -16,6 +16,7 @@ const { startServer } = require("./server-link.cjs");
  * @property {string} binary The server's executable.
  * @property {string[]} args Its command line.
  * @property {string} root The extension folder.
+ * @property {string} packageFolder vscode-svelte's folder, whose Vite compiles what no plugin does.
  * @property {import("./protocol.cjs").Zod} z Checks what the server sends.
  * @property {Awaited<ReturnType<typeof import("../plugins/link.cjs").startPluginSidecar>> | undefined} plugins The
  *   host config's plugins, which compile first.
@@ -28,7 +29,7 @@ const { startServer } = require("./server-link.cjs");
 
 /** @param {ServerSessionParts} parts */
 function createServerSession(parts) {
-  const { binary, args, root, z, plugins, log, onStart, onCommand, onSettingsChanged, onLost } = parts;
+  const { binary, args, root, packageFolder, z, plugins, log, onStart, onCommand, onSettingsChanged, onLost } = parts;
   const schema = createServerMessageSchema(z);
   /** @type {Map<number, PromiseWithResolvers<string>>} */
   const fetches = new Map();
@@ -77,10 +78,11 @@ function createServerSession(parts) {
         requestId,
         code:
           made?.code ??
-          compileModule({
+          (await compileModule({
             id,
-            source
-          }),
+            source,
+            packageFolder
+          })),
         inputs
       });
     } catch (error) {

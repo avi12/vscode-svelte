@@ -5,7 +5,8 @@
 const { existsSync, readdirSync } = require("node:fs");
 const path = require("node:path");
 
-const MODULE_EXTENSION = ".ts";
+/** A host entrypoint is a TypeScript module, with JSX or without. */
+const MODULE_EXTENSIONS = [".ts", ".tsx"];
 const FOLDER_ENTRY = "index";
 /** The extension hosts an entrypoint can be limited to, by the part of its file name before `.ts`. */
 const HostTarget = /** @type {const} */ ({
@@ -25,7 +26,7 @@ const TARGETS = Object.values(HostTarget);
 /** @typedef {typeof HostTarget[keyof typeof HostTarget]} Target */
 
 /**
- * `<name>.ts` and `<name>/index.ts` are host entrypoints; a `<name>/<pageEntry>` is the page `<name>`. `.node.ts` and
+ * `<name>.ts` and `<name>/index.ts`, or `.tsx`, are host entrypoints; a `<name>/<pageEntry>` is the page `<name>`. `.node.ts` and
  * `.web.ts` in place of `.ts` limit an entrypoint to that extension host, and one of each may share a name. A file with
  * any other further dot, such as `x.test.ts` or `x.d.ts`, and a folder with neither entry are left alone.
  * @param {{ root: string, folder: string, pageEntry: string, host?: Target | undefined }} parts Without `host`, the
@@ -54,7 +55,8 @@ function discoverEntrypoints({ root, folder, pageEntry, host }) {
       continue;
     }
 
-    const named = entry.name.endsWith(MODULE_EXTENSION) ? nameOf(path.basename(entry.name, MODULE_EXTENSION)) : null;
+    const extension = MODULE_EXTENSIONS.find(candidate => entry.name.endsWith(candidate));
+    const named = extension ? nameOf(path.basename(entry.name, extension)) : null;
     if (named) {
       addHost({
         hosts,
@@ -81,14 +83,21 @@ function discoverEntrypoints({ root, folder, pageEntry, host }) {
   };
 }
 
+/** The names a folder entrypoint's module may have, each with the extension host it is limited to. */
+const FOLDER_ENTRIES = [undefined, ...TARGETS].flatMap(target =>
+  MODULE_EXTENSIONS.map(extension => ({
+    target,
+    fileName: `${FOLDER_ENTRY}${target === undefined ? "" : `.${target}`}${extension}`
+  }))
+);
+
 /**
- * The `index.ts`, `index.node.ts` and `index.web.ts` of an entrypoint's folder.
+ * The `index.ts`, `index.node.ts`, `index.web.ts` and their `.tsx` of an entrypoint's folder.
  * @param {{ hosts: HostEntrypoint[], name: string, folder: string }} parts
  */
 function addFolderHosts({ hosts, name, folder }) {
-  for (const target of [undefined, ...TARGETS]) {
-    const suffix = target === undefined ? "" : `.${target}`;
-    const file = path.join(folder, `${FOLDER_ENTRY}${suffix}${MODULE_EXTENSION}`);
+  for (const { target, fileName } of FOLDER_ENTRIES) {
+    const file = path.join(folder, fileName);
     if (existsSync(file)) {
       addHost({
         hosts,
@@ -155,6 +164,8 @@ function addHost({ hosts, entrypoint }) {
 
 module.exports = {
   discoverEntrypoints,
+  FOLDER_ENTRIES,
   HostTarget,
+  MODULE_EXTENSIONS,
   runsOn
 };

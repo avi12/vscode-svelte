@@ -1,22 +1,51 @@
 // @ts-check
-// What the server leaves to its host: the files that are no script. For host modules that is JSON
+// What the server leaves to its host: the files that are no script it strips, and the imports that ask something of a
+// file besides `?raw` and `?url`. Each is what `build` makes of it, except that an asset is its path on disk
 "use strict";
+const { readFile } = require("node:fs/promises");
 const path = require("node:path");
+const { importFromFolder } = require("../../host/import-from-folder.cjs");
 
-const JSON_EXTENSION = ".json";
 const IDENTIFIER = /^[A-Za-z_$][\w$]*$/u;
+const JSON_EXTENSION = ".json";
+const STYLE_EXTENSION = ".css";
+const WASM_EXTENSION = ".wasm";
+/** The scripts the server does not strip itself. */
+const TRANSPILED = new Set([".tsx", ".jsx", ".cts"]);
+/** The import queries answered here, one of which `queried-imports.cjs` finds in a source. */
+const ImportQuery = /** @type {const} */ ({
+  INLINE: "inline",
+  NO_INLINE: "no-inline",
+  URL: "url",
+  INIT: "init",
+  WORKER: "worker",
+  SHARED_WORKER: "sharedworker"
+});
+/** The media types of a `?inline` data URL; any other file is bytes. */
+const MEDIA_TYPES = new Map([
+  [".svg", "image/svg+xml"],
+  [".png", "image/png"],
+  [".jpg", "image/jpeg"],
+  [".jpeg", "image/jpeg"],
+  [".gif", "image/gif"],
+  [".webp", "image/webp"],
+  [".ico", "image/x-icon"],
+  [".woff", "font/woff"],
+  [".woff2", "font/woff2"],
+  [".txt", "text/plain"],
+  [WASM_EXTENSION, "application/wasm"]
+]);
+const BYTES_TYPE = "application/octet-stream";
 
-/**
- * The ESM an import of a file runs: a JSON file's value as the default export, and a named export per key that can
- * be one.
- * @param {{ id: string, source: string }} file
- * @returns {string}
- */
-function compileModule({ id, source }) {
-  if (path.posix.extname(id) !== JSON_EXTENSION) {
-    throw new Error(`${id} cannot be imported by a host module: only scripts, JSON, ?raw and ?url can`);
-  }
+/** @typedef {typeof import("vite")} Vite */
 
+/** @param {unknown} value */
+function defaultExport(value) {
+  return `export default ${JSON.stringify(value)};`;
+}
+
+/** The JSON value as the default export, and a named export per key that can be one. @param {string} source */
+function jsonModule(source) {
   /** @type {unknown} */
   const value = JSON.parse(source);
   const keys = typeof value === "object" && value !== null && !Array.isArray(value) ? Object.keys(value) : [];
@@ -28,4 +57,99 @@ function compileModule({ id, source }) {
   return [`const data = ${JSON.stringify(value)};`, "export default data;", ...named].join("\n");
 }
 
-module.exports = { compileModule };
+/** `?init`: a function that instantiates the module, whose bytes it holds, as a web worker has no file system. */
+async function wasmModule(/** @type {string} */ file) {
+  const bytes = (await readFile(file)).toString("base64");
+  return [
+    `const bytes = Uint8Array.from(atob(${JSON.stringify(bytes)}), character => character.charCodeAt(0));`,
+    "export default async imports => (await WebAssembly.instantiate(bytes, imports)).instance;"
+  ].join("\n");
+}
+
+/** @param {{ file: string, query: string, source: string }} parts */
+async function queriedModule({ file, query, source }) {
+  const parameters = new URLSearchParams(query);
+  const isWorker = parameters.has(ImportQuery.WORKER) || parameters.has(ImportQuery.SHARED_WORKER);
+  if (isWorker) {
+    const name = path.basename(file).split(".")[0];
+    throw new Error(`${file}?${query}: a host module starts a worker from the entrypoint ${name}.worker.ts`);
+  }
+
+  if (parameters.has(ImportQuery.INIT)) {
+    return wasmModule(file);
+  }
+
+  const isPath = parameters.has(ImportQuery.URL) || parameters.has(ImportQuery.NO_INLINE);
+  if (isPath) {
+    return defaultExport(file);
+  }
+
+  if (!parameters.has(ImportQuery.INLINE)) {
+    throw new Error(`${file}?${query} cannot be imported by a host module`);
+  }
+
+  const extension = path.extname(file);
+  if (extension === STYLE_EXTENSION) {
+    return defaultExport(source);
+  }
+
+  const type = MEDIA_TYPES.get(extension) ?? BYTES_TYPE;
+  return defaultExport(`data:${type};base64,${(await readFile(file)).toString("base64")}`);
+}
+
+/**
+ * The ESM an import of a module runs.
+ * @param {{ id: string, source: string, packageFolder: string }} module `id` is the file, with the query it was asked
+ *   with.
+ * @returns {Promise<string>}
+ */
+async function compileModule({ id, source, packageFolder }) {
+  const start = id.indexOf("?");
+  if (start >= 0) {
+    return queriedModule({
+      file: id.slice(0, start),
+      query: id.slice(start + 1),
+      source
+    });
+  }
+
+  const extension = path.extname(id);
+  if (extension === JSON_EXTENSION) {
+    return jsonModule(source);
+  }
+
+  // A stylesheet imported for its effect does nothing in an extension host
+  if (extension === STYLE_EXTENSION) {
+    return "export {};";
+  }
+
+  /** @type {Vite} */
+  const vite = await importFromFolder({
+    specifier: "vite",
+    folder: packageFolder
+  });
+  if (TRANSPILED.has(extension)) {
+    const { code, map } = await vite.transformWithOxc(source, id);
+    const encoded = Buffer.from(JSON.stringify(map)).toString("base64");
+    return `${code}\n//# sourceMappingURL=data:application/json;base64,${encoded}`;
+  }
+
+  const { assetsInclude } = await vite.resolveConfig(
+    {
+      configFile: false,
+      logLevel: "silent"
+    },
+    "serve"
+  );
+  if (assetsInclude(id)) {
+    return defaultExport(id);
+  }
+
+  const wasmHint = extension === WASM_EXTENSION ? ": import it with ?init or ?url" : "";
+  throw new Error(`${id} cannot be imported by a host module${wasmHint}`);
+}
+
+module.exports = {
+  compileModule,
+  ImportQuery
+};

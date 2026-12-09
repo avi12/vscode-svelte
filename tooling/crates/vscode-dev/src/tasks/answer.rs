@@ -77,6 +77,10 @@ pub(crate) struct Settings {
     pub(crate) host_config_file: Option<PathBuf>,
     pub(crate) entrypoints_folder: PathBuf,
     pub(crate) page_entry: String,
+    /// The file names a folder entrypoint's host module may have.
+    pub(crate) folder_entries: Vec<String>,
+    /// What a host entrypoint's file name ends with.
+    pub(crate) module_extensions: Vec<String>,
     pub(crate) public_folder: PathBuf,
     pub(crate) servers: Servers,
     /// The folder beside the installed entry that holds the copied runtime.
@@ -163,6 +167,10 @@ impl Settings {
             host_config_file: host_config_file.map(|name| root.join(name)),
             entrypoints_folder: root.join("entrypoints"),
             page_entry: "main.ts".to_owned(),
+            folder_entries: ["index.ts", "index.node.ts", "index.web.ts"]
+                .map(str::to_owned)
+                .into(),
+            module_extensions: vec![".ts".to_owned()],
             public_folder: root.join("public"),
             servers: Servers {
                 host: server(),

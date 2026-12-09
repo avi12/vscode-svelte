@@ -3,7 +3,7 @@
 "use strict";
 const { realpathSync } = require("node:fs");
 const path = require("node:path");
-const { HostTarget } = require("../../entrypoints/discover.cjs");
+const { HostTarget, MODULE_EXTENSIONS } = require("../../entrypoints/discover.cjs");
 const { PROTOCOL_FLAG, PROTOCOL_VERSION, SETTINGS_CHANGED } = require("./protocol.cjs");
 
 /** @typedef {import("../options.cjs").RunnerParts} RunnerParts */
@@ -15,19 +15,25 @@ const ENTRY_FILE = "entry.mjs";
  * @param {string} folder The entrypoints folder, relative to the extension folder.
  */
 function entrySource(folder) {
-  const shared = [`/${folder}/*.ts`, `!/${folder}/*.*.ts`, `/${folder}/*/index.ts`];
-  // A glob of their own, as the exclusion of the other dot names would take them too
-  const limited = Object.values(HostTarget).flatMap(target => [
-    `/${folder}/*.${target}.ts`,
-    `/${folder}/*/index.${target}.ts`
+  const shared = MODULE_EXTENSIONS.flatMap(extension => [
+    `/${folder}/*${extension}`,
+    `!/${folder}/*.*${extension}`,
+    `/${folder}/*/index${extension}`
   ]);
+  // A glob of their own, as the exclusion of the other dot names would take them too
+  const limited = Object.values(HostTarget).flatMap(target =>
+    MODULE_EXTENSIONS.flatMap(extension => [
+      `/${folder}/*.${target}${extension}`,
+      `/${folder}/*/index.${target}${extension}`
+    ])
+  );
   return `export const entrypoints = import.meta.glob(${JSON.stringify(shared)});
 export const limited = import.meta.glob(${JSON.stringify(limited)});
 `;
 }
 
-/** @param {{ options: RunnerParts["options"], root: string, entry: string }} parts */
-function serverArguments({ options, root, entry }) {
+/** @param {{ options: RunnerParts["options"], root: string, entry: string, isCompilingScripts: boolean }} parts */
+function serverArguments({ options, root, entry, isCompilingScripts }) {
   const framework = realpathSync.native(path.join(options.packageFolder, "src"));
   // A linked vscode-svelte outside the extension folder is watched too
   const isOutside = path.relative(root, framework).startsWith("..");
@@ -42,7 +48,7 @@ function serverArguments({ options, root, entry }) {
     // An entry written before these existed has none
     (options.defines ?? []).flatMap(([name, value]) => ["--define", `${name}=${value}`]),
     isOutside && !isInstalled ? ["--framework", framework] : [],
-    options.pluginConfig ? ["--compile-scripts"] : [],
+    isCompilingScripts ? ["--compile-scripts"] : [],
     // The server watches the settings, and prints this line once they differ
     ["--settings-changed", SETTINGS_CHANGED]
   ].flat();

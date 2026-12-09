@@ -24,6 +24,7 @@ import {
   SEEDED_FILE
 } from "#runtime/companions/files.cjs";
 import { ID_COMMANDS } from "#runtime/companions/manifest/documented-ids.cjs";
+import { FOLDER_ENTRIES, MODULE_EXTENSIONS } from "#runtime/entrypoints/discover.cjs";
 import { CONFIG_FILE, devConfigSchema, hostConfigFile, pagesConfigFile } from "#shared/config.ts";
 import type { ConfiguredExtension } from "#shared/config.ts";
 import { Binary, serverBinaryPath } from "#shared/native/native-binary.ts";
@@ -75,6 +76,8 @@ function settingsOf({ root, config }: ConfiguredExtension) {
     hostConfigFile: hostConfig === false ? null : hostConfig,
     entrypointsFolder: path.join(root, ENTRYPOINTS_FOLDER),
     pageEntry: PAGE_ENTRY,
+    folderEntries: FOLDER_ENTRIES.map(({ fileName }) => fileName),
+    moduleExtensions: MODULE_EXTENSIONS,
     publicFolder: path.join(root, PUBLIC_FOLDER),
     runtimeFolder: RUNTIME_FOLDER,
     companionFiles: {

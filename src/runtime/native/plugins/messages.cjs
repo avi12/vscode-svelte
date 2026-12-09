@@ -22,7 +22,7 @@
  * @typedef {object} SidecarParts What the sidecar is started with.
  * @property {string} root The extension folder.
  * @property {string} packageFolder vscode-svelte's folder, whose Vite and lexer run.
- * @property {string} configFile The host Vite config.
+ * @property {string | undefined} configFile The host Vite config, where there is one.
  * @property {string} stubFolder Where the modules that are no file get one.
  */
 

@@ -8,9 +8,7 @@ use crate::support::names::TYPESCRIPT_EXTENSION;
 use crate::tasks::answer::Settings;
 
 /// What VS Code can contribute no file of: only the extension's own code, which the servers swap.
-const CODE_EXTENSIONS: [&str; 2] = [TYPESCRIPT_EXTENSION, "svelte"];
-/// A folder entrypoint's module, besides its page's entry.
-const FOLDER_ENTRY: &str = "index.ts";
+const CODE_EXTENSIONS: [&str; 3] = [TYPESCRIPT_EXTENSION, "tsx", "svelte"];
 
 fn is_code(file: &Path) -> bool {
     file.extension()
@@ -27,8 +25,14 @@ pub(crate) fn entrypoints(settings: &Settings) -> (Vec<PathBuf>, bool) {
         let path = entry.path();
         if !path.is_dir() {
             let is_module = path
-                .extension()
-                .is_some_and(|name| name == TYPESCRIPT_EXTENSION);
+                .file_name()
+                .and_then(|name| name.to_str())
+                .is_some_and(|name| {
+                    settings
+                        .module_extensions
+                        .iter()
+                        .any(|extension| name.ends_with(extension.as_str()))
+                });
             found.extend(is_module.then_some(path));
             continue;
         }
@@ -37,8 +41,8 @@ pub(crate) fn entrypoints(settings: &Settings) -> (Vec<PathBuf>, bool) {
             has_pages = true;
             found.push(page);
         }
-        let index = path.join(FOLDER_ENTRY);
-        found.extend(index.is_file().then_some(index));
+        let modules = settings.folder_entries.iter().map(|name| path.join(name));
+        found.extend(modules.filter(|module| module.is_file()));
     }
     found.sort();
     (found, has_pages)
@@ -81,7 +85,21 @@ impl<Key: PartialEq> SyncGate<Key> {
 mod tests {
     use std::path::Path;
 
-    use crate::session::detect::gate::SyncGate;
+    use crate::session::detect::gate::{entrypoints, SyncGate};
+    use crate::tasks::answer::Settings;
+
+    #[test]
+    fn a_folder_entrypoint_of_one_extension_host_counts() -> std::io::Result<()> {
+        let root = tempfile::tempdir()?;
+        let folder = root.path().join("chat");
+        std::fs::create_dir(&folder)?;
+        std::fs::write(folder.join("index.web.ts"), "")?;
+        std::fs::write(folder.join("helper.ts"), "")?;
+        let mut settings = Settings::sample(root.path(), None);
+        settings.entrypoints_folder = root.path().to_path_buf();
+        assert_eq!(entrypoints(&settings).0, [folder.join("index.web.ts")]);
+        Ok(())
+    }
 
     #[test]
     fn not_for_the_extensions_own_code() {

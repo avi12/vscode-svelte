@@ -11,6 +11,7 @@ const { isBuiltin } = require("node:module");
 const path = require("node:path");
 const { importFromFolder } = require("../../host/import-from-folder.cjs");
 const { VSCODE_SPECIFIER } = require("../options.cjs");
+const { compileModule } = require("../modules/compile.cjs");
 const { createDevServer } = require("./dev-server.cjs");
 
 const STUB_SUFFIX = ".vite-virtual";
@@ -124,14 +125,17 @@ async function createPluginCompiler({
     folder: packageFolder
   });
   await lexer.init;
-  const loaded = await vite.loadConfigFromFile(
-    {
-      command: "serve",
-      mode: "development"
-    },
-    configFile,
-    root
-  );
+  // Without one, Vite would take whichever config it finds, such as the pages'
+  const loaded = configFile
+    ? await vite.loadConfigFromFile(
+        {
+          command: "serve",
+          mode: "development"
+        },
+        configFile,
+        root
+      )
+    : null;
   const written = loaded?.config ?? {};
   const config = {
     ...written,
@@ -314,8 +318,20 @@ async function createPluginCompiler({
     const result = await container.load(moduleId);
     const given = typeof result === "string" ? { code: result } : result;
     let text = given?.code ?? source;
+    // A query no plugin loads, such as `?inline`
+    const [asked = "", query = ""] = splitQuery(moduleId);
+    const isAskedOfFile = isStubbed && !given && query !== "" && query !== "raw" && isFile(asked);
+    if (isAskedOfFile) {
+      recording.getStore()?.add(asked);
+      return compileModule({
+        id: moduleId,
+        source: await readFile(asked, "utf8"),
+        packageFolder
+      });
+    }
+
     if (isStubbed && !given) {
-      const [file = "", query] = splitQuery(moduleId);
+      const [file = ""] = splitQuery(moduleId);
       recording.getStore()?.add(file);
       text = query === "raw" ? await rawModule(file) : await readFile(file, "utf8");
     }
@@ -376,7 +392,10 @@ async function createPluginCompiler({
   return {
     compile,
     /** The config file and what it imports. */
-    configFiles: [configFile, ...(loaded?.dependencies ?? []).map(file => path.resolve(root, file))],
+    configFiles: [
+      ...(configFile ? [configFile] : []),
+      ...(loaded?.dependencies ?? []).map(file => path.resolve(root, file))
+    ],
     receive: server.receive,
     // Closing the environment runs the plugins' `buildEnd` and `closeBundle`
     close: () => Promise.all([withPlugins.close(), plain.close()])

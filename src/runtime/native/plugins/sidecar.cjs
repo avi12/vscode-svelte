@@ -59,7 +59,7 @@ function watchFiles(/** @type {string[]} */ files) {
 }
 
 // Watched before the config loads, so one that does not load is seen mended
-watchFiles([parts.configFile]);
+watchFiles(parts.configFile ? [parts.configFile] : []);
 /** The plugins' own watcher requests: an edit of one starts the host modules anew, as one of the config does. */
 const compiling = createPluginCompiler({
   ...parts,
