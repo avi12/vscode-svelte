@@ -3,7 +3,10 @@
 - Bun only: `bun.lock` is the lockfile; the examples are Bun workspaces (`examples/*`)
 - Gates after each change: `bun run check` (tsc), `bun run test` (`node --test`), `bun run lint` (`avi12-lint`: oxfmt,
   oxlint, ESLint for Svelte templates, stylelint; the shared setup is `avi12/lint-config` v0.13.4, so fix the code,
-  never the rules), `bun run fallow` dead-code audit; `bun run lint:fix` applies the fixers
+  never the rules), `bun run fallow` dead-code audit; `bun run lint:fix` applies the fixers. `bun run lint:size` fails
+  a file over 500 lines of non-test code, or one that grows past `scripts/file-size-baseline.json` (`--update` tightens
+  it). `bun run lint:rust` is `cargo fmt --check` and clippy on `tooling/`; `bun run lint:all` runs lint (which covers
+  Rust), the size check and fallow in parallel
 - `tooling/crates/vscode-dev`: the dev loop. What of it needs JavaScript is `src/commands/tasks/dev-task.ts`, a Node
   process that ends with its answer; names both sides need are defined in `src/` and sent in that answer
 - `vscode-dev gen api [--check]` (crate `tooling/crates/vscode-api`) writes the VS Code API tables and types under
