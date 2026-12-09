@@ -11,7 +11,8 @@ import { asEventTarget } from "#web/parity/adapters/event-target.ts";
 import { createParityPickers } from "#web/parity/files/pickers.ts";
 import { installParity, ParityApi } from "#web/parity/parity.ts";
 import type { ParityScope } from "#web/parity/parity.ts";
-import { ParityMember, ThemeKind } from "#web/parity/port.ts";
+import { ParityMember } from "#web/parity/port.ts";
+import { ColorThemeKind } from "#webview/window/schema/names.ts";
 
 import { createFakeFs, createFakePort } from "./fake-port.ts";
 
@@ -292,7 +293,7 @@ describe("installParity", () => {
     const { scope, listeners } = createScope();
     const { port, listenerCount } = createFakePort({
       [ParityMember.LANGUAGE]: () => "fr",
-      [ParityMember.COLOR_THEME]: () => ({ kind: ThemeKind.DARK }),
+      [ParityMember.COLOR_THEME]: () => ({ kind: ColorThemeKind.Dark }),
       [ParityMember.WINDOW_STATE]: () => ({ focused: true })
     });
     const originals = [scope.open, scope.fetch, scope.matchMedia];

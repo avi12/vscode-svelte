@@ -13,7 +13,8 @@ import { createRelayFetch } from "#web/parity/dom/fetch.ts";
 import { installLanguage, toLanguageTag } from "#web/parity/dom/language.ts";
 import { installOpen } from "#web/parity/dom/open.ts";
 import { installWindowState } from "#web/parity/dom/window-state.ts";
-import { ParityMember, ThemeKind } from "#web/parity/port.ts";
+import { ParityMember } from "#web/parity/port.ts";
+import { ColorThemeKind } from "#webview/window/schema/names.ts";
 
 import { createFakePort } from "./fake-port.ts";
 
@@ -300,7 +301,7 @@ describe("navigator.language", () => {
 
 describe("matchMedia", () => {
   it("answers theme queries from VS Code and fires change on a switch", async () => {
-    const fake = createFakePort({ [ParityMember.COLOR_THEME]: () => ({ kind: ThemeKind.DARK }) });
+    const fake = createFakePort({ [ParityMember.COLOR_THEME]: () => ({ kind: ColorThemeKind.Dark }) });
     const scope = {
       matchMedia: (media: string) => ({
         media,
@@ -321,12 +322,12 @@ describe("matchMedia", () => {
     dark.addEventListener("change", event => seen.push(isChange(event) && event.matches));
     const viaOnchange: boolean[] = [];
     light.onchange = event => viaOnchange.push(isChange(event) && event.matches);
-    fake.emit(ParityMember.COLOR_THEME_CHANGED, { kind: ThemeKind.HIGH_CONTRAST_LIGHT });
+    fake.emit(ParityMember.COLOR_THEME_CHANGED, { kind: ColorThemeKind.HighContrastLight });
     assert.deepEqual([dark.matches, light.matches, contrast.matches], [false, true, true]);
     assert.deepEqual(seen, [false]);
     assert.deepEqual(viaOnchange, [true]);
 
-    fake.emit(ParityMember.COLOR_THEME_CHANGED, { kind: ThemeKind.LIGHT });
+    fake.emit(ParityMember.COLOR_THEME_CHANGED, { kind: ColorThemeKind.Light });
     assert.equal(contrast.matches, false);
     assert.deepEqual(seen, [false]);
     uninstall();
@@ -334,7 +335,7 @@ describe("matchMedia", () => {
   });
 
   it("leaves other queries to the page's own matchMedia", async () => {
-    const fake = createFakePort({ [ParityMember.COLOR_THEME]: () => ({ kind: ThemeKind.LIGHT }) });
+    const fake = createFakePort({ [ParityMember.COLOR_THEME]: () => ({ kind: ColorThemeKind.Light }) });
     const scope = {
       matchMedia: (media: string) => ({
         media,
@@ -373,10 +374,10 @@ describe("matchMedia", () => {
       );
     }
 
-    assert.deepEqual(row(ThemeKind.LIGHT), [true, false, false, true, false, false]);
-    assert.deepEqual(row(ThemeKind.DARK), [false, true, false, true, false, false]);
-    assert.deepEqual(row(ThemeKind.HIGH_CONTRAST), [false, true, true, false, false, false]);
-    assert.deepEqual(row(ThemeKind.HIGH_CONTRAST_LIGHT), [true, false, true, false, false, false]);
+    assert.deepEqual(row(ColorThemeKind.Light), [true, false, false, true, false, false]);
+    assert.deepEqual(row(ColorThemeKind.Dark), [false, true, false, true, false, false]);
+    assert.deepEqual(row(ColorThemeKind.HighContrast), [false, true, true, false, false, false]);
+    assert.deepEqual(row(ColorThemeKind.HighContrastLight), [true, false, true, false, false, false]);
   });
 });
 

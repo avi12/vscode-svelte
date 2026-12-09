@@ -38,14 +38,6 @@ export const ParityMember = {
 /** One of `ParityMember`'s values. */
 export type ParityMember = (typeof ParityMember)[keyof typeof ParityMember];
 
-/** VS Code's `ColorThemeKind` values. */
-export const ThemeKind = {
-  LIGHT: 1,
-  DARK: 2,
-  HIGH_CONTRAST: 3,
-  HIGH_CONTRAST_LIGHT: 4
-} as const;
-
 /** VS Code's `FileType` bits. */
 export const FileTypeBit = {
   FILE: 1,

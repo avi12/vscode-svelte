@@ -1,12 +1,13 @@
 // `matchMedia` for `prefers-color-scheme` and `prefers-contrast`, from VS Code's active color theme
 import { isThemeChange } from "#web/parity/guards.ts";
 import { combine, defineOn } from "#web/parity/install.ts";
-import { ParityMember, ThemeKind } from "#web/parity/port.ts";
+import { ParityMember } from "#web/parity/port.ts";
+import { ColorThemeKind } from "#webview/window/schema/names.ts";
 import type { ParityPort } from "#web/parity/port.ts";
 
 const QUERY = /^\s*\(\s*(prefers-color-scheme|prefers-contrast)\s*:\s*([a-z-]+)\s*\)\s*$/i;
-const HIGH_CONTRAST_KINDS = new Set<number>([ThemeKind.HIGH_CONTRAST, ThemeKind.HIGH_CONTRAST_LIGHT]);
-const LIGHT_KINDS = new Set<number>([ThemeKind.LIGHT, ThemeKind.HIGH_CONTRAST_LIGHT]);
+const HIGH_CONTRAST_KINDS = new Set<number>([ColorThemeKind.HighContrast, ColorThemeKind.HighContrastLight]);
+const LIGHT_KINDS = new Set<number>([ColorThemeKind.Light, ColorThemeKind.HighContrastLight]);
 
 /** The media features answered from the theme, with the values each takes. */
 const MediaFeature = {

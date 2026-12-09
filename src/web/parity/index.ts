@@ -16,6 +16,6 @@ export { installOpen } from "./dom/open.ts";
 export { createParityPickers, installPickers } from "./files/pickers.ts";
 export { installParity, ParityApi } from "./parity.ts";
 export type { ParityOptions, ParityScope } from "./parity.ts";
-export { ParityMember, ThemeKind } from "./port.ts";
+export { ParityMember } from "./port.ts";
 export type { ParityPort } from "./port.ts";
 export { installWindowState } from "./dom/window-state.ts";
