@@ -118,21 +118,21 @@ nothing writes the file without it, and VS Code reads it once at startup, so `de
 
 `package.json` can change while the extension runs. Nothing reloads the window
 
-| Key                                                | Under `dev`                                                                                                                                                        |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `version`, `engines`, `%key%` texts                | The running extension takes them; an `engines.vscode` newer than your VS Code is said                                                                              |
-| `displayName`, `description`, `icon`, `categories` | The Extensions view reads them again: the loader sets the extension's listed version aside for a moment                                                            |
-| `README.md`, `CHANGELOG.md`, `LICENSE`             | Copied; the detail page shows them when opened                                                                                                                     |
-| `extensionDependencies`, `extensionPack`           | New ones are installed by VS Code's own command; none is ever uninstalled                                                                                          |
-| `capabilities`                                     | The entrypoints stop in an untrusted or virtual workspace you refuse; restricted settings stay restricted                                                          |
-| `type`, `imports`, `exports`                       | The host modules restart on a new module runner                                                                                                                    |
-| `main`                                             | Nothing to apply: the running loader stays where it is                                                                                                             |
-| `name`, `publisher`                                | A new extension takes over at once, with its state and storage folders; secrets do not follow. The companions keep their ids and open views move to the new loader |
-| `contributes.typescriptServerPlugins`              | Added and removed behind one proxy plugin, without restarting tsserver                                                                                             |
-| `browser`                                          | Nothing to apply: a desktop window runs `main`                                                                                                                     |
-| `extensionKind`                                    | Nothing to apply in a local window; a remote one keeps the host it picked, and `dev` says so                                                                       |
-| `contributes.chatSessions` (proposed)              | Carried by a built-in companion, so a new type registers live; if VS Code drops its proposals, a status bar item opens a session of it                             |
-| A proposed API in `enabledApiProposals`            | Your code can call it after one restart that lists the extension (`dev --enable-proposed-api` writes `argv.json`); the contributions gated on it come back by themselves after a reload      |
+| Key                                                | Under `dev`                                                                                                                                                                             |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `version`, `engines`, `%key%` texts                | The running extension takes them; an `engines.vscode` newer than your VS Code is said                                                                                                   |
+| `displayName`, `description`, `icon`, `categories` | The Extensions view reads them again: the loader sets the extension's listed version aside for a moment                                                                                 |
+| `README.md`, `CHANGELOG.md`, `LICENSE`             | Copied; the detail page shows them when opened                                                                                                                                          |
+| `extensionDependencies`, `extensionPack`           | New ones are installed by VS Code's own command; none is ever uninstalled                                                                                                               |
+| `capabilities`                                     | The entrypoints stop in an untrusted or virtual workspace you refuse; restricted settings stay restricted                                                                               |
+| `type`, `imports`, `exports`                       | The host modules restart on a new module runner                                                                                                                                         |
+| `main`                                             | Nothing to apply: the running loader stays where it is                                                                                                                                  |
+| `name`, `publisher`                                | A new extension takes over at once, with its state and storage folders; secrets do not follow. The companions keep their ids and open views move to the new loader                      |
+| `contributes.typescriptServerPlugins`              | Added and removed behind one proxy plugin, without restarting tsserver                                                                                                                  |
+| `browser`                                          | Nothing to apply: a desktop window runs `main`                                                                                                                                          |
+| `extensionKind`                                    | Nothing to apply in a local window; a remote one keeps the host it picked, and `dev` says so                                                                                            |
+| `contributes.chatSessions` (proposed)              | Carried by a built-in companion, so a new type registers live; if VS Code drops its proposals, a status bar item opens a session of it                                                  |
+| A proposed API in `enabledApiProposals`            | Your code can call it after one restart that lists the extension (`dev --enable-proposed-api` writes `argv.json`); the contributions gated on it come back by themselves after a reload |
 
 The window's own copy of the manifest, which Running Extensions and the trust banner show, stays until you reload it.
 The first TypeScript plugin restarts tsserver once. Behind the proxy a plugin has another name to tsserver, so
