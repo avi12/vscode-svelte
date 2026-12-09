@@ -1,7 +1,9 @@
 // `fetch` for the host modules of a web worker. It lives outside every runner and generation, so a swap neither cancels
 // nor resends a request in flight: a later generation of the same entrypoint that asks the same one is handed it
 
-import { retiredUnlessPending } from "../live/invocations.ts";
+import { retiredUnlessPending } from "#runtime/live/invocations.ts";
+import type { Tag } from "#runtime/relay/generation-clock.ts";
+import type { GenerationClock } from "#runtime/relay/generation-clock.ts";
 
 /** The largest request body compared; a request with a larger one, or with a stream, is its caller's alone. */
 const MAX_REQUEST_BYTES = 8 * 1024 * 1024;
@@ -13,8 +15,6 @@ const CREDENTIAL_HEADERS = new Set(["authorization", "cookie"]);
 const BOUNDARY_PLACEHOLDER = "boundary";
 const BOUNDARY = /boundary=([^;]+)/u;
 
-import type { Tag } from "../relay/generation-clock.ts";
-
 type Init = RequestInit & { identity?: unknown };
 interface Held {
   generation: number;
@@ -23,7 +23,7 @@ interface Held {
 }
 interface WebRelayParts {
   /** Tells the generations apart. */
-  clock: import("../relay/generation-clock.ts").GenerationClock;
+  clock: GenerationClock;
   /** The entrypoint the running code serves. */
   currentScope: () => string | undefined;
   /** What sends a request. */

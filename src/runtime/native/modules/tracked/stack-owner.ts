@@ -4,6 +4,8 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import type { Handles } from "#runtime/live/handles/registry.ts";
+
 import type { Claimant } from "./process-handles.ts";
 
 /** How many frames of a stack are looked at. */
@@ -34,7 +36,7 @@ function callersOf(below: Function) {
 }
 
 /** @returns The file a frame names, without a version's query. */
-function fileOf(location: string): string {
+function fileOf(location: string) {
   if (!location.startsWith("file:")) {
     return location.startsWith("node:") ? location : path.resolve(location);
   }
@@ -50,7 +52,7 @@ export function createStackOwner({
   isDependency,
   fetch: ownFetch
 }: {
-  handles: import("../../../live/handles/registry.ts").Handles;
+  handles: Handles;
   isDependency: ((file: string) => boolean) | undefined;
   fetch: typeof fetch | undefined;
 }) {

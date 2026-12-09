@@ -1,6 +1,7 @@
 // Puts the page client ahead of everything in a page, and lets the page's own policy take what the client adds later
 
 import { pageClient } from "./client.ts";
+import type { Settings } from "./client.ts";
 import { trackLifetime } from "./lifetime.ts";
 import { createMorph } from "./morph.ts";
 import { createProxy } from "./proxy.ts";
@@ -51,7 +52,7 @@ function loosened({ policy, nonce }: { policy: string; nonce: string }) {
 }
 
 /** The page as a development webview is given it. A page the code lets run no scripts runs the client's alone. */
-export function withClient({ html, settings }: { html: string; settings: import("./client.ts").Settings }) {
+export function withClient({ html, settings }: { html: string; settings: Settings }) {
   const helpers = [trackLifetime, createMorph, createProxy].map(helper => `${helper.name}: ${helper}`);
   const data = JSON.stringify(settings).replaceAll("<", "\\u003c");
   const call = `(${pageClient})({ settings: ${data}, ${helpers.join(", ")} });`;

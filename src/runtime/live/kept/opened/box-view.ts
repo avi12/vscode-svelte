@@ -1,7 +1,9 @@
 // One version's view of a `define*` box that outlives it, and what a set-up starts from.
 
-import { disposeAll } from "../../disposables.ts";
-import { EVENT_NAME } from "../../forward.ts";
+import { disposeAll } from "#runtime/live/disposables.ts";
+import type { Disposable } from "#runtime/live/disposables.ts";
+import { EVENT_NAME } from "#runtime/live/forward.ts";
+import type { Store } from "#runtime/swap/kernel.ts";
 
 /** What a set-up decides, which the next one starts from scratch. What the user typed is not among them. */
 const SET_UP_PROPERTIES = [
@@ -30,7 +32,7 @@ const TYPED_PROPERTIES = new Set(["value", "valueSelection"]);
  * @param box - A new one
  * @returns What it has before any set-up
  */
-export function initialStateOf(box: object): Record<string, unknown> {
+export function initialStateOf(box: object) {
   const properties = box as Record<string, unknown>;
   return Object.fromEntries(SET_UP_PROPERTIES.filter(name => name in box).map(name => [name, properties[name]]));
 }
@@ -52,7 +54,7 @@ export interface View {
   /** The box it views */
   box: object;
   /** The listeners added through it */
-  subscriptions: import("../../disposables.ts").Disposable[];
+  subscriptions: Disposable[];
   /** Whether a later version replaced it */
   isRevoked: boolean;
   /** Whether the user already typed in it, until the view shows it */
@@ -62,7 +64,7 @@ export interface View {
 /**
  *
  */
-export function createBoxViews(store: import("../../../swap/kernel.ts").Store) {
+export function createBoxViews(store: Store) {
   const call = store.delegating({
     name: "boxView.call",
     implementation({ view, key }: { view: View; key: string | symbol }, ...args: unknown[]) {
@@ -109,16 +111,7 @@ export function createBoxViews(store: import("../../../swap/kernel.ts").Store) {
 
   return {
     /** One version's access to a box. */
-    createBoxView<Box extends object>({
-      box,
-      isKept
-    }: {
-      box: Box;
-      isKept: boolean;
-    }): {
-      view: Box;
-      record: View;
-    } {
+    createBoxView<Box extends object>({ box, isKept }: { box: Box; isKept: boolean }) {
       const record: View = {
         box,
         subscriptions: [],
@@ -131,7 +124,7 @@ export function createBoxViews(store: import("../../../swap/kernel.ts").Store) {
       };
     },
     /** @returns What removing the listeners threw */
-    revoke(view: View): unknown[] {
+    revoke(view: View) {
       view.isRevoked = true;
       return disposeAll(view.subscriptions.splice(0));
     }

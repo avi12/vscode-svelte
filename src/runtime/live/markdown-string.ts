@@ -4,14 +4,16 @@
 /**
  *
  */
+import type { createLinkCommands } from "./webviews/command-links.ts";
+
 export function createMarkdownString({
   base,
   links
 }: {
   /** VS Code's class, which what this makes still is one of */
   base: new (...args: any[]) => any;
-  links: ReturnType<typeof import("./webviews/command-links.ts").createLinkCommands>;
-}): new (...args: any[]) => any {
+  links: ReturnType<typeof createLinkCommands>;
+}) {
   function rewritten(text: unknown) {
     return typeof text === "string" ? links.rewrite(text) : text;
   }

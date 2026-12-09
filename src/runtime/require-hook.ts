@@ -13,7 +13,7 @@ const DEPENDENCIES_FOLDER = "node_modules";
  * it, which is where the extension's own dependencies are installed; every other require is left alone.
  * @returns Stops answering
  */
-export function hookRequire({ root, specifier, api }: { root: string; specifier: string; api: unknown }): () => void {
+export function hookRequire({ root, specifier, api }: { root: string; specifier: string; api: unknown }) {
   const isDependencyFile = dependencyFiles(root);
   /** Node's loader function, which every `require` goes through and VS Code itself patches. */
   const loader: { _load(...args: unknown[]): unknown } = Object(Module);

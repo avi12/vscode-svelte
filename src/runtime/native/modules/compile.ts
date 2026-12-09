@@ -4,7 +4,9 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 
-import { importFromFolder } from "../../host/import-from-folder.ts";
+import type * as viteTypes from "vite";
+
+import { importFromFolder } from "#runtime/host/import-from-folder.ts";
 
 const IDENTIFIER = /^[A-Za-z_$][\w$]*$/u;
 const JSON_EXTENSION = ".json";
@@ -37,7 +39,7 @@ const MEDIA_TYPES = new Map([
 ]);
 const BYTES_TYPE = "application/octet-stream";
 
-type Vite = typeof import("vite");
+type Vite = typeof viteTypes;
 
 function defaultExport(value: unknown) {
   return `export default ${JSON.stringify(value)};`;

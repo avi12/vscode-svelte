@@ -4,16 +4,19 @@ import { fork } from "node:child_process";
 import path from "node:path";
 import { createInterface } from "node:readline";
 
-const SIDECAR = path.join(__dirname, "sidecar.cjs");
-const CLOSE_MILLISECONDS = 3000;
+import type { Log } from "#runtime/host/log.ts";
 
 import type { Compiled } from "./messages.ts";
 import type { SidecarMessage } from "./messages.ts";
+import type { SidecarParts, HotPayload } from "./messages.ts";
 
-type PluginParts = import("./messages.ts").SidecarParts & {
-  log: import("../../host/log.ts").Log;
+const SIDECAR = path.join(__dirname, "sidecar.cjs");
+const CLOSE_MILLISECONDS = 3000;
+
+type PluginParts = SidecarParts & {
+  log: Log;
   onReconfigured: () => void;
-  onHot: (payload: import("./messages.ts").HotPayload) => void;
+  onHot: (payload: HotPayload) => void;
 };
 
 /**
@@ -82,7 +85,7 @@ export function startPluginSidecar({ log, onReconfigured, onHot, ...parts }: Plu
       });
       return request.promise;
     },
-    send(hot: import("./messages.ts").HotPayload) {
+    send(hot: HotPayload) {
       if (child.connected) {
         child.send({ hot });
       }

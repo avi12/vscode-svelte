@@ -1,6 +1,9 @@
 // The messages on `vscode-relay`'s pipes, one JSON object per line, tagged by their kind: `{"request":{...}}`. The
 // names come from `wire.generated.cjs`, which the schema `vscode-relay` derives from its types decides
 
+import type { Zod } from "#runtime/native/server/protocol.ts";
+
+import type { RelayReason } from "./failure.ts";
 import { FailureReason, OnAbort, ProxyRoute, RelayCommand, RelayEvent } from "./wire.generated.ts";
 
 /** One answer of the relay. */
@@ -26,7 +29,7 @@ interface ErrorEvent {
   type: typeof RelayEvent.ERROR;
   id: number;
   message: string;
-  reason?: import("./failure.ts").RelayReason;
+  reason?: RelayReason;
 }
 /**
  *
@@ -34,7 +37,7 @@ interface ErrorEvent {
 export type Answer = HeadEvent | ChunkEvent | EndEvent | ErrorEvent;
 
 /** The schema of a line the relay wrote, parsed to its kind and fields. */
-export function createAnswerSchema(z: import("../native/server/protocol.ts").Zod) {
+export function createAnswerSchema(z: Zod) {
   const id = z.number();
   const lines = z.union([
     z.object({
@@ -63,7 +66,7 @@ export function createAnswerSchema(z: import("../native/server/protocol.ts").Zod
     })
   ]);
   return {
-    parse(line: string): Answer {
+    parse(line: string) {
       const [[type, fields] = []] = Object.entries(lines.parse(JSON.parse(line)));
       return {
         type,

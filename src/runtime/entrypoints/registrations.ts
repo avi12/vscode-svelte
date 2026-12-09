@@ -1,25 +1,31 @@
 // How each entrypoint kind that registers one thing registers it with VS Code
 
+import type * as vscodeTypes from "vscode";
+import type { ExtensionContext } from "vscode";
+
+import type { Tag } from "#runtime/relay/generation-clock.ts";
+import { openRequest } from "#runtime/relay/request-channels.ts";
+
 import type { Entrypoint } from "../../entrypoint/define.ts";
-import { openRequest } from "../relay/request-channels.ts";
+import type { EntrypointKind } from "../../entrypoint/define.ts";
 import { languageFeature, workspaceSymbolProvider } from "./language-registrations.ts";
 import { LISTENER_REGISTRATIONS } from "./listener-registrations.ts";
 import { PLATFORM_REGISTRATIONS } from "./platform-registrations.ts";
 import { UI_REGISTRATIONS } from "./ui-registrations.ts";
 
-type Kinds = typeof import("../../entrypoint/define.ts").EntrypointKind;
+type Kinds = typeof EntrypointKind;
 type RegistrationKind = Exclude<Entrypoint["kind"], Kinds["EXTENSION"]>;
 /**
  *
  */
-export type FetchAs = ((tag: import("../relay/generation-clock.ts").Tag) => typeof fetch) | undefined;
+export type FetchAs = ((tag: Tag) => typeof fetch) | undefined;
 /**
  *
  */
 export type Register<K extends RegistrationKind> = (parts: {
-  vscode: typeof import("vscode");
+  vscode: typeof vscodeTypes;
   definition: Extract<Entrypoint, { kind: K }>;
-  context: import("vscode").ExtensionContext;
+  context: ExtensionContext;
   fetchAs?: FetchAs;
 }) => { dispose(): unknown };
 

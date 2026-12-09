@@ -4,6 +4,7 @@
 import { EventEmitter } from "node:events";
 
 import type { Plugin } from "vite";
+import type { DevEnvironment } from "vite";
 
 import type { HotPayload } from "./messages.ts";
 
@@ -24,7 +25,7 @@ export async function createDevServer({
 }: {
   /** The config's own, in their order. */
   plugins: readonly Plugin[];
-  environment: import("vite").DevEnvironment;
+  environment: DevEnvironment;
   /** Called with each file a plugin asks to have watched. */
   watch: (file: string) => void;
   /** Reaches `import.meta.hot.on` of the running modules. */

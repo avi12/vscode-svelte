@@ -7,29 +7,33 @@ import { registerHooks } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { importFromFolder } from "../host/import-from-folder.ts";
-import { dependencyFiles } from "../require-hook.ts";
+import type * as esModuleLexerTypes from "es-module-lexer";
+
+import { importFromFolder } from "#runtime/host/import-from-folder.ts";
+import { dependencyFiles } from "#runtime/require-hook.ts";
+
 import { createHotContexts } from "./modules/hot-context.ts";
 import { createModuleGraph } from "./modules/module-graph.ts";
+import type { RunnerParts } from "./options.ts";
 import { startPluginSidecar } from "./plugins/link.ts";
 import { MESSAGE } from "./server/protocol.ts";
+import type { Zod } from "./server/protocol.ts";
 import { ENTRY_FILE, entrySource, serverArguments } from "./server/server-command.ts";
 import { createServerSession } from "./server/server-session.ts";
+import type { Command } from "./server/server-session.ts";
 
 const TOKEN_LENGTH = 8;
-
-import type { RunnerParts } from "./options.ts";
 
 /** Starts `vscode-hot` for the extension, and a runner of what it serves. */
 export async function createNativeRunner(parts: RunnerParts) {
   const { options, api, fetch: ownFetch, handles, log, onEdited, onReconfigured } = parts;
 
-  const z: import("./server/protocol.ts").Zod = await importFromFolder({
+  const z: Zod = await importFromFolder({
     specifier: "zod/mini",
     folder: options.packageFolder
   });
 
-  const lexer: typeof import("es-module-lexer") = await importFromFolder({
+  const lexer: typeof esModuleLexerTypes = await importFromFolder({
     specifier: "es-module-lexer",
     folder: options.packageFolder
   });
@@ -93,7 +97,7 @@ export async function createNativeRunner(parts: RunnerParts) {
     : undefined;
 
   /** Hands the edited modules to the swapper; the server holds further changes until they are applied. */
-  async function apply(command: import("./server/server-session.ts").Command) {
+  async function apply(command: Command) {
     const entryId = entry.replaceAll("\\", "/");
     graph.supply(command.modules.filter(({ id }) => id !== entryId));
     const isAccepted = command.type === MESSAGE.UPDATE && command.boundaries.length > 0;

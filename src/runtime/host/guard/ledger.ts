@@ -2,6 +2,8 @@
 // core, and every registration made with VS Code that is not disposed yet. A core that a broken runtime lost is ended
 // from here by the next one that starts anew, so nothing it registered stays in the way
 
+import type { RestartRequest } from "#runtime/host/changes/plan.ts";
+
 const LEDGERS = Symbol.for("vscode-svelte.runtime");
 /** What the namespaces register with VS Code. */
 const REGISTERS = /^(?:register|create)[A-Z]/;
@@ -28,7 +30,7 @@ export interface Ledger {
    */
   isRestartPending: boolean;
   /** The same, with its reason */
-  restart?: import("../changes/plan.ts").RestartRequest | undefined;
+  restart?: RestartRequest | undefined;
   /** The signal obeyed last */
   seenSignal: string | undefined;
   /** What the next session that runs is to say */
@@ -38,7 +40,7 @@ export interface Ledger {
 /**
  *
  */
-export function ledgerOf(root: string): Ledger {
+export function ledgerOf(root: string) {
   const holder = globalThis as { [LEDGERS]?: Map<string, Ledger> };
   const ledgers = (holder[LEDGERS] ??= new Map());
   let ledger = ledgers.get(root);
@@ -109,7 +111,7 @@ function recordNamespace({ namespace, registrations }: { namespace: any; registr
 }
 
 /** `vscode` with every registration noted in the ledger. */
-export function recording<V extends object>({ ledger, vscode }: { ledger: Ledger; vscode: V }): V {
+export function recording<V extends object>({ ledger, vscode }: { ledger: Ledger; vscode: V }) {
   let recorded = ledger.recorded.get(vscode);
   if (!recorded) {
     const descriptors = Object.getOwnPropertyDescriptors(vscode);

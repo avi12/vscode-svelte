@@ -6,8 +6,9 @@
 import { readFileSync, unwatchFile, watchFile } from "node:fs";
 import path from "node:path";
 
-import { POLL_MILLISECONDS } from "../host/signal/signals.ts";
-import { createStore } from "../swap/kernel.ts";
+import { POLL_MILLISECONDS } from "#runtime/host/signal/signals.ts";
+import { createStore } from "#runtime/swap/kernel.ts";
+import type { Store } from "#runtime/swap/kernel.ts";
 
 /** The display language VS Code loads no bundle for. */
 const DEFAULT_LANGUAGE = "en";
@@ -30,7 +31,7 @@ interface L10nModule {
 }
 
 /** `message` with each placeholder that `values` holds replaced. */
-function format({ message, values }: { message: string; values: any }): string {
+function format({ message, values }: { message: string; values: any }) {
   return Object.keys(values).length === 0
     ? message
     : message.replace(PLACEHOLDER, (match, name) => values[name] ?? match);
@@ -63,7 +64,7 @@ export function createL10n({
   /** The extension's source folder */
   root: string;
   log: (message: string) => void;
-  store?: import("../swap/kernel.ts").Store;
+  store?: Store;
 }) {
   const language = vscode.env?.language;
   if (language === undefined || language === DEFAULT_LANGUAGE) {
@@ -86,7 +87,7 @@ export function createL10n({
     return folder ? path.join(root, folder, `bundle.l10n.${language}.json`) : undefined;
   }
 
-  function load(): Bundle | undefined {
+  function load() {
     const { location } = state;
     const text = location === undefined ? undefined : readIfPresent(location);
     if (location === undefined || text === undefined) {
@@ -113,15 +114,7 @@ export function createL10n({
     }
   }
 
-  function translate({
-    message,
-    args,
-    comment
-  }: {
-    message: string;
-    args?: unknown;
-    comment?: string | string[];
-  }): string {
+  function translate({ message, args, comment }: { message: string; args?: unknown; comment?: string | string[] }) {
     const hasComment = comment !== undefined && comment.length > 0;
     const key = hasComment ? `${message}/${Array.isArray(comment) ? comment.join("") : comment}` : message;
     return format({
@@ -162,7 +155,7 @@ export function createL10n({
      * @param onChange - Called when what `t` answers from changed
      * @returns Stops watching
      */
-    watch(onChange: () => void): () => void {
+    watch(onChange: () => void) {
       let watched: string | undefined;
       function listener() {
         const previous = state.bundle;

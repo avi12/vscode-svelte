@@ -1,10 +1,14 @@
 // A running `vscode-hot` as both extension hosts talk to it: code asked for and answered, files compiled for it, and
 // its commands handed on
 
-import { compileModule } from "../modules/compile.ts";
-import { runnableCopy } from "../runnable-copy.ts";
+import type { Log } from "#runtime/host/log.ts";
+import { compileModule } from "#runtime/native/modules/compile.ts";
+import type { startPluginSidecar } from "#runtime/native/plugins/link.ts";
+import { runnableCopy } from "#runtime/native/runnable-copy.ts";
+
 import { createServerMessageSchema, MESSAGE } from "./protocol.ts";
 import type { ServerMessage } from "./protocol.ts";
+import type { Zod } from "./protocol.ts";
 import { startServer } from "./server-link.ts";
 
 /**
@@ -22,14 +26,14 @@ interface ServerSessionParts {
   /** vscode-svelte's folder, whose Vite compiles what no plugin does. */
   packageFolder: string;
   /** Checks what the server sends. */
-  z: import("./protocol.ts").Zod;
+  z: Zod;
   /**
    * The
    * host config's plugins, which compile first.
    */
-  plugins: Awaited<ReturnType<typeof import("../plugins/link.ts").startPluginSidecar>> | undefined;
+  plugins: Awaited<ReturnType<typeof startPluginSidecar>> | undefined;
   /** Writes what the server and this say. */
-  log: import("../../host/log.ts").Log;
+  log: Log;
   /** Called once the server serves, with its entry module. */
   onStart: (entry: string) => Promise<void>;
   /** Applies an edit; the server holds further ones meanwhile. */

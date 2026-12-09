@@ -1,20 +1,35 @@
 // The providers VS Code holds for custom editors, which forward to the running generation's.
 
-import { found, Missing, missing, orThrow } from "../custom/outcome.ts";
-
-type TextProvider = import("vscode").CustomTextEditorProvider;
-type ReadonlyProvider = import("vscode").CustomReadonlyEditorProvider;
-type EditableProvider = import("vscode").CustomEditorProvider;
 import type { CustomDocument } from "vscode";
+import type {
+  CustomTextEditorProvider,
+  CustomReadonlyEditorProvider,
+  CustomEditorProvider,
+  CancellationToken,
+  EventEmitter,
+  TextDocument,
+  WebviewPanel,
+  Uri,
+  CustomDocumentOpenContext,
+  CustomDocumentBackupContext
+} from "vscode";
 
-type Token = import("vscode").CancellationToken;
-import type { Surfaces } from "../surfaces.ts";
+import type { createCustomDocuments } from "#runtime/live/custom/custom-documents.ts";
+import { found, Missing, missing, orThrow } from "#runtime/live/custom/outcome.ts";
+import type { Surfaces } from "#runtime/live/surfaces.ts";
+import type { KeptType as surfacesKeptType } from "#runtime/live/surfaces.ts";
+import type { Store } from "#runtime/swap/kernel.ts";
 
-type Documents = ReturnType<typeof import("../custom/custom-documents.ts").createCustomDocuments>;
-type ChangeEmitter = import("vscode").EventEmitter<any>;
-import type { Store } from "../../swap/kernel.ts";
+type TextProvider = CustomTextEditorProvider;
+type ReadonlyProvider = CustomReadonlyEditorProvider;
+type EditableProvider = CustomEditorProvider;
 
-type KeptType<P> = import("../surfaces.ts").KeptType<P>;
+type Token = CancellationToken;
+
+type Documents = ReturnType<typeof createCustomDocuments>;
+type ChangeEmitter = EventEmitter<any>;
+
+type KeptType<P> = surfacesKeptType<P>;
 
 /** Names how each stand-in's webview is resolved. */
 const Resolver = Object.freeze({
@@ -30,12 +45,7 @@ export function textStandIns({ surfaces, store }: { surfaces: Surfaces; store: S
   });
   const resolve = store.delegating({
     name: "editors.text.resolve",
-    implementation: (
-      kept: KeptType<TextProvider>,
-      document: import("vscode").TextDocument,
-      panel: import("vscode").WebviewPanel,
-      token: Token
-    ) =>
+    implementation: (kept: KeptType<TextProvider>, document: TextDocument, panel: WebviewPanel, token: Token) =>
       surfaces.open({
         kept,
         real: panel,
@@ -45,7 +55,7 @@ export function textStandIns({ surfaces, store }: { surfaces: Surfaces; store: S
       })
   });
 
-  return (kept: KeptType<TextProvider>): TextProvider => ({ resolveCustomTextEditor: resolve(kept) });
+  return (kept: KeptType<TextProvider>) => ({ resolveCustomTextEditor: resolve(kept) });
 }
 
 /** The providers VS Code holds for editors with their own documents; with `changes` one can also save them. */
@@ -115,12 +125,7 @@ export function documentStandIns({
 
   const openDocument = store.delegating({
     name: "editors.document.open",
-    async implementation(
-      kept: KeptType<any>,
-      uri: import("vscode").Uri,
-      openContext: import("vscode").CustomDocumentOpenContext,
-      token: Token
-    ) {
+    async implementation(kept: KeptType<any>, uri: Uri, openContext: CustomDocumentOpenContext, token: Token) {
       const record = documents.add({
         uri,
         openContext
@@ -139,7 +144,7 @@ export function documentStandIns({
   });
   const resolveEditor = store.delegating({
     name: "editors.document.resolve",
-    implementation: (kept: KeptType<any>, handle: CustomDocument, panel: import("vscode").WebviewPanel, token: Token) =>
+    implementation: (kept: KeptType<any>, handle: CustomDocument, panel: WebviewPanel, token: Token) =>
       surfaces.open({
         kept,
         real: panel,
@@ -163,7 +168,7 @@ export function documentStandIns({
   });
   const saveAs = store.delegating({
     name: "editors.document.saveAs",
-    async implementation(kept: KeptType<any>, handle: CustomDocument, destination: import("vscode").Uri, token: Token) {
+    async implementation(kept: KeptType<any>, handle: CustomDocument, destination: Uri, token: Token) {
       return orThrow(
         await onDocument({
           kept,
@@ -192,7 +197,7 @@ export function documentStandIns({
     async implementation(
       kept: KeptType<any>,
       handle: CustomDocument,
-      context: import("vscode").CustomDocumentBackupContext,
+      context: CustomDocumentBackupContext,
       token: Token
     ) {
       return orThrow(
@@ -206,13 +211,7 @@ export function documentStandIns({
     }
   });
 
-  return ({
-    kept,
-    changes
-  }: {
-    kept: KeptType<any>;
-    changes: ChangeEmitter | undefined;
-  }): ReadonlyProvider | EditableProvider => {
+  return ({ kept, changes }: { kept: KeptType<any>; changes: ChangeEmitter | undefined }) => {
     const readonly: ReadonlyProvider = {
       openCustomDocument: openDocument(kept),
       resolveCustomEditor: resolveEditor(kept)

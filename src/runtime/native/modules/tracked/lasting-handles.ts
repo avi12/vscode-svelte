@@ -3,7 +3,7 @@
 
 const LASTING_HANDLES = Symbol.for("vscode-svelte.lasting-handles");
 
-function lastingHandles(): WeakSet<object> {
+function lastingHandles() {
   const shared = Object(globalThis);
   shared[LASTING_HANDLES] ??= new WeakSet();
   return shared[LASTING_HANDLES];

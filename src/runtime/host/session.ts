@@ -5,43 +5,52 @@
 const graph = graphModule().loadGraph();
 import { stripVTControlCharacters } from "node:util";
 
-import { followCompanions } from "../companions/follow.ts";
-import { isImageFile } from "../live/kept/views/icon-files.ts";
-import { createOperationsPort } from "../live/operations.ts";
-import { VSCODE_SPECIFIER } from "../native/options.ts";
-import { createRelay } from "../relay/relay.ts";
-import { hookRequire } from "../require-hook.ts";
-import { takeOver } from "../swap/handover.ts";
+import type { ExtensionContext } from "vscode";
+
+import { followCompanions } from "#runtime/companions/follow.ts";
+import type * as discoverTypes from "#runtime/entrypoints/discover.ts";
+import { isImageFile } from "#runtime/live/kept/views/icon-files.ts";
+import { createOperationsPort } from "#runtime/live/operations.ts";
+import type * as nativeRunnerTypes from "#runtime/native/native-runner.ts";
+import { VSCODE_SPECIFIER } from "#runtime/native/options.ts";
+import { createRelay } from "#runtime/relay/relay.ts";
+import { hookRequire } from "#runtime/require-hook.ts";
+import { takeOver } from "#runtime/swap/handover.ts";
+
 import { PlanKind, planSwap, restartOf, RestartScope } from "./changes/plan.ts";
 import { bindCore, createCore } from "./core.ts";
 import { createGenerations } from "./generations.ts";
+import type * as graphTypes from "./guard/graph.ts";
 import { recording, sweep } from "./guard/ledger.ts";
 import { guardStart } from "./guard/start.ts";
+import type { Guarded } from "./guard/start.ts";
 import { checkTakeover, runSteps } from "./guard/steps.ts";
 import { addPending, loaderLine, replacement, settlePending } from "./guard/takeover.ts";
 import { describeError, logDisposeErrors } from "./log.ts";
 import { createOwnerLookup } from "./module-graph.ts";
 import { createReporter, listenForSignals, REPORT_FILE } from "./signal/signals.ts";
+import type { Result } from "./state/result.ts";
 import type { Change } from "./state/session-types.ts";
+import type { Startup } from "./state/session-types.ts";
+import type { Session } from "./state/session-types.ts";
 import { failedNames } from "./state/states.ts";
+import type { SwapperState } from "./state/states.ts";
 import { createSwapper } from "./swapper.ts";
 
 export type { Change };
-import type { Startup } from "./state/session-types.ts";
 
 export type { Startup };
-import type { Session } from "./state/session-types.ts";
 
-function graphModule(): typeof import("./guard/graph.ts") {
+function graphModule(): typeof graphTypes {
   return require("./guard/graph.ts");
 }
 
-function discoverModule(): typeof import("../entrypoints/discover.ts") {
-  return require("../entrypoints/discover.ts");
+function discoverModule(): typeof discoverTypes {
+  return require("#runtime/entrypoints/discover.ts");
 }
 
-function nativeRunnerModule(): typeof import("../native/native-runner.ts") {
-  return require("../native/native-runner.ts");
+function nativeRunnerModule(): typeof nativeRunnerTypes {
+  return require("#runtime/native/native-runner.ts");
 }
 export type { Session };
 
@@ -54,7 +63,7 @@ async function startSession({
   isTakeover,
   ledger,
   failure
-}: Startup & import("./guard/start.ts").Guarded): Promise<Session> {
+}: Startup & Guarded): Promise<Session> {
   // Required from here, not from the host modules: VS Code answers by the requiring file's path, and this one
   // is inside the extension
   const vscode = recording({
@@ -76,7 +85,7 @@ async function startSession({
   const { l10n, live, clock } = bindCore({
     core,
     vscode,
-    context: context as import("vscode").ExtensionContext,
+    context: context as ExtensionContext,
     options
   });
 
@@ -124,7 +133,7 @@ async function startSession({
   let restartAll: (() => void) | undefined;
   const companions = followCompanions({
     vscode,
-    context: context as import("vscode").ExtensionContext,
+    context: context as ExtensionContext,
     visibleViews: live.visibleViews,
     log,
     onAdded: views => refresh?.(views),
@@ -177,7 +186,7 @@ async function startSession({
    * Ends everything but the output channel, which says why. One failing step does not leave the rest running.
    * @returns A failure when a step threw
    */
-  async function end(): Promise<import("./state/result.ts").Result<undefined>> {
+  async function end(): Promise<Result<undefined>> {
     const steps = [
       () => listening.detach(),
       () => generations.stopAll(),
@@ -234,7 +243,7 @@ async function startSession({
     }
 
     function isFailed(name: string) {
-      return failedNames(core.swapper as import("./state/states.ts").SwapperState).includes(name);
+      return failedNames(core.swapper as SwapperState).includes(name);
     }
     const swapper = createSwapper({
       runner: () => Object(core.host).runner,

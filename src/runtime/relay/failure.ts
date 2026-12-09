@@ -1,7 +1,8 @@
 // What a step of the relay answers: its value, or the typed reason it failed. A throw is left to the edges the platform
 // demands one at: `fetch` rejecting, a stream erroring, a handler of the extension's code
 
-import { ok } from "../host/state/result.ts";
+import { ok } from "#runtime/host/state/result.ts";
+
 import { FailureReason } from "./wire.generated.ts";
 
 /**
@@ -74,7 +75,7 @@ export function fail({ reason, cause, message }: { reason: RelayReason; cause?: 
 }
 
 /** The edge to code that throws: its value, or the failure it threw as. */
-export function attempt<T>({ run, reason }: { run: () => T; reason: RelayReason }): RelayResult<T> {
+export function attempt<T>({ run, reason }: { run: () => T; reason: RelayReason }) {
   try {
     return ok(run());
   } catch (cause) {
@@ -86,13 +87,7 @@ export function attempt<T>({ run, reason }: { run: () => T; reason: RelayReason 
 }
 
 /** `attempt` for code that rejects. */
-export async function attemptAsync<T>({
-  run,
-  reason
-}: {
-  run: () => T | Promise<T>;
-  reason: RelayReason;
-}): Promise<RelayResult<T>> {
+export async function attemptAsync<T>({ run, reason }: { run: () => T | Promise<T>; reason: RelayReason }) {
   try {
     return ok(await run());
   } catch (cause) {

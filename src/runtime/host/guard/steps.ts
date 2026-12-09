@@ -1,7 +1,8 @@
 // Ending a session, and judging a takeover: both answer with a result, and leave throwing to the guard that tells the loader
 
-import { describeError } from "../log.ts";
-import { fail, ok, Reason } from "../state/result.ts";
+import { describeError } from "#runtime/host/log.ts";
+import { fail, ok, Reason } from "#runtime/host/state/result.ts";
+import type { Result } from "#runtime/host/state/result.ts";
 
 /**
  * Runs the steps of ending one after the other; one that throws or answers a failure does not leave the rest running.
@@ -13,7 +14,7 @@ export async function runSteps({
 }: {
   steps: (() => unknown)[];
   log: (message: string) => void;
-}): Promise<import("../state/result.ts").Result<undefined>> {
+}): Promise<Result<undefined>> {
   let failures = 0;
   for (const step of steps) {
     try {
@@ -47,7 +48,7 @@ export function checkTakeover({
   discovered: { name: string }[];
   expected: string[];
   running: Set<string>;
-}): import("../state/result.ts").Result<undefined> {
+}) {
   const lost = discovered.filter(({ name }) => expected.includes(name) && !running.has(name));
   if (lost.length === 0) {
     return ok(undefined);

@@ -4,7 +4,10 @@ import { spawn } from "node:child_process";
 import { tmpdir } from "node:os";
 import { createInterface } from "node:readline";
 
+import type { Log } from "#runtime/host/log.ts";
+
 import { attempt, fail, ok, RelayFailure } from "./failure.ts";
+import type { RelayReason } from "./failure.ts";
 import { RelayEvent } from "./protocol.ts";
 import type { Answer } from "./protocol.ts";
 
@@ -19,7 +22,7 @@ interface ConnectionParts {
   /** Reads its lines. */
   schema: { parse(line: string): Answer };
   /** Writes to the output channel. */
-  log: import("../host/log.ts").Log;
+  log: Log;
   /** The process ended without being asked to. */
   onLost: () => void;
 }
@@ -43,7 +46,7 @@ export function createConnection({ program, schema, log, onLost }: ConnectionPar
   });
 
   /** Fails every request still in hand. */
-  function failAll({ reason, message }: { reason: import("./failure.ts").RelayReason; message: string }) {
+  function failAll({ reason, message }: { reason: RelayReason; message: string }) {
     for (const [id, listener] of listeners) {
       listener({
         type: RelayEvent.ERROR,
@@ -55,7 +58,7 @@ export function createConnection({ program, schema, log, onLost }: ConnectionPar
     listeners.clear();
   }
 
-  function lose(lost: { reason: import("./failure.ts").RelayReason; message: string }) {
+  function lose(lost: { reason: RelayReason; message: string }) {
     if (isClosing || isLost) {
       return;
     }

@@ -1,18 +1,24 @@
 // What a `defineRequest` entrypoint's requests go through. A channel lasts as long as the loader, or the built
 // extension, so the response of a request goes to the handler registered when it arrives, not when it was sent
 
+import type { ExtensionContext } from "vscode";
+
+import type { Tag } from "#runtime/relay/generation-clock.ts";
+
+import type { Entrypoint } from "../../entrypoint/define.ts";
+import type { RequestSend as requestsRequestSend } from "../../entrypoint/requests.ts";
 import { attemptAsync, RelayFailure } from "./failure.ts";
+import type { RelayResult, Failed } from "./failure.ts";
 
 /** How long a response waits for a handler, which a swap registers within moments. */
 const HANDLER_WAIT_MILLISECONDS = 120_000;
 /** Prefixes the scope of a channel's requests, which are handed over, so none is ever taken over by another. */
 const REQUEST_SCOPE_PREFIX = "request:";
 
-type RequestSend = import("../../entrypoint/requests.ts").RequestSend<unknown>;
-type RequestEntrypoint = Extract<import("../../entrypoint/define.ts").Entrypoint, { kind: "request" }>;
-import type { Tag } from "../relay/generation-clock.ts";
+type RequestSend = requestsRequestSend<unknown>;
+type RequestEntrypoint = Extract<Entrypoint, { kind: "request" }>;
 
-type Outcome = import("./failure.ts").RelayResult<Response>;
+type Outcome = RelayResult<Response>;
 type Receiver = (parts: { outcome: Outcome; tag: unknown }) => Promise<void>;
 interface Channel {
   receiver: Receiver | undefined;
@@ -26,7 +32,7 @@ const channels: Map<string, Channel> = new Map();
  * Keeps a handler running as the code that registers it. A web extension host has no `async_hooks`, so there it is
  * the handler itself; this module is part of its bundle, which can import no Node builtin.
  */
-function boundToCaller(receiver: Receiver): Receiver {
+function boundToCaller(receiver: Receiver) {
   const hooks = globalThis.process?.getBuiltinModule?.("node:async_hooks");
   return hooks ? hooks.AsyncResource.bind(receiver) : receiver;
 }
@@ -74,15 +80,9 @@ async function send({ channel, sent: { input, init, tag } }: { channel: Channel;
 }
 
 /** Calls the definition's handlers; what fails goes to `onError`, or is logged. */
-function receiverFor({
-  definition,
-  context
-}: {
-  definition: RequestEntrypoint;
-  context: import("vscode").ExtensionContext;
-}): Receiver {
+function receiverFor({ definition, context }: { definition: RequestEntrypoint; context: ExtensionContext }): Receiver {
   /** What the code that asked is told: what was thrown, not the typed wrapper. */
-  async function report({ error, tag }: { error: import("./failure.ts").Failed; tag: unknown }) {
+  async function report({ error, tag }: { error: Failed; tag: unknown }) {
     const { cause = error.message } = error;
     if (!definition.onError) {
       console.error(`The request ${definition.id} failed`, cause);
@@ -138,7 +138,7 @@ export function openRequest({
   fetchAs
 }: {
   definition: RequestEntrypoint;
-  context: import("vscode").ExtensionContext;
+  context: ExtensionContext;
   /** The relay's, in `dev`. */
   fetchAs?: ((tag: Tag) => typeof fetch) | undefined;
 }) {

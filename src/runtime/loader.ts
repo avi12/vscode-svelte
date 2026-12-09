@@ -3,15 +3,16 @@
 
 import path from "node:path";
 
-const SESSION = path.join(__dirname, "host", "session.cjs");
-
 import type { Startup } from "./host/session.ts";
 import type { Change } from "./host/session.ts";
 import type { Session } from "./host/session.ts";
+import type { start as sessionStart } from "./host/session.ts";
 
-type Start = typeof import("./host/session.ts").start;
+const SESSION = path.join(__dirname, "host", "session.cjs");
 
-function requireStart(): Start {
+type Start = typeof sessionStart;
+
+function requireStart() {
   return require(SESSION).start;
 }
 

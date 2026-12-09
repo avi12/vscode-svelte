@@ -1,6 +1,12 @@
 // Terminals outlive their generation, with each pseudoterminal behind a relay that moves to the next one's.
 
+import type { Pseudoterminal } from "vscode";
+
+import type { Store } from "#runtime/swap/kernel.ts";
+
+import type { KeptWindow } from "./index.ts";
 import { terminalKey } from "./keys.ts";
+import type { createPtyRelays, Relay } from "./pty-relay.ts";
 import { createKeptResources, required } from "./resources.ts";
 import type { Resource } from "./resources.ts";
 
@@ -15,12 +21,12 @@ export function createTerminals({
   store,
   entries
 }: {
-  window: import("./index.ts").KeptWindow;
-  ptys: ReturnType<typeof import("./pty-relay.ts").createPtyRelays>;
+  window: KeptWindow;
+  ptys: ReturnType<typeof createPtyRelays>;
   /** The pseudoterminal each terminal runs */
-  relays: WeakMap<Resource, import("./pty-relay.ts").Relay>;
+  relays: WeakMap<Resource, Relay>;
   scopeOf: () => string | undefined;
-  store: import("../../swap/kernel.ts").Store;
+  store: Store;
   entries: Set<any>;
 }) {
   /** Never disposed for the extension: the user may be using them. */
@@ -33,7 +39,7 @@ export function createTerminals({
 
   /** `window.createTerminal`, with a pseudoterminal behind a relay. */
   function create(args: any[]) {
-    const pty = args[0]?.pty as import("vscode").Pseudoterminal | undefined;
+    const pty = args[0]?.pty as Pseudoterminal | undefined;
     return resources.claim({
       key: terminalKey(args),
       create() {

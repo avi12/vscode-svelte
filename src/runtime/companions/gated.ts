@@ -5,7 +5,7 @@
 const GATED_CONTRIBUTIONS = ["chatSessions", "languageModelChatProviders"];
 
 /** @returns Whether any gated contribution is declared */
-export function declaresGated(contributes: unknown): boolean {
+export function declaresGated(contributes: unknown) {
   const declared = Object(contributes);
   return GATED_CONTRIBUTIONS.some(name => Array.isArray(declared[name]) && declared[name].length > 0);
 }

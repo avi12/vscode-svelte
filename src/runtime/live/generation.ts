@@ -2,10 +2,13 @@
 
 import { AsyncLocalStorage } from "node:async_hooks";
 
-import { createStore } from "../swap/kernel.ts";
+import { createStore } from "#runtime/swap/kernel.ts";
+import type { Store } from "#runtime/swap/kernel.ts";
+
 import { disposeAll, isDisposable } from "./disposables.ts";
 import type { Disposable } from "./disposables.ts";
 import { createForward, isEventSource } from "./forward.ts";
+import type { Forwarded } from "./forward.ts";
 import { invoke } from "./invocations.ts";
 
 /**
@@ -14,7 +17,7 @@ import { invoke } from "./invocations.ts";
 export type Generation = ReturnType<typeof createGeneration>;
 
 /** A wrapper's record, with one caller per real function so a wrapped function keeps one identity too. */
-type Wrapped = import("./forward.ts").Forwarded & { callers: WeakMap<Function, Function> };
+type Wrapped = Forwarded & { callers: WeakMap<Function, Function> };
 
 /**
  *
@@ -25,7 +28,7 @@ export function createGeneration({
 }: {
   /** The entrypoint the running code serves, asked outside any scope */
   ownerOf?: () => string | undefined;
-  store?: import("../swap/kernel.ts").Store;
+  store?: Store;
 } = {}) {
   const state = store.state({
     name: "generation",
@@ -55,11 +58,11 @@ export function createGeneration({
   }
 
   /** Runs `task` as the entrypoint `scope`'s code. */
-  function run<T>({ scope, task }: { scope: string | undefined; task: () => T }): T {
+  function run<T>({ scope, task }: { scope: string | undefined; task: () => T }) {
     return storage.run(scope, task);
   }
 
-  function track<T>(value: T): T {
+  function track<T>(value: T) {
     if (isDisposable(value)) {
       state.created.push({
         scope: currentScope(),
@@ -161,7 +164,7 @@ export function createGeneration({
      * which replace those an earlier call gave
      */
     overrides?: Readonly<Record<PropertyKey, unknown>>;
-  }): T {
+  }) {
     const known = wrappers.get(real);
     if (known !== undefined) {
       known.record.extra = overrides ?? known.record.extra;
@@ -188,7 +191,7 @@ export function createGeneration({
    * stop the rest.
    * @returns The errors the disposes threw
    */
-  function dispose(scope?: string): unknown[] {
+  function dispose(scope?: string) {
     function isDisposed(entry: { scope: string | undefined }) {
       return scope === undefined || entry.scope === scope;
     }

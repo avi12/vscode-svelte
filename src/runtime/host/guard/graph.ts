@@ -7,7 +7,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { Script } from "node:vm";
 
-import { fail, ok, Reason } from "../state/result.ts";
+import { fail, ok, Reason } from "#runtime/host/state/result.ts";
+import type { Result } from "#runtime/host/state/result.ts";
 
 const RUNTIME = path.resolve(__dirname, "..", "..");
 /** The last line the compiler writes to every module (`install/transpile/cjs.rs`). */
@@ -30,7 +31,7 @@ const VERDICTS = Symbol.for("vscode-svelte.graph-verdicts");
  * What was found of a source, by its content hash: `undefined` when it is whole, else why it is not. The same bytes
  * give the same verdict, so a file a save did not touch is not parsed again by the next session.
  */
-function verdicts(): Map<string, string | undefined> {
+function verdicts() {
   const holder = globalThis as { [VERDICTS]?: Map<string, string | undefined> };
   return (holder[VERDICTS] ??= new Map());
 }
@@ -47,7 +48,7 @@ export function verify({
   source: string;
   isScript: boolean;
   parse?: (source: string) => void;
-}): string | undefined {
+}) {
   const key = `${isScript ? "script" : "module"}:${createHash("sha1").update(source).digest("hex")}`;
   const known = verdicts();
   if (known.has(key)) {
@@ -77,7 +78,7 @@ function parseScript(source: string) {
 }
 
 /** @returns What is wrong with it, from loading it */
-function load(file: string): string | undefined {
+function load(file: string) {
   const source = readFileSync(file, "utf8");
   const isScript = SCRIPTS.includes(file);
   const problem = verify({
@@ -104,7 +105,7 @@ function load(file: string): string | undefined {
  * @returns `adopt` makes `require` answer these very modules
  * again; else the one line naming the broken module
  */
-export function tryLoadGraph(): import("../state/result.ts").Result<{ adopt(): void }> {
+export function tryLoadGraph(): Result<{ adopt(): void }> {
   const files = readdirSync(RUNTIME, {
     recursive: true,
     encoding: "utf8"
@@ -139,7 +140,7 @@ export function tryLoadGraph(): import("../state/result.ts").Result<{ adopt(): v
  * @returns `adopt` makes `require` answer these very modules again
  * @throws An error whose stack is one line naming the broken module
  */
-export function loadGraph(): { adopt(): void } {
+export function loadGraph() {
   const loaded = tryLoadGraph();
   if (!loaded.ok) {
     const line = loaded.error.message;

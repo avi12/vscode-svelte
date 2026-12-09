@@ -44,7 +44,7 @@ interface State {
   format: (parameters: FormatterArguments) => unknown;
 }
 
-function installed(): State | undefined {
+function installed() {
   return Object(globalThis)[STATE_KEY];
 }
 

@@ -6,11 +6,14 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
+import type { server, LanguageService } from "typescript";
+
+import type { HotPluginModule } from "../../shared/hot/typescript-plugin-shell.ts";
 import { pollContents } from "./poll-file.ts";
 
-type PluginModule = import("../../shared/hot/typescript-plugin-shell.ts").HotPluginModule;
-type CreateInfo = import("typescript").server.PluginCreateInfo;
-type Factory = import("typescript").server.PluginModuleFactory;
+type PluginModule = HotPluginModule;
+type CreateInfo = server.PluginCreateInfo;
+type Factory = server.PluginModuleFactory;
 interface Listed {
   name: string;
   entry: string;
@@ -20,7 +23,7 @@ interface Decorated {
   /** What tsserver made the project's plugin with */
   info: CreateInfo;
   /** Every layer around it */
-  service: import("typescript").LanguageService;
+  service: LanguageService;
   /** To release before the next ones */
   layers: PluginModule[];
 }

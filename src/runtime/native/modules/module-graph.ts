@@ -5,8 +5,13 @@
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
+import type { HostModule } from "#runtime/host/module-graph.ts";
+import type { Handles } from "#runtime/live/handles/registry.ts";
+import type { PushedModule } from "#runtime/native/server/protocol.ts";
+
 import { graphHooks } from "./hooks.ts";
 import { hotPreamble, hotRegistry } from "./hot-context.ts";
+import type { createHotContexts } from "./hot-context.ts";
 import { fetches, fetchPreamble } from "./preambles/fetch-preamble.ts";
 import { timersPreamble } from "./preambles/timers-preamble.ts";
 import { forgetModules, isMapping, markRun, traceModule } from "./stack-traces.ts";
@@ -18,9 +23,6 @@ const VERSION_QUERY = "?vscode-hot=";
 const API_SCHEME = "vscode-hot-api:";
 /** The global by which each graph's module that stands for `vscode` reaches its API. */
 const API_REGISTRY = "vscodeHotApis";
-
-import type { HostModule } from "../../host/module-graph.ts";
-import type { PushedModule } from "../server/protocol.ts";
 
 /**
  * One version of one module. A stale one is no longer served, but still tells who imports what, as an invalidated
@@ -57,15 +59,15 @@ interface GraphParts {
    * Notes the modules' timers,
    * which end with what made them.
    */
-  handles?: import("../../live/handles/registry.ts").Handles | undefined;
+  handles?: Handles | undefined;
   /** Tells this graph's URLs from those of every other one in the process. */
   token: string;
   /** The modules' `import.meta.hot`. */
-  hot?: ReturnType<typeof import("./hot-context.ts").createHotContexts>;
+  hot?: ReturnType<typeof createHotContexts>;
 }
 
 /** The APIs of the graphs in this process, by token. */
-function apis(): Map<string, unknown> {
+function apis() {
   const shared = Object(globalThis);
   shared[API_REGISTRY] ??= new Map();
   return shared[API_REGISTRY];
@@ -318,7 +320,7 @@ export function createModuleGraph(parts: GraphParts) {
     /** Drops the code no import asked for. */
     discardSupplied: () => supplied.clear(),
     /** Imports the current version of a module, fetching what it needs first. */
-    async load(id: string): Promise<unknown> {
+    async load(id: string) {
       const tree: Set<Version> = new Set();
       try {
         await fetchTree({

@@ -2,8 +2,14 @@
 // a page: the page client takes the open document to what the new version asks for, which VS Code is given once the page
 // is hidden and not retained
 
-import { createStore } from "../../swap/kernel.ts";
+import type { Webview } from "vscode";
+import type { WebviewOptions } from "vscode";
+
+import { createStore } from "#runtime/swap/kernel.ts";
+import type { Store } from "#runtime/swap/kernel.ts";
+
 import { documentOptions, needsNewDocument } from "./document-options.ts";
+import type { PageClients } from "./page-client/clients.ts";
 import { pinOrigin } from "./pin-origin.ts";
 
 /** A page's script nonces, new at each rendering of the same page. */
@@ -13,9 +19,7 @@ const POLICY = /<meta http-equiv="Content-Security-Policy" [^>]*>/gu;
 /** What is added to a page's HTML so that VS Code loads it anew, as it does for a page it did not retain. */
 const DISCARDED = /<!--vscode-svelte discarded \d+-->/gu;
 
-import type { Webview } from "vscode";
-
-type Options = import("vscode").WebviewOptions;
+type Options = WebviewOptions;
 
 function policyOf(html: string) {
   return (html.match(POLICY) ?? []).join("").replace(NONCES, "");
@@ -40,7 +44,7 @@ export function createShownPages(
   parts: {
     /** Says what is pending */
     note?: ((line: string) => void) | undefined;
-    store?: import("../../swap/kernel.ts").Store;
+    store?: Store;
     /** The page as the webview is to be given it */
     links?: (webview: Webview, html: string) => string;
     /** The options as the webview is to be given them */
@@ -48,7 +52,7 @@ export function createShownPages(
     /** The name of the declared sources' `meta` and message */
     sources?: string;
     /** Without one, what is new waits */
-    client?: import("./page-client/clients.ts").PageClients;
+    client?: PageClients;
   } = {}
 ) {
   const { note = () => {}, store = createStore(), links = (_, html) => html, sources, client } = parts;
@@ -104,7 +108,7 @@ export function createShownPages(
 
   /** Takes the open document to what the new version asks for. */
   function morph({ webview, html }: { webview: Webview; html: string }) {
-    const clients = client as import("./page-client/clients.ts").PageClients;
+    const clients = client as PageClients;
     const options = codeOptions(webview);
     const real = realOf(asked.get(webview) ?? webview.options);
     const isNewPage = pageOf(html) !== first.get(webview);

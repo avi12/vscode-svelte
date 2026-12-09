@@ -1,10 +1,15 @@
 // A pseudoterminal's terminal stays open across generations, so VS Code gets a pseudoterminal that passes everything to
 // the newest one. Pseudoterminals that agree on a handoff pass what they run to the next instead of ending it.
 
-type Pty = import("vscode").Pseudoterminal;
-type Dimensions = import("vscode").TerminalDimensions;
-type Emitter = import("vscode").EventEmitter<any>;
-type HandoffPty = import("#entrypoint/registrations/ui.ts").HandoffPseudoterminal;
+import type { Pseudoterminal, TerminalDimensions, EventEmitter } from "vscode";
+
+import type { HandoffPseudoterminal } from "#entrypoint/registrations/ui.ts";
+import type { Store } from "#runtime/swap/kernel.ts";
+
+type Pty = Pseudoterminal;
+type Dimensions = TerminalDimensions;
+type Emitter = EventEmitter<any>;
+type HandoffPty = HandoffPseudoterminal;
 /**
  *
  */
@@ -24,15 +29,7 @@ function canHandOff(pty: Pty): pty is HandoffPty {
  * Moves what the previous pseudoterminal runs to the next one.
  * @returns `false` when the previous one still has to be closed and the next one opened
  */
-function handOff({
-  previous,
-  next,
-  dimensions
-}: {
-  previous: Pty;
-  next: Pty;
-  dimensions: Dimensions | undefined;
-}): boolean {
+function handOff({ previous, next, dimensions }: { previous: Pty; next: Pty; dimensions: Dimensions | undefined }) {
   const canBothHandOff = canHandOff(previous) && canHandOff(next);
   if (!canBothHandOff) {
     return false;
@@ -92,7 +89,7 @@ export function createPtyRelays({
 }: {
   /** VS Code's event emitter class */
   emitterClass: new () => Emitter;
-  store: import("../../swap/kernel.ts").Store;
+  store: Store;
   /** What a pseudoterminal's methods start is the terminal's, not their generation's */
   lasting: Lasting;
 }) {

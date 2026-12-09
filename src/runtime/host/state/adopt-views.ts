@@ -1,7 +1,11 @@
 // After a swap, what was built from the previous `exports` is built anew
 
-import { refreshMarkdown } from "../../swap/public-api.ts";
-import { describeError } from "../log.ts";
+import { describeError } from "#runtime/host/log.ts";
+import type { Log } from "#runtime/host/log.ts";
+import { refreshMarkdown } from "#runtime/swap/public-api.ts";
+import type { ApiSlot } from "#runtime/swap/public-api.ts";
+
+import type { ExtensionContext, LiveGenerations } from "./generation-types.ts";
 
 /** @returns Rebuilds the markdown and the open views and editors from the new `exports` */
 export function createViewAdopter({
@@ -10,11 +14,11 @@ export function createViewAdopter({
   live,
   log
 }: {
-  slot: import("../../swap/public-api.ts").ApiSlot;
-  context: import("./generation-types.ts").ExtensionContext;
-  live: import("./generation-types.ts").LiveGenerations;
-  log: import("../log.ts").Log;
-}): () => Promise<void> {
+  slot: ApiSlot;
+  context: ExtensionContext;
+  live: LiveGenerations;
+  log: Log;
+}) {
   return async function adoptViews() {
     refreshMarkdown({
       slot,

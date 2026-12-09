@@ -2,6 +2,8 @@
 // a view of its own, which a hot swap revokes, so the old listeners are gone and the old code changes nothing anymore.
 
 /** Where the live API's `window` offers a box that can stay open over a swap. */
+import type * as vscodeTypes from "vscode";
+
 export const DEFINED_BOX = Symbol.for("vscode-svelte.definedBox");
 
 /** The functions of `window` that make a box. */
@@ -20,7 +22,7 @@ export interface DefinedBox<Box> {
 /**
  *
  */
-export function openDefinedBox({ vscode, kind }: { vscode: typeof import("vscode"); kind: BoxKind }): DefinedBox<any> {
+export function openDefinedBox({ vscode, kind }: { vscode: typeof vscodeTypes; kind: BoxKind }) {
   const window = vscode.window as any;
   if (window[DEFINED_BOX]) {
     return window[DEFINED_BOX](kind);

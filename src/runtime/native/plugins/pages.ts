@@ -5,6 +5,9 @@ import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 
+import type * as viteTypes from "vite";
+import type { ResolvedConfig, DevEnvironment, Rolldown } from "vite";
+
 /** The stylesheets Vite's preprocessors and PostCSS compile. */
 export const STYLESHEET = /\.(?:css|less|sass|scss|styl|stylus|pcss|postcss|sss)$/u;
 /** The sources whose contents a plugin may make a virtual stylesheet of, and the folders that hold none. */
@@ -44,9 +47,9 @@ export function createPageModules({
   sourceRoot,
   record
 }: {
-  vite: typeof import("vite");
-  config: import("vite").ResolvedConfig;
-  container: import("vite").DevEnvironment["pluginContainer"];
+  vite: typeof viteTypes;
+  config: ResolvedConfig;
+  container: DevEnvironment["pluginContainer"];
   configFile: string | undefined;
   /** The folder whose sources a virtual stylesheet is made of. */
   sourceRoot: string;
@@ -87,7 +90,7 @@ export function createPageModules({
         }
       }
     });
-    const [result] = [built].flat() as import("vite").Rolldown.RolldownOutput[];
+    const [result] = [built].flat() as Rolldown.RolldownOutput[];
     const chunk = result?.output[0];
     if (!chunk) {
       throw new Error(`${file} bundled to nothing`);

@@ -1,6 +1,8 @@
 // What a changed manifest asks of the window: the extensions it newly depends on or packs are installed with VS Code's
 // own command, which adds them live, and an `engines.vscode` the running VS Code does not meet is said
 
+import type * as vscodeTypes from "vscode";
+
 const INSTALL_COMMAND = "workbench.extensions.installExtension";
 /** The first version a range such as `^1.90.0` or `>=1.90.0` names. */
 const VERSION = /(\d+)\.(\d+)(?:\.(\d+))?/u;
@@ -22,20 +24,14 @@ function isTooOld({ range, version }: { range: string; version: string }) {
   return first !== -1 && Number(running[first]) < Number(wanted[first]);
 }
 
-function ids(list: unknown): string[] {
+function ids(list: unknown) {
   return Array.isArray(list) ? list.filter(id => typeof id === "string") : [];
 }
 
 /**
  *
  */
-export function createRequirements({
-  vscode,
-  log
-}: {
-  vscode: typeof import("vscode");
-  log: (message: string) => void;
-}) {
+export function createRequirements({ vscode, log }: { vscode: typeof vscodeTypes; log: (message: string) => void }) {
   /** The pack as first seen: a member the user removed is not installed again. */
   let packed: Set<string> | undefined;
   /** Asked once each, whatever came of it. */
@@ -43,7 +39,7 @@ export function createRequirements({
   let warned = "";
 
   /** @returns whether it was added */
-  async function install(id: string): Promise<boolean> {
+  async function install(id: string) {
     tried.add(id);
     try {
       await vscode.commands.executeCommand(INSTALL_COMMAND, id);
@@ -63,7 +59,7 @@ export function createRequirements({
    * @param manifest - The source's entries
    * @returns whether a dependency was added, which the running code may now use
    */
-  return async function meet(manifest: Record<string, unknown>): Promise<boolean> {
+  return async function meet(manifest: Record<string, unknown>) {
     const range = String(Object(manifest["engines"]).vscode ?? "");
     const isUnmet =
       range !== warned &&

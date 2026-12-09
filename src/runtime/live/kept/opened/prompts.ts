@@ -3,8 +3,12 @@
 // never settles. A pick or input box is closed and asked anew right after the swap; a message or dialog cannot be
 // closed, so its command runs again once it is answered
 
-import { createStore } from "../../../swap/kernel.ts";
+import type { Generation } from "#runtime/live/generation.ts";
+import { createStore } from "#runtime/swap/kernel.ts";
+import type { Store } from "#runtime/swap/kernel.ts";
+
 import type { Run } from "./command-runs.ts";
+import type { CommandRuns } from "./command-runs.ts";
 
 /** What a message shows after its text: options, then buttons. */
 const MESSAGE_EXTRAS = 1;
@@ -115,9 +119,9 @@ export function createPrompts({
 }: {
   /** The real module */
   vscode: Record<string, any>;
-  commandRuns: import("./command-runs.ts").CommandRuns;
-  generation: import("../../generation.ts").Generation;
-  store?: import("../../../swap/kernel.ts").Store;
+  commandRuns: CommandRuns;
+  generation: Generation;
+  store?: Store;
 }) {
   const { pending } = store.state({
     name: "prompts",
@@ -305,7 +309,7 @@ export function createPrompts({
       }
     },
     /** Once the new commands are registered: asks anew what can be closed. */
-    reopen(): unknown[] {
+    reopen() {
       const errors: unknown[] = [];
       for (const prompt of Array.from(pending)) {
         const { run, cancel, draft, signature } = prompt;

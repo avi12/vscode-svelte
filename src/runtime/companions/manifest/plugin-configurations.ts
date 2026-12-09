@@ -29,7 +29,7 @@ export function addressed({
   configurations: Record<string, unknown>;
   name: string;
   configuration: unknown;
-}): [string, unknown] {
+}) {
   if (!proxy?.plugins.includes(name)) {
     return [name, configuration];
   }

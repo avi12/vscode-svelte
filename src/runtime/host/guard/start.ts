@@ -1,10 +1,12 @@
 // A session's start, made safe: it runs its own modules, and what fails is cleaned up, then rolled back or waited out
 
-import { OUTPUT_CHANNEL_NAME } from "../core.ts";
-import { describeError } from "../log.ts";
-import type { Startup } from "../session.ts";
-import type { Session } from "../session.ts";
+import { OUTPUT_CHANNEL_NAME } from "#runtime/host/core.ts";
+import { describeError } from "#runtime/host/log.ts";
+import type { Startup } from "#runtime/host/session.ts";
+import type { Session } from "#runtime/host/session.ts";
+
 import { ledgerOf } from "./ledger.ts";
+import type { Ledger } from "./ledger.ts";
 import { createDormant, keptLine } from "./takeover.ts";
 
 /** What the guard gives a start besides the loader's own */
@@ -12,7 +14,7 @@ export interface Guarded {
   /** Whether it takes over from a running session */
   isTakeover: boolean;
   /** What outlives every version of the runtime */
-  ledger: import("./ledger.ts").Ledger;
+  ledger: Ledger;
   /** What failed last, for the one line a takeover says */
   failure: { last: string | undefined };
 }

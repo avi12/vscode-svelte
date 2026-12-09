@@ -7,6 +7,8 @@
 // Where it did not (or cannot be seen), a content provider still opens a session of any type, contributed or not, so
 // each type added since the window loaded gets a status bar item that opens one until the probe passes
 
+import type { StatusBarItem } from "vscode";
+
 import { declaresGated } from "./gated.ts";
 import { probeProposals, proposalsOf } from "./proposals-probe.ts";
 
@@ -26,7 +28,7 @@ interface StandIns {
    */
   isLoadedEnabled: boolean;
   /** The stand-ins shown */
-  items: Map<string, import("vscode").StatusBarItem>;
+  items: Map<string, StatusBarItem>;
   /** The types a built-in companion carries, which need none */
   carried: Set<string>;
   /** Counts the looks, so that an older probe's answer is dropped */
@@ -37,7 +39,7 @@ interface StandIns {
   description: Record<PropertyKey, any>;
 }
 
-function sessionsOf(contributes: unknown): ChatSession[] {
+function sessionsOf(contributes: unknown) {
   const sessions = Object(contributes).chatSessions;
   return Array.isArray(sessions) ? sessions.filter(session => typeof session?.type === "string") : [];
 }
@@ -46,7 +48,7 @@ function sessionsOf(contributes: unknown): ChatSession[] {
  * Notes the types the window loaded with. Call it before the description takes the sources' contributions.
  * @returns Nothing of a description VS Code no longer lets change
  */
-export function loadedSessions(description: Record<PropertyKey, any>): StandIns | undefined {
+export function loadedSessions(description: Record<PropertyKey, any>) {
   const isNew = !description[STAND_INS] && Object.isExtensible(description);
   if (isNew) {
     // Not enumerable: no part of the manifest others read

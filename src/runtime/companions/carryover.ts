@@ -4,12 +4,14 @@
 
 import { cp } from "node:fs/promises";
 
+import type { ExtensionContext } from "vscode";
+
 /** What waits for each successor, by its id; a symbol every copy of the loader shares. */
 const CARRIED = Symbol.for("vscode-svelte.carried-state");
 const MEMENTOS = ["globalState", "workspaceState"] as const;
 const FOLDERS = ["globalStorageUri", "storageUri"] as const;
 
-type Context = import("vscode").ExtensionContext;
+type Context = ExtensionContext;
 interface Carried {
   /** Each memento's entries */
   state: [(typeof MEMENTOS)[number], string, unknown][];
@@ -19,7 +21,7 @@ interface Carried {
   folders: Partial<Record<(typeof FOLDERS)[number], string>>;
 }
 
-function waiting(): Map<string, Carried> {
+function waiting() {
   const shared = globalThis as typeof globalThis & { [CARRIED]?: Map<string, Carried> };
   return (shared[CARRIED] ??= new Map());
 }

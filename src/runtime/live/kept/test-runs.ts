@@ -1,7 +1,9 @@
 // Test runs in progress. A running handler cannot take new code, so its run is cancelled and ended, and the same
 // request goes to the new handler of the profile with that label and kind
 
-import { createStore } from "../../swap/kernel.ts";
+import type { Generation } from "#runtime/live/generation.ts";
+import { createStore } from "#runtime/swap/kernel.ts";
+import type { Store } from "#runtime/swap/kernel.ts";
 
 type Handler = (request: any, token: any) => unknown;
 interface Profile {
@@ -38,8 +40,8 @@ export function createTestRuns({
 }: {
   /** The real module */
   vscode: Record<string, any>;
-  generation: import("../generation.ts").Generation;
-  store?: import("../../swap/kernel.ts").Store;
+  generation: Generation;
+  store?: Store;
 }) {
   const { profiles, running } = store.state({
     name: "testRuns",
@@ -149,7 +151,7 @@ export function createTestRuns({
       }
     },
     /** Once the new profiles exist: runs what was running again. */
-    rerun(): unknown[] {
+    rerun() {
       for (const entry of [...running].filter(each => each.isStale)) {
         running.delete(entry);
         const profile = profiles.get(entry.key);

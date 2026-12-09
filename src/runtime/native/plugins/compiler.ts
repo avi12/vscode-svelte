@@ -7,24 +7,29 @@ import { readFile } from "node:fs/promises";
 import { isBuiltin } from "node:module";
 import path from "node:path";
 
-import { importFromFolder } from "../../host/import-from-folder.ts";
-import { compileModule } from "../modules/compile.ts";
-import { VSCODE_SPECIFIER } from "../options.ts";
+import type * as esModuleLexerTypes from "es-module-lexer";
+import type { Plugin } from "vite";
+
+import { importFromFolder } from "#runtime/host/import-from-folder.ts";
+import { compileModule } from "#runtime/native/modules/compile.ts";
+import { VSCODE_SPECIFIER } from "#runtime/native/options.ts";
+
 import { Environment, openContainer, pluginNames, VITE_PLUGINS, viteConfigOf } from "./compile-parts/container.ts";
+import type { Vite } from "./compile-parts/container.ts";
 import { digestOf, isFile, writeStub } from "./compile-parts/file-io.ts";
 import { applyEdits, editOf } from "./compile-parts/import-edits.ts";
 import { slashed, splitQuery } from "./compile-parts/module-ids.ts";
 import { isStub } from "./compile-parts/stub-names.ts";
 import { createDevServer } from "./dev-server.ts";
+import type { Compiled } from "./messages.ts";
+import type { SidecarParts } from "./messages.ts";
+import type { HotPayload } from "./messages.ts";
 import { createPageModules, isStylesheet, STYLESHEET } from "./pages.ts";
 
 /** The files the server would run as they are; what else a plugin leaves alone is not its module. */
 const SCRIPT = /\.m?[jt]s$/u;
 /** The import queries the server answers itself. */
 const SERVER_QUERIES = new Set(["raw", "url"]);
-import type { Vite } from "./compile-parts/container.ts";
-import type { Compiled } from "./messages.ts";
-import type { SidecarParts } from "./messages.ts";
 
 /**
  * Compiles modules with the plugins of the config: the host modules', or with `isPages` the pages', whose stylesheets
@@ -41,7 +46,7 @@ export async function createPluginCompiler({
   viteFolder = packageFolder,
   sourceRoot = root
 }: SidecarParts & {
-  send?: (payload: import("./messages.ts").HotPayload) => void;
+  send?: (payload: HotPayload) => void;
   watch?: (file: string) => void;
   isPages?: boolean;
   viteFolder?: string;
@@ -52,7 +57,7 @@ export async function createPluginCompiler({
     folder: viteFolder
   });
 
-  const lexer: typeof import("es-module-lexer") = await importFromFolder({
+  const lexer: typeof esModuleLexerTypes = await importFromFolder({
     specifier: "es-module-lexer",
     folder: packageFolder
   });
@@ -104,7 +109,7 @@ export async function createPluginCompiler({
   }
   container.watchFiles = new Recorded();
   const server = await createDevServer({
-    plugins: (withPlugins.plugins as import("vite").Plugin[]).filter(({ name }) => own.includes(name)),
+    plugins: (withPlugins.plugins as Plugin[]).filter(({ name }) => own.includes(name)),
     environment: withPlugins,
     watch,
     send

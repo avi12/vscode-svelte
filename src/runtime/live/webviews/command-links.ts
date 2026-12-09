@@ -3,8 +3,13 @@
 // companions of that moment. The page's shell says which: `vscode-svelte/page` reads it. A trusted `MarkdownString`
 // stays shown over a change of the companions, so its links run a command of the runtime's, which resolves them then
 
-import { describeError } from "../../host/log.ts";
-import { createStore } from "../../swap/kernel.ts";
+import type { Webview } from "vscode";
+import type { Disposable, WebviewOptions } from "vscode";
+
+import type * as documentedIdsTypes from "#runtime/companions/manifest/documented-ids.ts";
+import { describeError } from "#runtime/host/log.ts";
+import { createStore } from "#runtime/swap/kernel.ts";
+import type { Store } from "#runtime/swap/kernel.ts";
 
 const HEAD = /<head(?:\s[^>]*)?>/iu;
 /** What the swap message's key takes for a link sent to the host. */
@@ -14,10 +19,8 @@ const EVERY = "*";
 /** What the runtime's command for a link adds to the extension's id, before the command it stands for. */
 const ALIAS_MARK = "vscodeSvelteLink";
 
-import type { Webview } from "vscode";
-
-function documentedIdsModule(): typeof import("../../companions/manifest/documented-ids.ts") {
-  return require("../../companions/manifest/documented-ids.ts");
+function documentedIdsModule(): typeof documentedIdsTypes {
+  return require("#runtime/companions/manifest/documented-ids.ts");
 }
 
 /** The module as it is now, so it is the one the plan was noted in. */
@@ -44,11 +47,11 @@ export function createLinkCommands({
 }: {
   vscode: any;
   ownId: () => string | undefined;
-  store?: import("../../swap/kernel.ts").Store;
+  store?: Store;
 }) {
   const registered = store.state({
     name: "linkCommands",
-    create: () => new Map() as Map<string, import("vscode").Disposable>
+    create: () => new Map() as Map<string, Disposable>
   });
   const { follow } = store.escape({
     prefix: "linkCommands",
@@ -101,13 +104,13 @@ export function createLinkCommands({
 }
 
 /** Whether the options the code set let a link run `command`. */
-function isAllowed({ options, command }: { options: import("vscode").WebviewOptions | undefined; command: unknown }) {
+function isAllowed({ options, command }: { options: WebviewOptions | undefined; command: unknown }) {
   const allowed = options?.enableCommandUris;
   return Array.isArray(allowed) ? allowed.includes(String(command)) : allowed === true;
 }
 
 /** A `command:` link's command and arguments, read as VS Code reads them. */
-function parseLink(link: string): [string, ...unknown[]] {
+function parseLink(link: string) {
   const [command = "", ...query] = link.slice("command:".length).split("?");
   const text = query.join("?");
   for (const read of [() => JSON.parse(decodeURIComponent(text)), () => JSON.parse(text)]) {
@@ -128,9 +131,9 @@ export function createCommandLinks(parts: {
   vscode: any;
   swapMessage: string;
   note?: ((line: string) => void) | undefined;
-  store?: import("../../swap/kernel.ts").Store;
+  store?: Store;
   /** Those the code set */
-  optionsOf?: (webview: Webview) => import("vscode").WebviewOptions | undefined;
+  optionsOf?: (webview: Webview) => WebviewOptions | undefined;
   /** What only a development page shell's HTML holds */
   shell?: string;
 }) {

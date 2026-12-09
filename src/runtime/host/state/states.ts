@@ -66,7 +66,7 @@ function isLegalMove<S extends string>({
   from: S | undefined;
   to: S;
   start: S;
-}): boolean {
+}) {
   if (from === undefined) {
     return to === start;
   }
@@ -128,7 +128,7 @@ export interface SwapperState {
 /**
  *
  */
-export function createSwapperState(): SwapperState {
+export function createSwapperState() {
   return {
     entries: new Map(),
     edits: new Map(),
@@ -140,7 +140,7 @@ export function createSwapperState(): SwapperState {
  * The state a previous version of the runtime handed over, which held `Set`s, brought to this shape in place, so an
  * earlier session's state is taken over by this one without a restart.
  */
-export function adoptSwapperState(state: Partial<SwapperState> & Partial<LegacySwapperState>): SwapperState {
+export function adoptSwapperState(state: Partial<SwapperState> & Partial<LegacySwapperState>) {
   const { editedIds, failedNames, failedIds } = state;
   state.entries ??= new Map([...(failedNames ?? [])].map(name => [name, EntryStatus.FAILED]));
   state.edits ??= new Map([
@@ -190,7 +190,7 @@ export function moveEdit({ state, id, to }: { state: SwapperState; id: string; t
 }
 
 /** @returns The keys at `status`. */
-function keysAt({ map, status }: { map: Map<string, string>; status: string }): string[] {
+function keysAt({ map, status }: { map: Map<string, string>; status: string }) {
   return [...map].filter(([, value]) => value === status).map(([key]) => key);
 }
 

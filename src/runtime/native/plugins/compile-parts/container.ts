@@ -4,6 +4,9 @@
  * Vite's plugins that run beside the config's: resolution and TypeScript. The rest of what Vite does, such as
  * `define`, globs and the environment, is the server's.
  */
+import type * as viteTypes from "vite";
+import type { InlineConfig, Plugin, UserConfig } from "vite";
+
 export const VITE_PLUGINS = [
   "alias",
   "vite:resolve-builtin:get-environment",
@@ -22,7 +25,7 @@ export const Environment = {
 /**
  *
  */
-export type Vite = typeof import("vite");
+export type Vite = typeof viteTypes;
 
 /** A plugin container of the config, with Vite's own plugins it needs. */
 export async function openContainer({
@@ -32,13 +35,13 @@ export async function openContainer({
   name
 }: {
   vite: Vite;
-  config: import("vite").InlineConfig;
+  config: InlineConfig;
   names: ReadonlySet<string>;
   name: string;
 }) {
   const resolved = await vite.resolveConfig(config, "serve");
   const environment = new vite.DevEnvironment(name, resolved, { hot: false });
-  const plugins = environment.plugins as import("vite").Plugin[];
+  const plugins = environment.plugins as Plugin[];
   plugins.splice(0, plugins.length, ...plugins.filter(({ name }) => names.has(name)));
   // Vite runs the start and end hooks for its client environment alone, and this one is the only one here
   for (const plugin of plugins) {
@@ -68,10 +71,10 @@ export function viteConfigOf({
   isPages,
   root
 }: {
-  written: import("vite").UserConfig;
+  written: UserConfig;
   isPages: boolean;
   root: string;
-}): import("vite").InlineConfig {
+}): InlineConfig {
   return {
     ...written,
     // The pages' server scopes the names of a CSS module itself

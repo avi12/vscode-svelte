@@ -1,9 +1,13 @@
 // What a generation's life leaves to say or to undo: the manifest problems of what runs, and the subscriptions of what stops
 
-import { logDisposeErrors } from "../log.ts";
+import type * as contributionsTypes from "#runtime/entrypoints/contributions.ts";
+import { logDisposeErrors } from "#runtime/host/log.ts";
+import type { Log } from "#runtime/host/log.ts";
 
-function contributionsModule(): typeof import("../../entrypoints/contributions.ts") {
-  return require("../../entrypoints/contributions.ts");
+import type { Entrypoint } from "../../../entrypoint/define.ts";
+
+function contributionsModule() {
+  return require("#runtime/entrypoints/contributions.ts");
 }
 
 /** Says what the running entrypoints need that the installed manifest does not hold, once each. */
@@ -16,17 +20,17 @@ export function reportProblems({
   /** The installed `package.json`, when the extension has one. */
   manifest: unknown;
   /** What the running entrypoints define. */
-  definitions: import("../../../entrypoint/define.ts").Entrypoint[];
+  definitions: Entrypoint[];
   /** What was said already, so an unchanged problem is said once. */
   reported: Set<string>;
-  log: import("../log.ts").Log;
+  log: Log;
 }) {
   if (manifest === undefined) {
     return;
   }
 
   // Required at each use, so what runs after a signal is the version on disk
-  const { checkContributions } = contributionsModule() as typeof import("../../entrypoints/contributions.ts");
+  const { checkContributions } = contributionsModule() as typeof contributionsTypes;
   for (const problem of checkContributions({
     manifest,
     definitions
@@ -39,13 +43,7 @@ export function reportProblems({
 }
 
 /** Disposes the subscriptions newest first; one that throws does not leave the rest. */
-export function disposeSubscriptions({
-  subscriptions,
-  log
-}: {
-  subscriptions: { dispose(): unknown }[];
-  log: import("../log.ts").Log;
-}) {
+export function disposeSubscriptions({ subscriptions, log }: { subscriptions: { dispose(): unknown }[]; log: Log }) {
   for (const subscription of subscriptions.splice(0).reverse()) {
     try {
       subscription.dispose();

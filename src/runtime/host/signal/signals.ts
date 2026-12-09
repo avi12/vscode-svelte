@@ -3,7 +3,8 @@
 import { appendFileSync, readFileSync, unwatchFile, watchFile } from "node:fs";
 import path from "node:path";
 
-import { POLL_MILLISECONDS } from "../../companions/poll-file.ts";
+import { POLL_MILLISECONDS } from "#runtime/companions/poll-file.ts";
+
 import { announceReader } from "./reader-announcement.ts";
 
 /** Beside the installed entry, whose folder also holds this runtime. Must match `SIGNAL_FILE` of `protocol.ts`. */
@@ -34,18 +35,7 @@ function readJson(json: string | undefined) {
  * modules }` or `{ kind: "restart", reason, modules }`; it reads as the older `{ modules, isRestartNeeded }`. None
  * when the file is only partly written.
  */
-export function parseSignal(signal: string):
-  | {
-      name: string;
-      options?: object | undefined;
-      change?:
-        | {
-            modules?: string[] | undefined;
-            isRestartNeeded?: boolean | undefined;
-          }
-        | undefined;
-    }
-  | undefined {
+export function parseSignal(signal: string) {
   if (!signal.trimStart().startsWith("{")) {
     const [head = "", options, change] = signal.split("\n");
     const [name = ""] = head.split(" ");

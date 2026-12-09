@@ -5,10 +5,14 @@ import { readFileSync } from "node:fs";
 import { utimes, writeFile } from "node:fs/promises";
 import path from "node:path";
 
+import type * as vscodeTypes from "vscode";
+import type { ExtensionContext } from "vscode";
+
 import { createPlanApplier } from "./apply.ts";
 import { leave, receive } from "./carryover.ts";
 import { changeList, listFile, readList } from "./extensions/extensions-list.ts";
 import { handOver, refreshListing, refreshView } from "./extensions/listing.ts";
+import type { CompanionIo } from "./extensions/reconcile.ts";
 import { ACTIVE_FILE, ASSETS_FILE, BUNDLES_FILE, PLAN_PATH, SEEDED_FILE } from "./files.ts";
 import { blockedReason } from "./manifest/support.ts";
 import { pollContents } from "./poll-file.ts";
@@ -31,13 +35,7 @@ function readText(file: string) {
 }
 
 /** The files of the installed extension's profile. */
-function nodeIo({
-  vscode,
-  context
-}: {
-  vscode: typeof import("vscode");
-  context: import("vscode").ExtensionContext;
-}): import("./extensions/reconcile.ts").CompanionIo {
+function nodeIo({ vscode, context }: { vscode: typeof vscodeTypes; context: ExtensionContext }): CompanionIo {
   function file() {
     return listFile({
       extensionPath: context.extensionPath,
@@ -85,8 +83,8 @@ function nodeIo({
  *
  */
 export function followCompanions(parts: {
-  vscode: typeof import("vscode");
-  context: import("vscode").ExtensionContext;
+  vscode: typeof vscodeTypes;
+  context: ExtensionContext;
   visibleViews: () => string[];
   log: (message: string) => void;
   /** Contributions were added, with these views */

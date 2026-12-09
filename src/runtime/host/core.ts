@@ -2,20 +2,30 @@
 // the next session takes over. What these call of a session, they call through `ports`, which each session points at its
 // own code
 
-import { createLiveApi } from "../live-api.ts";
-import { createL10n } from "../live/l10n.ts";
-import { createGenerationClock } from "../relay/generation-clock.ts";
-import { CORE_VERSION } from "../swap/handover.ts";
-import { createStore } from "../swap/kernel.ts";
+import type * as vscodeTypes from "vscode";
+import type { ExtensionContext } from "vscode";
+
+import { createLiveApi } from "#runtime/live-api.ts";
+import { createL10n } from "#runtime/live/l10n.ts";
+import type { createNativeRunner } from "#runtime/native/native-runner.ts";
+import type { LoaderOptions } from "#runtime/native/options.ts";
+import { createGenerationClock } from "#runtime/relay/generation-clock.ts";
+import type { createRelay } from "#runtime/relay/relay.ts";
+import { CORE_VERSION } from "#runtime/swap/handover.ts";
+import { createStore } from "#runtime/swap/kernel.ts";
+
+import type { GenerationsState } from "./generations.ts";
 import { createIconVersions } from "./icon-versions.ts";
+import type { Log } from "./log.ts";
 import { createSwapperState } from "./state/states.ts";
+import type { SwapperState } from "./swapper.ts";
 
 export const OUTPUT_CHANNEL_NAME = "vscode-svelte";
 
 /** What the units that outlive a session call of the running one */
 interface Ports {
   /** Writes to the output channel */
-  log: import("./log.ts").Log;
+  log: Log;
   /** Takes the edited modules in */
   recordEdits: (ids: string[]) => Promise<unknown>;
   /** Moves the entrypoints to a new runner */
@@ -23,7 +33,7 @@ interface Ports {
   /** The entrypoint the running code serves */
   ownerOf: () => string | undefined;
 }
-type Host = Awaited<ReturnType<typeof import("../native/native-runner.ts").createNativeRunner>>;
+type Host = Awaited<ReturnType<typeof createNativeRunner>>;
 /**
  *
  */
@@ -32,7 +42,7 @@ export type Core = ReturnType<typeof createCore>;
 /**
  *
  */
-export function createCore(vscode: typeof import("vscode")) {
+export function createCore(vscode: typeof vscodeTypes) {
   const output = vscode.window.createOutputChannel(OUTPUT_CHANNEL_NAME);
 
   const ports: Ports = {
@@ -48,13 +58,13 @@ export function createCore(vscode: typeof import("vscode")) {
     store: createStore(),
     output,
     ports,
-    relay: undefined as ReturnType<typeof import("../relay/relay.ts").createRelay> | undefined,
+    relay: undefined as ReturnType<typeof createRelay> | undefined,
     host: undefined as Host | undefined,
     generations: {
       running: new Map(),
       reported: new Set()
-    } as import("./generations.ts").GenerationsState,
-    swapper: createSwapperState() as import("./swapper.ts").SwapperState,
+    } as GenerationsState,
+    swapper: createSwapperState() as SwapperState,
     /** The signal obeyed last, so none written while the sessions change is missed. */
     seenSignal: undefined as string | undefined
   };
@@ -70,9 +80,9 @@ export function bindCore({
   options
 }: {
   core: Core;
-  vscode: typeof import("vscode");
-  context: import("vscode").ExtensionContext;
-  options: import("../native/options.ts").LoaderOptions;
+  vscode: typeof vscodeTypes;
+  context: ExtensionContext;
+  options: LoaderOptions;
 }) {
   const l10n = createL10n({
     vscode,

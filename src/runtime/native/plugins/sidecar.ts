@@ -7,8 +7,9 @@ import path from "node:path";
 import { createPluginCompiler } from "./compiler.ts";
 import type { LoaderMessage } from "./messages.ts";
 import type { SidecarMessage } from "./messages.ts";
+import type { SidecarParts } from "./messages.ts";
 
-const parts: import("./messages.ts").SidecarParts = JSON.parse(process.argv[2] ?? "{}");
+const parts: SidecarParts = JSON.parse(process.argv[2] ?? "{}");
 
 function send(message: SidecarMessage) {
   process.send?.(message);

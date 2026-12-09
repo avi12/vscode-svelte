@@ -154,7 +154,7 @@ const MANUAL_ACTIVATIONS: readonly {
 ];
 
 /** The entries at `key` of `contributes`, a dotted path: a list, or lists by name as `views` holds them. */
-export function entriesAt({ contributes, key }: { contributes: object; key: string }): Record<string, unknown>[] {
+export function entriesAt({ contributes, key }: { contributes: object; key: string }) {
   let found: unknown = contributes;
   for (const step of key.split(".")) {
     found = Object(found)[step];
@@ -271,13 +271,7 @@ function strayCommands({ contributes, definitions }: Reading) {
  * @param parts - `manifest` is `package.json`, parsed.
  * @returns One line each
  */
-export function checkContributions({
-  manifest,
-  definitions
-}: {
-  manifest: unknown;
-  definitions: readonly object[];
-}): string[] {
+export function checkContributions({ manifest, definitions }: { manifest: unknown; definitions: readonly object[] }) {
   const { contributes = {}, activationEvents = [] } = Object(manifest);
   const reading = {
     contributes,

@@ -1,10 +1,12 @@
 // How the entrypoints of the platform surfaces register: terminal links, decorations, debugging, notebooks, testing,
 // source control, comments, the status bar and language servers
 
+import type { PlatformEntrypoint } from "../../entrypoint/registrations/platform.ts";
+import type { Register as registrationsRegister } from "./registrations.ts";
 import { assignDefined } from "./ui-registrations.ts";
 
-type PlatformKind = import("../../entrypoint/registrations/platform.ts").PlatformEntrypoint["kind"];
-type Register<K extends PlatformKind> = import("./registrations.ts").Register<K>;
+type PlatformKind = PlatformEntrypoint["kind"];
+type Register<K extends PlatformKind> = registrationsRegister<K>;
 
 export const PLATFORM_REGISTRATIONS: { [K in PlatformKind]: Register<K> } = {
   terminalLinkProvider: ({ vscode, definition: { createProvider }, context }) =>

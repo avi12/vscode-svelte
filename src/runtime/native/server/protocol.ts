@@ -1,5 +1,7 @@
 // The messages between the loader and `vscode-hot`: the server side and the contract are hot-core's `PROTOCOL.md`.
 
+import type * as miniTypes from "zod/mini";
+
 /**
  * What the loader and `vscode-hot` must agree on: raised with each change of the messages or the command line. The loader
  * passes it, and `vscode-hot` refuses another; its build reads it from this line.
@@ -29,12 +31,12 @@ export const MESSAGE = Object.freeze({
 /**
  *
  */
-export type Zod = typeof import("zod/mini");
+export type Zod = typeof miniTypes;
 type ServerMessageSchema = ReturnType<typeof createServerMessageSchema>;
 /**
  *
  */
-export type ServerMessage = import("zod/mini").infer<ServerMessageSchema>;
+export type ServerMessage = miniTypes.infer<ServerMessageSchema>;
 /**
  *
  */

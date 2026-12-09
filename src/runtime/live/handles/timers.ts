@@ -1,8 +1,9 @@
 // The timer functions of a host module: the host's own, with each timer noted until it fires or is cleared
 
 import type { OwningModule } from "./registry.ts";
+import type { Handles } from "./registry.ts";
 
-type Owner = Pick<import("./registry.ts").Handles, "own" | "forget">;
+type Owner = Pick<Handles, "own" | "forget">;
 
 /**
  *

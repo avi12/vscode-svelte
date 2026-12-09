@@ -5,8 +5,8 @@ import { readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
-import { LIST_FILE } from "../files.ts";
-import { Route, RouteError } from "../route-failure.ts";
+import { LIST_FILE } from "#runtime/companions/files.ts";
+import { Route, RouteError } from "#runtime/companions/route-failure.ts";
 
 /** The folder of the profiles other than the default one, which the profile's global storage is under. */
 const PROFILES_FOLDER = "profiles";

@@ -1,10 +1,17 @@
 // How the entrypoints of the window's own UI register: text editor commands, terminals, quick picks, input boxes, output
 // channels and language status items
 
-import { openDefinedBox } from "../live/kept/opened/defined-box.ts";
+import type * as vscodeTypes from "vscode";
+import type { Terminal, TerminalOptions } from "vscode";
 
-type UiKind = import("../../entrypoint/registrations/ui.ts").UiEntrypoint["kind"];
-type Register<K extends UiKind> = import("./registrations.ts").Register<K>;
+import { openDefinedBox } from "#runtime/live/kept/opened/defined-box.ts";
+import type { BoxKind } from "#runtime/live/kept/opened/defined-box.ts";
+
+import type { UiEntrypoint } from "../../entrypoint/registrations/ui.ts";
+import type { Register as registrationsRegister } from "./registrations.ts";
+
+type UiKind = UiEntrypoint["kind"];
+type Register<K extends UiKind> = registrationsRegister<K>;
 
 /** Sets on `target` each of `values` that is given. */
 export function assignDefined({ target, values }: { target: object; values: Record<string, unknown> }) {
@@ -21,9 +28,9 @@ function boxCommand({
   kind,
   setUp
 }: {
-  vscode: typeof import("vscode");
+  vscode: typeof vscodeTypes;
   command: string;
-  kind: import("../live/kept/opened/defined-box.ts").BoxKind;
+  kind: BoxKind;
   setUp: (box: any, args: unknown[]) => unknown;
 }) {
   const open: Set<() => void> = new Set();
@@ -65,12 +72,12 @@ export const UI_REGISTRATIONS: { [K in UiKind]: Register<K> } = {
     // While developing, the live API withdraws the dispose of a hot swap and answers the next version's
     // `createTerminal` with the same open terminal, so its shell keeps running
 
-    let terminal: import("vscode").Terminal | undefined;
+    let terminal: Terminal | undefined;
     const registration = vscode.commands.registerCommand(command, (...args: unknown[]) => {
       // A terminal has an exit status once it is closed
       if (terminal === undefined || terminal.exitStatus !== undefined) {
-        const options = createOptions?.(context, ...args) as import("vscode").TerminalOptions | undefined;
-        terminal = vscode.window.createTerminal(options as import("vscode").TerminalOptions);
+        const options = createOptions?.(context, ...args) as TerminalOptions | undefined;
+        terminal = vscode.window.createTerminal(options as TerminalOptions);
       }
 
       terminal.show();

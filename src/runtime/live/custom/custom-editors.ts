@@ -1,28 +1,41 @@
 // Custom editors, kept like views: VS Code holds one stand-in provider per view type, which forwards to the running
 // generation's provider.
 
-import { createStore } from "../../swap/kernel.ts";
-import { documentStandIns, textStandIns } from "../editors/stand-ins.ts";
-import { editorOptions, wantEditor } from "../webviews/registration-options.ts";
-import { createCustomDocuments } from "./custom-documents.ts";
+import type {
+  CustomTextEditorProvider,
+  CustomReadonlyEditorProvider,
+  CustomEditorProvider,
+  window,
+  EventEmitter
+} from "vscode";
 
-type TextProvider = import("vscode").CustomTextEditorProvider;
-type ReadonlyProvider = import("vscode").CustomReadonlyEditorProvider;
-type EditableProvider = import("vscode").CustomEditorProvider;
+import type { Disposable } from "#runtime/live/disposables.ts";
+import { documentStandIns, textStandIns } from "#runtime/live/editors/stand-ins.ts";
+import type { Generation } from "#runtime/live/generation.ts";
+import type { Surfaces } from "#runtime/live/surfaces.ts";
+import type { KeptType as surfacesKeptType } from "#runtime/live/surfaces.ts";
+import { editorOptions, wantEditor } from "#runtime/live/webviews/registration-options.ts";
+import { createStore } from "#runtime/swap/kernel.ts";
+import type { Store } from "#runtime/swap/kernel.ts";
+
+import { createCustomDocuments } from "./custom-documents.ts";
+import type { Owners, ChangeEvent } from "./custom-documents.ts";
+import type { Destination } from "./document-restore.ts";
+
+type TextProvider = CustomTextEditorProvider;
+type ReadonlyProvider = CustomReadonlyEditorProvider;
+type EditableProvider = CustomEditorProvider;
 type Provider = TextProvider | ReadonlyProvider | EditableProvider;
-type EditorOptions = Parameters<typeof import("vscode").window.registerCustomEditorProvider>[2];
-import type { Disposable } from "../disposables.ts";
+type EditorOptions = Parameters<typeof window.registerCustomEditorProvider>[2];
 
 /**
  *
  */
 export type Register = (viewType: string, provider: any, options?: EditorOptions) => Disposable;
-import type { Surfaces } from "../surfaces.ts";
 
-type ChangeEmitter = import("vscode").EventEmitter<any>;
-import type { Store } from "../../swap/kernel.ts";
+type ChangeEmitter = EventEmitter<any>;
 
-type KeptType<P> = import("../surfaces.ts").KeptType<P>;
+type KeptType<P> = surfacesKeptType<P>;
 /** A view type as it is registered. */
 interface EditorType {
   /** The provider's shape */
@@ -58,15 +71,15 @@ export function createCustomEditorRegistrar(parts: {
     };
     EventEmitter: new () => ChangeEmitter;
   };
-  generation: import("../generation.ts").Generation;
+  generation: Generation;
   surfaces: Surfaces;
   /** Keeps what a custom document starts */
-  owners: import("./custom-documents.ts").Owners;
+  owners: Owners;
   /** Says what a swap left pending */
   note?: ((line: string) => void) | undefined;
   store?: Store;
   /** Where a document's backup may be written */
-  destination?: import("./document-restore.ts").Destination;
+  destination?: Destination;
 }) {
   const { vscode, generation, surfaces, owners, note, store = createStore() } = parts;
   const state = store.state({
@@ -98,7 +111,7 @@ export function createCustomEditorRegistrar(parts: {
   });
   const changed = store.delegating({
     name: "editors.changed",
-    implementation(changes: ChangeEmitter, event: import("./custom-documents.ts").ChangeEvent) {
+    implementation(changes: ChangeEmitter, event: ChangeEvent) {
       const change = documents.changeOf(event);
       if (change !== undefined) {
         changes.fire(change);
@@ -135,7 +148,7 @@ export function createCustomEditorRegistrar(parts: {
   }
 
   /** @returns What went wrong since the last call */
-  function takeErrors(): unknown[] {
+  function takeErrors() {
     const taken = state.errors;
     state.errors = [];
     return taken;

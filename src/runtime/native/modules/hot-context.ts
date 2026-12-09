@@ -17,7 +17,7 @@ interface Record {
 /**
  *
  */
-export function hotRegistry(): Map<string, (id: string) => object> {
+export function hotRegistry() {
   const shared = Object(globalThis);
   shared[HOT_REGISTRY] ??= new Map();
   return shared[HOT_REGISTRY];

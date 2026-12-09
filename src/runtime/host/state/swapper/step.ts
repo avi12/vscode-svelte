@@ -2,14 +2,16 @@
 // `ENTRY_MOVES` and `EDIT_MOVES` in `states.cjs` stay the one list of legal moves; a move they refuse becomes a `Log`
 // effect, as the swapper always logged it and went on. `planSwap` decides what a batch does; `step` carries it out
 
-import { PlanKind } from "../../changes/plan.ts";
-import { EDIT_MOVES, EditStatus, ENTRY_MOVES, EntryStatus } from "../states.ts";
+import { PlanKind } from "#runtime/host/changes/plan.ts";
+import { EDIT_MOVES, EditStatus, ENTRY_MOVES, EntryStatus } from "#runtime/host/state/states.ts";
+import type { Status, EditState } from "#runtime/host/state/states.ts";
+
 import { SwapperEffect, SwapperEvent } from "./names.ts";
 import type { SwapperEffectData } from "./names.ts";
-
-export type { SwapperEffectData };
 import type { SwapperStepState } from "./names.ts";
 import type { SwapperEventData } from "./names.ts";
+
+export type { SwapperEffectData };
 
 export type { SwapperEventData };
 interface Stepped {
@@ -29,15 +31,7 @@ function copy(state: SwapperStepState) {
  * Moves an entrypoint's status along its table, in the copy; a refused move is a log line and leaves it be.
  * @returns The log of a refusal, else nothing
  */
-function moveEntry({
-  state,
-  name,
-  to
-}: {
-  state: SwapperStepState;
-  name: string;
-  to: import("../states.ts").Status;
-}): SwapperEffectData[] {
+function moveEntry({ state, name, to }: { state: SwapperStepState; name: string; to: Status }) {
   const from = state.entries.get(name);
   const isLegal = from === undefined ? to === EntryStatus.LOADING : ENTRY_MOVES[from].includes(to);
   if (!isLegal) {
@@ -53,15 +47,7 @@ function moveEntry({
   return [];
 }
 
-function moveEdit({
-  state,
-  id,
-  to
-}: {
-  state: SwapperStepState;
-  id: string;
-  to: import("../states.ts").EditState;
-}): SwapperEffectData[] {
+function moveEdit({ state, id, to }: { state: SwapperStepState; id: string; to: EditState }) {
   const from = state.edits.get(id);
   const isLegal = from === undefined ? to === EditStatus.PENDING : EDIT_MOVES[from].includes(to);
   if (!isLegal) {
@@ -78,11 +64,11 @@ function moveEdit({
 }
 
 /** @returns The keys at `status` */
-function keysAt({ map, status }: { map: Map<string, string>; status: string }): string[] {
+function keysAt({ map, status }: { map: Map<string, string>; status: string }) {
   return [...map].filter(([, value]) => value === status).map(([key]) => key);
 }
 
-function markStale({ state, names }: { state: SwapperStepState; names: string[] }): SwapperEffectData[] {
+function markStale({ state, names }: { state: SwapperStepState; names: string[] }) {
   return names
     .filter(name => state.entries.has(name) && state.entries.get(name) !== EntryStatus.STALE)
     .flatMap(name =>
@@ -107,7 +93,7 @@ function stopEffects(name: string) {
   ];
 }
 
-function planned({ state, event }: { state: SwapperStepState; event: SwapperEventData }): SwapperEffectData[] {
+function planned({ state, event }: { state: SwapperStepState; event: SwapperEventData }) {
   const { plan } = event;
   if (plan === undefined || plan.kind !== PlanKind.SWAP || plan.isNoop) {
     return [];
@@ -136,7 +122,7 @@ function planned({ state, event }: { state: SwapperStepState; event: SwapperEven
   ];
 }
 
-function settled({ state, event }: { state: SwapperStepState; event: SwapperEventData }): SwapperEffectData[] {
+function settled({ state, event }: { state: SwapperStepState; event: SwapperEventData }) {
   const { ids = [], isStarted = false, hasStale = false } = event;
   if (isStarted) {
     for (const id of keysAt({
@@ -165,7 +151,7 @@ function settled({ state, event }: { state: SwapperStepState; event: SwapperEven
   ];
 }
 
-function retry({ state, event }: { state: SwapperStepState; event: SwapperEventData }): SwapperEffectData[] {
+function retry({ state, event }: { state: SwapperStepState; event: SwapperEventData }) {
   const { owners = [], discovered = [] } = event;
   const names = new Set([
     ...owners,
@@ -189,7 +175,7 @@ function retry({ state, event }: { state: SwapperStepState; event: SwapperEventD
   ];
 }
 
-function reconfigure({ state, event }: { state: SwapperStepState; event: SwapperEventData }): SwapperEffectData[] {
+function reconfigure({ state, event }: { state: SwapperStepState; event: SwapperEventData }) {
   if (event.isClosed) {
     state.isReconfigureNeeded = true;
     return [];
@@ -204,7 +190,7 @@ function reconfigure({ state, event }: { state: SwapperStepState; event: Swapper
   ];
 }
 
-function edit({ state, event }: { state: SwapperStepState; event: SwapperEventData }): SwapperEffectData[] {
+function edit({ state, event }: { state: SwapperStepState; event: SwapperEventData }) {
   return (event.ids ?? [])
     .filter(id => state.edits.get(id) !== EditStatus.PENDING)
     .flatMap(id =>

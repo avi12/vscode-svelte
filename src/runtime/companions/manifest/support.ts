@@ -2,6 +2,8 @@
 // untrusted or virtual workspace it does not support, and not once it was renamed, which another extension runs
 
 /** The scheme of a workspace folder on disk; a workspace of none of them is a virtual one. */
+import type * as vscodeTypes from "vscode";
+
 const FILE_SCHEME = "file";
 
 /** Why the entrypoints do not run, nothing when they do. */
@@ -9,14 +11,14 @@ export function blockedReason({
   vscode,
   plan
 }: {
-  vscode: typeof import("vscode");
+  vscode: typeof vscodeTypes;
   plan:
     | {
         manifest?: Record<string, unknown>;
         successor?: { id: string };
       }
     | undefined;
-}): string | undefined {
+}) {
   if (plan?.successor) {
     return `it is now ${plan.successor.id}`;
   }

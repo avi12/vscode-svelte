@@ -1,10 +1,16 @@
 // The types the generations share: what they use of VS Code, and what they hold of each running entrypoint
 
+import type { ExtensionContext as vscodeExtensionContext, Memento } from "vscode";
+
+import type { Handles } from "#runtime/live/handles/registry.ts";
+
 import type { Entrypoint } from "../../../entrypoint/define.ts";
+import type { OperationInfo } from "./operation-step.ts";
+import type { Phase } from "./states.ts";
 
 /** What the loader uses of VS Code's extension context; an entrypoint gets the whole context VS Code passed. */
-export type ExtensionContext = Pick<import("vscode").ExtensionContext, "subscriptions"> & {
-  workspaceState?: import("vscode").Memento;
+export type ExtensionContext = Pick<vscodeExtensionContext, "subscriptions"> & {
+  workspaceState?: Memento;
 };
 /** What a generation needs of the live API. */
 export interface LiveGenerations {
@@ -27,8 +33,8 @@ export interface LiveGenerations {
    * Ends what no
    * `subscriptions` holds.
    */
-  handles?: Pick<import("../../live/handles/registry.ts").Handles, "release" | "releaseFile"> & {
-    endOperation?: (operation: import("./operation-step.ts").OperationInfo) => void;
+  handles?: Pick<Handles, "release" | "releaseFile"> & {
+    endOperation?: (operation: OperationInfo) => void;
   };
   /** Moves the open views and editors to the new providers; returns the failures. */
   adoptViews: () => Promise<unknown[]>;
@@ -49,11 +55,11 @@ export interface Running {
    * Where it is in its life; one an earlier version of the runtime
    * started is given `running` when taken over.
    */
-  phase?: import("./states.ts").Phase | undefined;
+  phase?: Phase | undefined;
   /** What its `activate` returned. */
   returned: unknown;
   /** Its operations that have not settled. */
-  operations?: import("./operation-step.ts").OperationInfo[] | undefined;
+  operations?: OperationInfo[] | undefined;
   /** Whether its `deactivate` waits for the last operation to settle. */
   isDeactivateDeferred?: boolean | undefined;
 }

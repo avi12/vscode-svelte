@@ -1,9 +1,11 @@
 // Opens the interrupted boxes again, by running the commands that opened them
 
+import type { CommandRuns } from "./command-runs.ts";
 import type { Box } from "./interrupted.ts";
 import type { Run } from "./interrupted.ts";
 import type { Held } from "./interrupted.ts";
 import type { Restoring } from "./interrupted.ts";
+import type { createInterruptions } from "./interrupted.ts";
 import { restoreRows } from "./shown.ts";
 
 /**
@@ -13,8 +15,8 @@ export function createReopen({
   commandRuns,
   interruptions
 }: {
-  commandRuns: import("./command-runs.ts").CommandRuns;
-  interruptions: ReturnType<typeof import("./interrupted.ts").createInterruptions>;
+  commandRuns: CommandRuns;
+  interruptions: ReturnType<typeof createInterruptions>;
 }) {
   const { interrupted, records, closeBox } = interruptions;
 
@@ -43,7 +45,7 @@ export function createReopen({
    * it. A box the user closed meanwhile stays closed.
    * @returns The errors the commands threw right away
    */
-  function reopen(): unknown[] {
+  function reopen() {
     const errors: unknown[] = [];
     const left = [...interrupted].filter(([, { forgetting }]) => forgetting === undefined);
     for (const [key, { run: origin, shown, held }] of left) {

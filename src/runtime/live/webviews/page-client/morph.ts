@@ -4,13 +4,9 @@
 /**
  *
  */
-export function createMorph({
-  nonce,
-  lifetime
-}: {
-  nonce: string;
-  lifetime: ReturnType<typeof import("./lifetime.ts").trackLifetime>;
-}) {
+import type { trackLifetime } from "./lifetime.ts";
+
+export function createMorph({ nonce, lifetime }: { nonce: string; lifetime: ReturnType<typeof trackLifetime> }) {
   function read(html: string) {
     return new DOMParser().parseFromString(html, "text/html");
   }

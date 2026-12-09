@@ -2,8 +2,9 @@
 // root added since, a mapped port, a source its new policy names. Only those, each read by the extension host itself
 
 import type { Webview } from "vscode";
+import type { WebviewOptions, Uri } from "vscode";
 
-type Options = import("vscode").WebviewOptions;
+type Options = WebviewOptions;
 /**
  *
  */
@@ -11,7 +12,7 @@ export interface Route {
   /** How the addresses it serves begin */
   prefix: string;
   /** The folder they name files of */
-  root?: import("vscode").Uri;
+  root?: Uri;
   /** The address that takes the prefix's place */
   target?: string;
 }
@@ -55,7 +56,7 @@ export function routesFor({
   next: Options;
   current: Options;
   policies: [string, string];
-}): Route[] {
+}) {
   const held = (current.localResourceRoots ?? []).map(root => folderOf(String(root)));
   const roots = (next.localResourceRoots ?? []).filter(
     root => !held.some(has => folderOf(String(root)).startsWith(has))

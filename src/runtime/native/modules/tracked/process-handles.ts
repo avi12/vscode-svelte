@@ -29,7 +29,7 @@ export type Claimant = (parts: { isFrequent: boolean; below: Function }) => Owne
 /** Where the patched functions find who asks, shared by every copy of this module. */
 const CLAIMANTS = Symbol.for("vscode-svelte.handle-claimants");
 
-function installed(): Map<string, Claimant> {
+function installed() {
   const shared = Object(globalThis);
   if (!shared[CLAIMANTS]) {
     shared[CLAIMANTS] = new Map();
@@ -186,7 +186,7 @@ function patchTimers({ patch, ownerOf }: { patch: Patch; ownerOf: OwnerOf }) {
  * Asks `claimant` about every handle made from now on.
  * @returns Stops asking.
  */
-export function claimWith({ token, claimant }: { token: string; claimant: Claimant }): () => void {
+export function claimWith({ token, claimant }: { token: string; claimant: Claimant }) {
   const claimants = installed();
   claimants.set(token, claimant);
   return () => claimants.delete(token);

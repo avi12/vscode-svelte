@@ -2,10 +2,7 @@
 // swapped in since is the version that gets used, and one never touched is never loaded
 
 /** @param build - Requires the surface's module and makes it, so it runs once and at the first touch. */
-export function lazily<T>(build: () => T): {
-  get: () => T;
-  isBuilt: () => boolean;
-} {
+export function lazily<T>(build: () => T) {
   let built: { value: T } | undefined;
   return {
     get() {
@@ -21,7 +18,7 @@ export function lazily<T>(build: () => T): {
  * it around loads nothing. A getter or a method runs with the built object as its receiver.
  * @param holder - Builds the object, as `lazily` does.
  */
-export function deferred<T extends object>(holder: { get: () => T }): T {
+export function deferred<T extends object>(holder: { get: () => T }) {
   /** The built object, whose members are read and written by any key. */
   function built() {
     return holder.get() as Record<PropertyKey, unknown>;
@@ -61,7 +58,7 @@ export function withLazyMembers<T extends object>({
   target: T;
   names: readonly PropertyKey[];
   resolve: () => Record<PropertyKey, unknown>;
-}): T {
+}) {
   for (const name of names) {
     Object.defineProperty(target, name, {
       configurable: true,

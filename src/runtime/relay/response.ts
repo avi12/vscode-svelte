@@ -1,18 +1,19 @@
 // One relayed request seen from the code that asked: a standard `Response` whose body is pulled from the relay
 
+import type { Connection } from "./connection.ts";
 import { attempt, RelayFailure, toFetchError } from "./failure.ts";
+import type { Failed } from "./failure.ts";
 import { OnAbort, RelayCommand, RelayEvent } from "./protocol.ts";
+import type { HeadEvent } from "./protocol.ts";
 
 /** Statuses a `Response` may have no body with. */
 const NULL_BODY_STATUSES = new Set([101, 103, 204, 205, 304]);
 const HEAD_METHOD = "HEAD";
 const RESPONSE_TYPE = "basic";
 
-import type { HeadEvent } from "./protocol.ts";
-
 interface ExchangeParts {
   /** The relay that has the request. */
-  connection: import("./connection.ts").Connection;
+  connection: Connection;
   /** The request's number. */
   id: number;
   /** As asked, with its signal. */
@@ -24,15 +25,7 @@ interface ExchangeParts {
 }
 
 /** A response as `fetch` returns one, with what a constructed `Response` cannot be told. */
-function describeResponse({
-  response,
-  url,
-  redirected
-}: {
-  response: Response;
-  url: string;
-  redirected: boolean;
-}): Response {
+function describeResponse({ response, url, redirected }: { response: Response; url: string; redirected: boolean }) {
   const clone = response.clone.bind(response);
   return Object.defineProperties(response, {
     url: {
@@ -56,7 +49,7 @@ function describeResponse({
 }
 
 /** Takes the answers to a request that was sent; resolves with the response once its head arrives. */
-export function receiveResponse({ connection, id, request, isRetired, fields }: ExchangeParts): Promise<Response> {
+export function receiveResponse({ connection, id, request, isRetired, fields }: ExchangeParts) {
   const head: PromiseWithResolvers<Response> = Promise.withResolvers();
 
   const chunks: Buffer[] = [];
@@ -117,7 +110,7 @@ export function receiveResponse({ connection, id, request, isRetired, fields }: 
   }
 
   /** The relay's or the pipe's failure, as the rejection `fetch` has. */
-  function failWith(failed: import("./failure.ts").Failed) {
+  function failWith(failed: Failed) {
     fail(toFetchError(failed));
   }
 

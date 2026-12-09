@@ -1,34 +1,43 @@
 // The running generation of each host entrypoint: activating, stopping and replacing it
 
-import { invoke } from "../live/invocations.ts";
-import { createGenerationClock } from "../relay/generation-clock.ts";
-import { handOut } from "../swap/public-api.ts";
+import type { ExtensionContext as vscodeExtensionContext } from "vscode";
+
+import type { HostEntrypoint } from "#runtime/entrypoints/discover.ts";
+import type * as lifecycleTypes from "#runtime/entrypoints/lifecycle.ts";
+import { invoke } from "#runtime/live/invocations.ts";
+import { createGenerationClock } from "#runtime/relay/generation-clock.ts";
+import type { GenerationClock, Tag } from "#runtime/relay/generation-clock.ts";
+import { handOut } from "#runtime/swap/public-api.ts";
+import type { ApiSlot } from "#runtime/swap/public-api.ts";
+
 import { describeError } from "./log.ts";
+import type { Log } from "./log.ts";
 import { createViewAdopter } from "./state/adopt-views.ts";
 import { runEffects } from "./state/effects.ts";
 import { ClockGeneration, Effect, GenerationEvent } from "./state/generation-step.ts";
+import type { GenerationEventData, EffectData } from "./state/generation-step.ts";
+import type { ExtensionContext } from "./state/generation-types.ts";
+import type { LiveGenerations } from "./state/generation-types.ts";
+import type { Running } from "./state/generation-types.ts";
+import type { GenerationsState } from "./state/generation-types.ts";
 import { createHandlers } from "./state/handlers.ts";
 import { describeStillRunning, MILLISECONDS_PER_SECOND, ReportEvent } from "./state/operation-step.ts";
+import type { OperationsPort, OperationInfo } from "./state/operation-step.ts";
 import { fail, ok, Reason } from "./state/result.ts";
+import type { Result } from "./state/result.ts";
 import { advance, refusal, runSwitch } from "./state/shell.ts";
 import { GenerationPhase } from "./state/states.ts";
 import { reportProblems } from "./state/teardown.ts";
 
 // Required at each use, so what runs after a signal is the version on disk
 function lifecycle() {
-  return lifecycleModule() as typeof import("../entrypoints/lifecycle.ts");
+  return lifecycleModule() as typeof lifecycleTypes;
 }
-import type { HostEntrypoint } from "../entrypoints/discover.ts";
-import type { Log } from "./log.ts";
-import type { ExtensionContext } from "./state/generation-types.ts";
 
 export type { ExtensionContext };
-import type { LiveGenerations } from "./state/generation-types.ts";
-import type { Running } from "./state/generation-types.ts";
-import type { GenerationsState } from "./state/generation-types.ts";
 
-function lifecycleModule(): typeof import("../entrypoints/lifecycle.ts") {
-  return require("../entrypoints/lifecycle.ts");
+function lifecycleModule() {
+  return require("#runtime/entrypoints/lifecycle.ts");
 }
 export type { GenerationsState };
 /**
@@ -54,16 +63,16 @@ export function createGenerations({
   context: ExtensionContext;
   live: LiveGenerations;
   log: Log;
-  clock?: import("../relay/generation-clock.ts").GenerationClock;
+  clock?: GenerationClock;
   /** The relay's `fetch`. */
-  fetchAs?: (tag: import("../relay/generation-clock.ts").Tag) => typeof fetch;
+  fetchAs?: (tag: Tag) => typeof fetch;
   /**
    * Where the extension's `exports` live, which VS Code
    * holds for its whole life.
    */
-  exports?: import("../swap/public-api.ts").ApiSlot;
+  exports?: ApiSlot;
   /** The registry of in-flight operations. */
-  operations?: import("./state/operation-step.ts").OperationsPort;
+  operations?: OperationsPort;
   /** Tells `dev` what a swap left running, and when it ends. */
   report?: (line: object) => void;
   state?: GenerationsState;
@@ -106,15 +115,7 @@ export function createGenerations({
   /**
    * Feeds the machine what happens to an operation after its generation stopped: settling and running out of time.
    */
-  async function operate({
-    entry,
-    name,
-    event
-  }: {
-    entry: Running;
-    name: string;
-    event: import("./state/generation-step.ts").GenerationEventData;
-  }) {
+  async function operate({ entry, name, event }: { entry: Running; name: string; event: GenerationEventData }) {
     const ended = (entry.operations ?? []).find(({ id }) => id === event.operationId);
     if (ended) {
       report({
@@ -151,7 +152,7 @@ export function createGenerations({
   }: {
     entry: Running;
     name: string;
-    operation: import("./state/operation-step.ts").OperationInfo | undefined;
+    operation: OperationInfo | undefined;
   }) {
     if (operation === undefined || operations === undefined) {
       return;
@@ -208,13 +209,7 @@ export function createGenerations({
    * Tells the machine which operations of the generation are open, so its stop knows what to leave alive.
    * @returns The effects that watch them
    */
-  function adoptOperations({
-    entry,
-    name
-  }: {
-    entry: Running;
-    name: string;
-  }): import("./state/generation-step.ts").EffectData[] {
+  function adoptOperations({ entry, name }: { entry: Running; name: string }): EffectData[] {
     // One an earlier stop left running is that generation's to wait for, not this one's too
     const held = new Set([...lingering].flatMap(({ operations: open = [] }) => open.map(({ id }) => id)));
     return (operations?.running(name) ?? [])
@@ -249,8 +244,8 @@ export function createGenerations({
   }: {
     entry: Running;
     name: string;
-    event: import("./state/generation-step.ts").GenerationEventData;
-  }): Promise<import("./state/result.ts").Result<{ generation: number }>> {
+    event: GenerationEventData;
+  }): Promise<Result<{ generation: number }>> {
     const isAdopting = event.type === GenerationEvent.STOP && event.isForced !== true;
     const opened = isAdopting
       ? adoptOperations({
@@ -327,13 +322,7 @@ export function createGenerations({
    * @returns A failure when `deactivate` threw,
    * which is cleaned up after all, or when nothing ran
    */
-  async function stop({
-    name,
-    isForced = false
-  }: {
-    name: string;
-    isForced?: boolean;
-  }): Promise<import("./state/result.ts").Result<{ generation: number }>> {
+  async function stop({ name, isForced = false }: { name: string; isForced?: boolean }) {
     const stopping = running.get(name);
     if (!stopping) {
       return fail({
@@ -368,7 +357,7 @@ export function createGenerations({
     failure: string;
     /** Tags what its code asks of the web. */
     generation: number;
-  }): Promise<import("./state/result.ts").Result<{ generation: number }>> {
+  }) {
     const next: Running = {
       file,
       generation,
@@ -400,7 +389,7 @@ export function createGenerations({
           context: live.wrapContext({
             context,
             subscriptions: next.subscriptions
-          }) as import("vscode").ExtensionContext
+          }) as vscodeExtensionContext
         });
       }
       const returned = await live.runInScope({
@@ -488,7 +477,7 @@ export function createGenerations({
     entrypoint: HostEntrypoint;
     exported: unknown;
     generation?: number;
-  }): Promise<import("./state/result.ts").Result<{ generation: number }>> {
+  }) {
     const { name } = entrypoint;
     const previous = running.get(name);
     let again = generation;
@@ -551,7 +540,7 @@ export function createGenerations({
   });
 
   /** @returns A failure names what threw */
-  async function stopAll(): Promise<import("./state/result.ts").Result<{ stopped: string[] }>> {
+  async function stopAll() {
     const names = [...running.keys()].reverse();
 
     const threw: string[] = [];
@@ -599,7 +588,7 @@ export function createGenerations({
     adoptViews,
     names: () => [...running.keys()],
     /** @returns The swap's line about operations that outlive their old module */
-    describeLingering: (): string | undefined =>
+    describeLingering: () =>
       describeStillRunning({
         operations: [...lingering].flatMap(({ operations: open = [] }) => open),
         now: Date.now()

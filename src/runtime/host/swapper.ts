@@ -3,13 +3,15 @@
 import path from "node:path";
 import { performance } from "node:perf_hooks";
 
-import type { HostEntrypoint } from "../entrypoints/discover.ts";
+import type { HostEntrypoint } from "#runtime/entrypoints/discover.ts";
+
 import { modulesNaming, modulesReading } from "./changes/named-files.ts";
 import { planSwap } from "./changes/plan.ts";
 import { describeError } from "./log.ts";
 import { collectStaleModules } from "./module-graph.ts";
 import type { HostModule } from "./module-graph.ts";
 import { fail, ok, Reason } from "./state/result.ts";
+import type { Result } from "./state/result.ts";
 import {
   adoptSwapperState,
   createSwapperState,
@@ -18,13 +20,15 @@ import {
   failedEdits,
   failedNames
 } from "./state/states.ts";
+import type { SwapperState as statesSwapperState, LegacySwapperState } from "./state/states.ts";
 import { SwapperEffect, SwapperEvent } from "./state/swapper/names.ts";
+import type { SwapperEventData, SwapperEffectData } from "./state/swapper/names.ts";
 import type { SwapperParts } from "./state/swapper/parts.ts";
 import { describeModules, elapsedMilliseconds } from "./state/swapper/report.ts";
 import { answerOf, apply, dispatch } from "./state/swapper/shell.ts";
 
 /** What a later session's swapper takes over: the tables, or the sets an earlier version of the runtime left. */
-export type SwapperState = import("./state/states.ts").SwapperState | import("./state/states.ts").LegacySwapperState;
+export type SwapperState = statesSwapperState | LegacySwapperState;
 
 /**
  * Re-evaluates edited modules one batch at a time: edits that arrive mid-swap wait for the next batch, so
@@ -69,7 +73,7 @@ export function createSwapper({
     return queue;
   }
 
-  function send(event: import("./state/swapper/names.ts").SwapperEventData) {
+  function send(event: SwapperEventData) {
     return dispatch({
       state,
       event,
@@ -82,7 +86,7 @@ export function createSwapper({
     return discover().filter(({ name }) => names.includes(name));
   }
 
-  const handlers: Record<string, (effect: import("./state/swapper/names.ts").SwapperEffectData) => unknown> = {
+  const handlers: Record<string, (effect: SwapperEffectData) => unknown> = {
     [SwapperEffect.LOG]: ({ message }) => log(String(message)),
     [SwapperEffect.PLAN]({ ids = [] }) {
       const { evaluatedModules } = runner();
@@ -206,9 +210,7 @@ export function createSwapper({
    * @returns Every one of them now runs its latest
    * version; else the ones that do not
    */
-  async function startAll(
-    entrypoints: HostEntrypoint[]
-  ): Promise<import("./state/result.ts").Result<{ names: string[] }>> {
+  async function startAll(entrypoints: HostEntrypoint[]): Promise<Result<{ names: string[] }>> {
     // What they register must be contributed first
     await beforeStart?.();
 
@@ -250,9 +252,7 @@ export function createSwapper({
    * @returns A throw of the import is the effect's
    * to log and keep
    */
-  async function start(
-    entrypoint: HostEntrypoint | undefined
-  ): Promise<import("./state/result.ts").Result<{ generation: number }>> {
+  async function start(entrypoint: HostEntrypoint | undefined) {
     if (entrypoint === undefined) {
       return fail({
         kind: Reason.LOAD_FAILED,

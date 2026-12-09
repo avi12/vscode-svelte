@@ -6,9 +6,9 @@ import timers from "node:timers";
 import timersPromises from "node:timers/promises";
 import { promisify } from "node:util";
 
-import type { Handles } from "../../../live/handles/registry.ts";
-import type { OwningModule } from "../../../live/handles/registry.ts";
-import { createTimers } from "../../../live/handles/timers.ts";
+import type { Handles } from "#runtime/live/handles/registry.ts";
+import type { OwningModule } from "#runtime/live/handles/registry.ts";
+import { createTimers } from "#runtime/live/handles/timers.ts";
 
 /** What `util.promisify` answers for a function that has it. */
 const PROMISIFIED = promisify.custom;

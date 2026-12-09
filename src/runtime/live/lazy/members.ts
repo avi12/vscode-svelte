@@ -2,7 +2,7 @@
 // name. The live API serves them as getters that load their module when one is read, since the names are not known
 // without building it; a test holds this table to what those modules really export.
 
-import { DEFINED_BOX } from "../kept/opened/defined-box.ts";
+import { DEFINED_BOX } from "#runtime/live/kept/opened/defined-box.ts";
 
 export const KEPT_MEMBERS: Readonly<Record<string, readonly PropertyKey[]>> = {
   window: [

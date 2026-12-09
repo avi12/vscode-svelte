@@ -2,11 +2,15 @@
 
 import { AsyncLocalStorage } from "node:async_hooks";
 
-import { invoke as runInvocation } from "../../invocations.ts";
+import type { Disposable } from "vscode";
+
+import type { Generation } from "#runtime/live/generation.ts";
+import { invoke as runInvocation } from "#runtime/live/invocations.ts";
+import { createStore } from "#runtime/swap/kernel.ts";
+import type { Store } from "#runtime/swap/kernel.ts";
 
 /** How a command is named as what started an operation. */
 const COMMAND_ORIGIN = "command.";
-import { createStore } from "../../../swap/kernel.ts";
 
 /** A run of a command. */
 export interface Run {
@@ -39,7 +43,7 @@ interface Replay {
     value: string;
   };
 }
-type Registration = import("vscode").Disposable;
+type Registration = Disposable;
 type Register = (command: string, callback: (...args: unknown[]) => unknown, thisArg?: unknown) => Registration;
 
 /** A command as the extension registered it. */
@@ -64,8 +68,8 @@ export function createCommandRuns({
 }: {
   /** The real `vscode.commands` */
   commands: { registerCommand?: Register } | undefined;
-  generation: import("../../generation.ts").Generation;
-  store?: import("../../../swap/kernel.ts").Store;
+  generation: Generation;
+  store?: Store;
 }) {
   const { running, callbacks } = store.state({
     name: "commandRuns",
@@ -147,12 +151,7 @@ export function createCommandRuns({
     origin: Run;
     restoring?: unknown;
     replay?: Replay;
-  }):
-    | {
-        run: Run;
-        result: unknown;
-      }
-    | undefined {
+  }) {
     const registered = callbacks.get(origin.command);
     if (!registered) {
       return undefined;

@@ -33,14 +33,14 @@ interface Invocation {
   settling?: Set<() => void>;
 }
 
-function storage(): AsyncLocalStorage<Invocation> {
+function storage() {
   const shared = Object(globalThis);
   shared[INVOCATIONS] ??= new AsyncLocalStorage();
   return shared[INVOCATIONS];
 }
 
 /** The invocation the running code belongs to, if any. */
-export function currentInvocation(): Invocation | undefined {
+export function currentInvocation() {
   return storage().getStore();
 }
 
@@ -91,7 +91,7 @@ export function invoke<T>({
   task: () => T;
   isOperation?: boolean;
   isActivation?: boolean;
-}): T {
+}) {
   const invocation: Invocation = {
     label,
     scope,
@@ -127,7 +127,7 @@ export function invoke<T>({
  * one, so a body it reads is delivered; only the one that settled and was swapped out lets go. Taken at the call.
  * @param isRetired - Whether the generation of the caller was swapped out
  */
-export function retiredUnlessPending(isRetired: () => boolean): () => boolean {
+export function retiredUnlessPending(isRetired: () => boolean) {
   const invocation = currentInvocation();
   return () => isRetired() && (invocation === undefined || invocation.settled);
 }
@@ -154,7 +154,7 @@ interface Owner {
  * generation as its own and ends the ones of a swapped-out generation.
  * @returns What stops it
  */
-export function onHandBack(callback: (owner: Owner) => void): () => unknown {
+export function onHandBack(callback: (owner: Owner) => void) {
   handBacks.add(callback);
   return () => handBacks.delete(callback);
 }
@@ -162,7 +162,7 @@ export function onHandBack(callback: (owner: Owner) => void): () => unknown {
 let counter = 0;
 
 /** What `handles.own` ties a handle made now to, or nothing outside an invocation. */
-export function currentOwner(): Owner | undefined {
+export function currentOwner() {
   const invocation = currentInvocation();
   if (!invocation || invocation.settled) {
     return undefined;

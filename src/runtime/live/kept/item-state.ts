@@ -4,13 +4,15 @@
 
 import { isDeepStrictEqual } from "node:util";
 
-import { createStore } from "../../swap/kernel.ts";
+import type { Disposable } from "#runtime/live/disposables.ts";
+import { createStore } from "#runtime/swap/kernel.ts";
+import type { Store } from "#runtime/swap/kernel.ts";
 
 /** Stands for `show()` and `hide()`, which have no property to read. */
 const IS_SHOWN = "isShown";
 
 /** What this uses of a status item. */
-type Item = import("../disposables.ts").Disposable & {
+type Item = Disposable & {
   show?(): void;
   hide?(): void;
 };
@@ -33,7 +35,7 @@ interface Record_ {
 /**
  *
  */
-export function createItemStates(store: import("../../swap/kernel.ts").Store = createStore()) {
+export function createItemStates(store: Store = createStore()) {
   const state = store.state({
     name: "items",
     create: () => ({
@@ -45,7 +47,7 @@ export function createItemStates(store: import("../../swap/kernel.ts").Store = c
   });
   const { records, pending } = state;
 
-  function read({ item, record }: { item: Item; record: Record_ }): Values {
+  function read({ item, record }: { item: Item; record: Record_ }) {
     const properties = item as unknown as Values;
     return Object.fromEntries(
       record.fields.map(field => [field, field === IS_SHOWN ? record.isShown : properties[field]])
@@ -134,7 +136,7 @@ export function createItemStates(store: import("../../swap/kernel.ts").Store = c
     item: T;
     /** The properties the user sees */
     fields: readonly string[];
-  }): T {
+  }) {
     const record: Record_ = {
       fields: [...fields, IS_SHOWN],
       created: {},

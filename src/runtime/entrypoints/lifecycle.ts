@@ -1,18 +1,21 @@
 // How an entrypoint starts and stops, the same in the development loader and in the built extension.
 
 import type { ExtensionContext } from "vscode";
+import type * as vscodeTypes from "vscode";
 
 import type { Entrypoint } from "../../entrypoint/define.ts";
+import type { EntrypointKind } from "../../entrypoint/define.ts";
 import { register, REGISTRATIONS } from "./registrations.ts";
+import type { FetchAs } from "./registrations.ts";
 
-type Vscode = typeof import("vscode");
-type Kinds = typeof import("../../entrypoint/define.ts").EntrypointKind;
+type Vscode = typeof vscodeTypes;
+type Kinds = typeof EntrypointKind;
 
 /** The one kind that registers nothing itself. */
 const EXTENSION = "extension" satisfies Kinds["EXTENSION"];
 
 /** The definition an entrypoint module exports by default. */
-export function definitionOf({ name, exported }: { name: string; exported: unknown }): Entrypoint {
+export function definitionOf({ name, exported }: { name: string; exported: unknown }) {
   const definition = Object(exported).default;
 
   const kinds: Set<unknown> = new Set([EXTENSION, ...Object.keys(REGISTRATIONS)]);
@@ -37,8 +40,8 @@ export async function activateEntrypoint({
   definition: Entrypoint;
   context: ExtensionContext;
   /** The relay's `fetch`, in `dev`. */
-  fetchAs?: import("./registrations.ts").FetchAs;
-}): Promise<unknown> {
+  fetchAs?: FetchAs;
+}) {
   if (definition.kind === EXTENSION) {
     return definition.activate(context);
   }
@@ -89,7 +92,7 @@ export function publicApiOf(
     name: string;
     value: unknown;
   }[]
-): unknown {
+) {
   const given = returns.filter(({ value }) => value !== undefined);
   const [first] = given;
   if (first && given.length === 1) {
@@ -145,10 +148,7 @@ export function createExtension({
     name: string;
     load: () => Promise<unknown>;
     context: ExtensionContext;
-  }): Promise<{
-    name: string;
-    value: unknown;
-  }> {
+  }) {
     try {
       const definition = definitionOf({
         name,

@@ -1,10 +1,14 @@
 // Test, comment, source control and notebook controllers, which stay across generations with what they hold: test items
 // and runs, comment threads, the commit message and resource groups, the picked kernel.
 
-import { createStore } from "../../swap/kernel.ts";
+import type { Disposable } from "#runtime/live/disposables.ts";
+import type { Generation } from "#runtime/live/generation.ts";
+import { createStore } from "#runtime/swap/kernel.ts";
+import type { Store } from "#runtime/swap/kernel.ts";
+
 import { createKeptResources } from "./resources.ts";
 
-type Controller = import("../disposables.ts").Disposable & Record<string, any>;
+type Controller = Disposable & Record<string, any>;
 /** A child a controller creates and the next generation takes over. */
 interface Child {
   /** The controller's function that creates it */
@@ -109,8 +113,8 @@ export function createControllers({
 }: {
   /** The real module */
   vscode: Record<string, any>;
-  generation: import("../generation.ts").Generation;
-  store?: import("../../swap/kernel.ts").Store;
+  generation: Generation;
+  store?: Store;
   /**
    * More that a controller of a
    * namespace answers in place of VS Code's
@@ -247,7 +251,7 @@ export function createControllers({
     factories: factories(),
     release,
     /** @returns What disposing what the new code did not create again threw */
-    dropUnclaimed: (): unknown[] => [
+    dropUnclaimed: () => [
       ...[...families.values()]
         .map(childrenOf)
         .flatMap(({ child, kept }) => (child.isDropped ? kept.dropUnclaimed() : [])),

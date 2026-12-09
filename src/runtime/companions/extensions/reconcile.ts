@@ -2,7 +2,12 @@
 // then adds the new ones, each step verified by what VS Code then lists. No window reloads, and the running
 // extension is not touched.
 
-import { Route, RouteError } from "../route-failure.ts";
+import type * as vscodeTypes from "vscode";
+
+import { Route, RouteError } from "#runtime/companions/route-failure.ts";
+import type { RouteName } from "#runtime/companions/route-failure.ts";
+
+import type { Entry } from "./extensions-list.ts";
 
 /** How long VS Code may take to follow its list, and how often it is asked. */
 const TIMEOUT_MILLISECONDS = 15_000;
@@ -16,13 +21,11 @@ const COLOR_SECTION = "workbench";
 const COLOR_SETTING = "colorCustomizations";
 const RESTYLE_SCOPE = "[vscode-svelte-restyle]";
 
-function delay(milliseconds: number): Promise<void> {
+function delay(milliseconds: number) {
   return new Promise(resolve => {
     setTimeout(resolve, milliseconds);
   });
 }
-
-import type { Entry } from "./extensions-list.ts";
 
 /** What reaches the files, which a web extension host asks the dev server for. */
 export interface CompanionIo {
@@ -113,7 +116,7 @@ export function createReconciler({
   visibleViews,
   timeout = TIMEOUT_MILLISECONDS
 }: {
-  vscode: typeof import("vscode");
+  vscode: typeof vscodeTypes;
   io: CompanionIo;
   /** The ids of the contributed views on screen */
   visibleViews: () => string[];
@@ -129,7 +132,7 @@ export function createReconciler({
     again,
     isUnseen = false
   }: {
-    route: import("../route-failure.ts").RouteName;
+    route: RouteName;
     expected: string;
     isDone: () => boolean;
     again?: () => Promise<void>;
@@ -239,7 +242,7 @@ export function createReconciler({
    * @param parts - The plan's companions, and the ids the list names
    * @returns The companions that were added again
    */
-  async function restoreDropped({ wanted, held }: { wanted: Companion[]; held: Set<string> }): Promise<Companion[]> {
+  async function restoreDropped({ wanted, held }: { wanted: Companion[]; held: Set<string> }) {
     const isUnverifiable = io.followMilliseconds !== undefined;
     const dropped = isUnverifiable
       ? []
@@ -258,11 +261,7 @@ export function createReconciler({
    * What a companion VS Code runs holds of views and containers, read off its manifest: a companion the plan no
    * longer lists is known by nothing else. A host that sees no companion reads none, and swaps one at a time.
    */
-  function holdsOf(id: string): {
-    views: Set<string>;
-    containers: Set<string>;
-    viewContainers: Set<string>;
-  } {
+  function holdsOf(id: string) {
     const contributes = Object(Object(vscode.extensions.getExtension(id)?.packageJSON).contributes);
     const places = Object(contributes.views);
 
@@ -294,10 +293,7 @@ export function createReconciler({
     added: Companion[];
     removed: string[];
     held: string[];
-  }): {
-    early: Companion[];
-    keepalives: Companion[];
-  } {
+  }) {
     const gone = removed.map(holdsOf);
     const taken = new Set(gone.flatMap(({ views, containers }) => [...views, ...containers]));
     const early = added.filter(({ id, views, containers = [] }) => {
@@ -327,10 +323,7 @@ export function createReconciler({
    * Brings what VS Code holds to the plan.
    * @throws When VS Code does not follow.
    */
-  async function reconcile(plan: Plan): Promise<{
-    added: Companion[];
-    removed: string[];
-  }> {
+  async function reconcile(plan: Plan) {
     const held = (await io.readList()).map(entry => entry.identifier.id).filter(id => id.startsWith(plan.prefix));
     const wanted = new Set(plan.extensions.map(({ id }) => id));
     const gone = held.filter(id => !wanted.has(id));

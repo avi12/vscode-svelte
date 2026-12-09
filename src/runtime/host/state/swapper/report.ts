@@ -3,7 +3,7 @@
 import path from "node:path";
 import { performance } from "node:perf_hooks";
 
-import type { HostModule } from "../../module-graph.ts";
+import type { HostModule } from "#runtime/host/module-graph.ts";
 
 /** E.g. `2 modules (lib/a.ts, lib/b.ts)`. */
 export function describeModules({ root, modules }: { root: string; modules: Set<HostModule> }) {

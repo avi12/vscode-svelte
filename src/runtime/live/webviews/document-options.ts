@@ -1,6 +1,8 @@
 // What makes VS Code load a new document for a webview's options, and what a development page can do without
 
-type Options = import("vscode").WebviewOptions;
+import type { WebviewOptions } from "vscode";
+
+type Options = WebviewOptions;
 
 /** What VS Code compares to tell whether options need a new document. */
 export function documentOptions(options: Options | undefined) {

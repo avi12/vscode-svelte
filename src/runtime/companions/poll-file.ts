@@ -45,7 +45,7 @@ export function pollContents({
   isPersistent?: boolean;
   /** The file system, for a test's */
   system?: FileSystem;
-}): () => void {
+}) {
   let seen = digestOf({
     file,
     read: system.readFileSync

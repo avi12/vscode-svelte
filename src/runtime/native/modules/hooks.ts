@@ -1,9 +1,12 @@
 // How Node resolves and loads one graph's module versions and the modules that stand for what the loader holds
 
+import type { RegisterHooksOptions } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { VSCODE_SPECIFIER } from "../options.ts";
+import { VSCODE_SPECIFIER } from "#runtime/native/options.ts";
+
+import type { handleRegistry } from "./tracked/handle-registry.ts";
 import { standInSource } from "./tracked/stand-in.ts";
 
 /** The server's mark of a dependency, followed by its file URL. */
@@ -24,7 +27,7 @@ interface HookParts {
    */
   isDependency: ((file: string) => boolean) | undefined;
   /** The stand-ins of the builtins whose handles are noted. */
-  tracked: ReturnType<typeof import("./tracked/handle-registry.ts").handleRegistry> | undefined;
+  tracked: ReturnType<typeof handleRegistry> | undefined;
   /** The version an import of an id gets now. */
   currentVersionOf: (id: string) => { url: string } | undefined;
   /** The source of each version Node has not loaded, by URL. */
@@ -34,7 +37,7 @@ interface HookParts {
 /**
  *
  */
-export function graphHooks(parts: HookParts): import("node:module").RegisterHooksOptions {
+export function graphHooks(parts: HookParts): RegisterHooksOptions {
   const { ownMark, apiUrl, apiExpression, api, isDependency, tracked, currentVersionOf, unloaded } = parts;
 
   function isDependencyUrl(url: string | undefined) {

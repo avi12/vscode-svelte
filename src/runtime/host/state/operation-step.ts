@@ -2,6 +2,8 @@
 // `generation-step.cjs` delegates here and spreads these names into its own `Effect` and `GenerationEvent`
 
 /** How long an operation may outlive its generation before it is cut off, unless the project says otherwise. */
+import type { EffectData } from "./generation-step.ts";
+
 export const MILLISECONDS_PER_SECOND = 1000;
 
 /** What happened to an operation of a generation. */
@@ -81,25 +83,19 @@ export interface OperationState {
 /**
  *
  */
-export function describeFinished(name: string): string {
+export function describeFinished(name: string) {
   return `Operation "${name}" finished; old module released`;
 }
 
 /**
  *
  */
-export function describeCutOff({ name, minutes }: { name: string; minutes: number | undefined }): string {
+export function describeCutOff({ name, minutes }: { name: string; minutes: number | undefined }) {
   return `Cut off operation "${name}" after ${minutes} minutes; it ran past maxOperationMinutes`;
 }
 
 /** @returns The line a swap adds when operations outlive their old module, else nothing */
-export function describeStillRunning({
-  operations,
-  now
-}: {
-  operations: OperationInfo[];
-  now: number;
-}): string | undefined {
+export function describeStillRunning({ operations, now }: { operations: OperationInfo[]; now: number }) {
   if (operations.length === 0) {
     return undefined;
   }
@@ -120,13 +116,7 @@ function openOf({ operations = [] }: OperationState) {
  * @param parts - `isForced`: the extension is shutting down, so nothing is kept alive
  * @returns Whether a stop must leave the old module's `deactivate` for later
  */
-export function mustDefer({
-  state,
-  isForced = false
-}: {
-  state: OperationState;
-  isForced?: boolean | undefined;
-}): boolean {
+export function mustDefer({ state, isForced = false }: { state: OperationState; isForced?: boolean | undefined }) {
   return !isForced && openOf(state).length > 0;
 }
 
@@ -137,10 +127,7 @@ function settle({
 }: {
   state: OperationState & { phase?: string | undefined };
   operation: OperationInfo;
-}): {
-  state: OperationState;
-  effects: import("./generation-step.ts").EffectData[];
-} {
+}) {
   const operations = openOf(state).filter(({ id }) => id !== operation.id);
   const isReleased = operations.length === 0 && state.isDeactivateDeferred === true;
   return {
@@ -187,7 +174,7 @@ export function stepOperation<S extends { phase?: string | undefined }>({
   };
 }): {
   state: S & OperationState;
-  effects: import("./generation-step.ts").EffectData[];
+  effects: EffectData[];
 } {
   const { operation, operationId } = event;
   const known = openOf(state).find(({ id }) => id === (operation?.id ?? operationId));

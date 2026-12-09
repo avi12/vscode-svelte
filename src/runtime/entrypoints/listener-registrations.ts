@@ -1,8 +1,11 @@
 // How the entrypoints that listen or report register: events, file system watchers, diagnostics, telemetry and notebook
 // renderer messages
 
-type ListenerKind = import("../../entrypoint/registrations/listeners.ts").ListenerEntrypoint["kind"];
-type Register<K extends ListenerKind> = import("./registrations.ts").Register<K>;
+import type { ListenerEntrypoint } from "../../entrypoint/registrations/listeners.ts";
+import type { Register as registrationsRegister } from "./registrations.ts";
+
+type ListenerKind = ListenerEntrypoint["kind"];
+type Register<K extends ListenerKind> = registrationsRegister<K>;
 
 const WATCHER_EVENTS = ["onDidCreate", "onDidChange", "onDidDelete"] as const;
 

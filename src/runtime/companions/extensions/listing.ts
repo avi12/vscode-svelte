@@ -6,7 +6,10 @@ import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
-import { REFRESH_SUFFIX } from "../files.ts";
+import type * as vscodeTypes from "vscode";
+
+import { REFRESH_SUFFIX } from "#runtime/companions/files.ts";
+
 import { changeList, readList } from "./extensions-list.ts";
 
 /** How long VS Code is given to see one write of its list before the next. */
@@ -27,7 +30,7 @@ export async function refreshView({
   vscode,
   settle = () => delay(SETTLE_MILLISECONDS)
 }: {
-  vscode: typeof import("vscode");
+  vscode: typeof vscodeTypes;
   /** Resolves once VS Code has seen the last write */
   settle?: () => Promise<unknown>;
 }) {
@@ -117,7 +120,7 @@ export async function refreshListing({
  * @throws When VS Code does not add it, which leaves both listed for a window reload.
  */
 export async function handOver(given: {
-  vscode: typeof import("vscode");
+  vscode: typeof vscodeTypes;
   /** The list's file */
   list: string;
   /** The renamed extension's id */

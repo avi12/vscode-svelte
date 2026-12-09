@@ -4,7 +4,9 @@
 // document when hidden, the page keeps Ctrl+F from VS Code without the find widget, and a second editor of a document
 // that allows one gives way to the first
 
-type Kept = import("../surfaces.ts").KeptType<any>;
+import type { KeptType } from "#runtime/live/surfaces.ts";
+
+type Kept = KeptType<any>;
 
 /** What a webview view is registered with, whatever the code asks. */
 export function viewOptions() {

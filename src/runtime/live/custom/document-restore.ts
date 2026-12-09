@@ -4,17 +4,21 @@
 // again from its backup
 
 import type { CustomDocument } from "vscode";
+import type { Uri, CustomReadonlyEditorProvider, CancellationToken } from "vscode";
 
-import { NEVER_CANCELLED } from "../surfaces.ts";
+import type { HandoffCustomEditorProvider } from "#entrypoint/define.ts";
+import type { OwningModule } from "#runtime/live/handles/registry.ts";
+import { NEVER_CANCELLED } from "#runtime/live/surfaces.ts";
+
 import type { DocumentRecord } from "./custom-documents.ts";
 
 /**
  *
  */
-export type Destination = () => import("vscode").Uri | undefined;
+export type Destination = () => Uri | undefined;
 
-type Provider = import("vscode").CustomReadonlyEditorProvider;
-type HandoffProvider = import("#entrypoint/define.ts").HandoffCustomEditorProvider;
+type Provider = CustomReadonlyEditorProvider;
+type HandoffProvider = HandoffCustomEditorProvider;
 
 function canHandOff(provider: Provider): provider is HandoffProvider {
   const { handoffVersion, handoff, adopt, undoEdit, redoEdit } = provider as Partial<HandoffProvider>;
@@ -31,12 +35,7 @@ export function handoffBetween({
   record: DocumentRecord;
   previous: Provider;
   next: Provider;
-}):
-  | {
-      from: HandoffProvider;
-      to: HandoffProvider;
-    }
-  | undefined {
+}) {
   const canBothHandOff = canHandOff(previous) && canHandOff(next);
   if (!record.isPortable || !canBothHandOff) {
     return undefined;
@@ -69,8 +68,8 @@ async function openFromBackup({
   source: CustomDocument;
   provider: any;
   destination: Destination;
-  token: import("vscode").CancellationToken;
-}): Promise<CustomDocument> {
+  token: CancellationToken;
+}) {
   const opener = record.openers.get(source);
   const backup = await opener.backupCustomDocument(source, { destination: destination() }, token);
   try {
@@ -104,8 +103,8 @@ export function createRestorer(parts: {
   onError: (error: unknown) => void;
   onReplaced: (record: DocumentRecord) => unknown;
   within: <T>(parts: { record: DocumentRecord; task: () => T }) => T;
-  newOwner: () => import("../handles/registry.ts").OwningModule;
-  end: (ended: import("../handles/registry.ts").OwningModule[]) => void;
+  newOwner: () => OwningModule;
+  end: (ended: OwningModule[]) => void;
   keepFrom: (parts: { record: DocumentRecord; provider: any }) => void;
   disposeReplaced: (parts: any) => Promise<void>;
 }) {
@@ -238,7 +237,7 @@ export function createRestorer(parts: {
       from: HandoffProvider;
       to: HandoffProvider;
     };
-    token: import("vscode").CancellationToken;
+    token: CancellationToken;
   }) {
     record.isAdopting = true;
     return replaceDocument({

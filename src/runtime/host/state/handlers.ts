@@ -1,7 +1,12 @@
 // What each effect of a generation's life does against VS Code: the one place the effects meet the live API
 
-import { logDisposeErrors } from "../log.ts";
+import { logDisposeErrors } from "#runtime/host/log.ts";
+import type { Log } from "#runtime/host/log.ts";
+
 import { Effect } from "./generation-step.ts";
+import type { LiveGenerations, Running } from "./generation-types.ts";
+import type { OperationInfo } from "./operation-step.ts";
+import type { Handlers } from "./shell.ts";
 import { disposeSubscriptions } from "./teardown.ts";
 
 /** @returns The handlers for one entrypoint */
@@ -15,10 +20,10 @@ export function createHandlers({
   watch,
   close
 }: {
-  live: import("./generation-types.ts").LiveGenerations;
-  log: import("../log.ts").Log;
+  live: LiveGenerations;
+  log: Log;
   /** Runs `deactivate`. */
-  deactivate: (definition: import("./generation-types.ts").Running["definition"]) => unknown;
+  deactivate: (definition: Running["definition"]) => unknown;
   /** Hands what the entrypoint aborts to the next generation. */
   retire: (parts: { name: string }) => void;
   /** Publishes the combined `exports` of what runs. */
@@ -26,14 +31,10 @@ export function createHandlers({
   /** Says what the manifest lacks. */
   reportManifest: () => void;
   /** Listens for the operation to settle, and for its bound to run out. */
-  watch?: (parts: {
-    entry: import("./generation-types.ts").Running;
-    name: string;
-    operation: import("./operation-step.ts").OperationInfo | undefined;
-  }) => void;
+  watch?: (parts: { entry: Running; name: string; operation: OperationInfo | undefined }) => void;
   /** Ends a settled operation's registry entry. */
-  close?: (operation: import("./operation-step.ts").OperationInfo | undefined) => void;
-}): (parts: { entry: import("./generation-types.ts").Running; name: string }) => import("./shell.ts").Handlers {
+  close?: (operation: OperationInfo | undefined) => void;
+}): (parts: { entry: Running; name: string }) => Handlers {
   return ({ entry, name }) => ({
     [Effect.DEACTIVATE]: () =>
       live.runInScope({

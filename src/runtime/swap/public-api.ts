@@ -2,7 +2,8 @@
 // returns once, so they get a stand-in that forwards to what the newest generation returned, and the `exports` getter
 // answers what it returns now
 
-import { describeError } from "../host/log.ts";
+import { describeError } from "#runtime/host/log.ts";
+
 import { redirectExports } from "./exports-getter.ts";
 import { createForwarder, isForwardable, isPlainData } from "./forwarder.ts";
 

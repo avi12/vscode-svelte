@@ -22,7 +22,7 @@ export function announcementFile(signalFile: string) {
  * withdraws it. The announcement appears whole or not at all, and only the reader that wrote it withdraws it, as the
  * next one may have started before this one stops. A file that cannot be written leaves `dev` to the older format.
  */
-export function announceReader(signalFile: string): () => void {
+export function announceReader(signalFile: string) {
   const file = announcementFile(signalFile);
   const text = JSON.stringify({
     format: READER_FORMAT,

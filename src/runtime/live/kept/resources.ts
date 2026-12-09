@@ -1,10 +1,11 @@
 // Resources a generation can leave behind for the next one, because disposing them would take something off the
 // screen: a terminal and what runs in it, the Problems panel's entries, status items, decorations.
 
-import { createStore } from "../../swap/kernel.ts";
-import { disposeAll } from "../disposables.ts";
-import type { Disposable } from "../disposables.ts";
-import { createForward } from "../forward.ts";
+import { disposeAll } from "#runtime/live/disposables.ts";
+import type { Disposable } from "#runtime/live/disposables.ts";
+import { createForward } from "#runtime/live/forward.ts";
+import { createStore } from "#runtime/swap/kernel.ts";
+import type { Store } from "#runtime/swap/kernel.ts";
 
 /**
  *
@@ -45,7 +46,7 @@ function close({ entry, entries }: Owned) {
   entry.dispose();
 }
 
-function disposers(store: import("../../swap/kernel.ts").Store) {
+function disposers(store: Store) {
   const closeLater = store.delegating({
     name: "resources.close",
     implementation: close
@@ -75,7 +76,7 @@ export function createKeptResources<T extends Disposable>({
   scopeOf: () => string | undefined;
   /** Whether it ended on its own, such as a terminal the user closed */
   isGone?: (resource: T) => boolean;
-  store?: import("../../swap/kernel.ts").Store;
+  store?: Store;
   /** Those of the version before, oldest first */
   entries?: Set<Entry<T>>;
 }) {
@@ -96,7 +97,7 @@ export function createKeptResources<T extends Disposable>({
   }
 
   /** Takes a resource in, answering what the extension gets for it. */
-  function own({ key, resource }: { key: string; resource: T }): T {
+  function own({ key, resource }: { key: string; resource: T }) {
     const entry: Entry<T> = {
       key,
       scope: scopeOf(),
@@ -166,7 +167,7 @@ export function createKeptResources<T extends Disposable>({
     create: () => T;
     /** Applies this request to the resource left behind */
     adopt?: (resource: T) => void;
-  }): T {
+  }) {
     const kept = findFree(key);
     if (!kept) {
       return own({
@@ -200,7 +201,7 @@ export function createKeptResources<T extends Disposable>({
   }
 
   /** @returns The resources no running generation asked for */
-  function unclaimed(): T[] {
+  function unclaimed() {
     return [...entries].filter(entry => !entry.isHeld).map(entry => entry.resource);
   }
 
@@ -219,25 +220,25 @@ export function createKeptResources<T extends Disposable>({
     unclaimed,
     hold,
     /** @returns What disposing the unclaimed resources of such a key threw */
-    discard: (isStale: (key: string) => boolean): unknown[] => drop(entry => !entry.isHeld && isStale(entry.key)),
+    discard: (isStale: (key: string) => boolean) => drop(entry => !entry.isHeld && isStale(entry.key)),
     /**
      * Disposes the resources of such keys though they are held, so the next claim creates them anew.
      * @returns The entrypoints that held one
      */
-    forget(isStale: (key: string) => boolean): string[] {
+    forget(isStale: (key: string) => boolean) {
       const stale = [...entries].filter(entry => isStale(entry.key));
       drop(entry => stale.includes(entry));
       return stale.flatMap(({ scope }) => (scope === undefined ? [] : [scope]));
     },
     /** @returns What disposing the resources no running generation asked for threw */
-    dropUnclaimed: (): unknown[] => drop(entry => !entry.isHeld),
+    dropUnclaimed: () => drop(entry => !entry.isHeld),
     /** @returns What disposing every resource threw */
-    dropAll: (): unknown[] => drop(() => true)
+    dropAll: () => drop(() => true)
   };
 }
 
 /** The real function, run on its own namespace. */
-export function required<N extends object>({ namespace, name }: { namespace: N; name: keyof N }): Create {
+export function required<N extends object>({ namespace, name }: { namespace: N; name: keyof N }) {
   const create = namespace[name];
   if (typeof create !== "function") {
     throw new TypeError(`This VS Code does not offer ${String(name)}`);

@@ -4,29 +4,35 @@
 
 import * as vscode from "vscode";
 
-import { createPlanApplier } from "../companions/apply.ts";
-import { staleUnits } from "../host/changes/units.ts";
-import { createGenerations } from "../host/generations.ts";
-import { describeError, logDisposeErrors } from "../host/log.ts";
-import { createOwnerLookup } from "../host/module-graph.ts";
-import { createSwapperState } from "../host/state/states.ts";
-import { createSwapper } from "../host/swapper.ts";
-import { createLiveApi } from "../live-api.ts";
-import { isImageFile } from "../live/kept/views/icon-files.ts";
-import { createOperationsPort } from "../live/operations.ts";
-import { createGenerationClock } from "../relay/generation-clock.ts";
-import { CORE_VERSION, takeOver } from "../swap/handover.ts";
-import { createStore } from "../swap/kernel.ts";
+import { createPlanApplier } from "#runtime/companions/apply.ts";
+import type { CompanionIo } from "#runtime/companions/extensions/reconcile.ts";
+import { staleUnits } from "#runtime/host/changes/units.ts";
+import { createGenerations } from "#runtime/host/generations.ts";
+import type { GenerationsState } from "#runtime/host/generations.ts";
+import { describeError, logDisposeErrors } from "#runtime/host/log.ts";
+import { createOwnerLookup } from "#runtime/host/module-graph.ts";
+import { createSwapperState } from "#runtime/host/state/states.ts";
+import { createSwapper } from "#runtime/host/swapper.ts";
+import type { SwapperState } from "#runtime/host/swapper.ts";
+import { createLiveApi } from "#runtime/live-api.ts";
+import { isImageFile } from "#runtime/live/kept/views/icon-files.ts";
+import { createOperationsPort } from "#runtime/live/operations.ts";
+import { createGenerationClock } from "#runtime/relay/generation-clock.ts";
+import { CORE_VERSION, takeOver } from "#runtime/swap/handover.ts";
+import { createStore } from "#runtime/swap/kernel.ts";
+
+import type { Startup } from "./loader.ts";
+import type { Session } from "./loader.ts";
 import { EVENT, planKey, POST, QUERY, ROUTE } from "./protocol.ts";
+import type { Hello } from "./protocol.ts";
+import type { BridgeEvent } from "./protocol.ts";
+import type { CodeAnswer } from "./protocol.ts";
 import { createWebRelay } from "./relay.ts";
 import { createWebRunner } from "./runner.ts";
 
 const RETRY_MILLISECONDS = 1000;
 /** A web extension host's `getExtension` sees no companion, so VS Code is given this long to follow its list. */
 const FOLLOW_MILLISECONDS = 1000;
-
-import type { Hello } from "./protocol.ts";
-import type { BridgeEvent } from "./protocol.ts";
 
 function delay(milliseconds: number) {
   return new Promise(resolve => {
@@ -62,7 +68,7 @@ function createBridge(url: string) {
   }
 
   async function code({ route, query }: { route: string; query: Record<string, string> }) {
-    const answer: import("./protocol.ts").CodeAnswer = await ask({
+    const answer: CodeAnswer = await ask({
       route,
       query
     });
@@ -74,8 +80,8 @@ function createBridge(url: string) {
   }
 
   return {
-    hello: (): Promise<Hello> => ask({ route: ROUTE.HELLO }),
-    next: ({ epoch, plan }: { epoch: number; plan: string }): Promise<BridgeEvent> =>
+    hello: () => ask({ route: ROUTE.HELLO }),
+    next: ({ epoch, plan }: { epoch: number; plan: string }) =>
       ask({
         route: ROUTE.NEXT,
         query: {
@@ -83,7 +89,7 @@ function createBridge(url: string) {
           [QUERY.PLAN]: planKey(plan)
         }
       }),
-    plan: (): Promise<{ text: string }> => ask({ route: ROUTE.PLAN }),
+    plan: () => ask({ route: ROUTE.PLAN }),
     companions: {
       readList: () => ask({ route: ROUTE.LIST }),
       changeList: async change =>
@@ -102,7 +108,7 @@ function createBridge(url: string) {
       followMilliseconds: FOLLOW_MILLISECONDS,
       // A web worker's `Uri.file` takes no `\`
       locate: location => location.replaceAll("\\", "/")
-    } as import("../companions/extensions/reconcile.ts").CompanionIo,
+    } as CompanionIo,
     applied: () =>
       ask({
         route: ROUTE.APPLIED,
@@ -125,11 +131,8 @@ function createBridge(url: string) {
   };
 }
 
-import type { Startup } from "./loader.ts";
-import type { Session } from "./loader.ts";
-
 /** What outlives a session, for the next one to take over. */
-function createWebCore(hello: import("./protocol.ts").Hello) {
+function createWebCore(hello: Hello) {
   const ports: { ownerOf: () => string | undefined } = { ownerOf: () => undefined };
   return {
     version: CORE_VERSION,
@@ -142,8 +145,8 @@ function createWebCore(hello: import("./protocol.ts").Hello) {
     generations: {
       running: new Map(),
       reported: new Set()
-    } as import("../host/generations.ts").GenerationsState,
-    swapper: createSwapperState() as import("../host/swapper.ts").SwapperState,
+    } as GenerationsState,
+    swapper: createSwapperState() as SwapperState,
     /** The server's start the loaded modules are of. */
     epoch: hello.epoch
   };

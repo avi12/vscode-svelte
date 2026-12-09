@@ -2,13 +2,15 @@
 // it: the host posts the swap message's key with `false`, and `vscode-svelte/page` answers with the state under it.
 
 /** How long a page that does not answer, one without `vscode-svelte/page`, holds the swap up. */
+import type { Webview } from "vscode";
+
 const ANSWER_WAIT_MS = 500;
 
 /**
  * @param swapMessage - The key of the question and of its answer
  * @returns The page's state, or `undefined` when it gives none
  */
-export function createPageStateReader(swapMessage: string): (webview: import("vscode").Webview) => Promise<unknown> {
+export function createPageStateReader(swapMessage: string): (webview: Webview) => Promise<unknown> {
   return webview =>
     new Promise(resolve => {
       const subscription = webview.onDidReceiveMessage((message: any) => {

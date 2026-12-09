@@ -5,20 +5,31 @@
 // Making the API loads none of those modules (`live/lazy/parts.cjs`): each is required, so at its current version,
 // when first touched.
 
+import type { EventEmitter, ExtensionMode } from "vscode";
+
+import type { Register as customEditorsRegister } from "./live/custom/custom-editors.ts";
 import type { Disposable } from "./live/disposables.ts";
+import type * as forwardTypes from "./live/forward.ts";
+import type { Forwarded } from "./live/forward.ts";
+import type * as invocationsTypes from "./live/invocations.ts";
+import type { KeptWindow } from "./live/kept/index.ts";
 import { deferred, lazily } from "./live/lazy/lazy.ts";
 import { createLazyParts } from "./live/lazy/parts.ts";
+import type * as markdownStringTypes from "./live/markdown-string.ts";
+import type { PanelWindow, createOrphanPanels } from "./live/orphan-panels.ts";
+import type { Register } from "./live/views.ts";
 import { createStore } from "./swap/kernel.ts";
+import type { Store } from "./swap/kernel.ts";
 
-function forwardModule(): typeof import("./live/forward.ts") {
+function forwardModule(): typeof forwardTypes {
   return require("./live/forward.ts");
 }
 
-function markdownStringModule(): typeof import("./live/markdown-string.ts") {
+function markdownStringModule(): typeof markdownStringTypes {
   return require("./live/markdown-string.ts");
 }
 
-function invocationsModule(): typeof import("./live/invocations.ts") {
+function invocationsModule(): typeof invocationsTypes {
   return require("./live/invocations.ts");
 }
 /** What the live API calls on the `vscode` module itself; every other property is forwarded untouched. */
@@ -26,9 +37,9 @@ export interface VscodeModule {
   /** VS Code's disposable class */
   Disposable: new (callOnDispose: () => unknown) => Disposable;
   /** VS Code's event emitter class */
-  EventEmitter: new () => import("vscode").EventEmitter<any>;
+  EventEmitter: new () => EventEmitter<any>;
   /** VS Code's modes, which the context is given in */
-  ExtensionMode?: typeof import("vscode").ExtensionMode;
+  ExtensionMode?: typeof ExtensionMode;
   /** Whose lookups answer for the source */
   extensions?: {
     getExtension: (...args: any[]) => any;
@@ -44,11 +55,11 @@ export interface VscodeModule {
    * namespace whose views, editors and kept resources outlive generations
    */
   window: {
-    registerWebviewViewProvider: import("./live/views.ts").Register;
-    registerCustomEditorProvider: import("./live/custom/custom-editors.ts").Register;
+    registerWebviewViewProvider: Register;
+    registerCustomEditorProvider: customEditorsRegister;
     withProgress?: (...args: any[]) => any;
-  } & import("./live/kept/index.ts").KeptWindow &
-    Partial<import("./live/orphan-panels.ts").PanelWindow>;
+  } & KeptWindow &
+    Partial<PanelWindow>;
 }
 /**
  * Wraps the `vscode` module so each generation of a live-developed extension can be disposed as a whole, while its
@@ -63,7 +74,7 @@ export function createLiveApi<M extends VscodeModule>(parts: {
    */
   swapMessage: string;
   /** Remembers the opened panels */
-  panelState?: Parameters<typeof import("./live/orphan-panels.ts").createOrphanPanels>[0]["state"];
+  panelState?: Parameters<typeof createOrphanPanels>[0]["state"];
   /** The entrypoint the running code serves, outside its async context */
   ownerOf?: () => string | undefined;
   /** Answers `vscode.l10n` in place of VS Code's, which never rereads its bundle */
@@ -71,7 +82,7 @@ export function createLiveApi<M extends VscodeModule>(parts: {
   /** Says what a swap left pending */
   note?: ((line: string) => void) | undefined;
   /** That of the version this one takes over from */
-  store?: import("./swap/kernel.ts").Store;
+  store?: Store;
   /** What VS Code is given for a tree item */
   treeItem?: (item: any) => any;
   /** The extension's description now, which holds the views it contributes */
@@ -155,7 +166,7 @@ export function createLiveApi<M extends VscodeModule>(parts: {
     const root = store.state({
       name: "api",
       create() {
-        const record: import("./live/forward.ts").Forwarded = {
+        const record: Forwarded = {
           real: vscode,
           extra: {},
           answer: answers.namespaced
@@ -192,7 +203,7 @@ export function createLiveApi<M extends VscodeModule>(parts: {
    * The extension context as an entrypoint's `activate` gets it: subscriptions to its events, such as
    * `secrets.onDidChange`, belong to the entrypoint, and `context.subscriptions` is its own.
    */
-  function wrapContext<C extends object>({ context, subscriptions }: { context: C; subscriptions?: unknown[] }): C {
+  function wrapContext<C extends object>({ context, subscriptions }: { context: C; subscriptions?: unknown[] }) {
     storage.uri = Object(context).globalStorageUri ?? storage.uri;
     const wrapped = generation.wrap({ real: context });
     const extra = {
@@ -217,7 +228,7 @@ export function createLiveApi<M extends VscodeModule>(parts: {
    * Disposes what an entrypoint's generation created, or everything with no `scope`, keeping what outlives it.
    * @returns The errors the disposes threw
    */
-  function disposeGeneration(scope?: string): unknown[] {
+  function disposeGeneration(scope?: string) {
     const errors = generation.dispose(scope);
     // After, so that the disposes of this generation, its own included, are the ones withdrawn
     kept.release(scope);
@@ -230,7 +241,7 @@ export function createLiveApi<M extends VscodeModule>(parts: {
    * terminals, panels and comment threads; boxes it disposed come back.
    * @returns What failed to move to the new generation
    */
-  async function adoptViews(): Promise<unknown[]> {
+  async function adoptViews() {
     const errors = await surfaces.adopt();
     handles.resetContexts();
     insets.get().endSwap();
@@ -243,7 +254,7 @@ export function createLiveApi<M extends VscodeModule>(parts: {
    * Terminals stay open.
    * @returns The errors the disposes threw
    */
-  function dispose(): unknown[] {
+  function dispose() {
     linkCommands.dispose();
     insets.get().dispose();
     handles.dispose();
@@ -255,10 +266,7 @@ export function createLiveApi<M extends VscodeModule>(parts: {
    * views go to the successor with their pages.
    * @returns What the disposes threw, and how many pages stay behind
    */
-  function releaseRegistrations(): {
-    errors: unknown[];
-    openPages: number;
-  } {
+  function releaseRegistrations() {
     // The views go to the successor with their pages; the rest of what stays open is told
     views.get().handOff();
     const openPages = surfaces.openCount() + kept.openPanelCount();

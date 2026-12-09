@@ -59,7 +59,7 @@ export function restartOf(
       }
     | boolean
     | undefined
-): RestartRequest {
+) {
   if (typeof change === "boolean") {
     return change ? restart(RestartReason.REQUESTED) : SWAP;
   }
@@ -74,12 +74,12 @@ export function restartOf(
 /**
  *
  */
-export function isRestart(request: RestartRequest): boolean {
+export function isRestart(request: RestartRequest) {
   return request.kind === "restart";
 }
 
 /** Both asks in one: a restart stays one, with the first reason. */
-export function mergeRestarts({ first, second }: { first: RestartRequest; second: RestartRequest }): RestartRequest {
+export function mergeRestarts({ first, second }: { first: RestartRequest; second: RestartRequest }) {
   return isRestart(first) ? first : second;
 }
 
@@ -141,7 +141,7 @@ interface ReloadPlan {
 }
 type Plan = SwapPlan | RestartPlan | ReloadPlan;
 
-function planEdits({ state, ids }: { state: EditState; ids: string[] }): SwapPlan {
+function planEdits({ state, ids }: { state: EditState; ids: string[] }) {
   const { discovered, running, failed, failedEdits, staleFiles } = state;
   const stop = [...running.keys()].filter(name => !discovered.some(entrypoint => entrypoint.name === name));
   // A failed one is retried with an edit, not just because another file came or went
@@ -204,7 +204,7 @@ function planRuntime({ modules, restart: request }: RuntimeChange): Plan {
  * @param parts - Edits of the host modules, or a
  * change of the runtime's own.
  */
-export function planSwap({ state, changes }: { state?: EditState; changes: { ids: string[] } | RuntimeChange }): Plan {
+export function planSwap({ state, changes }: { state?: EditState; changes: { ids: string[] } | RuntimeChange }) {
   if ("modules" in changes) {
     return planRuntime(changes);
   }

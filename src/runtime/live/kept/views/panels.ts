@@ -1,18 +1,24 @@
 // Webview panels, which stay open across generations with their pages. The new code gets the open one when it creates a
 // panel of that view type; one it does not create is handed to it by the command that opened it, or its serializer.
 
-import { createStore } from "../../../swap/kernel.ts";
-import type { Entry } from "../resources.ts";
-import { createKeptResources } from "../resources.ts";
+import type { WebviewPanel, WebviewPanelSerializer, Webview } from "vscode";
 
-type Panel = import("vscode").WebviewPanel;
-import type { Run } from "../opened/command-runs.ts";
+import type { Generation } from "#runtime/live/generation.ts";
+import type { Run } from "#runtime/live/kept/opened/command-runs.ts";
+import type { CommandRuns } from "#runtime/live/kept/opened/command-runs.ts";
+import type { Entry } from "#runtime/live/kept/resources.ts";
+import { createKeptResources } from "#runtime/live/kept/resources.ts";
+import type { Surfaces } from "#runtime/live/surfaces.ts";
+import { createStore } from "#runtime/swap/kernel.ts";
+import type { Store } from "#runtime/swap/kernel.ts";
+
+type Panel = WebviewPanel;
 
 interface Serializer {
   scope: string | undefined;
-  serializer: import("vscode").WebviewPanelSerializer;
+  serializer: WebviewPanelSerializer;
 }
-type ReadPageState = (webview: import("vscode").Webview) => Promise<unknown>;
+type ReadPageState = (webview: Webview) => Promise<unknown>;
 
 /**
  *
@@ -20,11 +26,11 @@ type ReadPageState = (webview: import("vscode").Webview) => Promise<unknown>;
 export function createPanels(parts: {
   /** Opens a real panel */
   createPanel: (viewType: string, ...rest: any[]) => unknown;
-  surfaces: import("../../surfaces.ts").Surfaces;
-  generation: import("../../generation.ts").Generation;
-  commandRuns: import("../opened/command-runs.ts").CommandRuns;
+  surfaces: Surfaces;
+  generation: Generation;
+  commandRuns: CommandRuns;
   readPageState: ReadPageState;
-  store?: import("../../../swap/kernel.ts").Store;
+  store?: Store;
 }) {
   const { createPanel, surfaces, generation, commandRuns, readPageState, store = createStore() } = parts;
   const { closed, entries, openings, serializers } = store.state({
@@ -129,7 +135,7 @@ export function createPanels(parts: {
    * Hands each panel the new code did not create to it.
    * @returns The errors thrown right away
    */
-  function restore(): unknown[] {
+  function restore() {
     const errors: unknown[] = [];
     for (const panel of kept.unclaimed()) {
       try {

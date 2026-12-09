@@ -1,7 +1,8 @@
 // An extension host restart leaves the panels the extension opened as dead tabs, which the new host cannot reach:
 // the loader remembers their view types and closes the tabs left behind
 
-import { createStore } from "../swap/kernel.ts";
+import { createStore } from "#runtime/swap/kernel.ts";
+import type { Store } from "#runtime/swap/kernel.ts";
 
 /** Where the view types of the opened panels are kept, in the workspace's state. */
 const STATE_KEY = "vscodeSvelte.panelViewTypes";
@@ -43,7 +44,7 @@ export function createOrphanPanels({
         update(key: string, value: string[]): unknown;
       }
     | undefined;
-  store?: import("../swap/kernel.ts").Store;
+  store?: Store;
 }) {
   const { opened, leftBehind, restored } = store.state({
     name: "orphanPanels",

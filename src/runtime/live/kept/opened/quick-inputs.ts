@@ -3,8 +3,14 @@
 // code. One the code disposes during a swap is remembered, and the new code opens it again: by running the command that
 // opened it, or, for one opened by `activate`, as the new `activate` shows its own.
 
-import { createStore } from "../../../swap/kernel.ts";
+import type { Generation } from "#runtime/live/generation.ts";
+import { createStore } from "#runtime/swap/kernel.ts";
+import type { Store } from "#runtime/swap/kernel.ts";
+
 import { createBoxViews, initialStateOf, resetState } from "./box-view.ts";
+import type { View } from "./box-view.ts";
+import type { CommandRuns } from "./command-runs.ts";
+import type { DefinedBox } from "./defined-box.ts";
 import { createInterruptions } from "./interrupted.ts";
 import type { Box } from "./interrupted.ts";
 import type { Run } from "./interrupted.ts";
@@ -23,9 +29,9 @@ export function createQuickInputs({
   generation,
   store = createStore()
 }: {
-  commandRuns: import("./command-runs.ts").CommandRuns;
-  generation: import("../../generation.ts").Generation;
-  store?: import("../../../swap/kernel.ts").Store;
+  commandRuns: CommandRuns;
+  generation: Generation;
+  store?: Store;
 }) {
   const interruptions = createInterruptions({ store });
   const { standing, records, claimShown, closeBox, interrupt, release, dropAll } = interruptions;
@@ -88,7 +94,7 @@ export function createQuickInputs({
   });
 
   /** @param box - A new one */
-  function open<T extends Box>(box: T): T {
+  function open<T extends Box>(box: T) {
     const show = box.show?.bind(box);
     const dispose = box.dispose.bind(box);
 
@@ -149,7 +155,7 @@ export function createQuickInputs({
 
   const withdrawing = store.delegating({
     name: "boxes.withdraw",
-    implementation({ run, held, view }: { run: Run | undefined; held: Held; view: import("./box-view.ts").View }) {
+    implementation({ run, held, view }: { run: Run | undefined; held: Held; view: View }) {
       const { box } = held;
       const isKeepable = run !== undefined && records.get(box)?.isOpen === true;
       if (!isKeepable) {
@@ -170,13 +176,7 @@ export function createQuickInputs({
   });
 
   /** A box for a `define*` command: the one still open from before a swap, or a new one. */
-  function openDefined({
-    kind,
-    create
-  }: {
-    kind: BoxKind;
-    create: () => Box;
-  }): import("./defined-box.ts").DefinedBox<Box> {
+  function openDefined({ kind, create }: { kind: BoxKind; create: () => Box }): DefinedBox<Box> {
     const run = commandRuns.current();
     const adopted = adopt({
       kind,

@@ -2,6 +2,8 @@
 
 import path from "node:path";
 
+import type { HostEntrypoint } from "#runtime/entrypoints/discover.ts";
+
 /** What either engine tells of a module it evaluated. */
 export interface HostModule {
   /** Names it within its engine. */
@@ -22,7 +24,6 @@ export interface HostModules {
   /** One of them. */
   getModuleById: (id: string) => HostModule | undefined;
 }
-import type { HostEntrypoint } from "../entrypoints/discover.ts";
 
 /** How many frames of a stack are searched for a module of the extension. */
 const STACK_FRAMES = 40;
@@ -31,13 +32,7 @@ const STACK_FRAMES = 40;
  * The modules named by `ids` that the runner evaluated, plus everything that imports them, transitively: the only
  * modules whose instances go stale. Everything else keeps its instance and its state.
  */
-export function collectStaleModules({
-  evaluatedModules,
-  ids
-}: {
-  evaluatedModules: HostModules;
-  ids: string[];
-}): Set<HostModule> {
+export function collectStaleModules({ evaluatedModules, ids }: { evaluatedModules: HostModules; ids: string[] }) {
   const staleModules: Set<HostModule> = new Set();
   const pending = [...ids];
   for (let id = pending.pop(); id !== undefined; id = pending.pop()) {
@@ -62,7 +57,7 @@ export function createOwnerLookup({
 }: {
   evaluatedModules: HostModules;
   discover: () => HostEntrypoint[];
-}): () => string | undefined {
+}) {
   return () => {
     const modules = [...evaluatedModules.idToModuleMap.values()];
     for (const frame of stackFrames()) {

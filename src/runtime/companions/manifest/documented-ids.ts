@@ -79,7 +79,7 @@ function settingsQuery(query: string) {
 }
 
 /** The arguments of `executeCommand`, the command first, as VS Code is to get them under dev. */
-export function rewriteArguments(args: unknown[]): unknown[] {
+export function rewriteArguments(args: unknown[]) {
   const [command, first, ...rest] = args;
   const isWalkthrough = command === WALKTHROUGH_COMMAND;
   const isSettings = typeof command === "string" && SETTINGS_COMMANDS.has(command);
@@ -107,7 +107,7 @@ export function rewriteArguments(args: unknown[]): unknown[] {
 }
 
 /** The command and arguments of a `command:` link that takes the id; nothing for any other. */
-export function readLink(link: string): unknown[] | undefined {
+export function readLink(link: string) {
   const [, command = "", query = ""] = new RegExp(`^${COMMAND_LINK.source}$`, "u").exec(link) ?? [];
   const isTaking = command === WALKTHROUGH_COMMAND || SETTINGS_COMMANDS.has(command);
   if (!isTaking) {

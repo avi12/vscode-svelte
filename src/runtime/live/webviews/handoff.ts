@@ -3,11 +3,13 @@
 // them here, and the successor binds its own providers to them and resolves the open views again. A symbol every copy
 // of the loader shares, as the extensions run in one host.
 
+import type { WebviewViewProvider } from "vscode";
+
 const HANDOFF = Symbol.for("vscode-svelte.handoff");
 
-type KeptViewType = import("../surfaces.ts").KeptType<import("vscode").WebviewViewProvider>;
+type KeptViewType = import("../surfaces.ts").KeptType<WebviewViewProvider>;
 
-function shelf(): { views: Map<string, KeptViewType> } {
+function shelf() {
   const shared = globalThis as typeof globalThis & {
     [HANDOFF]?: { views: Map<string, KeptViewType> };
   };
@@ -24,7 +26,7 @@ export function leaveViews(views: Map<string, KeptViewType>) {
 }
 
 /** Takes the kept type a predecessor left for `viewType`; it is handed over once. */
-export function takeView(viewType: string): KeptViewType | undefined {
+export function takeView(viewType: string) {
   const { views } = shelf();
   const kept = views.get(viewType);
   views.delete(viewType);

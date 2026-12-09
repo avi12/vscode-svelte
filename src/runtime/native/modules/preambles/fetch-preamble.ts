@@ -6,7 +6,7 @@ import { usesBareName } from "./bare-names.ts";
 /** The global by which each graph's modules reach their `fetch`. */
 const FETCH_REGISTRY = "vscodeHotFetches";
 /** The `fetch` of each graph in this process, by token. */
-export function fetches(): Map<string, typeof fetch> {
+export function fetches() {
   const shared = Object(globalThis);
   shared[FETCH_REGISTRY] ??= new Map();
   return shared[FETCH_REGISTRY];

@@ -1,5 +1,11 @@
-function pluginConfigurationsModule(): typeof import("../../companions/manifest/plugin-configurations.ts") {
-  return require("../../companions/manifest/plugin-configurations.ts");
+import type { ExtensionMode as vscodeExtensionMode } from "vscode";
+
+import type * as pluginConfigurationsTypes from "#runtime/companions/manifest/plugin-configurations.ts";
+import type { Generation } from "#runtime/live/generation.ts";
+import type { Store } from "#runtime/swap/kernel.ts";
+
+function pluginConfigurationsModule(): typeof pluginConfigurationsTypes {
+  return require("#runtime/companions/manifest/plugin-configurations.ts");
 }
 // What a live-developed extension reads of itself and of VS Code's TypeScript extension. The installed copy runs as
 // from the Marketplace and holds hardly any contributions, so both are answered as the source would have them
@@ -11,7 +17,7 @@ export function developmentMode({
   vscode: { ExtensionMode },
   context
 }: {
-  vscode: { ExtensionMode?: typeof import("vscode").ExtensionMode };
+  vscode: { ExtensionMode?: typeof vscodeExtensionMode };
   context: object;
 }) {
   const isInstalled = ExtensionMode !== undefined && Object(context).extensionMode === ExtensionMode.Production;
@@ -38,8 +44,8 @@ export function createExtensionLookups({
     getExtension: (...args: any[]) => any;
     all: readonly any[];
   };
-  generation: import("../generation.ts").Generation;
-  store: import("../../swap/kernel.ts").Store;
+  generation: Generation;
+  store: Store;
   /** The extension's description now */
   manifest: () => unknown;
   ownId: () => string | undefined;

@@ -1,79 +1,105 @@
 // The surfaces of the live API, each a stand-in that requires and builds its module when first touched. Making them
 // loads nothing; a surface built by another one's first touch is built then, with the current version of its module.
 
+import type * as contributionsTypes from "#runtime/entrypoints/contributions.ts";
+import type { VscodeModule } from "#runtime/live-api.ts";
+import type * as backupsTypes from "#runtime/live/custom/backups.ts";
+import type * as customEditorsTypes from "#runtime/live/custom/custom-editors.ts";
+import type { Register as customEditorsRegister } from "#runtime/live/custom/custom-editors.ts";
+import type * as ownTypes from "#runtime/live/extensions/own.ts";
+import type * as generationTypes from "#runtime/live/generation.ts";
+import type { Generation } from "#runtime/live/generation.ts";
+import type * as registryTypes from "#runtime/live/handles/registry.ts";
+import type * as insetsTypes from "#runtime/live/insets.ts";
+import type * as indexTypes from "#runtime/live/kept/index.ts";
+import type * as operationsTypes from "#runtime/live/operations.ts";
+import type * as orphanPanelsTypes from "#runtime/live/orphan-panels.ts";
+import type { createOrphanPanels } from "#runtime/live/orphan-panels.ts";
+import type * as progressTypes from "#runtime/live/progress.ts";
+import type * as surfacesTypes from "#runtime/live/surfaces.ts";
+import type * as viewsTypes from "#runtime/live/views.ts";
+import type { Register } from "#runtime/live/views.ts";
+import type * as commandLinksTypes from "#runtime/live/webviews/command-links.ts";
+import type * as documentOptionsTypes from "#runtime/live/webviews/document-options.ts";
+import type * as clientsTypes from "#runtime/live/webviews/page-client/clients.ts";
+import type * as shownPagesTypes from "#runtime/live/webviews/shown-pages.ts";
+import type { createShownPages } from "#runtime/live/webviews/shown-pages.ts";
+import type * as generationClockTypes from "#runtime/relay/generation-clock.ts";
+import type { Store } from "#runtime/swap/kernel.ts";
+
 import { deferred, lazily, withLazyMembers } from "./lazy.ts";
 import { EXTENSION_MEMBERS, KEPT_MEMBERS } from "./members.ts";
 
-function generationModule(): typeof import("../generation.ts") {
-  return require("../generation.ts");
+function generationModule(): typeof generationTypes {
+  return require("#runtime/live/generation.ts");
 }
 
-function generationClockModule(): typeof import("../../relay/generation-clock.ts") {
-  return require("../../relay/generation-clock.ts");
+function generationClockModule(): typeof generationClockTypes {
+  return require("#runtime/relay/generation-clock.ts");
 }
 
-function registryModule(): typeof import("../handles/registry.ts") {
-  return require("../handles/registry.ts");
+function registryModule(): typeof registryTypes {
+  return require("#runtime/live/handles/registry.ts");
 }
 
-function operationsModule(): typeof import("../operations.ts") {
-  return require("../operations.ts");
+function operationsModule(): typeof operationsTypes {
+  return require("#runtime/live/operations.ts");
 }
 
-function commandLinksModule(): typeof import("../webviews/command-links.ts") {
-  return require("../webviews/command-links.ts");
+function commandLinksModule(): typeof commandLinksTypes {
+  return require("#runtime/live/webviews/command-links.ts");
 }
 
-function shownPagesModule(): typeof import("../webviews/shown-pages.ts") {
-  return require("../webviews/shown-pages.ts");
+function shownPagesModule(): typeof shownPagesTypes {
+  return require("#runtime/live/webviews/shown-pages.ts");
 }
 
-function clientsModule(): typeof import("../webviews/page-client/clients.ts") {
-  return require("../webviews/page-client/clients.ts");
+function clientsModule(): typeof clientsTypes {
+  return require("#runtime/live/webviews/page-client/clients.ts");
 }
 
-function documentOptionsModule(): typeof import("../webviews/document-options.ts") {
-  return require("../webviews/document-options.ts");
+function documentOptionsModule(): typeof documentOptionsTypes {
+  return require("#runtime/live/webviews/document-options.ts");
 }
 
-function surfacesModule(): typeof import("../surfaces.ts") {
-  return require("../surfaces.ts");
+function surfacesModule(): typeof surfacesTypes {
+  return require("#runtime/live/surfaces.ts");
 }
 
-function backupsModule(): typeof import("../custom/backups.ts") {
-  return require("../custom/backups.ts");
+function backupsModule(): typeof backupsTypes {
+  return require("#runtime/live/custom/backups.ts");
 }
 
-function orphanPanelsModule(): typeof import("../orphan-panels.ts") {
-  return require("../orphan-panels.ts");
+function orphanPanelsModule(): typeof orphanPanelsTypes {
+  return require("#runtime/live/orphan-panels.ts");
 }
 
-function keptModule(): typeof import("../kept/index.ts") {
-  return require("../kept/index.ts");
+function keptModule(): typeof indexTypes {
+  return require("#runtime/live/kept/index.ts");
 }
 
-function contributionsModule(): typeof import("../../entrypoints/contributions.ts") {
-  return require("../../entrypoints/contributions.ts");
+function contributionsModule(): typeof contributionsTypes {
+  return require("#runtime/entrypoints/contributions.ts");
 }
 
-function viewsModule(): typeof import("../views.ts") {
-  return require("../views.ts");
+function viewsModule(): typeof viewsTypes {
+  return require("#runtime/live/views.ts");
 }
 
-function customEditorsModule(): typeof import("../custom/custom-editors.ts") {
-  return require("../custom/custom-editors.ts");
+function customEditorsModule(): typeof customEditorsTypes {
+  return require("#runtime/live/custom/custom-editors.ts");
 }
 
-function insetsModule(): typeof import("../insets.ts") {
-  return require("../insets.ts");
+function insetsModule(): typeof insetsTypes {
+  return require("#runtime/live/insets.ts");
 }
 
-function ownModule(): typeof import("../extensions/own.ts") {
-  return require("../extensions/own.ts");
+function ownModule(): typeof ownTypes {
+  return require("#runtime/live/extensions/own.ts");
 }
 
-function progressModule(): typeof import("../progress.ts") {
-  return require("../progress.ts");
+function progressModule(): typeof progressTypes {
+  return require("#runtime/live/progress.ts");
 }
 
 /** What the message's key takes for the declared sources of a development page. */
@@ -81,11 +107,11 @@ const SOURCES_SUFFIX = "/csp";
 
 /** @param parts - What `createLiveApi` was given */
 export function createLazyParts(parts: {
-  vscode: import("../../live-api.ts").VscodeModule;
+  vscode: VscodeModule;
   swapMessage: string;
-  store: import("../../swap/kernel.ts").Store;
+  store: Store;
   ownerOf: (() => string | undefined) | undefined;
-  panelState: Parameters<typeof import("../orphan-panels.ts").createOrphanPanels>[0]["state"];
+  panelState: Parameters<typeof createOrphanPanels>[0]["state"];
   note: ((line: string) => void) | undefined;
   treeItem: ((item: any) => any) | undefined;
   manifest: () => unknown;
@@ -136,32 +162,31 @@ export function createLazyParts(parts: {
       const { createCommandLinks } = commandLinksModule();
       const sources = `${swapMessage}${SOURCES_SUFFIX}`;
 
-      const shown: ReturnType<typeof import("../webviews/shown-pages.ts").createShownPages> =
-        shownPagesModule().createShownPages({
-          note,
-          store,
-          sources,
-          ...(parts.hasPageClient && {
-            client: clientsModule().createPageClients({
-              vscode,
-              swapMessage,
-              note,
-              store
-            })
-          }),
-          widen: documentOptionsModule().createWidening({
-            vscode,
-            ownId
-          }),
-          links: createCommandLinks({
+      const shown: ReturnType<typeof createShownPages> = shownPagesModule().createShownPages({
+        note,
+        store,
+        sources,
+        ...(parts.hasPageClient && {
+          client: clientsModule().createPageClients({
             vscode,
             swapMessage,
             note,
-            store,
-            shell: `<meta name="${sources}"`,
-            optionsOf: webview => shown.readOptions(webview)
+            store
           })
-        });
+        }),
+        widen: documentOptionsModule().createWidening({
+          vscode,
+          ownId
+        }),
+        links: createCommandLinks({
+          vscode,
+          swapMessage,
+          note,
+          store,
+          shell: `<meta name="${sources}"`,
+          optionsOf: webview => shown.readOptions(webview)
+        })
+      });
       return shown;
     })
   );
@@ -278,9 +303,9 @@ export function createLazyParts(parts: {
   function overridesByNamespace(): Record<string, Readonly<Record<PropertyKey, unknown>>> {
     const window = withLazyMembers({
       target: {
-        registerWebviewViewProvider: (...args: Parameters<import("../views.ts").Register>) =>
+        registerWebviewViewProvider: (...args: Parameters<Register>) =>
           views.get().registerWebviewViewProvider(...args),
-        registerCustomEditorProvider: (...args: Parameters<import("../custom/custom-editors.ts").Register>) =>
+        registerCustomEditorProvider: (...args: Parameters<customEditorsRegister>) =>
           customEditors.get().register(...args),
         ...(vscode.window?.withProgress && {
           withProgress: progressModule().createWithProgress({
@@ -311,7 +336,7 @@ export function createLazyParts(parts: {
                 handles.noteCommand(args);
                 // Required at the call, so it is the one the plan was noted in
                 return commandCaller.get()(
-                  ...require("../../companions/manifest/documented-ids.ts").rewriteArguments(args)
+                  ...require("#runtime/companions/manifest/documented-ids.ts").rewriteArguments(args)
                 );
               }
             }
@@ -345,7 +370,7 @@ export function createLazyParts(parts: {
   }
 
   /** @param built - Window first, so its cached wrapper carries the overrides */
-  function wrapNamespaces(built: import("../generation.ts").Generation) {
+  function wrapNamespaces(built: Generation) {
     for (const [name, overrides] of Object.entries(overridesByNamespace())) {
       const real = modules[name];
       if (real) {

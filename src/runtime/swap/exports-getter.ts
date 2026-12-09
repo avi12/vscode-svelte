@@ -16,7 +16,7 @@ export function redirectExports({
   extension: unknown;
   id: string;
   read: (held: unknown) => unknown;
-}): boolean {
+}) {
   if (typeof extension !== "object" || extension === null) {
     return false;
   }
@@ -54,7 +54,7 @@ function replace({
   owner: object;
   descriptor: PropertyDescriptor;
   original: () => unknown;
-}): Map<string, (held: unknown) => unknown> {
+}) {
   const readers: Map<string, (held: unknown) => unknown> = new Map();
 
   function get(this: { id?: unknown }) {

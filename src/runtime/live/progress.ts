@@ -2,14 +2,12 @@
 // and which ends, with everything it holds, when the task settles
 
 import { OperationKind } from "./operations.ts";
+import type { createOperations } from "./operations.ts";
 
 const UNTITLED = "progress";
 
 /** What `live/operations.cjs` answers, as far as this uses it */
-type OperationsPort = Pick<
-  ReturnType<typeof import("./operations.ts").createOperations>,
-  "open" | "run" | "endOperation"
->;
+type OperationsPort = Pick<ReturnType<typeof createOperations>, "open" | "run" | "endOperation">;
 
 /**
  *

@@ -1,23 +1,24 @@
-import { createStore } from "../swap/kernel.ts";
+import type { WebviewViewProvider, window as vscodeWindow, WebviewView, CancellationToken } from "vscode";
+
+import { createStore } from "#runtime/swap/kernel.ts";
+import type { Store } from "#runtime/swap/kernel.ts";
+
+import type { Disposable } from "./disposables.ts";
+import type { Surfaces } from "./surfaces.ts";
+import type { KeptType } from "./surfaces.ts";
 import { leaveViews, takeView } from "./webviews/handoff.ts";
 import { viewOptions, wantView } from "./webviews/registration-options.ts";
 
 /** Names how a view is resolved. */
 const RESOLVER = "view";
 
-import type { Surfaces } from "./surfaces.ts";
-
-type Provider = import("vscode").WebviewViewProvider;
-type KeptViewType = import("./surfaces.ts").KeptType<Provider>;
-type ViewOptions = Parameters<typeof import("vscode").window.registerWebviewViewProvider>[2];
+type Provider = WebviewViewProvider;
+type KeptViewType = KeptType<Provider>;
+type ViewOptions = Parameters<typeof vscodeWindow.registerWebviewViewProvider>[2];
 /**
  *
  */
-export type Register = (
-  viewType: string,
-  provider: Provider,
-  options?: ViewOptions
-) => import("./disposables.ts").Disposable;
+export type Register = (viewType: string, provider: Provider, options?: ViewOptions) => Disposable;
 
 /** The live `window.registerWebviewViewProvider`. */
 export function createViewRegistrar({
@@ -29,7 +30,7 @@ export function createViewRegistrar({
     registerWebviewViewProvider: Register;
   };
   surfaces: Surfaces;
-  store?: import("../swap/kernel.ts").Store;
+  store?: Store;
 }) {
   const viewTypes = store.state({
     name: "views",
@@ -43,12 +44,7 @@ export function createViewRegistrar({
   });
   const resolveView = store.delegating({
     name: "views.resolve",
-    implementation: (
-      kept: KeptViewType,
-      view: import("vscode").WebviewView,
-      context: unknown,
-      token: import("vscode").CancellationToken
-    ) =>
+    implementation: (kept: KeptViewType, view: WebviewView, context: unknown, token: CancellationToken) =>
       surfaces.open({
         kept,
         real: view,
@@ -73,11 +69,8 @@ export function createViewRegistrar({
       ? surfaces.reclaim(handed)
       : surfaces.keep((type: KeptViewType) => {
           const standIn = {
-            resolveWebviewView: (
-              view: import("vscode").WebviewView,
-              context: unknown,
-              token: import("vscode").CancellationToken
-            ) => type.route?.(view, context, token)
+            resolveWebviewView: (view: WebviewView, context: unknown, token: CancellationToken) =>
+              type.route?.(view, context, token)
           };
           return [window.registerWebviewViewProvider(viewType, standIn, viewOptions())];
         });
@@ -99,7 +92,7 @@ export function createViewRegistrar({
        * Leaves the view types for the loader of the renamed extension, which takes them with their open views.
        * @returns How many pages stay open in them
        */
-      handOff(): number {
+      handOff() {
         const left = new Map(viewTypes);
         let pages = 0;
         for (const [viewType, kept] of left) {

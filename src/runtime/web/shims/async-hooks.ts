@@ -31,7 +31,7 @@ export class AsyncLocalStorage<Store> {
    * `AsyncLocalStorage.run`, whose positional parameters the runtime calls.
    * @param given - The store, then the task
    */
-  run<Result>(...[store, task]: [store: Store | undefined, task: () => Result]): Result {
+  run<Result>(...[store, task]: [store: Store | undefined, task: () => Result]) {
     const previous = this.#store;
     this.#store = store;
     try {
@@ -51,7 +51,7 @@ export function pauseScopes() {
  * Puts the scopes back for the synchronous part that follows an `await`, and answers what it gave.
  * @param given - The scopes `pauseScopes` answered before the `await`, then its value
  */
-export function resumeScopes<Value>(...given: any[]): Value {
+export function resumeScopes<Value>(...given: any[]) {
   const [scopes, value] = given as [ReturnType<typeof pauseScopes>, Value];
   const before = pauseScopes();
   for (const [storage, store] of scopes) {

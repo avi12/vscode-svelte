@@ -4,7 +4,8 @@
 
 import childProcess from "node:child_process";
 
-import { currentInvocation } from "../../../live/invocations.ts";
+import { currentInvocation } from "#runtime/live/invocations.ts";
+
 import { note } from "./note-handle.ts";
 import type { OwnerOf } from "./process-handles.ts";
 import type { Patch } from "./process-handles.ts";

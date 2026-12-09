@@ -15,7 +15,7 @@ export async function takeOver<
     version: number;
     discard?: (() => Promise<void>) | undefined;
   }
->(handed: C | undefined): Promise<C | undefined> {
+>(handed: C | undefined) {
   if (!handed) {
     return undefined;
   }

@@ -1,15 +1,20 @@
 // Tree views stay registered across generations, so what the user expanded and selected stays; VS Code asks a relay,
 // which passes everything to the newest data provider.
 
-import { createStore } from "../../../swap/kernel.ts";
-import { createForward } from "../../forward.ts";
-import type { Entry } from "../resources.ts";
-import { createKeptResources } from "../resources.ts";
+import type { TreeDataProvider, TreeDragAndDropController, TreeViewOptions, EventEmitter } from "vscode";
 
-type Provider = import("vscode").TreeDataProvider<any>;
-type DragAndDrop = import("vscode").TreeDragAndDropController<any>;
-type Options = import("vscode").TreeViewOptions<any>;
-import type { Disposable } from "../../disposables.ts";
+import type { Disposable } from "#runtime/live/disposables.ts";
+import { createForward } from "#runtime/live/forward.ts";
+import type { Generation } from "#runtime/live/generation.ts";
+import type { createItemStates } from "#runtime/live/kept/item-state.ts";
+import type { Entry } from "#runtime/live/kept/resources.ts";
+import { createKeptResources } from "#runtime/live/kept/resources.ts";
+import { createStore } from "#runtime/swap/kernel.ts";
+import type { Store } from "#runtime/swap/kernel.ts";
+
+type Provider = TreeDataProvider<any>;
+type DragAndDrop = TreeDragAndDropController<any>;
+type Options = TreeViewOptions<any>;
 
 /** The fields of a tree view that the user sees. */
 const VIEW_FIELDS = ["title", "message", "description", "badge"] as const;
@@ -17,7 +22,7 @@ const VIEW_FIELDS = ["title", "message", "description", "badge"] as const;
 /** What one relay passes things to. */
 interface Relay {
   /** What VS Code listens to */
-  changed: import("vscode").EventEmitter<any>;
+  changed: EventEmitter<any>;
   /** The newest generation's */
   provider?: Provider;
   /** The newest generation's */
@@ -31,8 +36,8 @@ function createRelays({
   store,
   treeItem
 }: {
-  emitterClass: new () => import("vscode").EventEmitter<any>;
-  store: import("../../../swap/kernel.ts").Store;
+  emitterClass: new () => EventEmitter<any>;
+  store: Store;
   /** What VS Code is given for an item of the provider's */
   treeItem: (item: any) => any;
 }) {
@@ -62,12 +67,12 @@ function createRelays({
   });
 
   return {
-    create: (): Relay => ({ changed: new emitterClass() }),
+    create: () => ({ changed: new emitterClass() }),
     /**
      * @param parts - A generation's options
      * @returns What VS Code is given
      */
-    relayed({ relay, options }: { relay: Relay; options: Options }): Options {
+    relayed({ relay, options }: { relay: Relay; options: Options }) {
       const { dragAndDropController } = options;
       return {
         ...options,
@@ -133,10 +138,10 @@ function pendingView() {
 export function createTreeViews(parts: {
   /** The real `vscode.window` */
   window: Record<string, any>;
-  emitterClass: new () => import("vscode").EventEmitter<any>;
-  generation: import("../../generation.ts").Generation;
-  items: ReturnType<typeof import("../item-state.ts").createItemStates>;
-  store?: import("../../../swap/kernel.ts").Store;
+  emitterClass: new () => EventEmitter<any>;
+  generation: Generation;
+  items: ReturnType<typeof createItemStates>;
+  store?: Store;
   /** As the relays take it; the item itself unless given */
   treeItem?: (item: any) => any;
   /** Whether VS Code knows the view; true unless given */
@@ -274,7 +279,7 @@ export function createTreeViews(parts: {
      * Drops what is registered for the views, which VS Code contributed anew without a data provider.
      * @returns The entrypoints to run again, which register them anew
      */
-    forget: (viewIds: string[]): string[] => kept.forget(key => viewIds.includes(JSON.parse(key)[0])),
+    forget: (viewIds: string[]) => kept.forget(key => viewIds.includes(JSON.parse(key)[0])),
     createTreeView: (viewId: string, options: Options) =>
       claim({
         method: "createTreeView",

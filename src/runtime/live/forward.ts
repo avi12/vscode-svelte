@@ -1,6 +1,8 @@
 // Proxies that answer for the real `vscode` objects, and the checks that tell which values need one.
 
 /** Event properties are named like `onDidChangeTabs`; an object carrying them hands out subscriptions to track. */
+import type { Store } from "#runtime/swap/kernel.ts";
+
 export const EVENT_NAME = /^on[A-Z]/;
 
 /** What a proxy answers from; a later version may replace `extra`. */
@@ -20,7 +22,7 @@ function read({ record: { real, extra, answer }, key }: { record: Forwarded; key
 /**
  *
  */
-export function createForward(store: import("../swap/kernel.ts").Store) {
+export function createForward(store: Store) {
   const keyOf = store.delegating({
     name: "forward.property",
     implementation: read
@@ -69,7 +71,7 @@ export function createForward(store: import("../swap/kernel.ts").Store) {
    * A proxy answering for `real` from an empty target: VS Code freezes its namespaces, and the proxy invariants forbid
    * a proxy over a frozen object from answering anything but that object's own values.
    */
-  function forward(record: Forwarded): any {
+  function forward(record: Forwarded) {
     return proxied(record);
   }
 

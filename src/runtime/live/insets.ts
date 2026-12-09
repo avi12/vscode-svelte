@@ -1,8 +1,13 @@
 // The pages shown between editor lines outlive a swap: one the stopping generation disposes is held for a while, and the
 // next generation asking for the same place gets it back, with its page as it was
 
-import { createStore } from "../swap/kernel.ts";
+import type { WebviewOptions } from "vscode";
+
+import { createStore } from "#runtime/swap/kernel.ts";
+import type { Store } from "#runtime/swap/kernel.ts";
+
 import { createShownPages } from "./webviews/shown-pages.ts";
+import type { ShownPages } from "./webviews/shown-pages.ts";
 
 /** How long the next generation has to ask for an inset again; it may open its editor first. */
 export const HELD_MILLISECONDS = 3000;
@@ -25,8 +30,8 @@ export function createInsetKeeper({
 }: {
   /** VS Code's `window`. */
   window: any;
-  store?: import("../swap/kernel.ts").Store;
-  pages?: import("./webviews/shown-pages.ts").ShownPages;
+  store?: Store;
+  pages?: ShownPages;
 }) {
   const state = store.state({
     name: "insets",
@@ -49,7 +54,7 @@ export function createInsetKeeper({
     },
     set: {
       html: (webview: any, html: string) => pages.writeHtml(webview, html),
-      options: (webview: any, options: import("vscode").WebviewOptions) => pages.writeOptions(webview, options)
+      options: (webview: any, options: WebviewOptions) => pages.writeOptions(webview, options)
     },
     call: {
       postMessage: (webview: any, message: unknown) => webview.postMessage(message),

@@ -48,7 +48,7 @@ export function createStore() {
   }
 
   /** One stand-in per function, the same for every version. */
-  function escape<F extends object>({ prefix, functions }: { prefix: string; functions: F }): F {
+  function escape<F extends object>({ prefix, functions }: { prefix: string; functions: F }) {
     const source = functions as Record<PropertyKey, Function>;
     const keys = [...Object.keys(source), ...Object.getOwnPropertySymbols(source)];
     const standIns = keys.map(key => {

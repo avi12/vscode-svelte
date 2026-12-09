@@ -11,7 +11,7 @@ export function resolve(file: string) {
  * `path.relative`, for a file below `from`.
  * @param given - Where from, then what
  */
-export function relative(...given: any[]): string {
+export function relative(...given: any[]) {
   const [from, to] = given;
   return to.startsWith(`${from}/`) ? to.slice(from.length + 1) : to;
 }

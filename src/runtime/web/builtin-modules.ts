@@ -17,7 +17,7 @@ const MODULES = {
 };
 
 /** What an import of a builtin answers; nothing for any other specifier. */
-export function builtinModule(specifier: string): object | undefined {
+export function builtinModule(specifier: string) {
   const name = specifier.replace(/^node:/u, "");
   const key = name === "path/posix" ? "path" : name;
   return Object.entries(MODULES).find(([known]) => known === key)?.[1];

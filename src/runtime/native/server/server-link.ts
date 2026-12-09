@@ -3,7 +3,8 @@
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 
-import type { Log } from "../../host/log.ts";
+import type { Log } from "#runtime/host/log.ts";
+
 import { SETTINGS_CHANGED } from "./protocol.ts";
 
 interface ServerLinkParts {

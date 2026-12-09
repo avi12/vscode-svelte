@@ -1,20 +1,23 @@
 // The thin shell under `generation-step.cjs`: runs a list of effects in order, and keeps what each one threw as a result
 
-import { describeError } from "../log.ts";
+import { describeError } from "#runtime/host/log.ts";
+import type { Log } from "#runtime/host/log.ts";
+
 import { Effect } from "./generation-step.ts";
 import type { EffectData } from "./generation-step.ts";
 import { fail, ok, Reason } from "./result.ts";
+import type { Result, ReasonKind } from "./result.ts";
 import { SwapperEffect } from "./swapper/names.ts";
 import type { SwapperEffectData } from "./swapper/names.ts";
 
 interface Outcome {
   effect: EffectData | SwapperEffectData;
-  result: import("./result.ts").Result<unknown>;
+  result: Result<unknown>;
 }
 
 /** Which reason an effect's throw is reported as; the rest are `STOP_FAILED`. */
 
-const FAILURE_KINDS: Record<string, import("./result.ts").ReasonKind> = {
+const FAILURE_KINDS: Record<string, ReasonKind> = {
   [Effect.DEACTIVATE]: Reason.DEACTIVATE_FAILED,
   [Effect.ACTIVATE_NEXT]: Reason.ACTIVATE_FAILED,
   [Effect.ACTIVATE_PREVIOUS]: Reason.ACTIVATE_FAILED,
@@ -34,8 +37,8 @@ export async function runEffects({
   effects: (EffectData | SwapperEffectData)[];
   /** One per effect type */
   handlers: Record<string, (effect: any) => unknown>;
-  log: import("../log.ts").Log;
-}): Promise<Outcome[]> {
+  log: Log;
+}) {
   const outcomes: Outcome[] = [];
   for (const effect of effects) {
     const handler = handlers[effect.type];
@@ -74,6 +77,6 @@ export async function runEffects({
   return outcomes;
 }
 
-function isResult(value: unknown): value is import("./result.ts").Result<unknown> {
+function isResult(value: unknown): value is Result<unknown> {
   return typeof value === "object" && value !== null && "ok" in value && typeof value.ok === "boolean";
 }

@@ -1,15 +1,23 @@
 // The `window` and `languages` functions whose results outlive generations, and what ends them.
 
-import { createStore } from "../../swap/kernel.ts";
-import { disposeAll } from "../disposables.ts";
+import type { Disposable } from "vscode";
+
+import { disposeAll } from "#runtime/live/disposables.ts";
+import type { Generation } from "#runtime/live/generation.ts";
+import type { Surfaces } from "#runtime/live/surfaces.ts";
+import { createStore } from "#runtime/swap/kernel.ts";
+import type { Store } from "#runtime/swap/kernel.ts";
+
 import { createControllers } from "./controllers.ts";
 import { createItemStates } from "./item-state.ts";
 import { createCommandRuns } from "./opened/command-runs.ts";
 import { DEFINED_BOX } from "./opened/defined-box.ts";
+import type { BoxKind } from "./opened/defined-box.ts";
 import { createPrompts } from "./opened/prompts.ts";
 import { createQuickInputs } from "./opened/quick-inputs.ts";
 import { createOutputChannels } from "./output-channels.ts";
 import { createPtyRelays } from "./pty-relay.ts";
+import type { Lasting, Relay } from "./pty-relay.ts";
 import type { Entry } from "./resources.ts";
 import { createKeptResources, required } from "./resources.ts";
 import type { Resource } from "./resources.ts";
@@ -20,7 +28,7 @@ import { createPageStateReader } from "./views/page-state.ts";
 import { createPanels } from "./views/panels.ts";
 import { createTreeViews } from "./views/tree-views.ts";
 
-type Kept = Entry<import("vscode").Disposable>;
+type Kept = Entry<Disposable>;
 
 /** What the user sees of each kind of status item. */
 const STATUS_BAR_FIELDS = [
@@ -65,15 +73,15 @@ export interface KeptWindow {
 export function createKept(parts: {
   /** The real module */
   vscode: Record<string, any> & { window: KeptWindow };
-  generation: import("../generation.ts").Generation;
-  surfaces: import("../surfaces.ts").Surfaces;
+  generation: Generation;
+  surfaces: Surfaces;
   createPanel: Parameters<typeof createPanels>[0]["createPanel"];
   registerSerializer: (viewType: string, serializer: any) => unknown;
   /** Keys what a swap says to a page */
   swapMessage: string;
   /** Runs what outlives its generation */
-  lasting: import("./pty-relay.ts").Lasting;
-  store?: import("../../swap/kernel.ts").Store;
+  lasting: Lasting;
+  store?: Store;
   /** What VS Code is given for a tree item */
   treeItem?: (item: any) => any;
   /** Whether VS Code knows a tree view */
@@ -148,7 +156,7 @@ export function createKept(parts: {
     name: "kept",
     create: () => ({
       /** The pseudoterminal each terminal runs. */
-      relays: new WeakMap() as WeakMap<Resource, import("./pty-relay.ts").Relay>,
+      relays: new WeakMap() as WeakMap<Resource, Relay>,
       entries: {
         terminals: new Set<Kept>(),
         collections: new Set<Kept>(),
@@ -234,7 +242,7 @@ export function createKept(parts: {
               name: "createTextEditorDecorationType"
             })(options)
         }),
-      [DEFINED_BOX]: (kind: import("./opened/defined-box.ts").BoxKind) =>
+      [DEFINED_BOX]: (kind: BoxKind) =>
         boxes.openDefined({
           kind,
           create: () =>
@@ -321,7 +329,7 @@ export function createKept(parts: {
    * Once the new generations are set up.
    * @returns What disposing what they did not ask for again, or bringing back what was open, threw
    */
-  function endSwap(): unknown[] {
+  function endSwap() {
     const dropped = [controllers, treeViews, ...Object.values(redrawn)].flatMap(kind => kind.dropUnclaimed());
     const errors = [...dropped, ...panels.restore(), ...boxes.reopen(), ...prompts.reopen(), ...testRuns.rerun()];
     // Last, so that what a panel or box brought back is set up too
@@ -330,7 +338,7 @@ export function createKept(parts: {
   }
 
   /** @returns What disposing everything but the terminals threw */
-  function dispose(): unknown[] {
+  function dispose() {
     return [
       ...disposeAll(channels.release()),
       ...[prompts, boxes, panels, controllers, treeViews, ...Object.values(redrawn)].flatMap(kind => kind.dropAll())
@@ -338,7 +346,7 @@ export function createKept(parts: {
   }
 
   /** @returns What disposing what VS Code holds by the extension's ids threw; nothing the user has open closes */
-  function releaseRegistrations(): unknown[] {
+  function releaseRegistrations() {
     return [controllers, treeViews, ...Object.values(redrawn)].flatMap(kind => kind.dropAll());
   }
 

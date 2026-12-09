@@ -16,7 +16,7 @@ export function isDisposable(value: unknown): value is Disposable {
  * Disposes each in order, guarding every one.
  * @returns The errors the disposes threw
  */
-export function disposeAll(disposables: Iterable<Disposable>): unknown[] {
+export function disposeAll(disposables: Iterable<Disposable>) {
   const errors: unknown[] = [];
   for (const disposable of disposables) {
     try {
@@ -49,21 +49,12 @@ export const MOVES = Object.freeze({
 /**
  * The phase of a handle noted before phases existed, which a newer version of this module may find in the store.
  */
-export function phaseOf(handle: { phase?: PhaseName }): PhaseName {
+export function phaseOf(handle: { phase?: PhaseName }) {
   return handle.phase ?? Phase.LIVE;
 }
 
 /** Moves the handle to `to` if the table allows it. */
-export function advance({ handle, to }: { handle: { phase?: PhaseName }; to: PhaseName }):
-  | { ok: true }
-  | {
-      ok: false;
-      error: {
-        reason: "illegal-move";
-        from: PhaseName;
-        to: PhaseName;
-      };
-    } {
+export function advance({ handle, to }: { handle: { phase?: PhaseName }; to: PhaseName }) {
   const from = phaseOf(handle);
   if (!MOVES[from].includes(to)) {
     return {

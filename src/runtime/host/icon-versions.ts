@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { isImageFile } from "../live/kept/views/icon-files.ts";
+import { isImageFile } from "#runtime/live/kept/views/icon-files.ts";
 
 const COPIES_FOLDER = path.join(tmpdir(), "vscode-svelte-icons");
 const HASH_LENGTH = 16;
@@ -39,7 +39,7 @@ export function createIconVersions({
   }
 
   /** @returns The file on disk it names, if it names one */
-  function fileOf(icon: any): string | undefined {
+  function fileOf(icon: any) {
     if (typeof icon === "string") {
       return icon;
     }

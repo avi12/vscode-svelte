@@ -1,8 +1,12 @@
 // What a handover of the runtime keeps in the ledger, so a failed one is rolled back and the next save retries it
 
-import { isRestart, mergeRestarts, restart, restartOf, RestartReason, SWAP } from "../changes/plan.ts";
-import type { Change } from "../session.ts";
-import { listenForSignals } from "../signal/signals.ts";
+import type * as vscodeTypes from "vscode";
+
+import { isRestart, mergeRestarts, restart, restartOf, RestartReason, SWAP } from "#runtime/host/changes/plan.ts";
+import type { Change } from "#runtime/host/session.ts";
+import type { Startup, Session } from "#runtime/host/session.ts";
+import { listenForSignals } from "#runtime/host/signal/signals.ts";
+
 import type { Ledger } from "./ledger.ts";
 
 /**
@@ -24,7 +28,7 @@ function pendingRestart(ledger: Ledger) {
  * restart as the enum or as the boolean an earlier signal sends; the one handed on carries both, so a session of
  * either version reads it.
  */
-export function addPending({ ledger, change }: { ledger: Ledger; change: Change }): Change {
+export function addPending({ ledger, change }: { ledger: Ledger; change: Change }) {
   for (const name of change.modules) {
     ledger.pending.add(name);
   }
@@ -52,7 +56,7 @@ export function replacement({
       }
     | undefined;
   isOptionsChanged: boolean;
-}): Change {
+}) {
   const asked = restartOf(change);
   const isRestartForOptions = isOptionsChanged && !isRestart(asked);
   const request = isRestartForOptions ? restart(RestartReason.OPTIONS_CHANGED) : asked;
@@ -89,12 +93,12 @@ export function createDormant({
   outputName,
   reason
 }: {
-  startup: import("../session.ts").Startup;
+  startup: Startup;
   ledger: Ledger;
-  vscode: typeof import("vscode");
+  vscode: typeof vscodeTypes;
   outputName: string;
   reason: string;
-}): import("../session.ts").Session {
+}): Session {
   const output = vscode.window.createOutputChannel(outputName);
 
   function log(message: string) {

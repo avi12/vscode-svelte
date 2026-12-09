@@ -1,12 +1,16 @@
 // What the user saw in a quick pick or an input box, read from one version's box and put back for the next.
 
+import type { QuickPickItem } from "vscode";
+
 /** What is read and restored of a quick pick or an input box. */
-export type Box = import("../../disposables.ts").Disposable & {
+import type { Disposable } from "#runtime/live/disposables.ts";
+
+export type Box = Disposable & {
   value?: string;
-  items?: readonly import("vscode").QuickPickItem[];
+  items?: readonly QuickPickItem[];
   canSelectMany?: boolean;
-  activeItems?: readonly import("vscode").QuickPickItem[];
-  selectedItems?: readonly import("vscode").QuickPickItem[];
+  activeItems?: readonly QuickPickItem[];
+  selectedItems?: readonly QuickPickItem[];
   show?(): void;
   onDidHide?(listener: () => void): unknown;
 };
@@ -17,7 +21,7 @@ export interface Shown {
   selected: string[];
 }
 /** What names a row across versions, whose item objects differ. */
-function rowOf({ label, description, detail }: import("vscode").QuickPickItem) {
+function rowOf({ label, description, detail }: QuickPickItem) {
   return JSON.stringify([label, description, detail]);
 }
 

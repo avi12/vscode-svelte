@@ -1,6 +1,8 @@
 // What a graph's modules reach their tracked timers and builtins by, and which version of a module owns what it made
 // while it was first evaluated
 
+import type { Handles } from "#runtime/live/handles/registry.ts";
+
 import { claimWith } from "./process-handles.ts";
 import { createStackOwner } from "./stack-owner.ts";
 import { createTrackedBuiltins } from "./tracked-builtins.ts";
@@ -17,7 +19,7 @@ interface Version {
 }
 
 /** The tracked functions of the graphs in this process, by token. */
-function registries(): Map<string, any> {
+function registries() {
   const shared = Object(globalThis);
   shared[HANDLE_REGISTRY] ??= new Map();
   return shared[HANDLE_REGISTRY];
@@ -32,7 +34,7 @@ export function handleRegistry({
   isDependency,
   fetch: ownFetch
 }: {
-  handles: import("../../../live/handles/registry.ts").Handles;
+  handles: Handles;
   token: string;
   isDependency?: ((file: string) => boolean) | undefined;
   /** The graph's own, for `globalThis.fetch` called by its code. */

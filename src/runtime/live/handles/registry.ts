@@ -4,8 +4,12 @@
 
 import { AsyncLocalStorage } from "node:async_hooks";
 
-import { advance, Phase, phaseOf } from "../disposables.ts";
-import { currentOwner, onHandBack } from "../invocations.ts";
+import { advance, Phase, phaseOf } from "#runtime/live/disposables.ts";
+import type { PhaseName } from "#runtime/live/disposables.ts";
+import { currentOwner, onHandBack } from "#runtime/live/invocations.ts";
+import type { Tag } from "#runtime/relay/generation-clock.ts";
+import type { GenerationClock } from "#runtime/relay/generation-clock.ts";
+import type { Store } from "#runtime/swap/kernel.ts";
 
 /** The owner of what a kept object starts, which no swap ends: only the extension's own end does. */
 const LASTING = Object.freeze({
@@ -31,12 +35,11 @@ export interface OwningModule {
   isEnded?: boolean;
   lifetime?: LifetimeName;
 }
-import type { Tag } from "../../relay/generation-clock.ts";
 
 type Owned = Tag & {
   module: OwningModule | undefined;
   cancel: () => unknown;
-  phase?: import("../disposables.ts").PhaseName;
+  phase?: PhaseName;
 };
 /**
  *
@@ -53,8 +56,8 @@ export function createHandles({
   resetContext,
   isEntered = () => false
 }: {
-  store: import("../../swap/kernel.ts").Store;
-  clock: import("../../relay/generation-clock.ts").GenerationClock;
+  store: Store;
+  clock: GenerationClock;
   currentScope: () => string | undefined;
   resetContext: (key: string) => unknown;
   /** Whether the running code was entered as an entrypoint's */

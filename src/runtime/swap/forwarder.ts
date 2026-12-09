@@ -1,8 +1,8 @@
 // A stand-in for the extension's `exports`, down to each method, which looks up what runs now at every read and call: a
 // consumer that stored one has no old code to keep
 
-import { keysOf } from "../entrypoints/lifecycle.ts";
-import { isNamespace } from "../live/forward.ts";
+import { keysOf } from "#runtime/entrypoints/lifecycle.ts";
+import { isNamespace } from "#runtime/live/forward.ts";
 
 /** What `Object.prototype.toString` says of objects that stand in without losing internal slots. */
 const ORDINARY_TAG = "[object Object]";
@@ -62,7 +62,7 @@ function identity(first: unknown) {
 }
 
 /** An object, or a function if what is read is one, that reads whatever `read` answers now. */
-export function createForwarder({ read, isKept = () => false, owner, parent }: Standing): any {
+export function createForwarder({ read, isKept = () => false, owner, parent }: Standing) {
   /** By member, then by whether it can be called. */
   const members: Map<
     PropertyKey,

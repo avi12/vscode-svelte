@@ -2,14 +2,21 @@
 // nor resends it. The process starts with the first request and lives as long as the loader does, across every
 // generation and module runner. What it cannot hold goes to Node's own `fetch`
 
-import { importFromFolder } from "../host/import-from-folder.ts";
-import { retiredUnlessPending } from "../live/invocations.ts";
-import { runnableCopy } from "../native/runnable-copy.ts";
+import { importFromFolder } from "#runtime/host/import-from-folder.ts";
+import type { Log } from "#runtime/host/log.ts";
+import { retiredUnlessPending } from "#runtime/live/invocations.ts";
+import { runnableCopy } from "#runtime/native/runnable-copy.ts";
+import type { Zod } from "#runtime/native/server/protocol.ts";
+
 import { createConnection } from "./connection.ts";
+import type { Connection } from "./connection.ts";
 import { attempt, attemptAsync, RelayFailure } from "./failure.ts";
+import type { Tag } from "./generation-clock.ts";
+import type { GenerationClock } from "./generation-clock.ts";
 import { createAnswerSchema } from "./protocol.ts";
 import { receiveResponse } from "./response.ts";
 import { routeFor } from "./route.ts";
+import type { HttpSettings } from "./route.ts";
 
 /** The largest request body the relay takes; a larger one is not worth copying through a pipe. */
 export const MAX_REQUEST_BYTES = 8 * 1024 * 1024;
@@ -19,9 +26,6 @@ const FOLLOW_REDIRECTS = "follow";
 /** Options of `fetch` only Node's own can honor. */
 const NODE_ONLY_OPTIONS = ["dispatcher", "integrity"];
 
-import type { Connection } from "./connection.ts";
-import type { Tag } from "./generation-clock.ts";
-
 type FetchArguments = Parameters<typeof fetch>;
 
 interface RelayParts {
@@ -30,13 +34,13 @@ interface RelayParts {
   /** vscode-svelte's folder, whose dependencies are imported. */
   packageFolder: string;
   /** Writes to the output channel. */
-  log: import("../host/log.ts").Log;
+  log: Log;
   /** Tells the generations apart. */
-  clock: import("./generation-clock.ts").GenerationClock;
+  clock: GenerationClock;
   /** The entrypoint the running code serves. */
   currentScope: () => string | undefined;
   /** VS Code's `http` settings as they are now. */
-  httpSettings?: () => import("./route.ts").HttpSettings | undefined;
+  httpSettings?: () => HttpSettings | undefined;
 }
 
 /** Whether what is asked can be sent again from its arguments: a stream cannot. */
@@ -61,7 +65,7 @@ export function createRelay({
 }: RelayParts) {
   let connection: Connection | undefined;
 
-  let schema: Promise<import("./failure.ts").RelayResult<import("../native/server/protocol.ts").Zod>> | undefined;
+  let schema: Promise<import("./failure.ts").RelayResult<Zod>> | undefined;
   let requestCount = 0;
   let isClosed = false;
 

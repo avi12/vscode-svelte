@@ -5,24 +5,38 @@
 // is only when neither can carry its unsaved changes.
 
 import type { CustomDocument } from "vscode";
+import type {
+  CustomDocumentOpenContext,
+  CustomReadonlyEditorProvider,
+  CustomDocumentEditEvent,
+  CustomDocumentContentChangeEvent,
+  Uri,
+  CancellationToken
+} from "vscode";
 
-import { createStore } from "../../swap/kernel.ts";
+import type { HandoffCustomEditorProvider } from "#entrypoint/define.ts";
+import type { OwningModule, Handles } from "#runtime/live/handles/registry.ts";
+import { createStore } from "#runtime/swap/kernel.ts";
+import type { Store } from "#runtime/swap/kernel.ts";
+
 import { canRestore, createRestorer, handoffBetween } from "./document-restore.ts";
+import type { Destination } from "./document-restore.ts";
 import { found, Missing, missing } from "./outcome.ts";
+import type { Outcome } from "./outcome.ts";
 
-type Owner = import("../handles/registry.ts").OwningModule;
+type Owner = OwningModule;
 /**
  *
  */
-export type Owners = Pick<import("../handles/registry.ts").Handles, "keep" | "endOwner">;
-type OpenContext = import("vscode").CustomDocumentOpenContext;
-type Provider = import("vscode").CustomReadonlyEditorProvider;
+export type Owners = Pick<Handles, "keep" | "endOwner">;
+type OpenContext = CustomDocumentOpenContext;
+type Provider = CustomReadonlyEditorProvider;
 /**
  *
  */
-export type ChangeEvent = import("vscode").CustomDocumentEditEvent | import("vscode").CustomDocumentContentChangeEvent;
-type EditEvent = import("vscode").CustomDocumentEditEvent & { edit?: unknown };
-type HandoffProvider = import("#entrypoint/define.ts").HandoffCustomEditorProvider;
+export type ChangeEvent = CustomDocumentEditEvent | CustomDocumentContentChangeEvent;
+type EditEvent = CustomDocumentEditEvent & { edit?: unknown };
+type HandoffProvider = HandoffCustomEditorProvider;
 /**
  *
  */
@@ -61,7 +75,7 @@ const FROM_FILE: OpenContext = Object.freeze({
   untitledDocumentData: undefined
 });
 
-function newOwner(): Owner {
+function newOwner() {
   return {
     key: "document",
     file: "document"
@@ -78,9 +92,9 @@ export function createCustomDocuments(parts: {
   onError: (error: unknown) => void;
   /** Says what a swap left pending */
   note?: ((line: string) => void) | undefined;
-  store?: import("../../swap/kernel.ts").Store;
+  store?: Store;
   /** Where a backup may be written */
-  destination?: import("./document-restore.ts").Destination;
+  destination?: Destination;
   /** The shown document was opened again */
   onReplaced?: (record: DocumentRecord) => unknown;
 }) {
@@ -145,7 +159,7 @@ export function createCustomDocuments(parts: {
   }
 
   /** Runs `task`, a call into the document's code, so that what it starts lasts as long as the document. */
-  function within<T>({ record, task }: { record: DocumentRecord; task: () => T }): T {
+  function within<T>({ record, task }: { record: DocumentRecord; task: () => T }) {
     const owner = record.owners.at(-1);
     return owner
       ? (owners.keep({
@@ -204,7 +218,7 @@ export function createCustomDocuments(parts: {
     );
   }
 
-  function add({ uri, openContext }: { uri: import("vscode").Uri; openContext: OpenContext }) {
+  function add({ uri, openContext }: { uri: Uri; openContext: OpenContext }) {
     const record: DocumentRecord = {
       handle: {
         uri,
@@ -228,7 +242,7 @@ export function createCustomDocuments(parts: {
     return record;
   }
 
-  function recordOf(handle: CustomDocument): import("./outcome.ts").Outcome<DocumentRecord> {
+  function recordOf(handle: CustomDocument): Outcome<DocumentRecord> {
     const record = byHandle.get(handle);
     if (record === undefined) {
       return missing({
@@ -254,8 +268,8 @@ export function createCustomDocuments(parts: {
   }: {
     record: DocumentRecord;
     provider: Provider;
-    token: import("vscode").CancellationToken;
-  }): Promise<CustomDocument> {
+    token: CancellationToken;
+  }) {
     const { real: current, openedBy } = record;
     if (current !== undefined) {
       const isSettled = openedBy === provider || (record.isEdited && record.refusedBy === provider);
@@ -369,7 +383,7 @@ export function createCustomDocuments(parts: {
   /**
    * A provider's change event as VS Code must see it, naming the handle; `undefined` for a document it does not know.
    */
-  function changeOf(event: ChangeEvent): ChangeEvent | undefined {
+  function changeOf(event: ChangeEvent) {
     const record = byReal.get(event.document);
     if (record === undefined) {
       return undefined;

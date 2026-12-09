@@ -4,6 +4,10 @@
 /**
  *
  */
+import type { trackLifetime as lifetimeTrackLifetime } from "./lifetime.ts";
+import type { createMorph as morphCreateMorph } from "./morph.ts";
+import type { createProxy as proxyCreateProxy } from "./proxy.ts";
+
 export interface Settings {
   /** Names this client's messages */
   key: string;
@@ -27,9 +31,9 @@ export function pageClient({
   createProxy
 }: {
   settings: Settings;
-  trackLifetime: typeof import("./lifetime.ts").trackLifetime;
-  createMorph: typeof import("./morph.ts").createMorph;
-  createProxy: typeof import("./proxy.ts").createProxy;
+  trackLifetime: typeof lifetimeTrackLifetime;
+  createMorph: typeof morphCreateMorph;
+  createProxy: typeof proxyCreateProxy;
 }) {
   const { key, nonce } = settings;
   const state = {

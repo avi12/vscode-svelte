@@ -1,8 +1,10 @@
 // Runs the host modules in a web worker, which has no module loader to hook: each version is a function made from the
 // code the bridge sends. The swapper reads it as it reads the Node engine's graph
 
-import { createTimers } from "../live/handles/timers.ts";
-import { timersPreamble } from "../native/modules/preambles/timers-preamble.ts";
+import type { Handles } from "#runtime/live/handles/registry.ts";
+import { createTimers } from "#runtime/live/handles/timers.ts";
+import { timersPreamble } from "#runtime/native/modules/preambles/timers-preamble.ts";
+
 import { builtinModule } from "./builtin-modules.ts";
 import { AWAIT_HOOKS } from "./protocol.ts";
 import { pauseScopes, resumeScopes } from "./shims/async-hooks.ts";
@@ -46,7 +48,7 @@ interface WebRunnerParts {
   /** Runs before each module, on its first line */
   preamble: string;
   /** Notes the modules' timers */
-  handles?: import("../live/handles/registry.ts").Handles | undefined;
+  handles?: Handles | undefined;
   /** The `fetch` host modules see, whose requests outlive a swap */
   fetch: typeof fetch;
 }
@@ -236,7 +238,7 @@ export function createWebRunner({ fetchModule, fetchDependency, api, preamble, f
   }
 
   /** The current version of a module, evaluated once. A cycle answers what the module has exported so far. */
-  function load({ id, chain }: { id: string; chain: Set<string> }): Promise<unknown> {
+  function load({ id, chain }: { id: string; chain: Set<string> }) {
     const known = modules.get(id);
     if (known?.running && !known.isStale) {
       return chain.has(id) ? Promise.resolve(known.exports) : known.running;

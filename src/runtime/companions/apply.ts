@@ -1,9 +1,14 @@
 // Applies the plan of the companions `vscode-dev` writes, in either extension host, and gives the running extension
 // the source manifest's entries as its own
 
-import { adoptMarkdown, reloadMarkdown } from "../swap/public-api.ts";
+import type * as vscodeTypes from "vscode";
+
+import { adoptMarkdown, reloadMarkdown } from "#runtime/swap/public-api.ts";
+
+import type * as chatSessionsTypes from "./chat-sessions.ts";
 import { createReconciler } from "./extensions/reconcile.ts";
 import type { Plan } from "./extensions/reconcile.ts";
+import type { CompanionIo } from "./extensions/reconcile.ts";
 import { declaresGated } from "./gated.ts";
 import { noteCompanions } from "./manifest/documented-ids.ts";
 import { noteTypeScriptProxy } from "./manifest/plugin-configurations.ts";
@@ -11,19 +16,19 @@ import { createRequirements } from "./manifest/requirements.ts";
 import { messagesFor, translate } from "./manifest/translate.ts";
 import { formatRouteFailure, Route, RouteError } from "./route-failure.ts";
 
-function chatSessionsModule(): typeof import("./chat-sessions.ts") {
+function chatSessionsModule() {
   return require("./chat-sessions.ts");
 }
 
 /** Loaded once an extension declares chat sessions. */
-let sessionsModule: typeof import("./chat-sessions.ts") | undefined;
+let sessionsModule: typeof chatSessionsTypes | undefined;
 
 /**
  * The carriers, which VS Code drops as a window loads, are wanted only where the window did not register the types off
  * the installed manifest.
  * @returns The plan without its carrier companions
  */
-function withoutCarriers(plan: Plan): Plan {
+function withoutCarriers(plan: Plan) {
   return {
     ...plan,
     extensions: plan.extensions.filter(({ isBuiltin }) => !isBuiltin)
@@ -52,12 +57,7 @@ function chatSessionsFor({
   vscode: any;
   own: Record<PropertyKey, any> | undefined;
   plan: Plan;
-}):
-  | {
-      put: () => void;
-      isLoadedEnabled: boolean;
-    }
-  | undefined {
+}) {
   const isDeclared = [own?.["contributes"], plan.contributes].some(declaresGated);
   const isNeeded = sessionsModule !== undefined || isDeclared;
   if (!own || !isNeeded) {
@@ -100,7 +100,7 @@ function adopt({
   };
   /** The window's, which the `%key%` texts are shown in */
   language?: string;
-}): boolean {
+}) {
   if (!description) {
     return false;
   }
@@ -137,13 +137,7 @@ function adopt({
  * The extension's description as its context holds it and as `vscode.extensions` hands it to every extension of this
  * host, which VS Code may keep apart.
  */
-function descriptionsOf({
-  vscode,
-  context
-}: {
-  vscode: typeof import("vscode");
-  context: object;
-}): (Record<string, unknown> | undefined)[] {
+function descriptionsOf({ vscode, context }: { vscode: typeof vscodeTypes; context: object }) {
   const own = Object(context).extension;
   const listed = own && vscode.extensions?.getExtension(own.id)?.packageJSON;
   return [...new Set([own?.packageJSON, listed])];
@@ -162,7 +156,7 @@ function ownContributions(contributes: unknown) {
  *
  */
 export function createPlanApplier(parts: {
-  vscode: typeof import("vscode");
+  vscode: typeof vscodeTypes;
   /** The one VS Code activated the extension with */
   context: object;
   visibleViews: () => string[];
@@ -171,7 +165,7 @@ export function createPlanApplier(parts: {
   onAdded: (addedViews: string[]) => void;
   /** The plan as it is now, empty while there is none */
   readPlan: () => string;
-  io: import("./extensions/reconcile.ts").CompanionIo;
+  io: CompanionIo;
   timeout?: number;
   /** An extension the manifest now depends on was added */
   onDependencies?: () => void;
@@ -321,7 +315,7 @@ export function createPlanApplier(parts: {
   }
 
   /** @returns Once the plan as it is now is applied, one swap at a time */
-  function reconcile(): Promise<void> {
+  function reconcile() {
     running = running.then(apply);
     return running;
   }

@@ -21,7 +21,7 @@ interface ProbeResult {
 /**
  *
  */
-export function proposalsOf(packageJson: unknown): string[] {
+export function proposalsOf(packageJson: unknown) {
   const proposals = Object(packageJson).enabledApiProposals;
   return Array.isArray(proposals) ? proposals.filter(name => typeof name === "string") : [];
 }
@@ -37,12 +37,7 @@ function findCarrier({
   type: string;
   /** The running extension, which holds the type in the installed manifest too */
   ownId: string | undefined;
-}):
-  | {
-      id: string;
-      packageJSON: unknown;
-    }
-  | undefined {
+}) {
   const all: readonly any[] = vscode.extensions?.all ?? [];
   return all.find(extension => {
     const isOwn = String(extension.id).toLowerCase() === ownId?.toLowerCase();
@@ -104,7 +99,7 @@ export async function probeProposals({
   ownId?: string;
   waitMilliseconds?: number | undefined;
   pollMilliseconds?: number;
-}): Promise<Map<string, ProbeResult>> {
+}) {
   const results: Map<string, ProbeResult> = new Map();
   const deadline = Date.now() + waitMilliseconds;
   for (;;) {

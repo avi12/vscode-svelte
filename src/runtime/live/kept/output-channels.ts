@@ -1,5 +1,7 @@
-import { createStore } from "../../swap/kernel.ts";
-import type { Disposable } from "../disposables.ts";
+import type { Disposable } from "#runtime/live/disposables.ts";
+import type { Generation } from "#runtime/live/generation.ts";
+import { createStore } from "#runtime/swap/kernel.ts";
+import type { Store } from "#runtime/swap/kernel.ts";
 
 /** Stands in for a kept output channel's `dispose`: its logs outlive every generation. */
 function ignoreDispose() {}
@@ -11,8 +13,8 @@ export function createOutputChannels({
   store = createStore()
 }: {
   window: { createOutputChannel(name: string, ...rest: unknown[]): Disposable };
-  generation: import("../generation.ts").Generation;
-  store?: import("../../swap/kernel.ts").Store;
+  generation: Generation;
+  store?: Store;
 }) {
   /** Output channels by name and options. */
   const channels = store.state({

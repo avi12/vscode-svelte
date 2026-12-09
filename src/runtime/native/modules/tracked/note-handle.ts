@@ -1,6 +1,7 @@
 // Notes a handle so that its owner's end ends it, unless the code handed it on to its next version
 
-import { isInCall } from "../../../live/invocations.ts";
+import { isInCall } from "#runtime/live/invocations.ts";
+
 import { isKeptOverSwaps } from "./lasting-handles.ts";
 import type { Owner } from "./process-handles.ts";
 

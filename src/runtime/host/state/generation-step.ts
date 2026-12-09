@@ -2,8 +2,10 @@
 // `GENERATION_MOVES` in `states.cjs` stays the one list of legal moves; a move it refuses becomes a `Refuse` effect
 
 import { mustDefer, OperationEffect, OperationEvent, stepOperation } from "./operation-step.ts";
+import type { OperationInfo, OperationState } from "./operation-step.ts";
 import { Reason } from "./result.ts";
 import { GenerationPhase, isLegalPhase } from "./states.ts";
+import type { Phase } from "./states.ts";
 
 /** What happened to a generation. */
 export const GenerationEvent = Object.freeze({
@@ -63,7 +65,7 @@ export interface EffectData {
   /** For a refusal: what it was asked to move to. */
   to?: string | undefined;
   /** For an operation effect: which one. */
-  operation?: import("./operation-step.ts").OperationInfo;
+  operation?: OperationInfo;
   /** For `RELEASE_HANDLES`: leave the handles an operation owns. */
   isKeepingOperations?: boolean;
 }
@@ -73,8 +75,8 @@ export interface EffectData {
 export type GenerationState = {
   name: string;
   generation: number;
-  phase: import("./states.ts").Phase | undefined;
-} & import("./operation-step.ts").OperationState;
+  phase: Phase | undefined;
+} & OperationState;
 /**
  *
  */
@@ -86,7 +88,7 @@ export interface GenerationEventData {
   /** A stop that keeps nothing alive: the extension is shutting down. */
   isForced?: boolean;
   /** For `OPERATION_OPEN`. */
-  operation?: import("./operation-step.ts").OperationInfo;
+  operation?: OperationInfo;
   /** For `OPERATION_SETTLED` and `OPERATION_EXPIRED`. */
   operationId?: string;
   /** For `OPERATION_EXPIRED`: the bound it ran past. */
@@ -97,7 +99,7 @@ export interface GenerationEventData {
  * @returns What stopping undoes, in order; every one runs even when an earlier one threw. With operations
  * open, registrations are disposed now but `deactivate` and the operations' handles wait for the last to settle
  */
-function teardown({ state, isForced }: { state: GenerationState; isForced?: boolean | undefined }): EffectData[] {
+function teardown({ state, isForced }: { state: GenerationState; isForced?: boolean | undefined }) {
   const { name, generation } = state;
   const isDeferred = mustDefer({
     state,
@@ -142,10 +144,7 @@ function markDeferred({
   state: GenerationState;
   effects: EffectData[];
   isForced?: boolean | undefined;
-}): {
-  state: GenerationState;
-  effects: EffectData[];
-} {
+}) {
   const isStop = effects.some(({ type }) => type === Effect.DISPOSE_REGISTRATIONS);
   const isDeferred = mustDefer({
     state,
@@ -168,15 +167,7 @@ function markDeferred({
 }
 
 /** @param parts - `effects` run if the move is legal */
-function move({
-  state,
-  to,
-  effects
-}: {
-  state: GenerationState;
-  to: import("./states.ts").Phase;
-  effects: EffectData[];
-}): {
+function move({ state, to, effects }: { state: GenerationState; to: Phase; effects: EffectData[] }): {
   state: GenerationState;
   effects: EffectData[];
 } {
@@ -213,10 +204,7 @@ function move({
 /**
  *
  */
-export function step({ state, event }: { state: GenerationState; event: GenerationEventData }): {
-  state: GenerationState;
-  effects: EffectData[];
-} {
+export function step({ state, event }: { state: GenerationState; event: GenerationEventData }) {
   switch (event.type) {
     case GenerationEvent.START:
       return move({
@@ -345,10 +333,7 @@ export function stepSwitch({
     type: string;
     isRestored?: boolean;
   };
-}): {
-  state: SwitchState;
-  effects: EffectData[];
-} {
+}) {
   const { name, hasPrevious } = state;
   if (!SWITCH_EVENT_PHASES[event.type]?.includes(state.phase)) {
     return {

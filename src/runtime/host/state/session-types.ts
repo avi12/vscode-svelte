@@ -1,6 +1,10 @@
 // The shapes a session is started with and answers with; types only, so the session's own module holds its logic
 
-import type { Core } from "../core.ts";
+import type { RestartRequest } from "#runtime/host/changes/plan.ts";
+import type { Core } from "#runtime/host/core.ts";
+import type { ExtensionContext } from "#runtime/host/generations.ts";
+import type { LoaderOptions } from "#runtime/native/options.ts";
+import type { ApiSlot } from "#runtime/swap/public-api.ts";
 
 export type { Core };
 /** What a signal says of a change of the runtime */
@@ -10,18 +14,18 @@ export interface Change {
   /** Whether the host modules must start anew as well; what a signal sends before `restart` */
   isRestartNeeded?: boolean;
   /** The same, with its reason */
-  restart?: import("../changes/plan.ts").RestartRequest;
+  restart?: RestartRequest;
 }
 /**
  *
  */
 export interface Startup {
   /** As the installed entry or the last signal gave them */
-  options: import("../../native/options.ts").LoaderOptions;
+  options: LoaderOptions;
   /** The one VS Code activated the extension with */
-  context: import("../generations.ts").ExtensionContext;
+  context: ExtensionContext;
   /** Where the extension's `exports` live */
-  exports: import("../../swap/public-api.ts").ApiSlot;
+  exports: ApiSlot;
   /** Hands over to the session of the modules as they are on disk now */
   replace: (change: Change) => void;
   /** What the previous session left running */

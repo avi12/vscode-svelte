@@ -1,7 +1,9 @@
 // How the language feature entrypoints register: each names one `languages.register...` function
 
-type RegisterFeature = import("./registrations.ts").Register<"languageFeature">;
-type RegisterWorkspaceSymbols = import("./registrations.ts").Register<"workspaceSymbolProvider">;
+import type { Register } from "./registrations.ts";
+
+type RegisterFeature = Register<"languageFeature">;
+type RegisterWorkspaceSymbols = Register<"workspaceSymbolProvider">;
 
 /**
  *

@@ -3,7 +3,11 @@
 
 import * as vscode from "vscode";
 
+import type { ExtensionContext } from "#runtime/host/generations.ts";
+import type { ApiSlot } from "#runtime/swap/public-api.ts";
+
 import { ROUTE } from "./protocol.ts";
+import type { CodeAnswer } from "./protocol.ts";
 
 const OUTPUT_CHANNEL_NAME = "vscode-svelte";
 
@@ -14,9 +18,9 @@ export interface Startup {
   /** The bridge's address, with its secret path */
   url: string;
   /** The one VS Code activated the extension with */
-  context: import("../host/generations.ts").ExtensionContext;
+  context: ExtensionContext;
   /** Where the extension's `exports` live */
-  exports: import("../swap/public-api.ts").ApiSlot;
+  exports: ApiSlot;
   /** Writes to the output channel */
   log: (message: string) => void;
   /** Hands over to the session of the runtime as the bridge has it now */
@@ -39,13 +43,13 @@ export interface Session {
 type Start = (startup: Startup) => Promise<Session>;
 
 /** The `start` of the runtime's bundle as it is now. */
-async function fetchStart(url: string): Promise<Start> {
+async function fetchStart(url: string) {
   const response = await fetch(`${url}/${ROUTE.RUNTIME}`);
   if (!response.ok) {
     throw new Error(`The dev bridge answered ${response.status} to ${ROUTE.RUNTIME}`);
   }
 
-  const answer: import("./protocol.ts").CodeAnswer = await response.json();
+  const answer: CodeAnswer = await response.json();
   if ("error" in answer) {
     throw new Error(answer.error);
   }

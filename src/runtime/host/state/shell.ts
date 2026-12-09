@@ -1,10 +1,16 @@
 // What the generations' shell does around `generation-step.cjs`: applying an event to a generation, reading a refusal,
 // and driving a switch until it is done
 
+import type { Log } from "#runtime/host/log.ts";
+
 import { runEffects } from "./effects.ts";
 import { Effect, step, stepSwitch, SwitchEvent, SwitchPhase } from "./generation-step.ts";
 import type { EffectData } from "./generation-step.ts";
+import type { GenerationEventData, SwitchState } from "./generation-step.ts";
+import type { OperationInfo } from "./operation-step.ts";
 import { fail, ok, Reason } from "./result.ts";
+import type { Result, ReasonKind, Failure } from "./result.ts";
+import type { Phase } from "./states.ts";
 
 /**
  *
@@ -26,13 +32,13 @@ export function advance({
 }: {
   entry: {
     generation: number;
-    phase?: import("./states.ts").Phase | undefined;
-    operations?: import("./operation-step.ts").OperationInfo[] | undefined;
+    phase?: Phase | undefined;
+    operations?: OperationInfo[] | undefined;
     isDeactivateDeferred?: boolean | undefined;
   };
   name: string;
-  event: import("./generation-step.ts").GenerationEventData;
-}): EffectData[] {
+  event: GenerationEventData;
+}) {
   const { state, effects } = step({
     state: {
       name,
@@ -50,14 +56,14 @@ export function advance({
 }
 
 /** @returns The refusal in them, if any */
-export function refusal(effects: EffectData[]): import("./result.ts").Result<never> | undefined {
+export function refusal(effects: EffectData[]): Result<never> | undefined {
   const refused = effects.find(({ type }) => type === Effect.REFUSE);
   if (refused === undefined) {
     return undefined;
   }
 
   const { reason, from, to } = refused;
-  const kind = reason as import("./result.ts").ReasonKind;
+  const kind = reason as ReasonKind;
   return fail({
     kind,
     message:
@@ -68,10 +74,7 @@ export function refusal(effects: EffectData[]): import("./result.ts").Result<nev
 }
 
 /** @param parts - `asked` is the effect that answered, `isOk` whether it worked. */
-function nextEvent({ asked, isOk }: { asked: string; isOk: boolean }): {
-  type: string;
-  isRestored?: boolean;
-} {
+function nextEvent({ asked, isOk }: { asked: string; isOk: boolean }) {
   if (asked === Effect.STOP_ENTRY) {
     return { type: SwitchEvent.STOPPED };
   }
@@ -99,11 +102,9 @@ export async function runSwitch({
   name: string;
   hasPrevious: boolean;
   handlers: Handlers;
-  log: import("../log.ts").Log;
-}): Promise<
-  import("./result.ts").Result<import("./generation-step.ts").SwitchState & { failure?: import("./result.ts").Failure }>
-> {
-  let switching: import("./generation-step.ts").SwitchState & { failure?: import("./result.ts").Failure } = {
+  log: Log;
+}) {
+  let switching: SwitchState & { failure?: Failure } = {
     phase: SwitchPhase.IDLE,
     name,
     hasPrevious

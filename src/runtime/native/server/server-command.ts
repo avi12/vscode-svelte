@@ -3,8 +3,9 @@
 import { realpathSync } from "node:fs";
 import path from "node:path";
 
-import { HostTarget, MODULE_EXTENSIONS } from "../../entrypoints/discover.ts";
-import type { RunnerParts } from "../options.ts";
+import { HostTarget, MODULE_EXTENSIONS } from "#runtime/entrypoints/discover.ts";
+import type { RunnerParts } from "#runtime/native/options.ts";
+
 import { PROTOCOL_FLAG, PROTOCOL_VERSION, SETTINGS_CHANGED } from "./protocol.ts";
 
 export const ENTRY_FILE = "entry.mjs";

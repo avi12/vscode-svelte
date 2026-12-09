@@ -1,16 +1,20 @@
 // The development webviews whose pages hold the client, and what each is told. Every one is given scripts and forms,
 // so that the code can switch them with the page open; what the code leaves off, the client and the policy hold back
 
-import { createStore } from "../../../swap/kernel.ts";
+import type { Webview } from "vscode";
+import type { WebviewOptions } from "vscode";
+
+import { createStore } from "#runtime/swap/kernel.ts";
+import type { Store } from "#runtime/swap/kernel.ts";
+
 import { answer, routesFor } from "./bridge.ts";
+import type { Route } from "./bridge.ts";
 import { CLIENT_MARK, withClient } from "./inject.ts";
 
 /** What the swap message's key takes for the client's messages. */
 const PAGE_SUFFIX = "/page";
 
-import type { Webview } from "vscode";
-
-type Options = import("vscode").WebviewOptions;
+type Options = WebviewOptions;
 
 /**
  *
@@ -24,7 +28,7 @@ export function createPageClients({
   vscode: any;
   swapMessage: string;
   note?: ((line: string) => void) | undefined;
-  store?: import("../../../swap/kernel.ts").Store;
+  store?: Store;
 }) {
   const key = `${swapMessage}${PAGE_SUFFIX}`;
   const records = store.state({
@@ -35,7 +39,7 @@ export function createPageClients({
         {
           nonce: string;
           isFind: boolean;
-          routes: import("./bridge.ts").Route[];
+          routes: Route[];
           isHeard: boolean;
         }
       >

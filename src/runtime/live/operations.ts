@@ -2,7 +2,10 @@
 // owned by the operation (through the handles' `keep`), so a release of its generation leaves it, and it ends with
 // `endOperation`, or when the bound on how long an operation may run is up
 
+import type { Store } from "#runtime/swap/kernel.ts";
+
 import { Lifetime } from "./handles/registry.ts";
+import type { OwningModule, Handles } from "./handles/registry.ts";
 import { currentInvocation, invoke } from "./invocations.ts";
 
 // The timers as they are when this loads, before any patch, as the bound is no handle of a generation
@@ -82,7 +85,7 @@ interface Operation {
   /** See the type */
   port: <T>() => Port<T>;
 }
-type Slot = import("./handles/registry.ts").OwningModule & { operation: Operation };
+type Slot = OwningModule & { operation: Operation };
 
 /**
  *
@@ -95,8 +98,8 @@ export function createOperations({
   schedule = (task, delay) => nativeSetTimeout(task, delay),
   unschedule = timer => nativeClearTimeout(timer as NodeJS.Timeout)
 }: {
-  handles: import("./handles/registry.ts").Handles;
-  store: import("../swap/kernel.ts").Store;
+  handles: Handles;
+  store: Store;
   /** The bound; settable later with `setMaxOperationMinutes` */
   maxOperationMinutes?: number;
   /** Told when the bound ended an operation */
@@ -160,7 +163,7 @@ export function createOperations({
     value?: unknown;
     maxMinutes?: number | undefined;
     onEnd?: (operation: Operation) => unknown;
-  }): Operation {
+  }) {
     const keyed = key === undefined ? undefined : byKey(key);
     const existing = keyed ?? (shouldReuse ? running(name).find(operation => operation.kind === kind) : undefined);
     if (existing) {
@@ -294,7 +297,7 @@ export function createOperations({
    * Calls `listener` for every operation that ends, however it does.
    * @returns What stops listening
    */
-  function onSettled(listener: (operation: Operation) => void): () => boolean {
+  function onSettled(listener: (operation: Operation) => void) {
     state.listeners.add(listener);
     return () => state.listeners.delete(listener);
   }

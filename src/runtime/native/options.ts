@@ -1,6 +1,9 @@
 // What the installer writes into the extension's entry, and what a runner of the host modules is started with
 
+import type { Log } from "#runtime/host/log.ts";
 /** The editor API's specifier: VS Code answers it per extension, so it never resolves on disk. */
+import type { Handles } from "#runtime/live/handles/registry.ts";
+
 export const VSCODE_SPECIFIER = "vscode";
 
 /** What the installer writes into the extension's entry. */
@@ -47,9 +50,9 @@ export interface RunnerParts {
   /** What host modules' bare `fetch` is. */
   fetch?: typeof globalThis.fetch;
   /** Notes their timers. */
-  handles?: import("../live/handles/registry.ts").Handles;
+  handles?: Handles;
   /** Writes to the output channel. */
-  log: import("../host/log.ts").Log;
+  log: Log;
   /**
    * Called with the module ids an edit touched; resolves once
    * they are applied.
