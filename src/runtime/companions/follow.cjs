@@ -7,6 +7,7 @@ const { utimes, writeFile } = require("node:fs/promises");
 const path = require("node:path");
 const { POLL_MILLISECONDS } = require("../host/signals.cjs");
 const { createPlanApplier } = require("./apply.cjs");
+const { leave, receive } = require("./carryover.cjs");
 const { changeList, listFile, readList } = require("./extensions-list.cjs");
 const { ASSETS_FILE, BUNDLES_FILE, PLAN_PATH, SEEDED_FILE } = require("./files.cjs");
 const { handOver, refreshListing, refreshView } = require("./listing.cjs");
@@ -60,13 +61,18 @@ function nodeIo({ vscode, context }) {
       });
       await refreshView({ vscode });
     },
-    handOver: successor =>
-      handOver({
+    async handOver(successor) {
+      await leave({
+        context,
+        successor: successor.id
+      });
+      return handOver({
         vscode,
         list: file(),
         ownId: context.extension.id,
         successor
-      })
+      });
+    }
   };
 }
 
@@ -150,10 +156,18 @@ function followCompanions(parts) {
     }
   }
 
+  /** What a predecessor left is taken once, before the code runs. @type {Promise<void> | undefined} */
+  let received;
   /** Said once per reason, not at every look. */
   let blocked = "";
   return {
-    reconcile,
+    async reconcile() {
+      await (received ??= receive({
+        context,
+        log
+      }));
+      await reconcile();
+    },
     handOver: reconcile.handOver,
     /** Whether the entrypoints do not run in this window, which the log says once. */
     isBlocked() {
