@@ -1,6 +1,7 @@
 // The host's `fetch` for a page, within the origins its allowance names
 import type { z } from "zod/mini";
 
+import { HttpMethod } from "#web/core/http-method.ts";
 import type { WindowAllowance } from "#webview/window/host/allowance.ts";
 import type { relayFetchSchema } from "#webview/window/schema/workspace.ts";
 
@@ -11,7 +12,7 @@ const TIMEOUT_MS = 30_000;
 
 /** Whether a method may carry a body. */
 function hasBody(method: string) {
-  return method !== "GET" && method !== "HEAD";
+  return method !== HttpMethod.GET && method !== HttpMethod.HEAD;
 }
 
 /** Fetches for the page; a redirect out of the allowed origins is refused, and so is an answer too large to send. */

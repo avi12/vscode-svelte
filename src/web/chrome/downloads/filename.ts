@@ -3,6 +3,10 @@ import { constants } from "node:fs";
 import { copyFile, link, lstat, mkdir, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 
+import { Platform } from "#web/core/platform.ts";
+
+import { DATA_PROTOCOL } from "./types.ts";
+
 const SEPARATORS = /[/\\]/;
 /** What no file name may hold: the characters Windows refuses, and control characters. */
 const FORBIDDEN_CHARACTERS = /[<>:"|?*\p{Cc}]/gu;
@@ -58,7 +62,7 @@ export function suggestedName({ disposition, url }: { disposition: string | null
   const encoded = /filename\*\s*=\s*utf-8''([^;]+)/i.exec(disposition ?? "")?.[1];
   const plain = /filename\s*=\s*(?:"([^"]*)"|([^;]+))/i.exec(disposition ?? "");
   const address = URL.parse(url);
-  const fromUrl = address?.protocol === "data:" ? undefined : address?.pathname.split("/").at(-1);
+  const fromUrl = address?.protocol === DATA_PROTOCOL ? undefined : address?.pathname.split("/").at(-1);
   return sanitizeName(decodeName(encoded) ?? plain?.[1] ?? plain?.[2]?.trim() ?? decodeName(fromUrl) ?? "");
 }
 
@@ -133,7 +137,7 @@ export async function moveToFree({ part, target }: { part: string; target: strin
 
 /** Marks a file as from the internet, so Windows warns before running it. */
 export async function markFromWeb(file: string) {
-  if (process.platform !== "win32") {
+  if (process.platform !== Platform.WINDOWS) {
     return;
   }
 

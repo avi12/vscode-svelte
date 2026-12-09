@@ -6,25 +6,36 @@ const HandleKind = {
   DIRECTORY: "directory"
 } as const;
 
+/** The commands of the web's `WriteParams`. */
+const WriteCommand = {
+  WRITE: "write",
+  SEEK: "seek",
+  TRUNCATE: "truncate"
+} as const;
+
+/** What can be written as bytes. */
+type Writable = string | Blob | ArrayBuffer | ArrayBufferView<ArrayBuffer>;
+
 /** The web's `FileSystemWriteChunkType`. */
 type WriteChunk =
-  | string
-  | Blob
-  | ArrayBuffer
-  | ArrayBufferView<ArrayBuffer>
+  | Writable
   | {
-      type: "write";
-      data: string | Blob | ArrayBuffer | ArrayBufferView<ArrayBuffer>;
+      type: typeof WriteCommand.WRITE;
+      data: Writable;
       position?: number;
     }
   | {
-      type: "seek";
+      type: typeof WriteCommand.SEEK;
       position: number;
     }
   | {
-      type: "truncate";
+      type: typeof WriteCommand.TRUNCATE;
       size: number;
     };
+
+function isCommand(chunk: WriteChunk): chunk is Exclude<Extract<WriteChunk, { type: string }>, Blob> {
+  return typeof chunk === "object" && "type" in chunk && !(chunk instanceof Blob);
+}
 
 function fail({ name, message }: { name: string; message: string }): never {
   throw new DOMException(message, name);
@@ -36,7 +47,7 @@ function assertName(name: string) {
   }
 }
 
-async function bytesOf(data: string | Blob | ArrayBuffer | ArrayBufferView<ArrayBuffer>) {
+async function bytesOf(data: Writable) {
   return new Uint8Array(await new Blob([data]).arrayBuffer());
 }
 
@@ -64,22 +75,10 @@ export async function createWritable({
     content = next;
   }
 
-  async function write(chunk: WriteChunk) {
-    assertOpen();
-    const isCommand = typeof chunk === "object" && "type" in chunk && !(chunk instanceof Blob);
-    if (isCommand && chunk.type === "seek") {
-      ({ position } = chunk);
-      return;
-    }
-
-    if (isCommand && chunk.type === "truncate") {
-      resize(chunk.size);
-      position = Math.min(position, chunk.size);
-      return;
-    }
-
-    const bytes = await bytesOf(isCommand ? chunk.data : chunk);
-    position = (isCommand ? chunk.position : undefined) ?? position;
+  /** Writes at `at`, or where the cursor is, and leaves the cursor after the bytes. */
+  async function writeBytes({ data, at }: { data: Writable; at?: number | undefined }) {
+    const bytes = await bytesOf(data);
+    position = at ?? position;
 
     if (position + bytes.length > content.length) {
       resize(position + bytes.length);
@@ -89,16 +88,41 @@ export async function createWritable({
     position += bytes.length;
   }
 
+  async function write(chunk: WriteChunk) {
+    assertOpen();
+
+    if (!isCommand(chunk)) {
+      await writeBytes({ data: chunk });
+      return;
+    }
+
+    if (chunk.type === WriteCommand.SEEK) {
+      ({ position } = chunk);
+      return;
+    }
+
+    if (chunk.type === WriteCommand.TRUNCATE) {
+      resize(chunk.size);
+      position = Math.min(position, chunk.size);
+      return;
+    }
+
+    await writeBytes({
+      data: chunk.data,
+      at: chunk.position
+    });
+  }
+
   return {
     write,
     seek: (to: number) =>
       write({
-        type: "seek",
+        type: WriteCommand.SEEK,
         position: to
       }),
     truncate: (size: number) =>
       write({
-        type: "truncate",
+        type: WriteCommand.TRUNCATE,
         size
       }),
     async close() {
@@ -144,7 +168,7 @@ export function fileHandle({ files, url, name }: { files: HostFiles; url: string
 }
 
 /** The handle of a file. */
-export type FileHandle = ReturnType<typeof fileHandle>;
+type FileHandle = ReturnType<typeof fileHandle>;
 
 /** A `FileSystemDirectoryHandle` of the folder at `url`. */
 export function directoryHandle({ files, url, name }: { files: HostFiles; url: string; name: string }) {
@@ -271,7 +295,7 @@ export function directoryHandle({ files, url, name }: { files: HostFiles; url: s
 }
 
 /** The handle of a folder. */
-export interface DirectoryHandle {
+interface DirectoryHandle {
   kind: typeof HandleKind.DIRECTORY;
   name: string;
   url: string;

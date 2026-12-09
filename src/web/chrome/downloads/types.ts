@@ -1,5 +1,7 @@
 import * as z from "zod";
 
+import { HttpMethod } from "#web/core/http-method.ts";
+
 /** Where a relative `filename` lies. */
 export const DownloadLocation = {
   DOWNLOADS: "downloads",
@@ -41,14 +43,15 @@ export const InterruptReason = {
 export type InterruptReason = (typeof InterruptReason)[keyof typeof InterruptReason];
 
 /** The protocols a download may be asked of. */
-const PROTOCOLS = new Set(["http:", "https:", "data:"]);
+export const DATA_PROTOCOL = "data:";
+const PROTOCOLS = new Set(["http:", "https:", DATA_PROTOCOL]);
 
 export const downloadOptions = z.strictObject({
   url: z.string().refine(url => PROTOCOLS.has(URL.parse(url)?.protocol ?? ""), "only http, https and data URLs"),
   filename: z.string().optional(),
   conflictAction: z.enum(FilenameConflictAction).default(FilenameConflictAction.UNIQUIFY),
   saveAs: z.boolean().default(false),
-  method: z.enum(["GET", "POST"]).default("GET"),
+  method: z.enum([HttpMethod.GET, HttpMethod.POST]).default(HttpMethod.GET),
   headers: z
     .array(
       z.strictObject({

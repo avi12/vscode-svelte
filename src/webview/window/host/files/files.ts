@@ -24,20 +24,26 @@ export function folderUri(name: string | undefined) {
   return found.uri;
 }
 
+/** What was being done to a path; the value is the word an error uses. */
+const FileVerb = {
+  READ: "read",
+  WRITE: "write"
+} as const;
+
 /** VS Code's own errors name absolute paths, which the page is not told. */
 async function attempt<Result>({
   path,
   task,
-  verb = "read"
+  verb = FileVerb.READ
 }: {
   path: string;
   task: () => PromiseLike<Result>;
-  verb?: "read" | "write";
+  verb?: (typeof FileVerb)[keyof typeof FileVerb];
 }) {
   try {
     return await task();
   } catch (error) {
-    console.warn(`A page's path "${path}" could not be ${verb === "read" ? "read" : "written"}`, error);
+    console.warn(`A page's path "${path}" could not be ${verb === FileVerb.READ ? "read" : "written"}`, error);
     throw new Error(`Cannot ${verb} "${path}"`);
   }
 }
@@ -173,6 +179,6 @@ export async function writeTextFile({ content, ...target }: FileTarget & { conte
   await attempt({
     path: target.path,
     task: () => vscode.workspace.fs.writeFile(uri, bytes),
-    verb: "write"
+    verb: FileVerb.WRITE
   });
 }

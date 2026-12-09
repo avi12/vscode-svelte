@@ -6,6 +6,7 @@ import { HttpStatus } from "#shared/http.ts";
 import { PAGES_OUT_FOLDER } from "#shared/protocol.ts";
 import { publish } from "#web/core/channel.ts";
 import type { EditorHost } from "#web/core/host.ts";
+import { HttpMethod } from "#web/core/http-method.ts";
 import { decodeMessage, DevicePath } from "#web/page/wire.ts";
 
 import { permissionsPolicy } from "./features.ts";
@@ -132,10 +133,10 @@ async function route(exchange: Exchange) {
   const [pathname = ""] = (request.url ?? "").split("?");
   const prefix = `/${entry.token}/`;
   const rest = pathname.startsWith(prefix) ? pathname.slice(prefix.length) : undefined;
-  const isMessage = request.method === "POST" && rest === DevicePath.MESSAGES;
+  const isMessage = request.method === HttpMethod.POST && rest === DevicePath.MESSAGES;
   if (isMessage) {
     await receive(exchange);
-  } else if (request.method !== "GET" || rest === undefined) {
+  } else if (request.method !== HttpMethod.GET || rest === undefined) {
     end({
       response,
       status: HttpStatus.NOT_FOUND

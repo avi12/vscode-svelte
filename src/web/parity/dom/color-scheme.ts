@@ -15,14 +15,24 @@ const MediaFeature = {
   CONTRAST: "prefers-contrast"
 } as const;
 
+const SchemeValue = {
+  LIGHT: "light",
+  DARK: "dark"
+} as const;
+
+const ContrastValue = {
+  MORE: "more",
+  NO_PREFERENCE: "no-preference"
+} as const;
+
 /** Whether the theme of `kind` matches `feature: value`; an unknown value never matches, as in browsers. */
 export function themeMatches({ kind, feature, value }: { kind: number; feature: string; value: string }) {
   const isHighContrast = HIGH_CONTRAST_KINDS.has(kind);
   if (feature === MediaFeature.SCHEME) {
-    return value === "light" ? LIGHT_KINDS.has(kind) : value === "dark" && !LIGHT_KINDS.has(kind);
+    return value === SchemeValue.LIGHT ? LIGHT_KINDS.has(kind) : value === SchemeValue.DARK && !LIGHT_KINDS.has(kind);
   }
 
-  return value === "more" ? isHighContrast : value === "no-preference" && !isHighContrast;
+  return value === ContrastValue.MORE ? isHighContrast : value === ContrastValue.NO_PREFERENCE && !isHighContrast;
 }
 
 /** The `MediaQueryList` of a query the theme answers. */

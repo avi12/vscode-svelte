@@ -36,6 +36,12 @@ export const API_HOST_KIND = {
   EVENT: "event"
 } as const;
 
+/** What a call addresses: a member by its path, or a member of a handle the host holds. */
+export const API_TARGET_KIND = {
+  MEMBER: "member",
+  HANDLE: "handle"
+} as const;
+
 const address = {
   session: z.string(),
   id: z.int()
@@ -46,13 +52,13 @@ const scope = z.string().check(z.minLength(1));
 
 const target = z.discriminatedUnion("kind", [
   z.object({
-    kind: z.literal("member"),
+    kind: z.literal(API_TARGET_KIND.MEMBER),
     op: z.enum(API_OP),
     path: z.string(),
     args: z.array(z.unknown())
   }),
   z.object({
-    kind: z.literal("handle"),
+    kind: z.literal(API_TARGET_KIND.HANDLE),
     op: z.enum(API_OP),
     handle: z.string(),
     member: z.string(),

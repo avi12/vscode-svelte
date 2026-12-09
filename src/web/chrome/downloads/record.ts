@@ -7,6 +7,12 @@ import type { Channel } from "#web/core/channel.ts";
 import { DELTA_KEYS } from "./types.ts";
 import type { DownloadDelta, DownloadItem, downloadOptions } from "./types.ts";
 
+/** What a transfer does with a redirect: the web's `RequestRedirect` values it uses. */
+export const DownloadRedirect = {
+  FOLLOW: "follow",
+  ERROR: "error"
+} as const;
+
 /** Why a running transfer was aborted. */
 export const Intent = {
   PAUSE: "pause",
@@ -21,7 +27,7 @@ export interface DownloadRecord {
   item: DownloadItem;
   options: z.output<typeof downloadOptions>;
   /** `error` for a page's, whose allowance names origins a redirect could leave. */
-  redirect: "follow" | "error";
+  redirect: (typeof DownloadRedirect)[keyof typeof DownloadRedirect];
   /** The folder it may be written in. */
   root: string;
   partPath: string | undefined;

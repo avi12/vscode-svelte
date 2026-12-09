@@ -1,8 +1,14 @@
 // The platform and architecture, by Node's names, in either extension host
+export const Platform = {
+  WINDOWS: "win32",
+  MAC: "darwin",
+  LINUX: "linux"
+} as const;
+
 const AGENTS = [
-  ["win32", /windows/iu],
-  ["darwin", /mac ?os|macintosh/iu],
-  ["linux", /linux/iu]
+  [Platform.WINDOWS, /windows/iu],
+  [Platform.MAC, /mac ?os|macintosh/iu],
+  [Platform.LINUX, /linux/iu]
 ] as const;
 
 /** Node's name of the platform; in a web worker, what the browser's user agent says. */

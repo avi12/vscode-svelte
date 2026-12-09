@@ -1,3 +1,4 @@
+import { HttpMethod } from "#web/core/http-method.ts";
 // The page's way to the extension host: VS Code's webview API in a webview, HTTP in a device page
 import { getWebviewApi } from "#webview/page.ts";
 
@@ -36,7 +37,7 @@ function devicePageHost() {
       const body = encodeMessage(message);
       function send() {
         return fetch(new URL(DevicePath.MESSAGES, location.href), {
-          method: "POST",
+          method: HttpMethod.POST,
           headers: {
             "Content-Type": "application/json"
           },

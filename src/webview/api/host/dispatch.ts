@@ -3,7 +3,7 @@
 import { Kind } from "#shared/api/api.ts";
 import { isHandleMemberDenied } from "#webview/api/denylist.ts";
 import { isCallable as isFunction, isObject } from "#webview/api/guards.ts";
-import { API_OP } from "#webview/api/protocol.ts";
+import { API_OP, API_TARGET_KIND } from "#webview/api/protocol.ts";
 import type { ApiTarget } from "#webview/api/protocol.ts";
 
 import { resolveMember } from "./allowance.ts";
@@ -60,7 +60,7 @@ export async function invoke({ target, ...dispatching }: Dispatching & { target:
       value
     })
   );
-  if (target.kind === "handle") {
+  if (target.kind === API_TARGET_KIND.HANDLE) {
     return toWire({
       ...marshalling,
       value: await onHandle({
@@ -109,7 +109,7 @@ async function onHandle({
   args,
   object
 }: {
-  target: Extract<ApiTarget, { kind: "handle" }>;
+  target: Extract<ApiTarget, { kind: typeof API_TARGET_KIND.HANDLE }>;
   args: unknown[];
   object: unknown;
 }) {
