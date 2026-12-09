@@ -1,0 +1,9 @@
+{
+  "suffix": ".reader",
+  "envelopeFormat": 2,
+  "announcement": {
+    "format": 2,
+    "pid": 4242,
+    "token": "0b6c7f0e-5d54-4c35-9a5e-2f3c1d9a8e11"
+  }
+}

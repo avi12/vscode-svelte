@@ -9,6 +9,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use crate::check::manifest;
 use crate::command::Options;
 use crate::install::{install, Install, Installed, LoaderChange};
+use crate::session::deliver::reader::format_for;
 use crate::session::deliver::signal::{Change, RestartReason, Signal};
 use crate::support::error::{Error, Result};
 use crate::tasks::answer::{Answer, Loader, Settings};
@@ -41,9 +42,9 @@ fn signal(
         millis,
         options: &loader.options,
         change,
-    }
-    .render()?;
+    };
     let file = folder.join(&settings.signal_file);
+    let text = text.render(format_for(&file))?;
     fs::write(&file, text).map_err(Error::on("cannot write", &file))
 }
 

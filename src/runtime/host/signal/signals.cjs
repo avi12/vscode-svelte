@@ -3,10 +3,11 @@
 "use strict";
 const { readFileSync, unwatchFile, watchFile } = require("node:fs");
 const path = require("node:path");
-const { POLL_MILLISECONDS } = require("../companions/poll-file.cjs");
+const { POLL_MILLISECONDS } = require("../../companions/poll-file.cjs");
+const { announceReader } = require("./reader-announcement.cjs");
 
 /** Beside the installed entry, whose folder also holds this runtime. Must match `SIGNAL_FILE` of `protocol.ts`. */
-const SIGNAL_FILE = path.resolve(__dirname, "..", "..", "vscode-svelte.signal");
+const SIGNAL_FILE = path.resolve(__dirname, "..", "..", "..", "vscode-svelte.signal");
 /** @param {string} file */
 function read(file) {
   try {
@@ -66,7 +67,8 @@ function parseSignal(signal) {
 /**
  * Obeys each new signal, such as `reconfigure`, which may carry the loader options as they are now: `reconfigure`
  * starts the host modules anew, `replace` the loader's own runtime, whose change says what of it changed. Returns what
- * stops listening, which answers the signal obeyed last.
+ * stops listening, which answers the signal obeyed last. While it listens, the reader announces beside the file which
+ * formats it reads, for `dev` to choose by.
  * @param {object} parts
  * @param {(options?: object) => void} parts.onReconfigure
  * @param {(options?: object, change?: { modules?: string[] | undefined, isRestartNeeded?: boolean | undefined }) => void} parts.onReplace
@@ -104,7 +106,9 @@ function listenForSignals({ onReconfigure, onReplace, log, file = SIGNAL_FILE, s
   watchFile(file, { interval: POLL_MILLISECONDS }, check);
   // One written since the earlier listener stopped
   check();
+  const withdraw = announceReader(file);
   return () => {
+    withdraw();
     unwatchFile(file, check);
     return last;
   };

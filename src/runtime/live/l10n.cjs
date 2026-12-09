@@ -6,7 +6,7 @@
 "use strict";
 const { readFileSync, unwatchFile, watchFile } = require("node:fs");
 const path = require("node:path");
-const { POLL_MILLISECONDS } = require("../host/signals.cjs");
+const { POLL_MILLISECONDS } = require("../host/signal/signals.cjs");
 const { createStore } = require("../swap/kernel.cjs");
 
 /** The display language VS Code loads no bundle for. */
