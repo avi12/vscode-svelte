@@ -4,105 +4,33 @@
 // is no file, to a stub that holds its id
 "use strict";
 const { AsyncLocalStorage } = require("node:async_hooks");
-const { createHash } = require("node:crypto");
-const { statSync } = require("node:fs");
-const { readFile, writeFile } = require("node:fs/promises");
+const { readFile } = require("node:fs/promises");
 const { isBuiltin } = require("node:module");
 const path = require("node:path");
 const { importFromFolder } = require("../../host/import-from-folder.cjs");
 const { VSCODE_SPECIFIER } = require("../options.cjs");
 const { compileModule } = require("../modules/compile.cjs");
+const {
+  Environment,
+  openContainer,
+  pluginNames,
+  viteConfigOf,
+  VITE_PLUGINS
+} = require("./compile-parts/container.cjs");
+const { digestOf, isFile, writeStub } = require("./compile-parts/file-io.cjs");
+const { applyEdits, editOf } = require("./compile-parts/import-edits.cjs");
+const { slashed, splitQuery } = require("./compile-parts/module-ids.cjs");
+const { isStub } = require("./compile-parts/stub-names.cjs");
 const { createDevServer } = require("./dev-server.cjs");
 const { createPageModules, isStylesheet, STYLESHEET } = require("./pages.cjs");
 
-const STUB_SUFFIX = ".vite-virtual";
-const STUB_NAME_LENGTH = 16;
 /** The files the server would run as they are; what else a plugin leaves alone is not its module. */
 const SCRIPT = /\.m?[jt]s$/u;
 /** The import queries the server answers itself. */
 const SERVER_QUERIES = new Set(["raw", "url"]);
-/**
- * Vite's plugins that run beside the config's: resolution and TypeScript. The rest of what Vite does, such as
- * `define`, globs and the environment, is the server's.
- */
-const VITE_PLUGINS = [
-  "alias",
-  "vite:resolve-builtin:get-environment",
-  "builtin:vite-resolve",
-  "builtin:oxc-runtime",
-  "vite:oxc"
-];
-/** The Svelte plugin, which host modules have no use for. */
-const SVELTE_PLUGIN = "vite-plugin-svelte";
-/** The environment the plugins run in: the extension host's is a server's, the pages' a browser's. */
-const Environment = /** @type {const} */ ({
-  HOST: "ssr",
-  PAGES: "client"
-});
-/** The stylesheets Vite's preprocessors and PostCSS compile. */
 /** @typedef {import("./messages.cjs").Compiled} Compiled */
 /** @typedef {import("./messages.cjs").SidecarParts} SidecarParts */
-/** @typedef {typeof import("vite")} Vite */
-
-/** @param {string} file */
-function slashed(file) {
-  return file.replaceAll("\\", "/");
-}
-
-/** @param {string} id */
-function splitQuery(id) {
-  const start = id.indexOf("?");
-  return start < 0 ? [id, ""] : [id.slice(0, start), id.slice(start + 1)];
-}
-
-/** @param {string} file */
-function isFile(file) {
-  return (
-    path.isAbsolute(file) &&
-    statSync(file, {
-      throwIfNoEntry: false
-    })?.isFile() === true
-  );
-}
-
-/** @param {string} file */
-async function digestOf(file) {
-  const contents = await readFile(file).catch(() => "");
-  return createHash("sha256").update(contents).digest("hex");
-}
-
-/**
- * A plugin container of the config, with Vite's own plugins it needs.
- * @param {{ vite: Vite, config: import("vite").InlineConfig, names: ReadonlySet<string>, name: string }} parts
- */
-async function openContainer({ vite, config, names, name }) {
-  const resolved = await vite.resolveConfig(config, "serve");
-  const environment = new vite.DevEnvironment(name, resolved, { hot: false });
-  const plugins = /** @type {import("vite").Plugin[]} */ (environment.plugins);
-  plugins.splice(0, plugins.length, ...plugins.filter(({ name }) => names.has(name)));
-  // Vite runs the start and end hooks for its client environment alone, and this one is the only one here
-  for (const plugin of plugins) {
-    plugin.perEnvironmentStartEndDuringDev = true;
-  }
-  await environment.init();
-  await environment.pluginContainer.buildStart();
-  return Object.assign(environment, { resolved });
-}
-
-/**
- * The plugins of `written`, which Vite takes nested to any depth and as promises.
- * @param {unknown} written
- * @returns {Promise<string[]>}
- */
-async function pluginNames(written) {
-  const plugin = await written;
-  if (Array.isArray(plugin)) {
-    return (await Promise.all(plugin.map(pluginNames))).flat();
-  }
-
-  const name = plugin ? String(Object(plugin).name) : "";
-  return name && !name.startsWith(SVELTE_PLUGIN) ? [name] : [];
-}
+/** @typedef {import("./compile-parts/container.cjs").Vite} Vite */
 
 /**
  * Compiles modules with the plugins of the config: the host modules', or with `isPages` the pages', whose stylesheets
@@ -149,25 +77,11 @@ async function createPluginCompiler({
       )
     : null;
   const written = loaded?.config ?? {};
-  const config = {
-    ...written,
-    // The pages' server scopes the names of a CSS module itself
-    ...(isPages
-      ? {
-          css: {
-            ...written.css,
-            modules: /** @type {const} */ (false)
-          },
-          // Nothing is pre-bundled: an import resolves to the file the server serves
-          optimizeDeps: {
-            noDiscovery: true,
-            include: []
-          }
-        }
-      : {}),
-    root: written.root ?? root,
-    configFile: /** @type {const} */ (false)
-  };
+  const config = viteConfigOf({
+    written,
+    isPages,
+    root
+  });
   const environmentName = isPages ? Environment.PAGES : Environment.HOST;
   const own = await pluginNames(written.plugins);
   const withPlugins = await openContainer({
@@ -254,11 +168,11 @@ async function createPluginCompiler({
   }
 
   /** @param {string} id */
-  async function stubOf(id) {
-    const name = createHash("sha256").update(id).digest("hex").slice(0, STUB_NAME_LENGTH);
-    const stub = path.join(stubFolder, name + STUB_SUFFIX);
-    await writeFile(stub, id);
-    return slashed(stub);
+  function stubOf(id) {
+    return writeStub({
+      stubFolder,
+      id
+    });
   }
 
   /**
@@ -332,23 +246,18 @@ async function createPluginCompiler({
           return undefined;
         }
 
-        // A literal `import()` spans its quotes, a static one only what is between them
-        const literal = JSON.stringify(target);
-        return {
+        return editOf({
           start: found.start,
           end: found.end,
-          text: found.type === "dynamic" ? literal : literal.slice(1, -1)
-        };
+          isDynamic: found.type === "dynamic",
+          target
+        });
       })
     );
-    // From the end, so the positions before an edit hold
-    let rewritten = code;
-    for (const edit of edits.toReversed()) {
-      if (edit) {
-        rewritten = rewritten.slice(0, edit.start) + edit.text + rewritten.slice(edit.end);
-      }
-    }
-    return rewritten;
+    return applyEdits({
+      code,
+      edits
+    });
   }
 
   /**
@@ -407,7 +316,7 @@ async function createPluginCompiler({
 
   /** @param {{ id: string, source: string }} module */
   async function transform({ id, source }) {
-    const isStubbed = id.endsWith(STUB_SUFFIX);
+    const isStubbed = isStub(id);
     const moduleId = isStubbed ? source : id;
     const given = await loadByPlugins({
       moduleId,
@@ -456,7 +365,7 @@ async function createPluginCompiler({
     let made;
     let isHandled = false;
     try {
-      isHandled = await announceChanges(module.id.endsWith(STUB_SUFFIX) ? module.source : module.id);
+      isHandled = await announceChanges(isStub(module.id) ? module.source : module.id);
       made = {
         code: await recording.run(recorded, () => transform(module))
       };
@@ -469,7 +378,7 @@ async function createPluginCompiler({
 
     recorded.delete(module.id);
     const inputs = [...recorded];
-    const moduleId = module.id.endsWith(STUB_SUFFIX) ? module.source : module.id;
+    const moduleId = isStub(module.id) ? module.source : module.id;
     inputsOf.set(moduleId, inputs);
     await Promise.all(inputs.map(async file => seen.set(file, await digestOf(file))));
     return {
