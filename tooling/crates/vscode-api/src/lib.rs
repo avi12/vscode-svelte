@@ -2,7 +2,7 @@
 //! by the decision table `src/shared/api/decisions.json`. The tool is Rust; what it emits is the
 //! `TypeScript` that extension code and the page client import.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -114,9 +114,13 @@ pub fn run(root: &Path, mode: Mode) -> Result<usize> {
     let wanted = outputs(root)?;
     let mut present = Vec::new();
     generated_files(&root.join(GENERATED_FOLDER), &mut present);
+    let generated: HashSet<PathBuf> = wanted
+        .iter()
+        .map(|output| root.join(&output.path))
+        .collect();
     let stale: Vec<PathBuf> = present
         .into_iter()
-        .filter(|path| !wanted.iter().any(|output| root.join(&output.path) == *path))
+        .filter(|path| !generated.contains(path))
         .collect();
     if mode == Mode::Check {
         let mut problems: Vec<String> = wanted
