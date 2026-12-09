@@ -1,0 +1,1214 @@
+exports[`step of a generation > golden: every event from every phase 1`] = `
+[
+  {
+    "type": "start",
+    "from": {
+      "undefined": {
+        "state": {
+          "name": "main",
+          "generation": 3,
+          "phase": "starting"
+        },
+        "effects": []
+      },
+      "starting": {
+        "state": {
+          "name": "main",
+          "generation": 3,
+          "phase": "starting"
+        },
+        "effects": [
+          {
+            "type": "refuse",
+            "reason": "illegal-transition",
+            "from": "starting",
+            "to": "starting"
+          }
+        ]
+      },
+      "running": {
+        "state": {
+          "name": "main",
+          "generation": 3,
+          "phase": "running"
+        },
+        "effects": [
+          {
+            "type": "refuse",
+            "reason": "illegal-transition",
+            "from": "running",
+            "to": "starting"
+          }
+        ]
+      },
+      "stopping": {
+        "state": {
+          "name": "main",
+          "generation": 3,
+          "phase": "stopping"
+        },
+        "effects": [
+          {
+            "type": "refuse",
+            "reason": "illegal-transition",
+            "from": "stopping",
+            "to": "starting"
+          }
+        ]
+      },
+      "retired": {
+        "state": {
+          "name": "main",
+          "generation": 3,
+          "phase": "retired"
+        },
+        "effects": [
+          {
+            "type": "refuse",
+            "reason": "illegal-transition",
+            "from": "retired",
+            "to": "starting"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "activated",
+    "from": {
+      "undefined": {
+        "state": {
+          "name": "main",
+          "generation": 3
+        },
+        "effects": [
+          {
+            "type": "refuse",
+            "reason": "illegal-transition",
+            "to": "running"
+          }
+        ]
+      },
+      "starting": {
+        "state": {
+          "name": "main",
+          "generation": 3,
+          "phase": "running"
+        },
+        "effects": [
+          {
+            "type": "publish"
+          },
+          {
+            "type": "report-manifest"
+          }
+        ]
+      },
+      "running": {
+        "state": {
+          "name": "main",
+          "generation": 3,
+          "phase": "running"
+        },
+        "effects": [
+          {
+            "type": "refuse",
+            "reason": "illegal-transition",
+            "from": "running",
+            "to": "running"
+          }
+        ]
+      },
+      "stopping": {
+        "state": {
+          "name": "main",
+          "generation": 3,
+          "phase": "stopping"
+        },
+        "effects": [
+          {
+            "type": "refuse",
+            "reason": "illegal-transition",
+            "from": "stopping",
+            "to": "running"
+          }
+        ]
+      },
+      "retired": {
+        "state": {
+          "name": "main",
+          "generation": 3,
+          "phase": "retired"
+        },
+        "effects": [
+          {
+            "type": "refuse",
+            "reason": "illegal-transition",
+            "from": "retired",
+            "to": "running"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "activate-failed",
+    "from": {
+      "undefined": {
+        "state": {
+          "name": "main",
+          "generation": 3
+        },
+        "effects": [
+          {
+            "type": "refuse",
+            "reason": "not-running",
+            "to": "stopping"
+          }
+        ]
+      },
+      "starting": {
+        "state": {
+          "name": "main",
+          "generation": 3,
+          "phase": "stopping"
+        },
+        "effects": [
+          {
+            "type": "log",
+            "message": "boom"
+          },
+          {
+            "type": "retire-clock",
+            "name": "main",
+            "generation": "fresh"
+          },
+          {
+            "type": "deactivate",
+            "name": "main",
+            "onError": "deactivate() of main threw; cleaning up anyway"
+          },
+          {
+            "type": "dispose-subscriptions",
+            "name": "main"
+          },
+          {
+            "type": "dispose-registrations",
+            "name": "main"
+          },
+          {
+            "type": "release-handles",
+            "name": "main",
+            "generation": 3
+          }
+        ]
+      },
+      "running": {
+        "state": {
+          "name": "main",
+          "generation": 3,
+          "phase": "stopping"
+        },
+        "effects": [
+          {
+            "type": "log",
+            "message": "boom"
+          },
+          {
+            "type": "retire-clock",
+            "name": "main",
+            "generation": "fresh"
+          },
+          {
+            "type": "deactivate",
+            "name": "main",
+            "onError": "deactivate() of main threw; cleaning up anyway"
+          },
+          {
+            "type": "dispose-subscriptions",
+            "name": "main"
+          },
+          {
+            "type": "dispose-registrations",
+            "name": "main"
+          },
+          {
+            "type": "release-handles",
+            "name": "main",
+            "generation": 3
+          }
+        ]
+      },
+      "stopping": {
+        "state": {
+          "name": "main",
+          "generation": 3,
+          "phase": "stopping"
+        },
+        "effects": [
+          {
+            "type": "refuse",
+            "reason": "illegal-transition",
+            "from": "stopping",
+            "to": "stopping"
+          }
+        ]
+      },
+      "retired": {
+        "state": {
+          "name": "main",
+          "generation": 3,
+          "phase": "retired"
+        },
+        "effects": [
+          {
+            "type": "refuse",
+            "reason": "illegal-transition",
+            "from": "retired",
+            "to": "stopping"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "stop",
+    "from": {
+      "undefined": {
+        "state": {
+          "name": "main",
+          "generation": 3
+        },
+        "effects": [
+          {
+            "type": "refuse",
+            "reason": "not-running",
+            "to": "stopping"
+          }
+        ]
+      },
+      "starting": {
+        "state": {
+          "name": "main",
+          "generation": 3,
+          "phase": "stopping"
+        },
+        "effects": [
+          {
+            "type": "deactivate",
+            "name": "main",
+            "onError": "deactivate() of main threw; cleaning up anyway"
+          },
+          {
+            "type": "dispose-subscriptions",
+            "name": "main"
+          },
+          {
+            "type": "dispose-registrations",
+            "name": "main"
+          },
+          {
+            "type": "release-handles",
+            "name": "main",
+            "generation": 3
+          }
+        ]
+      },
+      "running": {
+        "state": {
+          "name": "main",
+          "generation": 3,
+          "phase": "stopping"
+        },
+        "effects": [
+          {
+            "type": "deactivate",
+            "name": "main",
+            "onError": "deactivate() of main threw; cleaning up anyway"
+          },
+          {
+            "type": "dispose-subscriptions",
+            "name": "main"
+          },
+          {
+            "type": "dispose-registrations",
+            "name": "main"
+          },
+          {
+            "type": "release-handles",
+            "name": "main",
+            "generation": 3
+          }
+        ]
+      },
+      "stopping": {
+        "state": {
+          "name": "main",
+          "generation": 3,
+          "phase": "stopping"
+        },
+        "effects": [
+          {
+            "type": "refuse",
+            "reason": "illegal-transition",
+            "from": "stopping",
+            "to": "stopping"
+          }
+        ]
+      },
+      "retired": {
+        "state": {
+          "name": "main",
+          "generation": 3,
+          "phase": "retired"
+        },
+        "effects": [
+          {
+            "type": "refuse",
+            "reason": "illegal-transition",
+            "from": "retired",
+            "to": "stopping"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "torn-down",
+    "from": {
+      "undefined": {
+        "state": {
+          "name": "main",
+          "generation": 3
+        },
+        "effects": [
+          {
+            "type": "refuse",
+            "reason": "illegal-transition",
+            "to": "retired"
+          }
+        ]
+      },
+      "starting": {
+        "state": {
+          "name": "main",
+          "generation": 3,
+          "phase": "starting"
+        },
+        "effects": [
+          {
+            "type": "refuse",
+            "reason": "illegal-transition",
+            "from": "starting",
+            "to": "retired"
+          }
+        ]
+      },
+      "running": {
+        "state": {
+          "name": "main",
+          "generation": 3,
+          "phase": "running"
+        },
+        "effects": [
+          {
+            "type": "refuse",
+            "reason": "illegal-transition",
+            "from": "running",
+            "to": "retired"
+          }
+        ]
+      },
+      "stopping": {
+        "state": {
+          "name": "main",
+          "generation": 3,
+          "phase": "retired"
+        },
+        "effects": []
+      },
+      "retired": {
+        "state": {
+          "name": "main",
+          "generation": 3,
+          "phase": "retired"
+        },
+        "effects": [
+          {
+            "type": "refuse",
+            "reason": "illegal-transition",
+            "from": "retired",
+            "to": "retired"
+          }
+        ]
+      }
+    }
+  }
+]
+`;
+
+exports[`stepSwitch > golden: every event in every phase, with and without a previous generation 1`] = `
+[
+  {
+    "hasPrevious": true,
+    "events": {
+      "switch": {
+        "idle": {
+          "state": {
+            "phase": "stopping",
+            "name": "main",
+            "hasPrevious": true
+          },
+          "effects": [
+            {
+              "type": "begin-swap"
+            },
+            {
+              "type": "retire-clock",
+              "name": "main",
+              "generation": "requested"
+            },
+            {
+              "type": "stop-entry",
+              "name": "main"
+            }
+          ]
+        },
+        "stopping": {
+          "state": {
+            "phase": "stopping",
+            "name": "main",
+            "hasPrevious": true
+          },
+          "effects": [
+            {
+              "type": "refuse",
+              "reason": "illegal-transition",
+              "from": "stopping",
+              "to": "switch"
+            }
+          ]
+        },
+        "activating": {
+          "state": {
+            "phase": "activating",
+            "name": "main",
+            "hasPrevious": true
+          },
+          "effects": [
+            {
+              "type": "refuse",
+              "reason": "illegal-transition",
+              "from": "activating",
+              "to": "switch"
+            }
+          ]
+        },
+        "restoring": {
+          "state": {
+            "phase": "restoring",
+            "name": "main",
+            "hasPrevious": true
+          },
+          "effects": [
+            {
+              "type": "refuse",
+              "reason": "illegal-transition",
+              "from": "restoring",
+              "to": "switch"
+            }
+          ]
+        },
+        "done": {
+          "state": {
+            "phase": "done",
+            "name": "main",
+            "hasPrevious": true
+          },
+          "effects": [
+            {
+              "type": "refuse",
+              "reason": "illegal-transition",
+              "from": "done",
+              "to": "switch"
+            }
+          ]
+        }
+      },
+      "stopped": {
+        "idle": {
+          "state": {
+            "phase": "idle",
+            "name": "main",
+            "hasPrevious": true
+          },
+          "effects": [
+            {
+              "type": "refuse",
+              "reason": "illegal-transition",
+              "from": "idle",
+              "to": "stopped"
+            }
+          ]
+        },
+        "stopping": {
+          "state": {
+            "phase": "activating",
+            "name": "main",
+            "hasPrevious": true
+          },
+          "effects": [
+            {
+              "type": "activate-next",
+              "name": "main"
+            }
+          ]
+        },
+        "activating": {
+          "state": {
+            "phase": "activating",
+            "name": "main",
+            "hasPrevious": true
+          },
+          "effects": [
+            {
+              "type": "refuse",
+              "reason": "illegal-transition",
+              "from": "activating",
+              "to": "stopped"
+            }
+          ]
+        },
+        "restoring": {
+          "state": {
+            "phase": "restoring",
+            "name": "main",
+            "hasPrevious": true
+          },
+          "effects": [
+            {
+              "type": "refuse",
+              "reason": "illegal-transition",
+              "from": "restoring",
+              "to": "stopped"
+            }
+          ]
+        },
+        "done": {
+          "state": {
+            "phase": "done",
+            "name": "main",
+            "hasPrevious": true
+          },
+          "effects": [
+            {
+              "type": "refuse",
+              "reason": "illegal-transition",
+              "from": "done",
+              "to": "stopped"
+            }
+          ]
+        }
+      },
+      "activated": {
+        "idle": {
+          "state": {
+            "phase": "idle",
+            "name": "main",
+            "hasPrevious": true
+          },
+          "effects": [
+            {
+              "type": "refuse",
+              "reason": "illegal-transition",
+              "from": "idle",
+              "to": "activated"
+            }
+          ]
+        },
+        "stopping": {
+          "state": {
+            "phase": "stopping",
+            "name": "main",
+            "hasPrevious": true
+          },
+          "effects": [
+            {
+              "type": "refuse",
+              "reason": "illegal-transition",
+              "from": "stopping",
+              "to": "activated"
+            }
+          ]
+        },
+        "activating": {
+          "state": {
+            "phase": "done",
+            "name": "main",
+            "hasPrevious": true,
+            "isActivated": true
+          },
+          "effects": []
+        },
+        "restoring": {
+          "state": {
+            "phase": "restoring",
+            "name": "main",
+            "hasPrevious": true
+          },
+          "effects": [
+            {
+              "type": "refuse",
+              "reason": "illegal-transition",
+              "from": "restoring",
+              "to": "activated"
+            }
+          ]
+        },
+        "done": {
+          "state": {
+            "phase": "done",
+            "name": "main",
+            "hasPrevious": true
+          },
+          "effects": [
+            {
+              "type": "refuse",
+              "reason": "illegal-transition",
+              "from": "done",
+              "to": "activated"
+            }
+          ]
+        }
+      },
+      "activate-failed": {
+        "idle": {
+          "state": {
+            "phase": "idle",
+            "name": "main",
+            "hasPrevious": true
+          },
+          "effects": [
+            {
+              "type": "refuse",
+              "reason": "illegal-transition",
+              "from": "idle",
+              "to": "activate-failed"
+            }
+          ]
+        },
+        "stopping": {
+          "state": {
+            "phase": "stopping",
+            "name": "main",
+            "hasPrevious": true
+          },
+          "effects": [
+            {
+              "type": "refuse",
+              "reason": "illegal-transition",
+              "from": "stopping",
+              "to": "activate-failed"
+            }
+          ]
+        },
+        "activating": {
+          "state": {
+            "phase": "restoring",
+            "name": "main",
+            "hasPrevious": true
+          },
+          "effects": [
+            {
+              "type": "retire-clock",
+              "name": "main",
+              "generation": "fresh"
+            },
+            {
+              "type": "activate-previous",
+              "name": "main"
+            }
+          ]
+        },
+        "restoring": {
+          "state": {
+            "phase": "restoring",
+            "name": "main",
+            "hasPrevious": true
+          },
+          "effects": [
+            {
+              "type": "refuse",
+              "reason": "illegal-transition",
+              "from": "restoring",
+              "to": "activate-failed"
+            }
+          ]
+        },
+        "done": {
+          "state": {
+            "phase": "done",
+            "name": "main",
+            "hasPrevious": true
+          },
+          "effects": [
+            {
+              "type": "refuse",
+              "reason": "illegal-transition",
+              "from": "done",
+              "to": "activate-failed"
+            }
+          ]
+        }
+      },
+      "restored": {
+        "idle": {
+          "state": {
+            "phase": "idle",
+            "name": "main",
+            "hasPrevious": true
+          },
+          "effects": [
+            {
+              "type": "refuse",
+              "reason": "illegal-transition",
+              "from": "idle",
+              "to": "restored"
+            }
+          ]
+        },
+        "stopping": {
+          "state": {
+            "phase": "stopping",
+            "name": "main",
+            "hasPrevious": true
+          },
+          "effects": [
+            {
+              "type": "refuse",
+              "reason": "illegal-transition",
+              "from": "stopping",
+              "to": "restored"
+            }
+          ]
+        },
+        "activating": {
+          "state": {
+            "phase": "activating",
+            "name": "main",
+            "hasPrevious": true
+          },
+          "effects": [
+            {
+              "type": "refuse",
+              "reason": "illegal-transition",
+              "from": "activating",
+              "to": "restored"
+            }
+          ]
+        },
+        "restoring": {
+          "state": {
+            "phase": "done",
+            "name": "main",
+            "hasPrevious": true,
+            "isActivated": false,
+            "isRestored": true
+          },
+          "effects": []
+        },
+        "done": {
+          "state": {
+            "phase": "done",
+            "name": "main",
+            "hasPrevious": true
+          },
+          "effects": [
+            {
+              "type": "refuse",
+              "reason": "illegal-transition",
+              "from": "done",
+              "to": "restored"
+            }
+          ]
+        }
+      }
+    }
+  },
+  {
+    "hasPrevious": false,
+    "events": {
+      "switch": {
+        "idle": {
+          "state": {
+            "phase": "stopping",
+            "name": "main",
+            "hasPrevious": false
+          },
+          "effects": [
+            {
+              "type": "retire-clock",
+              "name": "main",
+              "generation": "requested"
+            },
+            {
+              "type": "stop-entry",
+              "name": "main"
+            }
+          ]
+        },
+        "stopping": {
+          "state": {
+            "phase": "stopping",
+            "name": "main",
+            "hasPrevious": false
+          },
+          "effects": [
+            {
+              "type": "refuse",
+              "reason": "illegal-transition",
+              "from": "stopping",
+              "to": "switch"
+            }
+          ]
+        },
+        "activating": {
+          "state": {
+            "phase": "activating",
+            "name": "main",
+            "hasPrevious": false
+          },
+          "effects": [
+            {
+              "type": "refuse",
+              "reason": "illegal-transition",
+              "from": "activating",
+              "to": "switch"
+            }
+          ]
+        },
+        "restoring": {
+          "state": {
+            "phase": "restoring",
+            "name": "main",
+            "hasPrevious": false
+          },
+          "effects": [
+            {
+              "type": "refuse",
+              "reason": "illegal-transition",
+              "from": "restoring",
+              "to": "switch"
+            }
+          ]
+        },
+        "done": {
+          "state": {
+            "phase": "done",
+            "name": "main",
+            "hasPrevious": false
+          },
+          "effects": [
+            {
+              "type": "refuse",
+              "reason": "illegal-transition",
+              "from": "done",
+              "to": "switch"
+            }
+          ]
+        }
+      },
+      "stopped": {
+        "idle": {
+          "state": {
+            "phase": "idle",
+            "name": "main",
+            "hasPrevious": false
+          },
+          "effects": [
+            {
+              "type": "refuse",
+              "reason": "illegal-transition",
+              "from": "idle",
+              "to": "stopped"
+            }
+          ]
+        },
+        "stopping": {
+          "state": {
+            "phase": "activating",
+            "name": "main",
+            "hasPrevious": false
+          },
+          "effects": [
+            {
+              "type": "activate-next",
+              "name": "main"
+            }
+          ]
+        },
+        "activating": {
+          "state": {
+            "phase": "activating",
+            "name": "main",
+            "hasPrevious": false
+          },
+          "effects": [
+            {
+              "type": "refuse",
+              "reason": "illegal-transition",
+              "from": "activating",
+              "to": "stopped"
+            }
+          ]
+        },
+        "restoring": {
+          "state": {
+            "phase": "restoring",
+            "name": "main",
+            "hasPrevious": false
+          },
+          "effects": [
+            {
+              "type": "refuse",
+              "reason": "illegal-transition",
+              "from": "restoring",
+              "to": "stopped"
+            }
+          ]
+        },
+        "done": {
+          "state": {
+            "phase": "done",
+            "name": "main",
+            "hasPrevious": false
+          },
+          "effects": [
+            {
+              "type": "refuse",
+              "reason": "illegal-transition",
+              "from": "done",
+              "to": "stopped"
+            }
+          ]
+        }
+      },
+      "activated": {
+        "idle": {
+          "state": {
+            "phase": "idle",
+            "name": "main",
+            "hasPrevious": false
+          },
+          "effects": [
+            {
+              "type": "refuse",
+              "reason": "illegal-transition",
+              "from": "idle",
+              "to": "activated"
+            }
+          ]
+        },
+        "stopping": {
+          "state": {
+            "phase": "stopping",
+            "name": "main",
+            "hasPrevious": false
+          },
+          "effects": [
+            {
+              "type": "refuse",
+              "reason": "illegal-transition",
+              "from": "stopping",
+              "to": "activated"
+            }
+          ]
+        },
+        "activating": {
+          "state": {
+            "phase": "done",
+            "name": "main",
+            "hasPrevious": false,
+            "isActivated": true
+          },
+          "effects": []
+        },
+        "restoring": {
+          "state": {
+            "phase": "restoring",
+            "name": "main",
+            "hasPrevious": false
+          },
+          "effects": [
+            {
+              "type": "refuse",
+              "reason": "illegal-transition",
+              "from": "restoring",
+              "to": "activated"
+            }
+          ]
+        },
+        "done": {
+          "state": {
+            "phase": "done",
+            "name": "main",
+            "hasPrevious": false
+          },
+          "effects": [
+            {
+              "type": "refuse",
+              "reason": "illegal-transition",
+              "from": "done",
+              "to": "activated"
+            }
+          ]
+        }
+      },
+      "activate-failed": {
+        "idle": {
+          "state": {
+            "phase": "idle",
+            "name": "main",
+            "hasPrevious": false
+          },
+          "effects": [
+            {
+              "type": "refuse",
+              "reason": "illegal-transition",
+              "from": "idle",
+              "to": "activate-failed"
+            }
+          ]
+        },
+        "stopping": {
+          "state": {
+            "phase": "stopping",
+            "name": "main",
+            "hasPrevious": false
+          },
+          "effects": [
+            {
+              "type": "refuse",
+              "reason": "illegal-transition",
+              "from": "stopping",
+              "to": "activate-failed"
+            }
+          ]
+        },
+        "activating": {
+          "state": {
+            "phase": "done",
+            "name": "main",
+            "hasPrevious": false,
+            "isActivated": false,
+            "isRestored": false
+          },
+          "effects": []
+        },
+        "restoring": {
+          "state": {
+            "phase": "restoring",
+            "name": "main",
+            "hasPrevious": false
+          },
+          "effects": [
+            {
+              "type": "refuse",
+              "reason": "illegal-transition",
+              "from": "restoring",
+              "to": "activate-failed"
+            }
+          ]
+        },
+        "done": {
+          "state": {
+            "phase": "done",
+            "name": "main",
+            "hasPrevious": false
+          },
+          "effects": [
+            {
+              "type": "refuse",
+              "reason": "illegal-transition",
+              "from": "done",
+              "to": "activate-failed"
+            }
+          ]
+        }
+      },
+      "restored": {
+        "idle": {
+          "state": {
+            "phase": "idle",
+            "name": "main",
+            "hasPrevious": false
+          },
+          "effects": [
+            {
+              "type": "refuse",
+              "reason": "illegal-transition",
+              "from": "idle",
+              "to": "restored"
+            }
+          ]
+        },
+        "stopping": {
+          "state": {
+            "phase": "stopping",
+            "name": "main",
+            "hasPrevious": false
+          },
+          "effects": [
+            {
+              "type": "refuse",
+              "reason": "illegal-transition",
+              "from": "stopping",
+              "to": "restored"
+            }
+          ]
+        },
+        "activating": {
+          "state": {
+            "phase": "activating",
+            "name": "main",
+            "hasPrevious": false
+          },
+          "effects": [
+            {
+              "type": "refuse",
+              "reason": "illegal-transition",
+              "from": "activating",
+              "to": "restored"
+            }
+          ]
+        },
+        "restoring": {
+          "state": {
+            "phase": "done",
+            "name": "main",
+            "hasPrevious": false,
+            "isActivated": false,
+            "isRestored": true
+          },
+          "effects": []
+        },
+        "done": {
+          "state": {
+            "phase": "done",
+            "name": "main",
+            "hasPrevious": false
+          },
+          "effects": [
+            {
+              "type": "refuse",
+              "reason": "illegal-transition",
+              "from": "done",
+              "to": "restored"
+            }
+          ]
+        }
+      }
+    }
+  }
+]
+`;
