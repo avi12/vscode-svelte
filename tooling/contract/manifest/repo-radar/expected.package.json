@@ -1,0 +1,77 @@
+{
+  "name": "repo-radar",
+  "displayName": "Repo Radar",
+  "version": "0.0.1",
+  "private": true,
+  "description": "A vscode-svelte example: web requests and timers that survive hot swaps, a page's own CSP and options, and a file the host reads",
+  "categories": ["Other"],
+  "license": "Apache-2.0",
+  "publisher": "vscode-svelte-examples",
+  "type": "module",
+  "sideEffects": false,
+  "main": "./out/extension.cjs",
+  "scripts": {
+    "build": "node ./node_modules/vscode-svelte/src/cli.ts build",
+    "dev": "cargo build --release --manifest-path ../../tooling/Cargo.toml --target-dir ../../tooling/target && ../../tooling/target/release/vscode-dev",
+    "install:dev": "node ./node_modules/vscode-svelte/src/cli.ts install",
+    "check": "tsc -p tsconfig.json && svelte-check --tsconfig entrypoints/tsconfig.json --fail-on-warnings",
+    "package": "node ./node_modules/vscode-svelte/src/cli.ts build && bunx @vscode/vsce package --no-dependencies --skip-license --allow-missing-repository"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "@types/node": "^24.19.4",
+    "@types/vscode": "~1.105.0",
+    "@types/vscode-webview": "^1.57.5",
+    "svelte": "^5.60.2",
+    "svelte-check": "^4.7.9",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.1",
+    "vscode-svelte": "workspace:*",
+    "zod": "4.6.7"
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "repoRadar.refresh",
+        "title": "Refresh",
+        "category": "Repo Radar",
+        "icon": "$(refresh)"
+      }
+    ],
+    "views": {
+      "repoRadar": [
+        {
+          "id": "repoRadar.radar",
+          "name": "Radar",
+          "type": "webview"
+        }
+      ]
+    },
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "repoRadar",
+          "title": "Repo Radar",
+          "icon": "assets/radar.svg"
+        }
+      ]
+    }
+  },
+  "activationEvents": ["onStartupFinished"],
+  "engines": {
+    "vscode": "^1.105.0"
+  },
+  "vscodeSvelte": {
+    "commands": ["repoRadar.refresh"],
+    "commandIcons": ["repoRadar.refresh"],
+    "keybindings": [],
+    "settings": [],
+    "views": ["repoRadar.radar"],
+    "viewsContainers": ["repoRadar"],
+    "menus": [],
+    "typescriptServerPlugins": [],
+    "customEditors": [],
+    "notebooks": [],
+    "activationEvents": []
+  }
+}

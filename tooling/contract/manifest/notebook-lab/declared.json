@@ -1,0 +1,33 @@
+{
+  "commands": [],
+  "customEditors": [
+    {
+      "viewType": "notebookLab.csvStats",
+      "displayName": "CSV Size",
+      "selector": [
+        {
+          "filenamePattern": "*.csv"
+        }
+      ],
+      "priority": "option"
+    }
+  ],
+  "notebooks": [
+    {
+      "type": "notebook-lab.calc",
+      "displayName": "Calc Notebook",
+      "selector": [
+        {
+          "filenamePattern": "*.calc"
+        }
+      ]
+    }
+  ],
+  "activationEvents": [],
+  "keybindings": [],
+  "settings": {},
+  "views": {},
+  "viewsContainers": {},
+  "menus": {},
+  "typescriptServerPlugins": []
+}

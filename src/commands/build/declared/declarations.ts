@@ -189,16 +189,17 @@ function pluginDefinition({ name, definition }: { name: string; definition: unkn
 }
 
 /**
- * Writes what the entrypoints of the extension declare into its `package.json`. Returns the files that was read from,
- * or why nothing was written, for a module that throws while loading would otherwise lose what it declares.
+ * What the entrypoints of the extension declare of the manifest, with the files that was read from; or why there is
+ * nothing to write, for a module that throws while loading would otherwise lose what it declares.
  */
-export async function syncDeclarations(extension: ConfiguredExtension) {
+export async function collectDeclarations(extension: ConfiguredExtension) {
   // Without host entrypoints, what was declared before still has to leave
   const { outcomes, names, pluginNames, inputs } = await loadDefinitions(extension);
   const failed = outcomes.find(outcome => outcome.status === "rejected");
   if (failed !== undefined) {
     return {
       inputs: null,
+      declared: undefined,
       skipped: `package.json keeps its declarations: an entrypoint threw while loading (${String(failed.reason)})`
     };
   }
@@ -219,17 +220,37 @@ export async function syncDeclarations(extension: ConfiguredExtension) {
           })
     ];
   });
-  writeDeclarations({
-    root: extension.root,
+  return {
+    inputs,
     declared: declarationsOf(
       oncePerName({
         definitions,
         names
       })
-    )
+    ),
+    skipped: undefined
+  };
+}
+
+/**
+ * Writes what the entrypoints of the extension declare into its `package.json`. Returns the files that was read from,
+ * or why nothing was written.
+ */
+export async function syncDeclarations(extension: ConfiguredExtension) {
+  const { inputs, declared, skipped } = await collectDeclarations(extension);
+  if (declared === undefined) {
+    return {
+      inputs,
+      skipped
+    };
+  }
+
+  writeDeclarations({
+    root: extension.root,
+    declared
   });
   return {
     inputs,
-    skipped: undefined
+    skipped
   };
 }
