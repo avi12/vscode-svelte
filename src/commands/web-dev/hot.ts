@@ -10,7 +10,6 @@ import * as z from "zod/mini";
 import { keepScopeOverAwaits } from "#commands/web-dev/awaits.ts";
 import type * as runner from "#runtime/native/options.cjs";
 import { startPluginSidecar } from "#runtime/native/plugins/link.cjs";
-import { hasQueriedImport, hasQueriedImports } from "#runtime/native/plugins/queried-imports.cjs";
 import { ENTRY_FILE, entrySource, serverArguments } from "#runtime/native/server/server-command.cjs";
 import { createServerSession } from "#runtime/native/server/server-session.cjs";
 
@@ -35,7 +34,7 @@ export async function startHot({ options, log, onEdited, onOutdated }: HotParts)
   writeFileSync(entry, entrySource(options.entrypointsFolder));
   const entryId = entry.replaceAll("\\", "/");
   const started = Promise.withResolvers<void>();
-  const isCompilingScripts = options.pluginConfig !== undefined || hasQueriedImports(root);
+  const isCompilingScripts = options.pluginConfig !== undefined;
   const plugins = isCompilingScripts
     ? startPluginSidecar({
         root,
@@ -70,12 +69,6 @@ export async function startHot({ options, log, onEdited, onOutdated }: HotParts)
       started.resolve();
     },
     async onCommand({ invalidated }) {
-      const isCompilerNeeded = !isCompilingScripts && invalidated.some(hasQueriedImport);
-      if (isCompilerNeeded) {
-        onOutdated();
-        return;
-      }
-
       await onEdited(invalidated.filter(id => id !== entryId));
     },
     onSettingsChanged: onOutdated,

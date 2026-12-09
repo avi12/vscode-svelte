@@ -5,8 +5,6 @@ import path from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import queried from "#runtime/native/plugins/queried-imports.cjs";
-
 import compile from "./compile.cjs";
 
 const PACKAGE_FOLDER = fileURLToPath(new URL("../../../..", import.meta.url));
@@ -90,12 +88,4 @@ test("what no host module can import says what to do instead", async () => {
     }),
     /job\.worker\.ts/u
   );
-});
-
-test("a source with a query only the host answers is found", () => {
-  const file = path.join(root, "uses.ts");
-  writeFileSync(file, 'import text from "./a.txt?raw";\nimport url from "./a.svg?url";\n');
-  assert.equal(queried.hasQueriedImports(root), false);
-  writeFileSync(file, 'const load = () => import("./a.wasm?init");\n');
-  assert.equal(queried.hasQueriedImports(root), true);
 });

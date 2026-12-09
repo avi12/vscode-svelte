@@ -12,7 +12,7 @@ const STYLE_EXTENSION = ".css";
 const WASM_EXTENSION = ".wasm";
 /** The scripts the server does not strip itself. */
 const TRANSPILED = new Set([".tsx", ".jsx", ".cts"]);
-/** The import queries answered here, one of which `queried-imports.cjs` finds in a source. */
+/** The import queries answered here. */
 const ImportQuery = /** @type {const} */ ({
   INLINE: "inline",
   NO_INLINE: "no-inline",
@@ -149,7 +149,4 @@ async function compileModule({ id, source, packageFolder }) {
   throw new Error(`${id} cannot be imported by a host module${wasmHint}`);
 }
 
-module.exports = {
-  compileModule,
-  ImportQuery
-};
+module.exports = { compileModule };
