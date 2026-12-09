@@ -171,3 +171,6 @@ pub(super) fn sync(folder: &Path, source: &Manifest, written: Written<'_>) -> Re
     };
     Ok(changes::compare(&installed, &next, window))
 }
+
+#[cfg(test)]
+mod goldens;
