@@ -103,7 +103,7 @@ fn notice(name: &str, before: &Manifest, after: &Manifest, is_lazy: bool) -> Opt
             format!("{name}: the web extension host reads it when it adds the extension; restart dev and reload the window")
         }),
         key::API_PROPOSALS => after.contains_key(name).then(|| {
-            format!("{name}: a new proposal also needs VS Code started with --enable-proposed-api")
+            format!("{name}: the extension's code can call it now; a contribution VS Code gates on it needs VS Code started with --enable-proposed-api")
         }),
         key::CAPABILITIES => is_support_changed(before.get(name), after.get(name)).then(|| {
             format!("{name}: dev emulates it; VS Code's own trust banner and enablement follow at the next window")
