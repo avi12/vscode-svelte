@@ -15,7 +15,7 @@ const ASKS = new Set([Effect.STOP_ENTRY, Effect.ACTIVATE_NEXT, Effect.ACTIVATE_P
 
 /**
  * Moves a generation by one event and writes its phase back.
- * @param {{ entry: { generation: number, phase?: import("./states.cjs").Phase | undefined }, name: string, event: import("./generation-step.cjs").GenerationEventData }} parts
+ * @param {{ entry: { generation: number, phase?: import("./states.cjs").Phase | undefined, operations?: import("./operation-step.cjs").OperationInfo[], isDeactivateDeferred?: boolean }, name: string, event: import("./generation-step.cjs").GenerationEventData }} parts
  * @returns {EffectData[]} What the move asks for; a refused move asks only for `Refuse`
  */
 function advance({ entry, name, event }) {
@@ -23,11 +23,15 @@ function advance({ entry, name, event }) {
     state: {
       name,
       generation: entry.generation,
-      phase: entry.phase
+      phase: entry.phase,
+      operations: entry.operations ?? [],
+      isDeactivateDeferred: entry.isDeactivateDeferred === true
     },
     event
   });
   entry.phase = state.phase;
+  entry.operations = state.operations;
+  entry.isDeactivateDeferred = state.isDeactivateDeferred;
   return effects;
 }
 

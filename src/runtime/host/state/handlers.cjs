@@ -13,10 +13,14 @@ const { disposeSubscriptions } = require("./teardown.cjs");
  * @param {(parts: { name: string }) => void} parts.retire Hands what the entrypoint aborts to the next generation.
  * @param {() => void} parts.publish Publishes the combined `exports` of what runs.
  * @param {() => void} parts.reportManifest Says what the manifest lacks.
+ * @param {(parts: { entry: import("./generation-types.cjs").Running, name: string, operation: import("./operation-step.cjs").OperationInfo | undefined }) => void} [parts.watch]
+ *   Listens for the operation to settle, and for its bound to run out.
+ * @param {(parts: { name: string, operation: import("./operation-step.cjs").OperationInfo | undefined, minutes: number | undefined }) => void} [parts.abort]
+ *   Aborts an operation that ran past its bound.
  * @returns {(parts: { entry: import("./generation-types.cjs").Running, name: string }) => import("./shell.cjs").Handlers}
  *   The handlers for one entrypoint
  */
-function createHandlers({ live, log, deactivate, retire, publish, reportManifest }) {
+function createHandlers({ live, log, deactivate, retire, publish, reportManifest, watch, abort }) {
   return ({ entry, name }) => ({
     [Effect.DEACTIVATE]: () =>
       live.runInScope({
@@ -37,6 +41,24 @@ function createHandlers({ live, log, deactivate, retire, publish, reportManifest
       live.handles?.release({
         scope: name,
         generation: entry.generation
+      }),
+    [Effect.OPERATION_OPEN]: ({ operation }) =>
+      watch?.({
+        entry,
+        name,
+        operation
+      }),
+    [Effect.OPERATION_CLOSE]: ({ operation }) => live.handles?.endOperation?.(operation),
+    [Effect.OPERATION_ABORT]: ({ operation, minutes }) =>
+      abort?.({
+        name,
+        operation,
+        minutes
+      }),
+    [Effect.DEFER_DEACTIVATE]: () =>
+      live.runInScope({
+        scope: name,
+        task: () => deactivate(entry.definition)
       }),
     [Effect.LOG]: ({ message }) => log(String(message)),
     [Effect.RETIRE_CLOCK]: () => retire({ name }),

@@ -16,7 +16,7 @@
  * @property {<T>(parts: { scope: string, task: () => T }) => T} runInScope Runs `task`, attributing what it registers to the entrypoint `scope`.
  * @property {(scope: string) => unknown[]} disposeGeneration Disposes what the entrypoint registered; returns what that threw.
  * @property {() => void} [beginSwap] A running generation is about to give way to the next.
- * @property {Pick<import("../../live/handles/registry.cjs").Handles, "release" | "releaseFile">} [handles] Ends what no
+ * @property {Pick<import("../../live/handles/registry.cjs").Handles, "release" | "releaseFile"> & { endOperation?: (operation: import("./operation-step.cjs").OperationInfo) => void }} [handles] Ends what no
  *   `subscriptions` holds.
  * @property {() => Promise<unknown[]>} adoptViews Moves the open views and editors to the new providers; returns the failures.
  */
@@ -31,6 +31,8 @@
  * @property {import("./states.cjs").Phase | undefined} [phase] Where it is in its life; one an earlier version of the runtime
  *   started is given `running` when taken over.
  * @property {unknown} returned What its `activate` returned.
+ * @property {import("./operation-step.cjs").OperationInfo[]} [operations] Its operations that have not settled.
+ * @property {boolean} [isDeactivateDeferred] Whether its `deactivate` waits for the last operation to settle.
  */
 
 /**

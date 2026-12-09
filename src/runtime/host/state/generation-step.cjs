@@ -4,6 +4,7 @@
 "use strict";
 const { Reason } = require("./result.cjs");
 const { GenerationPhase, isLegalPhase } = require("./states.cjs");
+const { OperationEffect, OperationEvent, mustDefer, stepOperation } = require("./operation-step.cjs");
 
 /** What happened to a generation. */
 const GenerationEvent = Object.freeze({
@@ -11,7 +12,8 @@ const GenerationEvent = Object.freeze({
   ACTIVATED: "activated",
   ACTIVATE_FAILED: "activate-failed",
   STOP: "stop",
-  TORN_DOWN: "torn-down"
+  TORN_DOWN: "torn-down",
+  ...OperationEvent
 });
 
 /** What the shell is asked to do; each is plain data, run in the order listed. */
@@ -28,7 +30,11 @@ const Effect = Object.freeze({
   BEGIN_SWAP: "begin-swap",
   STOP_ENTRY: "stop-entry",
   ACTIVATE_NEXT: "activate-next",
-  ACTIVATE_PREVIOUS: "activate-previous"
+  ACTIVATE_PREVIOUS: "activate-previous",
+  OPERATION_OPEN: OperationEffect.OPERATION_OPEN,
+  OPERATION_CLOSE: OperationEffect.OPERATION_CLOSE,
+  OPERATION_ABORT: OperationEffect.OPERATION_ABORT,
+  DEFER_DEACTIVATE: OperationEffect.DEFER_DEACTIVATE
 });
 
 /** Which clock generation an effect means: the one the caller asked for, or a fresh one. */
@@ -48,21 +54,42 @@ const ClockGeneration = Object.freeze({
  * @property {string} [reason] For a refusal: its `Reason`.
  * @property {string | undefined} [from] For a refusal: the phase it was in.
  * @property {string | undefined} [to] For a refusal: what it was asked to move to.
+ * @property {import("./operation-step.cjs").OperationInfo} [operation] For an operation effect: which one.
+ * @property {boolean} [isKeepingOperations] For `RELEASE_HANDLES`: leave the handles an operation owns.
+ * @property {number} [minutes] For `OPERATION_ABORT`: the bound it ran past.
  */
-/** @typedef {{ name: string, generation: number, phase: import("./states.cjs").Phase | undefined }} GenerationState */
-/** @typedef {{ type: string, message?: string }} GenerationEventData */
+/** @typedef {{ name: string, generation: number, phase: import("./states.cjs").Phase | undefined } & import("./operation-step.cjs").OperationState} GenerationState */
+/**
+ * @typedef {object} GenerationEventData
+ * @property {string} type One of `GenerationEvent`.
+ * @property {string} [message] What to log.
+ * @property {boolean} [isForced] A stop that keeps nothing alive: the extension is shutting down.
+ * @property {import("./operation-step.cjs").OperationInfo} [operation] For `OPERATION_OPEN`.
+ * @property {string} [operationId] For `OPERATION_SETTLED` and `OPERATION_EXPIRED`.
+ * @property {number} [minutes] For `OPERATION_EXPIRED`: the bound it ran past.
+ */
 
 /**
- * @param {GenerationState} state
- * @returns {EffectData[]} What stopping undoes, in order; every one runs even when an earlier one threw
+ * @param {{ state: GenerationState, isForced?: boolean }} parts
+ * @returns {EffectData[]} What stopping undoes, in order; every one runs even when an earlier one threw. With operations
+ *   open, registrations are disposed now but `deactivate` and the operations' handles wait for the last to settle
  */
-function teardown({ name, generation }) {
+function teardown({ state, isForced }) {
+  const { name, generation } = state;
+  const isDeferred = mustDefer({
+    state,
+    isForced
+  });
   return [
-    {
-      type: Effect.DEACTIVATE,
-      name,
-      onError: `deactivate() of ${name} threw; cleaning up anyway`
-    },
+    ...(isDeferred
+      ? []
+      : [
+          {
+            type: Effect.DEACTIVATE,
+            name,
+            onError: `deactivate() of ${name} threw; cleaning up anyway`
+          }
+        ]),
     {
       type: Effect.DISPOSE_SUBSCRIPTIONS,
       name
@@ -74,9 +101,36 @@ function teardown({ name, generation }) {
     {
       type: Effect.RELEASE_HANDLES,
       name,
-      generation
+      generation,
+      ...(isDeferred ? { isKeepingOperations: true } : {})
     }
   ];
+}
+
+/**
+ * @param {{ state: GenerationState, effects: EffectData[], isForced?: boolean }} step A move to `STOPPING`
+ * @returns {{ state: GenerationState, effects: EffectData[] }} The step, marked as owing `deactivate` when it was deferred
+ */
+function markDeferred({ state, effects, isForced }) {
+  const isStop = effects.some(({ type }) => type === Effect.DISPOSE_REGISTRATIONS);
+  const isDeferred = mustDefer({
+    state,
+    isForced
+  });
+  if (!isStop || !isDeferred) {
+    return {
+      state,
+      effects
+    };
+  }
+
+  return {
+    state: {
+      ...state,
+      isDeactivateDeferred: true
+    },
+    effects
+  };
 }
 
 /**
@@ -133,27 +187,42 @@ function step({ state, event }) {
         effects: [{ type: Effect.PUBLISH }, { type: Effect.REPORT_MANIFEST }]
       });
     case GenerationEvent.ACTIVATE_FAILED:
-      return move({
-        state,
-        to: GenerationPhase.STOPPING,
-        effects: [
-          {
-            type: Effect.LOG,
-            message: event.message ?? ""
-          },
-          {
-            type: Effect.RETIRE_CLOCK,
-            name: state.name,
-            generation: ClockGeneration.FRESH
-          },
-          ...teardown(state)
-        ]
+      return markDeferred({
+        ...move({
+          state,
+          to: GenerationPhase.STOPPING,
+          effects: [
+            {
+              type: Effect.LOG,
+              message: event.message ?? ""
+            },
+            {
+              type: Effect.RETIRE_CLOCK,
+              name: state.name,
+              generation: ClockGeneration.FRESH
+            },
+            ...teardown({ state })
+          ]
+        })
       });
     case GenerationEvent.STOP:
-      return move({
+      return markDeferred({
+        ...move({
+          state,
+          to: GenerationPhase.STOPPING,
+          effects: teardown({
+            state,
+            isForced: event.isForced
+          })
+        }),
+        isForced: event.isForced
+      });
+    case GenerationEvent.OPERATION_OPEN:
+    case GenerationEvent.OPERATION_SETTLED:
+    case GenerationEvent.OPERATION_EXPIRED:
+      return stepOperation({
         state,
-        to: GenerationPhase.STOPPING,
-        effects: teardown(state)
+        event
       });
     case GenerationEvent.TORN_DOWN:
       return move({

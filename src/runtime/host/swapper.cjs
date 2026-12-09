@@ -121,13 +121,18 @@ function createSwapper({
     [SwapperEffect.START_ALL]: ({ names = [] }) => startAll(entrypointsNamed(names)),
     [SwapperEffect.IMPORT_ENTRY]: ({ name = "" }) => start(batch.entrypoints.get(name)),
     [SwapperEffect.ADOPT_VIEWS]: () => generations.adoptViews(),
-    [SwapperEffect.REPORT_SWAP]: () =>
+    [SwapperEffect.REPORT_SWAP]() {
       log(
         `Swapped ${describeModules({
           root,
           modules: batch.staleModules
         })} in ${elapsedMilliseconds(batch.startedAt)} ms`
-      ),
+      );
+      const lingering = generations.describeLingering();
+      if (lingering !== undefined) {
+        log(lingering);
+      }
+    },
     [SwapperEffect.REPORT_STARTED]: () =>
       log(
         `Started ${generations.names().join(", ") || "no entrypoints"} in ${elapsedMilliseconds(batch.startedAt)} ms`
