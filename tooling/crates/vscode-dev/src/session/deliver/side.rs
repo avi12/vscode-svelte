@@ -42,9 +42,16 @@ fn outcome(placed: &[String], is_first: bool, loaded: &BTreeSet<String>) -> Outc
         let is_plugin = kind == EntryKind::TypeScriptPlugin;
         // tsserver keeps the entry it loaded, which swaps the implementation beside it by itself
         let is_entry_kept = is_plugin && files.iter().any(|file| loaded.contains(*file));
+        if is_entry_kept {
+            // The loader restarts the TypeScript server, and nothing else, for these
+            let entries = files.iter().filter(|file| loaded.contains(**file));
+            found
+                .host_run
+                .extend(entries.map(|file| (*file).to_owned()));
+        }
         let files = files.join(", ");
         let line = if is_entry_kept {
-            format!("Pending until you run \"TypeScript: Restart TS Server\": {files}")
+            format!("Restarting the TypeScript server for: {files}")
         } else if is_plugin {
             format!("Swapping into the TypeScript server: {files}")
         } else if kind.is_run_by_host() {
@@ -289,6 +296,9 @@ mod tests {
                 .join("")
         };
         assert!(line(&none).starts_with("Swapping into the TypeScript server"));
-        assert!(line(&BTreeSet::from([entry.clone()])).starts_with("Pending until"));
+        let loaded = BTreeSet::from([entry.clone()]);
+        assert!(line(&loaded).starts_with("Restarting the TypeScript server"));
+        let kept = outcome(std::slice::from_ref(&entry), false, &loaded);
+        assert_eq!(kept.host_run, vec![entry.clone()]);
     }
 }

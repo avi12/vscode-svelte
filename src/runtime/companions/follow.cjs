@@ -12,6 +12,11 @@ const { ASSETS_FILE, BUNDLES_FILE, PLAN_PATH, SEEDED_FILE } = require("./files.c
 const { handOver, refreshListing, refreshView } = require("./listing.cjs");
 const { blockedReason } = require("./manifest/support.cjs");
 
+/** Where `vscode-dev` writes the packages of TypeScript server plugins. */
+const PLUGIN_ENTRIES = "node_modules/";
+/** The command of VS Code's TypeScript extension, which restarts only its server. */
+const RESTART_TYPESCRIPT = "typescript.restartTsServer";
+
 /** What `file` holds, nothing while it does not exist. @param {string} file */
 function readText(file) {
   try {
@@ -126,6 +131,25 @@ function followCompanions(parts) {
     return () => unwatchFile(announced, listener);
   }
 
+  /** A TypeScript server plugin's entry, which the server keeps as it first loaded it. */
+  function isPluginEntry(/** @type {string} */ bundle) {
+    return bundle.startsWith(PLUGIN_ENTRIES);
+  }
+
+  /** @param {{ bundles: string[], onBundles: (files: string[]) => void }} parts */
+  function takeBundles({ bundles, onBundles }) {
+    if (bundles.some(isPluginEntry)) {
+      Promise.resolve(vscode.commands.executeCommand(RESTART_TYPESCRIPT)).catch(error =>
+        log(`Run "TypeScript: Restart TS Server" yourself: ${Object(error).message}`)
+      );
+    }
+
+    const hosted = bundles.filter(bundle => !isPluginEntry(bundle));
+    if (hosted.length > 0) {
+      onBundles(hosted);
+    }
+  }
+
   /** Said once per reason, not at every look. */
   let blocked = "";
   return {
@@ -163,7 +187,11 @@ function followCompanions(parts) {
     watchBundles: onBundles =>
       watchAnnounced({
         name: BUNDLES_FILE,
-        onFiles: onBundles
+        onFiles: bundles =>
+          takeBundles({
+            bundles,
+            onBundles
+          })
       }),
     /** @param {(files: string[]) => void} onAssets  Called with the files the host modules may read that differ */
     watchAssets: onAssets =>
