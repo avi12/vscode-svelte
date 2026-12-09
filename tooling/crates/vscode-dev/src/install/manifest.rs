@@ -17,6 +17,8 @@ use crate::support::schema;
 
 mod activation;
 mod changes;
+pub(super) mod contributed;
+pub(super) mod translations;
 
 pub(crate) use changes::Changes;
 

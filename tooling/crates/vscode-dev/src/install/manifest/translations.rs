@@ -8,11 +8,11 @@ use std::path::Path;
 use serde_json::{Map, Value};
 use vscode_sources::read_jsonc;
 
-use crate::install::contributed::is_manifest_translation;
+use crate::install::manifest::contributed::is_manifest_translation;
 use crate::support::names::TRANSLATION_PREFIX;
 
 /// The messages by locale, the default one under the empty name.
-pub(super) type Translations = BTreeMap<String, Map<String, Value>>;
+pub(in crate::install) type Translations = BTreeMap<String, Map<String, Value>>;
 
 /// The locale a translation file's name carries.
 fn locale(file: &str) -> &str {
@@ -21,7 +21,7 @@ fn locale(file: &str) -> &str {
         .map_or("", |rest| rest.trim_start_matches('.'))
 }
 
-pub(super) fn read(root: &Path) -> Translations {
+pub(in crate::install) fn read(root: &Path) -> Translations {
     fs::read_dir(root)
         .into_iter()
         .flatten()
@@ -34,7 +34,10 @@ pub(super) fn read(root: &Path) -> Translations {
 
 /// `text` as the default locale has it: a `%key%` takes its message, and one without a message is
 /// nothing.
-pub(super) fn resolve<'a>(translations: &'a Translations, text: &'a str) -> Option<&'a str> {
+pub(in crate::install) fn resolve<'a>(
+    translations: &'a Translations,
+    text: &'a str,
+) -> Option<&'a str> {
     let Some(key) = text
         .strip_prefix('%')
         .and_then(|rest| rest.strip_suffix('%'))
@@ -51,7 +54,7 @@ pub(super) fn resolve<'a>(translations: &'a Translations, text: &'a str) -> Opti
 mod tests {
     use serde_json::{json, Value};
 
-    use crate::install::translations::{locale, resolve, Translations};
+    use crate::install::manifest::translations::{locale, resolve, Translations};
 
     #[test]
     fn a_placeholder_takes_the_default_message() {

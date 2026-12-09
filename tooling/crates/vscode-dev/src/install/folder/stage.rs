@@ -8,7 +8,8 @@ use std::path::{Path, PathBuf};
 use serde_json::Value;
 use vscode_sources::{normalize, MANIFEST_FILE};
 
-use crate::install::{companions, contributed, manifest, Install};
+use crate::install::manifest::contributed;
+use crate::install::{companions, manifest, Install};
 use crate::support::error::{Error, Result};
 
 /// Under the extensions folder, one level down, where VS Code looks for no installed extension.

@@ -35,7 +35,7 @@ struct Naming {
 }
 
 /// Every string anywhere in `value`.
-pub(super) fn strings_in<'a>(value: &'a Value, strings: &mut Vec<&'a str>) {
+pub(in crate::install) fn strings_in<'a>(value: &'a Value, strings: &mut Vec<&'a str>) {
     let mut pending = vec![value];
     while let Some(next) = pending.pop() {
         match next {
@@ -56,7 +56,7 @@ fn names_translation(value: &Value) -> bool {
         .any(|text| text.len() > 2 && text.starts_with('%') && text.ends_with('%'))
 }
 
-pub(super) fn is_manifest_translation(name: &str) -> bool {
+pub(in crate::install) fn is_manifest_translation(name: &str) -> bool {
     let middle = name
         .strip_prefix(TRANSLATION_PREFIX)
         .and_then(|rest| rest.strip_suffix(TRANSLATION_SUFFIX));
@@ -117,7 +117,7 @@ fn copy(folder: &Path, root: &Path, relatives: Vec<PathBuf>) -> Result<bool> {
 /// from those in `folder`; returns whether one VS Code reads of the extension itself did, which
 /// takes a window reload: its icon, and the translations its own texts name. The `l10n` bundles do
 /// not: the loader answers `vscode.l10n` from the sources.
-pub(super) fn sync(folder: &Path, root: &Path, source: &Manifest) -> Result<bool> {
+pub(in crate::install) fn sync(folder: &Path, root: &Path, source: &Manifest) -> Result<bool> {
     let Naming {
         icon,
         l10n,

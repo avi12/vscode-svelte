@@ -12,8 +12,8 @@ use crate::install::companions::split::{
     container_ids, view_containers, view_ids, Part, GATED_PART,
 };
 use crate::install::files::{copy_if_different, write_if_different};
+use crate::install::manifest::translations::{self, Translations};
 use crate::install::manifest::{Identity, Manifest};
-use crate::install::translations::{self, Translations};
 use crate::support::error::{Error, Result};
 use crate::support::names::key;
 use crate::tasks::answer::IdCommands;

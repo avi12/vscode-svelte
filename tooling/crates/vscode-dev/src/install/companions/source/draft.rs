@@ -12,7 +12,7 @@ use crate::install::companions::assets::{assets, Assets, Reach};
 use crate::install::companions::links::{mentions, Links};
 use crate::install::companions::source::Source;
 use crate::install::companions::split::Part;
-use crate::install::contributed::strings_in;
+use crate::install::manifest::contributed::strings_in;
 use crate::support::contributions::ContributionKind;
 use crate::support::error::{Error, Result};
 use crate::support::names::{key, TRANSLATION_PREFIX};

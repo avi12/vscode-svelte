@@ -8,10 +8,10 @@ use rayon::prelude::*;
 use serde_json::Value;
 use vscode_sources::{normalize, MANIFEST_FILE};
 
-use crate::install::contributed::is_manifest_translation;
 use crate::install::files::copy_if_different;
 use crate::install::folder::packaged::Packaged;
 use crate::install::manifest;
+use crate::install::manifest::contributed::is_manifest_translation;
 use crate::support::error::{Error, Result};
 
 /// The folders mirrored whole, besides the public folder. Elsewhere a file is mirrored when the
