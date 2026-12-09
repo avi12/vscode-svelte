@@ -35,7 +35,10 @@ fn certificates(file: Option<&OsStr>) -> Vec<Certificate> {
         .ok()
         .and_then(|bytes| Certificate::from_pem_bundle(&bytes).ok());
     read.unwrap_or_else(|| {
-        eprintln!("vscode-relay: {EXTRA_CERTIFICATES} could not be read and is ignored");
+        eprintln!(
+            "{}: {EXTRA_CERTIFICATES} could not be read and is ignored",
+            crate::PROGRAM
+        );
         Vec::new()
     })
 }

@@ -84,7 +84,10 @@ impl Relay {
 
     async fn refuse(&self, Refused { id, message }: Refused) {
         let Some(id) = id else {
-            eprintln!("vscode-relay: a message that names no request was refused");
+            eprintln!(
+                "{}: a message that names no request was refused",
+                crate::PROGRAM
+            );
             return;
         };
         // A closed pipe ends the relay by itself

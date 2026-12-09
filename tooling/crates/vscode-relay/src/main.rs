@@ -23,6 +23,9 @@ mod reader;
 mod relay;
 mod upstream;
 
+/// What begins each line the relay writes on its standard error.
+const PROGRAM: &str = env!("CARGO_PKG_NAME");
+
 /// How many messages wait for the pipe before their senders do.
 const OUTBOX: usize = 64;
 /// How often what expired is dropped.
@@ -67,7 +70,7 @@ fn main() -> ExitCode {
     match served {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
-            eprintln!("vscode-relay: {error}");
+            eprintln!("{PROGRAM}: {error}");
             ExitCode::FAILURE
         }
     }
