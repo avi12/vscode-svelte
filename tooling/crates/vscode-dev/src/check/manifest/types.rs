@@ -1,5 +1,7 @@
 //! What the check reads of a manifest, as types; each rule of a value is part of its type.
 
+use std::collections::HashMap;
+
 use serde::Deserialize;
 use serde_json::{Map, Value};
 use vscode_sources::OneOrMany;
@@ -86,6 +88,26 @@ pub(super) fn paths(entries: &Entries) -> impl Iterator<Item = &str> {
         .filter_map(|entry| entry.path.as_deref())
 }
 
+/// A view container a manifest contributes; the check only needs its id.
+#[derive(Deserialize)]
+pub(super) struct ContainerEntry {
+    pub(super) id: String,
+}
+
+/// A view a manifest contributes; the check only needs whether VS Code lists it at first.
+#[derive(Deserialize)]
+pub(super) struct ViewEntry {
+    #[serde(default)]
+    visibility: Option<String>,
+}
+
+impl ViewEntry {
+    /// Whether the view is not hidden by default, so it counts as a pane of its container.
+    pub(super) fn is_listed(&self) -> bool {
+        self.visibility.as_deref() != Some("hidden")
+    }
+}
+
 #[derive(Default, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub(super) struct Contributes {
@@ -95,6 +117,8 @@ pub(super) struct Contributes {
     pub(super) icon_themes: Entries,
     pub(super) product_icon_themes: Entries,
     pub(super) walkthroughs: Vec<Walkthrough>,
+    pub(super) views_containers: HashMap<String, Vec<ContainerEntry>>,
+    pub(super) views: HashMap<String, Vec<ViewEntry>>,
 }
 
 impl Contributes {

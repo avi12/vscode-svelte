@@ -19,7 +19,10 @@ mod tests;
 mod types;
 mod wiring;
 
-use types::{paths, Contributes, ExtensionKind, Image, Manifest, Proposal, Supported};
+use types::{
+    paths, ContainerEntry, Contributes, ExtensionKind, Image, Manifest, Proposal, Supported,
+    ViewEntry,
+};
 
 /// How serious a problem is: an error fails a build, a warning is printed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -116,6 +119,29 @@ fn missing_files(root: &Path, contributes: &Contributes) -> Vec<Problem> {
         .collect()
 }
 
+/// A container with no listed view is not shown, and a view moved into it stays out until one is,
+/// so a cold start puts a placeholder where its icon was.
+fn container_problems(contributes: &Contributes) -> Vec<Problem> {
+    let mut containers: Vec<&ContainerEntry> =
+        contributes.views_containers.values().flatten().collect();
+    containers.sort_by(|one, other| one.id.cmp(&other.id));
+    containers
+        .into_iter()
+        .filter(|container| {
+            !contributes
+                .views
+                .get(&container.id)
+                .is_some_and(|views| views.iter().any(ViewEntry::is_listed))
+        })
+        .map(|container| {
+            Problem::warning(&format!(
+                "contributes.viewsContainers: \"{}\" lists no view that is not hidden, so VS Code does not show it until a view is; give it one, even collapsed",
+                container.id
+            ))
+        })
+        .collect()
+}
+
 fn settings_problems(manifest: &Manifest) -> Vec<Problem> {
     let kinds = manifest
         .extension_kind
@@ -189,5 +215,6 @@ pub(crate) fn problems(root: &Path) -> Result<Vec<Problem>> {
     };
     let mut found = missing_files(root, &manifest.contributes);
     found.extend(settings_problems(&manifest));
+    found.extend(container_problems(&manifest.contributes));
     Ok(found)
 }
