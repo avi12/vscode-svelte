@@ -57,6 +57,8 @@ pub(in crate::session) enum Report {
         #[serde(default = "unknown_kind")]
         kind: OperationKind,
     },
+    /// An operation ran past `maxOperationMinutes` and was aborted.
+    CutOff { name: String },
     /// An event of a newer host.
     #[serde(other)]
     Unknown,
@@ -98,6 +100,9 @@ impl Report {
             Self::Settled { name, .. } => Some(format!(
                 "Operation \"{name}\" finished; old module released"
             )),
+            Self::CutOff { name } => {
+                Some(format!("Cut off: \"{name}\" ran past maxOperationMinutes"))
+            }
             Self::Unknown => None,
         }
     }

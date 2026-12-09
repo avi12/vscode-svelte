@@ -3,4 +3,5 @@ Swapped; 2 operations still running: "download" (detached, started by command.do
 Swapped
 Operation "download" finished; old module released
 Operation "download" finished; old module released
+Cut off: "download" ran past maxOperationMinutes
 Swapped; 1 operation still running: "x" (other, started by o, 1 s)

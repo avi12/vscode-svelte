@@ -3,5 +3,6 @@
 {"event":"swapped"}
 {"event":"settled","name":"download","kind":"progress"}
 {"event":"settled","name":"download"}
+{"event":"cut_off","name":"download","kind":"progress"}
 {"event":"swapped","operations":[{"name":"x","kind":"someday","origin":"o","seconds":1,"extra":true}],"added":1}
 {"event":"from-the-future","anything":1}
