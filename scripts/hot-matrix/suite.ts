@@ -21,7 +21,9 @@ import { typeScriptPluginCases } from "#matrix/cases/features/typescript-plugin.
 import { frameworkCases } from "#matrix/cases/framework.ts";
 import { graphicsCases } from "#matrix/cases/graphics.ts";
 import { fileCases } from "#matrix/cases/host/files.ts";
+import { inflightCases } from "#matrix/cases/host/inflight.ts";
 import { kindCases } from "#matrix/cases/host/kinds.ts";
+import { operationCases } from "#matrix/cases/host/operations.ts";
 import { rawVscodeCases } from "#matrix/cases/host/raw-vscode.ts";
 import { requestServer } from "#matrix/cases/server.ts";
 import { themeCases } from "#matrix/cases/theme.ts";
@@ -158,6 +160,8 @@ async function run({ running, base }: { running: Context; base: string }) {
     ...kindCases,
     ...fileCases,
     ...rawVscodeCases,
+    ...inflightCases,
+    ...operationCases,
     ...webviewCases,
     ...viteConfigCases,
     ...graphicsCases,

@@ -5,6 +5,21 @@ import { setTimeout as delay } from "node:timers/promises";
 /** The query parameter that holds the end of an answer back, in milliseconds. */
 export const HOLD = "hold";
 
+/** The path that streams a known file slowly: `STREAM.CHUNKS` pieces, one every `STREAM.INTERVAL_MS`. */
+export const STREAM_PATH = "/stream";
+export const STREAM = {
+  CHUNKS: 20,
+  INTERVAL_MS: 200,
+  CHUNK_BYTES: 8192
+} as const;
+
+const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+/** One piece of the streamed file, the same every time. */
+export function streamChunk(index: number) {
+  return Buffer.alloc(STREAM.CHUNK_BYTES, `${LETTERS.charAt(index % LETTERS.length)}${index}.`);
+}
+
 /** The query parameter that holds a whole answer back, its headers too, until `release` of its path. */
 export const GATE = "gate";
 
@@ -18,6 +33,20 @@ export async function requestServer() {
   const server = createServer(async (request, response) => {
     const url = new URL(request.url ?? "/", "http://localhost");
     asked.set(url.pathname, (asked.get(url.pathname) ?? 0) + 1);
+
+    if (url.pathname === STREAM_PATH) {
+      response.writeHead(200, {
+        "content-type": "application/octet-stream",
+        "content-length": STREAM.CHUNKS * STREAM.CHUNK_BYTES
+      });
+      for (let index = 0; index < STREAM.CHUNKS; index += 1) {
+        response.write(streamChunk(index));
+        await delay(STREAM.INTERVAL_MS);
+      }
+
+      response.end();
+      return;
+    }
 
     if (url.searchParams.has(GATE)) {
       const gate = Promise.withResolvers<void>();

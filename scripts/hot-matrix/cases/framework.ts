@@ -1,6 +1,6 @@
 // Edits of vscode-svelte's own sources while it develops an extension: the loader's runtime, and `vscode-dev`. Each
 // edit is of this repository, and the file's bytes are put back whatever happens
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import { COMMAND } from "#matrix/fixtures/ids.ts";
@@ -186,7 +186,45 @@ async function rebuilt(context: Context) {
   });
 }
 
+/**
+ * A runtime module written in TypeScript: `dev` compiles it into the installed copy, and an edit of it is swapped in
+ * as one of a `.cjs` module is.
+ */
+async function typeScriptModule(context: Context) {
+  const source = path.join(REPOSITORY, "src/runtime/entrypoints/matrix-probe.ts");
+  function probe(version: string) {
+    const text = `const version: string = "${version}";\nObject.assign(globalThis, { matrixProbe: version });\n`;
+    return writeFile(source, text);
+  }
+
+  async function loads(version: string) {
+    await probe(version);
+    await whileAppended({
+      file: "src/runtime/entrypoints/lifecycle.cjs",
+      added: `\nrequire("./matrix-probe.cjs"); // ${version}\n`,
+      async check() {
+        await context.host({
+          code: "return globalThis.matrixProbe",
+          expected: version
+        });
+      }
+    });
+  }
+
+  try {
+    await loads("typescript-v1");
+    await loads("typescript-v2");
+  } finally {
+    await rm(source, { force: true });
+  }
+}
+
 export const frameworkCases: Case[] = [
+  {
+    change: "loader runtime: a TypeScript module, compiled into the installed copy and swapped in",
+    isRestartingAll: true,
+    run: typeScriptModule
+  },
   runtimeModule({
     change: "loader runtime: a module without state (entrypoints/)",
     file: "src/runtime/entrypoints/lifecycle.cjs"
