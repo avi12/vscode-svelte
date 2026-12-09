@@ -5,7 +5,7 @@ import type { TestContext } from "node:test";
 
 import { noteCompanions } from "#runtime/companions/manifest/documented-ids.cjs";
 import { createMarkdownString } from "#runtime/live/markdown-string.cjs";
-import { createCommandLinks } from "#runtime/live/webviews/command-links.cjs";
+import { createCommandLinks, createLinkCommands } from "#runtime/live/webviews/command-links.cjs";
 import { createShownPages } from "#runtime/live/webviews/shown-pages.cjs";
 import { createStore } from "#runtime/swap/kernel.cjs";
 import { HOST_SWAP_MESSAGE } from "#shared/protocol.ts";
@@ -117,8 +117,11 @@ test("a webview that allows no command links gets no route and runs none", conte
   assert.equal(click(LINK).isTaken, false);
 });
 
+type Trust = boolean | { enabledCommands: string[] };
+
 class Markdown {
   #value: string;
+  #isTrusted: Trust = false;
   constructor(value = "") {
     this.#value = value;
   }
@@ -128,24 +131,96 @@ class Markdown {
   set value(value: string) {
     this.#value = value;
   }
+  get isTrusted() {
+    return this.#isTrusted;
+  }
+  set isTrusted(value: Trust) {
+    this.#isTrusted = value;
+  }
   appendMarkdown(value: string) {
     this.#value += value;
     return this;
   }
 }
 
-test("MarkdownString names the companion however its text is given, and stays VS Code's class", () => {
+/** The runtime's `MarkdownString`, and VS Code's commands behind it. */
+function markdownHost() {
+  const ran: unknown[][] = [];
+  const registered = new Map<string, (...args: unknown[]) => unknown>();
+  const links = createLinkCommands({
+    vscode: {
+      commands: {
+        executeCommand: async (...args: unknown[]) => ran.push(args),
+        registerCommand(id: string, run: (...args: unknown[]) => unknown) {
+          assert.ok(!registered.has(id));
+          registered.set(id, run);
+          return { dispose: () => registered.delete(id) };
+        }
+      }
+    },
+    ownId: () => "me.sample"
+  });
+  /** Clicks the link of the text's `[label]`, as VS Code reads it. */
+  function click({ text, label }: { text: string; label: string }) {
+    const [, command = "", query = ""] = new RegExp(`\\[${label}\\]\\(command:([^?]+)\\?([^)]+)\\)`, "u").exec(text) ?? [];
+    registered.get(command)?.(JSON.parse(decodeURIComponent(query)));
+    return command;
+  }
+  return {
+    links,
+    ran,
+    registered,
+    click,
+    wrapped: createMarkdownString({
+      base: Markdown,
+      links
+    })
+  };
+}
+
+test("a MarkdownString's link reaches the companion there is at the click, and it stays VS Code's class", () => {
   companion("1");
-  const wrapped = createMarkdownString(Markdown);
+  const { wrapped, click, ran, registered, links } = markdownHost();
   const text = new wrapped(`[a](${LINK})`);
-  assert.match(text.value, /walkthroughs-1%23intro/);
-  companion("2");
   text.appendMarkdown(`[b](${LINK})`);
-  assert.match(text.value, /walkthroughs-2%23intro/);
-  text.value = `[c](${LINK})`;
-  assert.match(text.value, /walkthroughs-2%23intro/);
+  const other = new wrapped();
+  other.value = `[c](${LINK})`;
+  companion("2");
+  click({
+    text: text.value,
+    label: "a"
+  });
+  click({
+    text: text.value,
+    label: "b"
+  });
+  click({
+    text: other.value,
+    label: "c"
+  });
+  const opened = [WALKTHROUGH, "me.sample-hot-walkthroughs-2#intro"];
+  assert.deepEqual(ran, [opened, opened, opened]);
+  assert.equal(registered.size, 1);
   assert.ok(text instanceof Markdown && text instanceof wrapped);
   assert.ok(new Markdown() instanceof wrapped);
+  links.dispose();
+  assert.equal(registered.size, 0);
+});
+
+test("a MarkdownString that trusts only some commands trusts the same ones' links", () => {
+  companion("1");
+  const { wrapped, click } = markdownHost();
+  const text = new wrapped(`[a](${LINK})`);
+  text.isTrusted = { enabledCommands: [WALKTHROUGH] };
+  const command = click({
+    text: text.value,
+    label: "a"
+  });
+  assert.deepEqual(text.isTrusted.enabledCommands, [WALKTHROUGH, command]);
+  text.isTrusted = { enabledCommands: ["sample.run"] };
+  assert.deepEqual(text.isTrusted.enabledCommands, ["sample.run"]);
+  text.isTrusted = true;
+  assert.equal(text.isTrusted, true);
 });
 
 test("a development page sends every command link, and the options set last decide", context => {

@@ -16,7 +16,7 @@ const { createMarkdownString } = require("./live/markdown-string.cjs");
 const { createOrphanPanels } = require("./live/orphan-panels.cjs");
 const { createSurfaces } = require("./live/surfaces.cjs");
 const { createViewRegistrar } = require("./live/views.cjs");
-const { createCommandLinks } = require("./live/webviews/command-links.cjs");
+const { createCommandLinks, createLinkCommands } = require("./live/webviews/command-links.cjs");
 const { createRegistrationOptions } = require("./live/webviews/registration-options.cjs");
 const { createWidening } = require("./live/webviews/document-options.cjs");
 const { createShownPages } = require("./live/webviews/shown-pages.cjs");
@@ -261,10 +261,18 @@ function createLiveApi(parts) {
   });
   /** @type {M & { readonly default: M }} */
   const api = root.proxy;
+  const linkCommands = createLinkCommands({
+    vscode,
+    ownId,
+    store
+  });
   const markdown = /** @type {{ MarkdownString?: new (...args: any[]) => any }} */ (modules).MarkdownString;
   root.record.extra = {
     ...(markdown && {
-      MarkdownString: createMarkdownString(markdown)
+      MarkdownString: createMarkdownString({
+        base: markdown,
+        links: linkCommands
+      })
     }),
     ...(l10n && {
       l10n
@@ -333,6 +341,7 @@ function createLiveApi(parts) {
    * @returns {unknown[]} The errors the disposes threw
    */
   function dispose() {
+    linkCommands.dispose();
     insets.dispose();
     handles.dispose();
     return [...disposeGeneration(), ...surfaces.dispose(), ...kept.dispose()];
@@ -344,6 +353,7 @@ function createLiveApi(parts) {
    */
   function releaseRegistrations() {
     const openPages = surfaces.openCount() + kept.openPanelCount();
+    linkCommands.dispose();
     handles.dispose();
     return {
       errors: [...disposeGeneration(), ...surfaces.dispose(), ...kept.releaseRegistrations()],

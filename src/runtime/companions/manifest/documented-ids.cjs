@@ -143,6 +143,16 @@ function rewriteLink(link) {
   return `command:${command}?${encodeURIComponent(JSON.stringify(args))}`;
 }
 
+/**
+ * `text` with each link that names the extension sent to another command, its arguments left as written.
+ * @param {{ text: string, aliasOf: (command: string) => string }} parts
+ */
+function aliasLinks({ text, aliasOf }) {
+  return text.replaceAll(COMMAND_LINK, (link, command, query) =>
+    rewriteLink(link) === link ? link : `command:${aliasOf(command)}?${query}`
+  );
+}
+
 /** `text`, Markdown or HTML, with the companions' ids in its links. @param {string} text */
 function rewriteLinks(text) {
   return text.replaceAll(COMMAND_LINK, rewriteLink);
@@ -150,6 +160,7 @@ function rewriteLinks(text) {
 
 module.exports = {
   ID_COMMANDS,
+  aliasLinks,
   readLink,
   rewriteLinks,
   noteCompanions,
