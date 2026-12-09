@@ -7,6 +7,8 @@ const { disposeAll } = require("../disposables.cjs");
 const { createForward } = require("../forward.cjs");
 
 /** @typedef {import("../disposables.cjs").Disposable} Disposable */
+/** @typedef {Disposable & { exitStatus?: unknown, selector?: unknown }} Resource */
+/** @typedef {(...args: any[]) => Resource} Create */
 /**
  * A resource VS Code created, remembered until it is disposed.
  * @template {Disposable} T
@@ -231,4 +233,22 @@ function createKeptResources({ scopeOf, isGone = () => false, store = createStor
   };
 }
 
-module.exports = { createKeptResources };
+/**
+ * The real function, run on its own namespace.
+ * @template {object} N
+ * @param {{ namespace: N, name: keyof N }} parts
+ * @returns {Create}
+ */
+function required({ namespace, name }) {
+  const create = namespace[name];
+  if (typeof create !== "function") {
+    throw new TypeError(`This VS Code does not offer ${String(name)}`);
+  }
+
+  return create.bind(namespace);
+}
+
+module.exports = {
+  createKeptResources,
+  required
+};

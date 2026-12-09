@@ -25,6 +25,9 @@ const { createKeptResources } = require("./resources.cjs");
  * @property {Child} [child]  What it creates that is kept
  */
 
+/** `CommentThreadCollapsibleState.Expanded`. */
+const EXPANDED = 1;
+
 /** @type {readonly Kind[]} */
 const KINDS = [
   {
@@ -92,8 +95,10 @@ const KINDS = [
  * @param {Record<string, any>} parts.vscode  The real module
  * @param {import("../generation.cjs").Generation} parts.generation
  * @param {import("../../swap/kernel.cjs").Store} [parts.store]
+ * @param {Record<string, (controller: any) => Record<string, Function>>} [parts.overrides]  More that a controller of a
+ *   namespace answers in place of VS Code's
  */
-function createControllers({ vscode, generation, store = createStore() }) {
+function createControllers({ vscode, generation, store = createStore(), overrides = {} }) {
   /**
    * The kept children of each controller.
    * @typedef {{ scope: string | undefined, namespace: string, entries: Set<any> }} Family
@@ -132,7 +137,14 @@ function createControllers({ vscode, generation, store = createStore() }) {
     ) {
       const { child, kept } = childrenOf(family);
       const place = child.keyOf(args);
-      const key = child.drawnWith ? JSON.stringify([place, child.drawnWith(controller)]) : place;
+      const drawn = child.drawnWith ? JSON.stringify([place, child.drawnWith(controller)]) : place;
+      // An expanded thread may hold a reply being typed, so it is made anew only once it is collapsed
+      const open = child.drawnWith
+        ? [...family.entries].find(
+            entry => !entry.isHeld && entry.resource.collapsibleState === EXPANDED && JSON.parse(entry.key)[0] === place
+          )
+        : undefined;
+      const key = open?.key ?? drawn;
       if (child.drawnWith) {
         // `place` alone is the key of one an earlier runtime made
         kept.discard(other => other !== key && (other === place || JSON.parse(other)[0] === place));
@@ -152,7 +164,13 @@ function createControllers({ vscode, generation, store = createStore() }) {
    */
   function wrapped({ controller, namespace, child }) {
     if (!child) {
-      return generation.wrap({ real: controller });
+      const own = overrides[namespace]?.(controller);
+      return generation.wrap({
+        real: controller,
+        ...(own && {
+          overrides: own
+        })
+      });
     }
 
     const family = families.get(controller) ?? {

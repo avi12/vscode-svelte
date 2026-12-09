@@ -11,7 +11,12 @@ const { createStore } = require("../../../swap/kernel.cjs");
  * @property {unknown[]} args  What it ran with
  * @property {unknown} restoring  What a rerun puts back into what it opens
  * @property {object | undefined} restored  What got it
+ * @property {Answer[]} answers  What its questions were answered, in order
+ * @property {Replay} replay  What a rerun answers them with
+ * @property {((result: unknown) => void) | undefined} takeOver  Answers the caller of the run a rerun replaces
  */
+/** @typedef {{ signature: string, answer: unknown }} Answer */
+/** @typedef {{ answers: Answer[], draft?: { signature: string, value: string } }} Replay */
 /** @typedef {import("vscode").Disposable} Registration */
 /** @typedef {(command: string, callback: (...args: unknown[]) => unknown, thisArg?: unknown) => Registration} Register */
 
@@ -56,16 +61,34 @@ function createCommandRuns({ commands, generation, store = createStore() }) {
 
   const invoke = store.delegating({
     name: "commandRuns.invoke",
-    implementation: (/** @type {Registered} */ registered, /** @type {unknown[]} */ ...args) =>
-      perform({
+    implementation(/** @type {Registered} */ registered, /** @type {unknown[]} */ ...args) {
+      /** @type {Run} */
+      const run = {
+        command: registered.command,
+        args,
+        restoring: undefined,
+        restored: undefined,
+        answers: [],
+        replay: {
+          answers: []
+        },
+        takeOver: undefined
+      };
+      const result = perform({
         registered,
-        run: {
-          command: registered.command,
-          args,
-          restoring: undefined,
-          restored: undefined
-        }
-      })
+        run
+      });
+      const isAwaited = typeof Object(result).then === "function";
+      // A wait that a swap ends never settles, so the run that replaces this one answers the caller
+      return isAwaited
+        ? Promise.race([
+            result,
+            new Promise(resolve => {
+              run.takeOver = resolve;
+            })
+          ])
+        : result;
+    }
   });
 
   /** @param {Parameters<Register>} parameters  VS Code's own parameters */
@@ -84,10 +107,10 @@ function createCommandRuns({ commands, generation, store = createStore() }) {
 
   /**
    * Runs a command again, if the running code still registers it.
-   * @param {{ origin: Run, restoring?: unknown }} parts
+   * @param {{ origin: Run, restoring?: unknown, replay?: Replay }} parts
    * @returns {{ run: Run, result: unknown } | undefined}
    */
-  function rerun({ origin, restoring }) {
+  function rerun({ origin, restoring, replay = { answers: [] } }) {
     const registered = callbacks.get(origin.command);
     if (!registered) {
       return undefined;
@@ -98,14 +121,24 @@ function createCommandRuns({ commands, generation, store = createStore() }) {
       command: origin.command,
       args: origin.args,
       restoring,
-      restored: undefined
+      restored: undefined,
+      answers: [],
+      replay,
+      takeOver: origin.takeOver
     };
+    const result = perform({
+      registered,
+      run
+    });
+    const { takeOver } = origin;
+    if (takeOver) {
+      // Once it settles: a run replaced in its turn never does, and must not hold the caller
+      Promise.resolve(result).then(takeOver, error => takeOver(Promise.reject(error)));
+    }
+
     return {
       run,
-      result: perform({
-        registered,
-        run
-      })
+      result
     };
   }
 
@@ -123,6 +156,7 @@ function createCommandRuns({ commands, generation, store = createStore() }) {
     registerCommand,
     current: () => running.getStore(),
     rerun,
+    has: (/** @type {string} */ command) => callbacks.has(command),
     release
   };
 }

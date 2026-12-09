@@ -3,6 +3,7 @@
 // which passes everything to the newest data provider.
 "use strict";
 const { createStore } = require("../../../swap/kernel.cjs");
+const { createForward } = require("../../forward.cjs");
 const { createKeptResources } = require("../resources.cjs");
 
 /** @typedef {import("vscode").TreeDataProvider<any>} Provider */
@@ -156,6 +157,40 @@ function createTreeViews(parts) {
     store,
     treeItem
   });
+  const forward = createForward(store);
+  /** What the extension holds, by view id and method, which follows a view made anew. */
+  const standing = store.state({
+    name: "treeViews.standing",
+    create: () => /** @type {Map<string, { record: any, proxy: any }>} */ (new Map())
+  });
+  const { untouched } = store.escape({
+    prefix: "treeViews.standing",
+    functions: {
+      untouched: (/** @type {unknown} */ value) => value
+    }
+  });
+
+  /** @param {{ id: string, view: object }} parts */
+  function standingFor({ id, view }) {
+    const real = generation.wrap({ real: view });
+    const known = standing.get(id);
+    if (known) {
+      known.record.real = real;
+      return known.proxy;
+    }
+
+    const record = {
+      real,
+      extra: {},
+      answer: untouched
+    };
+    const proxy = forward(record);
+    standing.set(id, {
+      record,
+      proxy
+    });
+    return proxy;
+  }
 
   /**
    * @param {object} parts
@@ -210,7 +245,10 @@ function createTreeViews(parts) {
       }
     });
     // Wrapped, so that a generation's listeners on the view end with it
-    return generation.wrap({ real: view });
+    return standingFor({
+      id: JSON.stringify([viewId, method]),
+      view
+    });
   }
 
   return {

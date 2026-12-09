@@ -5,20 +5,22 @@ const { createStore } = require("../../swap/kernel.cjs");
 const { disposeAll } = require("../disposables.cjs");
 const { createControllers } = require("./controllers.cjs");
 const { createItemStates } = require("./item-state.cjs");
-const { terminalKey } = require("./keys.cjs");
 const { createOutputChannels } = require("./output-channels.cjs");
 const { createPtyRelays } = require("./pty-relay.cjs");
 const { createCommandRuns } = require("./opened/command-runs.cjs");
 const { DEFINED_BOX } = require("./opened/defined-box.cjs");
+const { createPrompts } = require("./opened/prompts.cjs");
 const { createQuickInputs } = require("./opened/quick-inputs.cjs");
-const { createKeptResources } = require("./resources.cjs");
+const { createKeptResources, required } = require("./resources.cjs");
+const { createTerminals } = require("./terminals.cjs");
+const { createTestRuns } = require("./test-runs.cjs");
 const { createPageStateReader } = require("./views/page-state.cjs");
 const { createPanels } = require("./views/panels.cjs");
 const { createTreeViews } = require("./views/tree-views.cjs");
 
 /** @typedef {import("../disposables.cjs").Disposable} Disposable */
-/** @typedef {Disposable & { exitStatus?: unknown, selector?: unknown }} Resource */
-/** @typedef {(...args: any[]) => Resource} Create */
+/** @typedef {import("./resources.cjs").Resource} Resource */
+/** @typedef {import("./resources.cjs").Create} Create */
 
 /** What the user sees of each kind of status item. */
 const STATUS_BAR_FIELDS = /** @type {const} */ ([
@@ -95,10 +97,24 @@ function createKept(parts) {
     readPageState: createPageStateReader(swapMessage),
     store
   });
-  const controllers = createControllers({
+  const prompts = createPrompts({
+    vscode,
+    commandRuns,
+    generation,
+    store
+  });
+  const testRuns = createTestRuns({
     vscode,
     generation,
     store
+  });
+  const controllers = createControllers({
+    vscode,
+    generation,
+    store,
+    overrides: {
+      tests: testRuns.overridesFor
+    }
   });
   const items = createItemStates(store);
   const treeViews = createTreeViews({
@@ -141,10 +157,11 @@ function createKept(parts) {
       entries: entries[name]
     });
   }
-  /** Never disposed for the extension: the user may be using them. */
-  const terminals = createKeptResources({
+  const terminals = createTerminals({
+    window,
+    ptys,
+    relays,
     scopeOf,
-    isGone: (/** @type {Resource} */ terminal) => terminal.exitStatus !== undefined,
     store,
     entries: entries.terminals
   });
@@ -161,61 +178,6 @@ function createKept(parts) {
     return JSON.stringify(parts);
   }
 
-  /**
-   * The real function, run on its own namespace.
-   * @template {object} N
-   * @param {{ namespace: N, name: keyof N }} parts
-   * @returns {Create}
-   */
-  function required({ namespace, name }) {
-    const create = namespace[name];
-    if (typeof create !== "function") {
-      throw new TypeError(`This VS Code does not offer ${String(name)}`);
-    }
-
-    return create.bind(namespace);
-  }
-
-  /**
-   * `window.createTerminal`, with a pseudoterminal behind a relay.
-   * @param {any[]} args
-   */
-  function createTerminal(args) {
-    const pty = /** @type {import("vscode").Pseudoterminal | undefined} */ (args[0]?.pty);
-    return terminals.claim({
-      key: terminalKey(args),
-      create() {
-        if (!pty) {
-          return required({
-            namespace: window,
-            name: "createTerminal"
-          })(...args);
-        }
-
-        const relayed = ptys.create(pty);
-        const terminal = required({
-          namespace: window,
-          name: "createTerminal"
-        })({
-          ...args[0],
-          pty: relayed.pty
-        });
-        relays.set(terminal, relayed.relay);
-        return terminal;
-      },
-      adopt(terminal) {
-        const relay = relays.get(terminal);
-        const isRelayed = pty && relay;
-        if (isRelayed) {
-          ptys.swap({
-            relay,
-            next: pty
-          });
-        }
-      }
-    });
-  }
-
   /** What replaces VS Code's own functions, by namespace. */
   const replaced = {
     ...controllers.factories,
@@ -223,6 +185,7 @@ function createKept(parts) {
       registerCommand: commandRuns.registerCommand
     },
     window: {
+      ...prompts.functions,
       createWebviewPanel: panels.create,
       /**
        * @param {string} viewType
@@ -244,7 +207,7 @@ function createKept(parts) {
       },
       createOutputChannel: channels.createOutputChannel,
       /** @param {...any} args */
-      createTerminal: (...args) => createTerminal(args),
+      createTerminal: (...args) => terminals.create(args),
       /** @param {...any} args */
       createStatusBarItem: (...args) =>
         redrawn.statusBarItems.claim({
@@ -345,7 +308,17 @@ function createKept(parts) {
 
   /** @param {string} [scope]  The entrypoint whose generation ended, or every one */
   function release(scope) {
-    for (const kind of [terminals, commandRuns, boxes, panels, treeViews, controllers, ...Object.values(redrawn)]) {
+    for (const kind of [
+      terminals.resources,
+      commandRuns,
+      prompts,
+      testRuns,
+      boxes,
+      panels,
+      treeViews,
+      controllers,
+      ...Object.values(redrawn)
+    ]) {
       kind.release(scope);
     }
     items.beginSwap();
@@ -357,7 +330,7 @@ function createKept(parts) {
    */
   function endSwap() {
     const dropped = [controllers, treeViews, ...Object.values(redrawn)].flatMap(kind => kind.dropUnclaimed());
-    const errors = [...dropped, ...panels.restore(), ...boxes.reopen()];
+    const errors = [...dropped, ...panels.restore(), ...boxes.reopen(), ...prompts.reopen(), ...testRuns.rerun()];
     // Last, so that what a panel or box brought back is set up too
     items.endSwap();
     return errors;
@@ -367,7 +340,7 @@ function createKept(parts) {
   function dispose() {
     return [
       ...disposeAll(channels.release()),
-      ...[boxes, panels, controllers, treeViews, ...Object.values(redrawn)].flatMap(kind => kind.dropAll())
+      ...[prompts, boxes, panels, controllers, treeViews, ...Object.values(redrawn)].flatMap(kind => kind.dropAll())
     ];
   }
 
