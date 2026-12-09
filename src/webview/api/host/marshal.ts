@@ -64,7 +64,7 @@ export interface ValueClasses {
 }
 
 /** What marshalling needs. */
-export interface Marshalling {
+interface Marshalling {
   classes: ValueClasses;
   store: HandleStore;
   scope: string;
@@ -108,39 +108,8 @@ function rangeDto({ start, end }: RangeLike) {
   };
 }
 
-/** Plain data for `value`, or a handle in the scope for a live object. */
-export function toWire({ value, ...marshalling }: Marshalling & { value: unknown }) {
-  if (value === null) {
-    return null;
-  }
-
-  if (value === undefined || isFunction(value)) {
-    return undefined;
-  }
-
-  const { classes, store, scope } = marshalling;
-  if (Array.isArray(value)) {
-    const items: unknown[] = [];
-    for (const item of value) {
-      items.push(
-        toWire({
-          ...marshalling,
-          value: item
-        })
-      );
-    }
-
-    return items;
-  }
-
-  if (!isObject(value)) {
-    return value;
-  }
-
-  if (isUri(value)) {
-    return uriDto(value);
-  }
-
+/** The tagged data of a `Selection`, `Range`, `Position` or `Location`, or `undefined` for any other value. */
+function valueClassDto({ value, classes }: { value: object; classes: ValueClasses }) {
   // A `Selection` is a `Range`, so it is asked first
   if (classes.isSelection(value)) {
     return {
@@ -167,6 +136,46 @@ export function toWire({ value, ...marshalling }: Marshalling & { value: unknown
       uri: uriDto(value.uri),
       range: rangeDto(value.range)
     };
+  }
+
+  return undefined;
+}
+
+/** Plain data for `value`, or a handle in the scope for a live object. */
+export function toWire({ value, ...marshalling }: Marshalling & { value: unknown }) {
+  if (value === null) {
+    return null;
+  }
+
+  if (value === undefined || isFunction(value)) {
+    return undefined;
+  }
+
+  const { classes, store, scope } = marshalling;
+  if (Array.isArray(value)) {
+    const items: unknown[] = value.map(item =>
+      toWire({
+        ...marshalling,
+        value: item
+      })
+    );
+    return items;
+  }
+
+  if (!isObject(value)) {
+    return value;
+  }
+
+  if (isUri(value)) {
+    return uriDto(value);
+  }
+
+  const dto = valueClassDto({
+    value,
+    classes
+  });
+  if (dto !== undefined) {
+    return dto;
   }
 
   if (value instanceof Uint8Array || value instanceof Date) {

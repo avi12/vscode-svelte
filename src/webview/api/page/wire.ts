@@ -5,7 +5,7 @@ import type { HandleDto } from "#webview/api/dto.ts";
 import { isObject, isPlain } from "#webview/api/guards.ts";
 
 /** What makes a page object of a handle the host sent. */
-export interface Revival {
+interface Revival {
   makeHandle(dto: HandleDto): object;
 }
 

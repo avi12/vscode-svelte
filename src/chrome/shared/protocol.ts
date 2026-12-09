@@ -1,6 +1,8 @@
 // What a page and the host say to each other for `chrome.*`; no other bridge of the framework reads these keys
 import * as z from "zod/mini";
 
+import { answerSchema } from "#web/page/requests.ts";
+
 export const REQUEST_KEY = "vscodeSvelteChromeRequest";
 export const RESPONSE_KEY = "vscodeSvelteChromeResponse";
 export const EVENT_KEY = "vscodeSvelteChromeEvent";
@@ -54,16 +56,7 @@ export const requestMessage = z.object({
 });
 
 export const responseMessage = z.object({
-  [RESPONSE_KEY]: z.object({
-    id: z.string(),
-    result: z.optional(z.unknown()),
-    error: z.optional(
-      z.object({
-        name: z.string(),
-        message: z.string()
-      })
-    )
-  })
+  [RESPONSE_KEY]: answerSchema
 });
 
 export const eventMessage = z.object({
@@ -89,7 +82,7 @@ export interface ChromeAllowance {
 }
 
 /** The change record of one storage key. */
-export const storageChange = z.object({
+const storageChange = z.object({
   oldValue: z.optional(z.unknown()),
   newValue: z.optional(z.unknown())
 });

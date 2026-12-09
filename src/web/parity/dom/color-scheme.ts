@@ -2,8 +2,8 @@
 import { isThemeChange } from "#web/parity/guards.ts";
 import { combine, defineOn } from "#web/parity/install.ts";
 import { ParityMember } from "#web/parity/port.ts";
-import { ColorThemeKind } from "#webview/window/schema/names.ts";
 import type { ParityPort } from "#web/parity/port.ts";
+import { ColorThemeKind } from "#webview/window/schema/names.ts";
 
 const QUERY = /^\s*\(\s*(prefers-color-scheme|prefers-contrast)\s*:\s*([a-z-]+)\s*\)\s*$/i;
 const HIGH_CONTRAST_KINDS = new Set<number>([ColorThemeKind.HighContrast, ColorThemeKind.HighContrastLight]);

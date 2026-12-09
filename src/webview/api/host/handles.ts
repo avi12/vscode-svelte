@@ -7,7 +7,7 @@ import { DENIED_HANDLE_TYPES } from "#webview/api/denylist.ts";
 import { DTO_TYPE, TAG_KEY } from "#webview/api/dto.ts";
 
 /** A scope never holds more handles than this: a page that keeps asking for new ones is leaking them. */
-export const MAX_HANDLES_PER_SCOPE = 10_000;
+const MAX_HANDLES_PER_SCOPE = 10_000;
 
 /** Whether a value can be ended: what an event's registration gives back. */
 export const hasDispose = createGuard(z.looseObject({ dispose: z.function() }));

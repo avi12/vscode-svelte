@@ -20,6 +20,7 @@ import {
 import type { alarmInfo, PageStorageArea as StorageAreaName } from "#chrome/shared/protocol.ts";
 import { ChromeEvent } from "#web/core/event.ts";
 import type { PageLink } from "#web/page/client.ts";
+import { createRequests } from "#web/page/requests.ts";
 
 /** What a page tells of itself at the start; a page cannot ask synchronously. */
 export interface PageChromeOptions {
@@ -79,25 +80,17 @@ class PageMessageEvent extends ChromeEvent<MessageListenerArgs> {
 
 /** The page's `chrome.*` over `link`; `dispose` ends its listeners and its waiting calls. */
 export function createPageChrome({ link, options }: { link: PageLink; options: PageChromeOptions }) {
-  const pending = new Map<string, PromiseWithResolvers<unknown>>();
   const disposal = new Set<() => void>();
-  /** Distinct from the ids of this page before a reload. */
-  const session = crypto.randomUUID();
-  let calls = 0;
-
-  function call({ method, args }: { method: ChromeMethod; args?: unknown }) {
-    const id = `${session}.${calls++}`;
-    const answer = Promise.withResolvers<unknown>();
-    pending.set(id, answer);
-    link.post({
-      [REQUEST_KEY]: {
-        id,
-        method,
-        args
-      }
-    });
-    return answer.promise;
-  }
+  const requests = createRequests({
+    post: message => link.post(message),
+    requestKey: REQUEST_KEY,
+    toError(failure) {
+      const error = new Error(failure.message);
+      error.name = failure.name;
+      return error;
+    }
+  });
+  const { call } = requests;
 
   const storageChanged = new ChromeEvent<[changes: StorageChanges, areaName: StorageAreaName]>({ disposal });
   const alarmFired = new ChromeEvent<[fired: z.infer<typeof alarm>]>({ disposal });
@@ -139,17 +132,7 @@ export function createPageChrome({ link, options }: { link: PageLink; options: P
   link.onMessage(message => {
     const answer = responseMessage.safeParse(message).data?.[RESPONSE_KEY];
     if (answer !== undefined) {
-      const waiting = pending.get(answer.id);
-      pending.delete(answer.id);
-
-      if (answer.error === undefined) {
-        waiting?.resolve(answer.result);
-      } else {
-        const error = new Error(answer.error.message);
-        error.name = answer.error.name;
-        waiting?.reject(error);
-      }
-
+      requests.settle(answer);
       return;
     }
 
@@ -281,10 +264,10 @@ export function createPageChrome({ link, options }: { link: PageLink; options: P
         dispose();
       }
       disposal.clear();
-      for (const waiting of pending.values()) {
+      for (const waiting of requests.pending.values()) {
         waiting.reject(new Error("The page's chrome was disposed."));
       }
-      pending.clear();
+      requests.pending.clear();
     }
   };
 }

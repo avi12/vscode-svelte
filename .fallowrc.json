@@ -28,7 +28,9 @@
     "examples/*/entrypoints/*/index.ts",
     "examples/*/entrypoints/*/main.ts",
     // `vscode-svelte test` compiles and runs this by convention
-    "examples/*/test/index.ts"
+    "examples/*/test/index.ts",
+    // Run by the stores test in its own process, on the client build of Svelte
+    "src/testing/components/api/reactive-client.ts"
   ],
   // Members extensions and pages call through the web's own interfaces, which this package never does itself
   "usedClassMembers": [

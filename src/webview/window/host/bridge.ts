@@ -1,8 +1,9 @@
-// The host's end of `vscode-svelte/window`, one for each page `showPage` shows
 import { CancellationTokenSource } from "vscode";
 import type { Webview } from "vscode";
 
 import { createApiBridge } from "#webview/api/host/bridge.ts";
+// The host's end of `vscode-svelte/window`, one for each page `showPage` shows
+import { failUnlessRunning, INTERRUPTED } from "#webview/api/host/interrupted.ts";
 import { HOST_KIND, isAddressedEnvelope, isPageEnvelope, isWindowEnvelope } from "#webview/window/protocol.ts";
 import { PAGE_KIND, WINDOW_MESSAGE } from "#webview/window/protocol.ts";
 import type { WindowHostMessage, WindowPageMessage } from "#webview/window/protocol.ts";
@@ -17,7 +18,6 @@ import { createSubscriptions } from "./subscriptions.ts";
 import { plainText } from "./values.ts";
 
 /** Why a call the host can no longer answer fails in the page. */
-const INTERRUPTED = "The extension host stopped answering this call";
 
 /** Where a message is addressed. */
 interface Address {
@@ -29,7 +29,7 @@ interface Address {
 type Notice = typeof HOST_KIND.PROGRESS_STARTED | typeof HOST_KIND.PROGRESS_CANCELLED | typeof HOST_KIND.SUBSCRIBED;
 
 /** What the bridge answers a page through. */
-export interface BridgeParts {
+interface BridgeParts {
   webview: Pick<Webview, "postMessage">;
   allow: WindowAllowance;
 }
@@ -289,13 +289,12 @@ export function createWindowBridge({ webview, allow }: BridgeParts) {
         return;
       case PAGE_KIND.CHECK:
         // An answered call left `running` as its answer was posted, so the page hears that answer first
-        if (!running.has(message.id)) {
-          void fail({
-            session: message.session,
-            id: message.id,
-            error: INTERRUPTED
-          });
-        }
+        failUnlessRunning({
+          isRunning: running.has(message.id),
+          session: message.session,
+          id: message.id,
+          fail
+        });
 
         return;
     }

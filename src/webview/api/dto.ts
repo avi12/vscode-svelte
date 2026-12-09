@@ -16,10 +16,7 @@ export const DTO_TYPE = {
   HANDLE: "Handle"
 } as const;
 
-/** One of {@link DTO_TYPE}'s names. */
-export type DtoType = (typeof DTO_TYPE)[keyof typeof DTO_TYPE];
-
-export const uriDtoSchema = z.object({
+const uriDtoSchema = z.object({
   [TAG_KEY]: z.literal(DTO_TYPE.URI),
   scheme: z.string(),
   authority: z.string(),
@@ -28,7 +25,7 @@ export const uriDtoSchema = z.object({
   fragment: z.string()
 });
 
-export const positionDtoSchema = z.object({
+const positionDtoSchema = z.object({
   [TAG_KEY]: z.literal(DTO_TYPE.POSITION),
   line: z.int(),
   character: z.int()
@@ -39,26 +36,26 @@ const bareDtoSchema = z.object({
   character: z.int()
 });
 
-export const rangeDtoSchema = z.object({
+const rangeDtoSchema = z.object({
   [TAG_KEY]: z.literal(DTO_TYPE.RANGE),
   start: bareDtoSchema,
   end: bareDtoSchema
 });
 
-export const selectionDtoSchema = z.object({
+const selectionDtoSchema = z.object({
   [TAG_KEY]: z.literal(DTO_TYPE.SELECTION),
   anchor: bareDtoSchema,
   active: bareDtoSchema
 });
 
-export const locationDtoSchema = z.object({
+const locationDtoSchema = z.object({
   [TAG_KEY]: z.literal(DTO_TYPE.LOCATION),
   uri: uriDtoSchema,
   range: rangeDtoSchema
 });
 
 /** A live object the host keeps for the page: only its opaque id and its type's name cross. */
-export const handleDtoSchema = z.object({
+const handleDtoSchema = z.object({
   [TAG_KEY]: z.literal(DTO_TYPE.HANDLE),
   handle: z.string(),
   type: z.string()

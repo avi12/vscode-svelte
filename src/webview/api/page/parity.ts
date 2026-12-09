@@ -8,7 +8,7 @@ import type { PagePort } from "./port.ts";
 import type { ApiScope } from "./scope.ts";
 
 /** What a layer gets to install itself with. */
-export interface ParityContext {
+interface ParityContext {
   /** Calls and listens by member path, scoped bridge or generic api alike. */
   port: PagePort;
   /** The component or page lifetime the polyfill's handles and listeners end with. */
@@ -18,7 +18,7 @@ export interface ParityContext {
 }
 
 /** One member the decision table gives to a web API or to `chrome.*`. */
-export interface ParityBinding {
+interface ParityBinding {
   /** The decision table's parity id (`web-1`, `chrome-6`): the key `decisions.json` and the generated tables share. */
   parity: string;
   /** The `vscode` member the polyfill is served by, as a path (`env.clipboard`). */
@@ -94,6 +94,3 @@ export function createParityRegistry() {
     }
   };
 }
-
-/** A page's registry. */
-export type ParityRegistry = ReturnType<typeof createParityRegistry>;

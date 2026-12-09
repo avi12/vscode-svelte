@@ -1,8 +1,9 @@
-// The host's end of the generic api for one page: answers invoke and listen messages against the `vscode` module,
-// within the allowance, and ends a component's handles and listeners when the page releases its scope
 import * as vscode from "vscode";
 import type { Webview } from "vscode";
 
+// The host's end of the generic api for one page: answers invoke and listen messages against the `vscode` module,
+// within the allowance, and ends a component's handles and listeners when the page releases its scope
+import { failUnlessRunning } from "#webview/api/host/interrupted.ts";
 import {
   API_HOST_KIND,
   API_MESSAGE,
@@ -21,10 +22,9 @@ import type { ValueClasses } from "./marshal.ts";
 import { valueClassesOf } from "./value-classes.ts";
 
 /** Why a call the host can no longer answer fails in the page. */
-const INTERRUPTED = "The extension host stopped answering this call";
 
 /** What the api bridge answers a page through. */
-export interface ApiBridgeParts {
+interface ApiBridgeParts {
   webview: Pick<Webview, "postMessage">;
   allow: ApiAllowance | undefined;
   /** The module the calls run against: `vscode`, unless a test passes its own. */
@@ -188,13 +188,12 @@ export function createApiBridge({ webview, allow, module = vscode, classes = val
         });
         return;
       case API_PAGE_KIND.CHECK:
-        if (!running.has(message.id)) {
-          void fail({
-            session: message.session,
-            id: message.id,
-            error: INTERRUPTED
-          });
-        }
+        failUnlessRunning({
+          isRunning: running.has(message.id),
+          session: message.session,
+          id: message.id,
+          fail
+        });
 
         return;
     }

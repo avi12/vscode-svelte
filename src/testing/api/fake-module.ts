@@ -27,13 +27,14 @@ export class FakeUri {
     this.fsPath = path;
   }
 
+  /** What the host's `Uri` guard looks for in a real `Uri`, so a stand-in must have it. */
   with() {
     return this;
   }
 }
 
 /** A `Position`. */
-export class FakePosition {
+class FakePosition {
   readonly line: number;
   readonly character: number;
 
@@ -44,7 +45,7 @@ export class FakePosition {
 }
 
 /** A `Range`. */
-export class FakeRange {
+class FakeRange {
   readonly start: FakePosition;
   readonly end: FakePosition;
 

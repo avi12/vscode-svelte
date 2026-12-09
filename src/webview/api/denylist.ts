@@ -28,7 +28,7 @@ export const DENIED_PREFIXES = ["register"] as const;
  * Members the scoped window bridge answers, with a list of what the page may reach (`commands`, `configuration`,
  * `files`, ...). The generic api would skip those lists, so it refuses them: use `vscode-svelte/window`.
  */
-export const SCOPED_MEMBERS: readonly string[] = [
+const SCOPED_MEMBERS: readonly string[] = [
   ...Object.values(WINDOW_METHOD),
   ...Object.values(WINDOW_EVENT),
   "commands.executeCommand",
@@ -65,13 +65,7 @@ export const EXPLICIT_MEMBERS: readonly string[] = [
 ];
 
 /** Properties and methods of a handle that are never reachable: they lead to other extensions' code or to the prototype. */
-export const DENIED_HANDLE_MEMBERS: readonly string[] = [
-  "exports",
-  "constructor",
-  "__proto__",
-  "prototype",
-  "activate"
-];
+const DENIED_HANDLE_MEMBERS: readonly string[] = ["exports", "constructor", "__proto__", "prototype", "activate"];
 
 /** Names of live objects a handle is never made of (checked against the constructor's name). */
 export const DENIED_HANDLE_TYPES = /terminal|task|secret|authentication|session/i;

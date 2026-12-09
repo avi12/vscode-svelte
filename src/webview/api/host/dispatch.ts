@@ -16,7 +16,7 @@ import type { ValueClasses } from "./marshal.ts";
 export type ApiModule = Readonly<Record<string, unknown>>;
 
 /** What a call needs. */
-export interface Dispatching {
+interface Dispatching {
   module: ApiModule;
   classes: ValueClasses;
   store: HandleStore;

@@ -5,7 +5,7 @@ import { createGuard } from "#lib/zod-guard.ts";
 
 const uriSchema = z.string();
 
-export const textEditorSchema = z.object({
+const textEditorSchema = z.object({
   uri: uriSchema,
   languageId: z.string().optional(),
   viewColumn: z.number().optional()
@@ -14,17 +14,17 @@ export const textEditorSchema = z.object({
 export type TextEditorInfo = z.infer<typeof textEditorSchema>;
 
 /** `undefined` while no editor is active; the host sends null then. */
-export const activeTextEditorSchema = textEditorSchema.nullable();
+const activeTextEditorSchema = textEditorSchema.nullable();
 export const isActiveTextEditor = createGuard(activeTextEditorSchema);
 export const isTextEditors = createGuard(z.array(textEditorSchema));
 
 /** `ColorThemeKind`: 1 light, 2 dark, 3 high contrast, 4 high contrast light. */
-export const colorThemeSchema = z.object({ kind: z.number() });
+const colorThemeSchema = z.object({ kind: z.number() });
 /** The colour theme as a page sees it. */
 export type ColorThemeInfo = z.infer<typeof colorThemeSchema>;
 export const isColorTheme = createGuard(colorThemeSchema);
 
-export const workspaceFolderSchema = z.object({
+const workspaceFolderSchema = z.object({
   uri: uriSchema,
   name: z.string(),
   index: z.number()
@@ -37,7 +37,7 @@ export const isWorkspaceFolders = createGuard(z.array(workspaceFolderSchema).nul
 /** A snapshot of `getConfiguration(section)`: the section's own keys and values. */
 export const isConfigurationSnapshot = createGuard(z.record(z.string(), z.unknown()));
 
-export const diagnosticSchema = z.object({
+const diagnosticSchema = z.object({
   message: z.string(),
   severity: z.number(),
   source: z.string().optional(),
@@ -48,7 +48,7 @@ export type DiagnosticInfo = z.infer<typeof diagnosticSchema>;
 export const isDiagnostics = createGuard(z.array(diagnosticSchema));
 
 /** An auth session without its `accessToken`: a page never holds a secret. */
-export const sessionSchema = z.object({
+const sessionSchema = z.object({
   id: z.string(),
   accountLabel: z.string(),
   scopes: z.array(z.string())

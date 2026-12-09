@@ -7,6 +7,7 @@ import { createWritable } from "#web/standard/file-handles.ts";
 import type { FilePickerOptions } from "#web/standard/pickers.ts";
 
 import { EVENT_KEY, REQUEST_KEY, RESPONSE_KEY, WebEvent, WebMethod } from "./protocol.ts";
+import { answerSchema, createRequests } from "./requests.ts";
 
 /** The way to the host. */
 export interface PageLink {
@@ -15,16 +16,7 @@ export interface PageLink {
 }
 
 const response = z.object({
-  [RESPONSE_KEY]: z.object({
-    id: z.string(),
-    result: z.optional(z.unknown()),
-    error: z.optional(
-      z.object({
-        name: z.string(),
-        message: z.string()
-      })
-    )
-  })
+  [RESPONSE_KEY]: answerSchema
 });
 const hostEvent = z.object({
   [EVENT_KEY]: z.object({
@@ -62,41 +54,21 @@ function aborted(): never {
 
 /** The page's web APIs over `link`. */
 export function createPageApis(link: PageLink) {
-  const pending = new Map<string, PromiseWithResolvers<unknown>>();
   const notifications = new Map<string, (type: string) => void>();
   const disposal = new Set<() => void>();
   const storageChanged = new ChromeEvent<[changes: StorageChanges, areaName: "local"]>({ disposal });
   const downloadChanged = new ChromeEvent<[delta: z.infer<typeof delta>]>({ disposal });
-  /** Distinct from the ids of this page before a reload. */
-  const session = crypto.randomUUID();
-  let calls = 0;
-
-  function call({ method, args }: { method: WebMethod; args: unknown }) {
-    const id = `${session}.${calls++}`;
-    const answer = Promise.withResolvers<unknown>();
-    pending.set(id, answer);
-    link.post({
-      [REQUEST_KEY]: {
-        id,
-        method,
-        args
-      }
-    });
-    return answer.promise;
-  }
+  const requests = createRequests({
+    post: message => link.post(message),
+    requestKey: REQUEST_KEY,
+    toError: ({ message, name }) => new DOMException(message, name)
+  });
+  const { call } = requests;
 
   function receive(message: unknown) {
     const answer = response.safeParse(message).data?.[RESPONSE_KEY];
     if (answer !== undefined) {
-      const waiting = pending.get(answer.id);
-      pending.delete(answer.id);
-
-      if (answer.error === undefined) {
-        waiting?.resolve(answer.result);
-      } else {
-        waiting?.reject(new DOMException(answer.error.message, answer.error.name));
-      }
-
+      requests.settle(answer);
       return;
     }
 
@@ -137,7 +109,7 @@ export function createPageApis(link: PageLink) {
       ]
     ) {
       super();
-      const id = `${session}.n${calls++}`;
+      const id = `${crypto.randomUUID()}.n`;
       notifications.set(id, type => {
         const event = new Event(type);
         const handlers: Record<string, ((event: Event) => void) | null> = {
