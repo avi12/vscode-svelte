@@ -6,26 +6,32 @@ What is in the code now. `docs/architecture-plan.md` is the plan and the reasons
 
 One machine-readable file per wire format, read by both the Rust and the TypeScript side, so a drift fails a test instead of a window.
 
-| Folder or file                             | Holds                                                         | Read by                                            |
-| ------------------------------------------ | ------------------------------------------------------------- | -------------------------------------------------- |
-| `relay/`                                   | relay commands and events as JSONL, and the JSON Schema       | `vscode-relay` tests, `src/testing/runtime/relay/` |
-| `answer/`, `bridge/`, `names.json`         | the dev task's answer, the web bridge, names both sides share | `vscode-dev` tests, `dev-task` and `bridge` tests  |
-| `manifest/<example>/declared.json`         | what the example's entrypoints declare of the manifest        | TypeScript writer test (landed)                    |
-| `manifest/<example>/expected.package.json` | the example's `package.json` after the writer ran             | TypeScript writer test (landed)                    |
+| Folder or file                             | Holds                                                                                         | Read by                                                     |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `relay/`                                   | relay commands and events (an error event carries its `reason`) as JSONL, and the JSON Schema | `vscode-relay` tests, `src/testing/runtime/relay/`          |
+| `answer/`, `bridge/`, `names.json`         | the dev task's answer, the web bridge, names both sides share                                 | `vscode-dev` tests, `dev-task` and `bridge` tests           |
+| `manifest/<example>/declared.json`         | what the example's entrypoints declare of the manifest                                        | TypeScript writer test; Rust `sync` hand-over (both landed) |
+| `manifest/<example>/expected.package.json` | the example's `package.json` after the writer ran                                             | TypeScript writer test; Rust `sync` hand-over (both landed) |
 
 The manifest goldens are checked by `src/shared/manifest/example-goldens.test.ts`: it collects each example's declarations with `collectDeclarations` (`src/commands/build/declared/declarations.ts`), writes them over the example's committed `package.json` with `withDeclarations`, and compares both with the fixtures. After an intended change, `UPDATE_MANIFEST_GOLDENS=1 node --test src/shared/manifest/example-goldens.test.ts` rewrites them; review the diff. The source of each case is `examples/<example>/package.json`.
 
-There is no Rust twin of this golden: merging declarations into a `package.json` (`withDeclarations`) is done only in TypeScript, at build time. The Rust writer, `install/manifest.rs`, starts from the manifest that merge already wrote and makes the installed one (version suffix, `main`, own contributions only), so it takes `expected.package.json` as an input and has no step that could produce it. The Rust side is covered by its own tests in `install/`.
+The two writers do different jobs, so the Rust twin is not a second run of the same transformation. TypeScript merges declarations into the source `package.json` at build time (`withDeclarations`, `null` when nothing is declared or was written). Rust's `install/manifest.rs` (`sync`) starts from that result and makes the installed manifest: own contributions only, the loader as `main`, the installed version and identity, the activation events. The overlap is the hand-over. `install/manifest/goldens.rs` feeds each fixture's `expected.package.json` (the example's source `package.json` where it is `null`) through `sync` and asserts the result is that manifest with exactly what installing changes: every other key unchanged, `contributes` holding only the own contributions plus the Markdown flag, and, with lazy activation, an `onCommand`/`onView` event for each command and view TypeScript wrote. A change to the TypeScript output that `sync` cannot take fails the Rust test once the fixtures are regenerated; a change to `sync` fails it directly. The declared files are not read by Rust, since only TypeScript consumes declarations.
 
-Planned: the Rust writer (`vscode-dev/src/install/manifest.rs`) reads the same three files (source from `examples/`, `declared.json`, `expected.package.json`) and must produce the same manifest.
+## Signal file formats (`deliver/signal.rs`, `deliver/reader.rs`, `host/signal/signals.cjs`)
+
+`dev` asks the running loader for a reconfigure or a replace through the signal file. It writes one of two formats: the older lines (`name millis`, the options, the change) or the JSON envelope `{name, millis, options, change}`. There is no switch to flip: the reader says what it reads. While `listenForSignals` runs, `host/signal/reader-announcement.cjs` writes `<signal file>.reader` (`{format, pid, token}`, whole by write-and-rename) and withdraws it when the listener stops, only if the file is still its own. On each write, `reader::format_for` reads it and chooses the envelope only when `format >= 2` and the `pid` still runs; no file (a reader from before this), format 1, a stale pid after a crash, or a partial or corrupt file all choose the older lines. A reader that starts in place overwrites the file, so the next write already uses the envelope. An old reader never reads the file, so it is unaffected.
+
+`tooling/contract/signal/reader.json` holds the file's suffix, the first envelope format and an example. `reader/tests.rs` (Rust, the choice as a table) and `src/testing/runtime/loading/signal/reader-announcement.test.ts` check each side against it.
 
 ## State machines and plan/shell split
 
-Landed as files, owned by the host and live areas: `src/runtime/host/changes/plan.cjs` (the pure plan of a swap), `src/runtime/host/state/` (the host's states and transitions), `src/runtime/live/lazy.cjs` (live surfaces required on first use). Their tests are under `src/testing/runtime/live/swap/` (`plan.test.ts`, `host-state.test.ts`) and `src/testing/runtime/live/api/lazy-surfaces.test.ts`.
+Landed as files, owned by the host and live areas: `src/runtime/host/changes/plan.cjs` (the pure plan of a swap), `src/runtime/host/state/` (the host's states and transitions), `src/runtime/live/lazy/` (every live surface, the namespaces `window`, `commands` and `extensions` included, required on first touch: `parts.cjs` builds the stand-ins, `members.cjs` is the one table of the member names `live/kept/` and `live/extensions/` answer). Their tests are under `src/testing/runtime/live/swap/` (`plan.test.ts`, `host-state.test.ts`) and `src/testing/runtime/live/api/lazy-surfaces.test.ts`, `lazy-parts.test.ts` and `members-drift.test.ts`.
 
 The split they follow: a pure function takes the state and the changes and returns a plan (data, with an effect list); a thin shell runs the effects. The plan is what a test asserts on; the shell is the only part that touches the platform.
 
-Still planned: the Rust `plan_delivery(changed, installed)`, and every transition of the generations and the swapper becoming pure.
+Generations are done this way: `state/generation-step.cjs` holds `step({ state, event })` (start, activate, stop, activation failed) and `stepSwitch` (stop the previous, activate the next, bring the previous back) as pure functions returning the next state and a list of effect data (`Deactivate`, `DisposeSubscriptions`, `Log`, `RetireClock`, `Publish`, and so on). `GENERATION_MOVES` stays the one list of legal moves, and a refused move comes back as a `Refuse` effect. `state/effects.cjs` runs a list in order and keeps what each threw as a result; `state/handlers.cjs` and `state/shell.cjs` bind the effects to VS Code; `generations.cjs` only wires them. `generation-step.test.ts` holds the matrix of every event in every phase as a golden snapshot.
+
+Still planned: the swapper's own transitions becoming pure.
 
 ## Plugin compiler (`src/runtime/native/plugins/`)
 
