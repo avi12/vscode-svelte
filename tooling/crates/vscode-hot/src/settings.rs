@@ -77,7 +77,8 @@ fn watch(root: PathBuf, line: OsString) -> notify::Result<RecommendedWatcher> {
     thread::spawn(move || {
         while gather(&candidates, SETTLE).is_some() {
             let next = digest(&root);
-            if next != seen {
+            let is_changed = next != seen;
+            if is_changed {
                 seen = next;
                 eprintln!("{}", line.to_string_lossy());
             }
