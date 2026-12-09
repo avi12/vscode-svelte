@@ -1,6 +1,6 @@
 // What a host module may import besides scripts, through the loader and the real server
 import assert from "node:assert/strict";
-import { rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
@@ -93,5 +93,18 @@ describe("host imports", () => {
     await seen(dataUrl("<svg/>"));
     writeFileSync(icon, "<svg><g/></svg>");
     await seen(dataUrl("<svg><g/></svg>"));
+  });
+
+  // Node strips no types under `node_modules`, so the server serves what a dependency ships as TypeScript
+  it("runs an installed package's TypeScript, and swaps an edit of it", async () => {
+    const folder = path.join(fixture.folder, "node_modules", "typed");
+    const source = path.join(folder, "index.ts");
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(path.join(folder, "package.json"), JSON.stringify({ exports: "./index.ts" }));
+    writeFileSync(source, `export default "one" as string;`);
+    writeFileSync(entry, entrypoint("typed"));
+    await seen("one");
+    writeFileSync(source, `export default "two" as string;`);
+    await seen("two");
   });
 });
