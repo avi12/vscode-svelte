@@ -515,7 +515,7 @@ Types: `Keeping<T>` (what `keep` takes), `Looping` (what `renderLoop` takes)
   not compile it or follow its imports, and an edit of it takes effect when the worker is made again (`release`)
 - Shaders: `import source from "./a.frag?raw"`; textures, models and `.wasm`: `?url`. The page policy allows
   `'wasm-unsafe-eval'`, `blob:` workers and `blob:` images
-- npm graphics libraries (three and the like) are ordinary page dependencies, pre-bundled by the dev server and
+- npm graphics libraries (three and the like) are ordinary page dependencies, served by the dev server and
   bundled by `build`
 
 ## Other modules
@@ -942,25 +942,26 @@ that speaks another protocol version
 `intellij-svelte` repository checked out beside this one. `install` and `dev` build it with `cargo` when it is missing
 (`bun run dev` at the root keeps it current); `VSCODE_SVELTE_HOT` names a binary built elsewhere. Webview pages are
 served by `vscode-web` (`web-hot` of the same repository, `tooling/PROTOCOL.md` there; `VSCODE_SVELTE_WEB_HOT`), which
-never reloads an open page. Pages that need more than it compiles are served by the extension's own Vite instead, as
-below; otherwise Vite only builds. What differs from the build:
+never reloads an open page. Vite only builds, and runs the pages' plugins for `vscode-web`. What differs from the build:
 
-- Under `vscode-web`, a pages' Vite config's `resolve.alias` (strings), `define`, `dedupe`, `tsconfigPaths` and `build`
-  are honoured, and Svelte plugin options are not read: put them in `svelte.config.js`
-- Vite serves the pages when their config has anything else (a plugin such as Tailwind, UnoCSS or MDX, a `css` option),
-  when there is a PostCSS config, or when a source imports `.scss`, `.sass`, `.less`, `.styl`, `.pcss`, `.module.css`,
-  `.tsx`, `.jsx`, `.vue`, `.astro`, `.mdx`, `?inline`, `?worker`, `?sharedworker`, `?init` or names an export of a
-  `CommonJS` package. The first such import hands the open pages over without a reload, and Vite stays until `dev`
-  ends. Page entries and modules that call Svelte's `mount` run again in place where Vite would reload.
-  `dev.remote` does not work with it
-- Under `vscode-web`, pages import `?raw` and `?url`. A dependency that ships `.svelte` sources is compiled like the pages' own, from a copy in
-  the temporary folder that a lockfile change refreshes
+- Of a pages' Vite config, `resolve.alias` (strings), `define`, `dedupe`, `tsconfigPaths`, `plugins`, `css`,
+  `assetsInclude`, `worker` and `build` are honoured, and any other key is refused naming it. Svelte plugin options are
+  not read: put them in `svelte.config.js`
+- `vscode-web` compiles Svelte, TypeScript, TSX, JSON, CSS, CSS modules, Sass and MDX, and serves installed packages
+  file by file (`CommonJS` ones bundled, their named imports kept), so an edit inside one swaps in. Every other file
+  goes through the config in a Node process of its own: its plugins' `resolveId`, `load` and `transform`, then Vite's
+  preprocessors and PostCSS (Less, Stylus, PostCSS configs, Tailwind, UnoCSS), `?inline`, `?init`, and `?worker` or
+  `?sharedworker`, bundled and started from a `blob:` URL. With a plugin in the config, TypeScript and JavaScript
+  sources go through it too
+- A virtual module is imported from a script, not from a `<script>` of a component. A virtual stylesheet such as
+  UnoCSS's is made anew from every source once one changes
+- Component `<style>` blocks go through `svelte.config.js`'s `preprocess` alone: add `vitePreprocess()` for PostCSS there
 - A changed `svelte.config.*`, preprocessor partial or tsconfig `paths` swaps into the open pages; an edit of the pages'
   Vite config starts their server anew, which they take without a reload
 
 - `hostConfigFile` is honoured as the pages' config is: `dev` evaluates it in Node and hands `vscode-hot` its
-  `resolve.alias` and `define` as plain data (oxc's global defines; pre-bundled page dependencies get them too); a
-  key dev cannot honour, or a pages' plugin, is refused naming it. An `import.meta.glob` pattern may start with an
+  `resolve.alias` and `define` as plain data (oxc's global defines; bundled page dependencies get them too); a
+  key dev cannot honour is refused naming it. An `import.meta.glob` pattern may start with an
   alias
 - Plugins of `hostConfigFile` run in `dev` too: a Node process of the loader's, started only for a config with plugins,
   runs their `resolveId`, `load` and `transform` (also `config`, `configResolved`, `buildStart`, `watchChange`) over
@@ -977,10 +978,9 @@ below; otherwise Vite only builds. What differs from the build:
   `on`/`off`/`send` to and from the plugins; `prune` and `decline` do nothing. An accepted update restarts no
   entrypoint, so dispose what the old version registered. Not in `dev --web`
 - Host modules import TypeScript, TSX, JavaScript, JSON, assets (their path on disk, as `?url` gives), `?raw`,
-  `?inline` and `?init` (WebAssembly). A worker is a `<name>.worker.ts` entrypoint, not `?worker`. `.tsx` is imported
-  with its extension. The first `?inline` or `?init` import starts the host modules anew
-- Node loads dependencies as published, so one that ships TypeScript sources must be linked. An installed
-  `vscode-svelte` is compiled from a copy in the temporary folder
+  `?inline` and `?init` (WebAssembly). A worker is a `<name>.worker.ts` entrypoint, not `?worker`
+- Node loads dependencies as published and strips no types under `node_modules`, so an installed package that ships
+  TypeScript (`vscode-svelte` itself) is compiled from a copy in the temporary folder that a lockfile change refreshes
 - Edits are watched in the extension folder, `vscode-svelte/src` and the linked sibling packages the extension's
   `package.json` depends on; a dependency added while `dev` runs is watched after a lockfile or settings change
 - The tsconfig chain is followed through `extends` by path and by package (`@scope/pkg/tsconfig.json`, the package's

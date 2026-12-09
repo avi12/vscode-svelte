@@ -240,10 +240,9 @@ showPage({
 
 ## Page imports and Vite plugins in `dev`
 
-The pages' own dev server runs without Vite. Pages with a Vite plugin (Tailwind, UnoCSS, MDX), a `css` option, a PostCSS
-config or an import only Vite compiles (`.scss`, `.less`, `.tsx`, CSS modules, `?worker` and the like) are served by the
-extension's Vite instead, which hot swaps them too.
-For Sass in a component, use `<style lang="scss">` with `preprocess` in `svelte.config.js`.
+The pages' dev server runs without Vite, and hands your Vite config's plugins and PostCSS config what it does not
+compile itself (Tailwind, UnoCSS, Less, `?worker` and the like), which hot swaps too. Component `<style>` blocks go
+through `preprocess` in `svelte.config.js` alone. See [the dev server](API.md#the-dev-server).
 
 ## State across hot swaps
 
