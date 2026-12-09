@@ -2,8 +2,8 @@
 import { ThemeColor } from "vscode";
 import type { StatusBarItem } from "vscode";
 
-import { markdownTooltip } from "./markdown.ts";
-import type { MarkdownTooltip } from "./markdown.ts";
+import { markdownTooltip } from "#native/common/markdown.ts";
+import type { MarkdownTooltip } from "#native/common/markdown.ts";
 
 /** How the item stands out: VS Code colours the whole item for these two only. */
 export const Standing = {

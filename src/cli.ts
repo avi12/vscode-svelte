@@ -8,18 +8,9 @@ import { parseArgs } from "node:util";
 
 import * as z from "zod";
 
-import { buildExtension } from "./commands/build/build.ts";
-import { HostTarget } from "./commands/build/host-bundle.ts";
-import { createExtension } from "./commands/create/create.ts";
-import { DEFAULT_TESTS_FILE, runIntegrationTests } from "./commands/integration-test/command.ts";
-import { loadConfig } from "./commands/load-config.ts";
-import { packageExtension, publishExtension } from "./commands/publish/command.ts";
-import { serveWebBridge } from "./commands/web-dev/run.ts";
-import { runnableCopy } from "./runtime/native/runnable-copy.cjs";
+import { DEFAULT_TESTS_FILE } from "./commands/integration-test/defaults.ts";
 import { MANIFEST_FILE } from "./shared/manifest/manifest.ts";
-import { Binary, ensureServerBinary, refreshServerBinaries } from "./shared/native/native-binary.ts";
-import { FRAMEWORK_FOLDER_ENV, NODE_ENV } from "./shared/protocol.ts";
-import { SideKind } from "./shared/side-entries.ts";
+import { FRAMEWORK_FOLDER_ENV, NODE_ENV, WEB_BRIDGE_COMMAND } from "./shared/protocol.ts";
 
 const USAGE = [
   "Usage: vscode-svelte <build|dev|install> [--extensions-dir <folder>]",
@@ -75,6 +66,7 @@ interface Command {
 
 /** What each command runs. */
 const COMMANDS = {
+  // Each command's modules load when it runs, so the others cost nothing at start
   build: {
     run: build,
     options: [OPTION.EXTENSIONS_DIR]
@@ -84,8 +76,8 @@ const COMMANDS = {
     options: [OPTION.EXTENSIONS_DIR, OPTION.WEB]
   },
   // What `dev --web` keeps running; not for the command line
-  "web-bridge": {
-    run: serveWebBridge,
+  [WEB_BRIDGE_COMMAND]: {
+    run: serveWebBridgeCommand,
     options: []
   },
   install: {
@@ -117,8 +109,14 @@ const COMMANDS = {
 type CommandName = keyof typeof COMMANDS;
 
 async function build() {
-  const config = await loadConfig(ROOT);
-  const { host, pages, side, shipped, warnings } = await buildExtension({
+  const [builder, hostBundle, configLoader, sideEntries] = await Promise.all([
+    import("./commands/build/build.ts"),
+    import("./commands/build/host-bundle.ts"),
+    import("./commands/load-config.ts"),
+    import("./shared/side-entries.ts")
+  ]);
+  const config = await configLoader.loadConfig(ROOT);
+  const { host, pages, side, shipped, warnings } = await builder.buildExtension({
     root: ROOT,
     config
   });
@@ -132,7 +130,7 @@ async function build() {
 
   for (const { target, file, bytes } of host.bundles) {
     console.log(
-      `${target === HostTarget.NODE ? "Host" : `Host (${target})`}: ${path.relative(ROOT, file)} (${(bytes / BYTES_PER_KIB).toFixed(1)} KiB)`
+      `${target === hostBundle.HostTarget.NODE ? "Host" : `Host (${target})`}: ${path.relative(ROOT, file)} (${(bytes / BYTES_PER_KIB).toFixed(1)} KiB)`
     );
   }
 
@@ -145,12 +143,16 @@ async function build() {
   }
 
   // The plugins, which only `package` and `publish` put into a VSIX
-  return side.filter(({ kind }) => kind === SideKind.TYPESCRIPT_PLUGIN).map(({ file }) => file);
+  return side.filter(({ kind }) => kind === sideEntries.SideKind.TYPESCRIPT_PLUGIN).map(({ file }) => file);
 }
 
 /** Hands over to `vscode-dev`, which runs `args` in the extension folder, and waits for it. */
-function handOver(args: string[]) {
-  const program = runnableCopy({ binary: ensureServerBinary({ name: Binary.DEV }) });
+async function handOver(args: string[]) {
+  const [copier, binaries] = await Promise.all([
+    import("./runtime/native/runnable-copy.cjs"),
+    import("./shared/native/native-binary.ts")
+  ]);
+  const program = copier.runnableCopy({ binary: binaries.ensureServerBinary({ name: binaries.Binary.DEV }) });
   const server = spawn(program, args, {
     cwd: ROOT,
     stdio: "inherit",
@@ -170,18 +172,20 @@ function handOver(args: string[]) {
 }
 
 /** The dev loop. A package script can name `vscode-dev` itself, which keeps no Node process alive. */
-function dev({ extensionsDir, isWeb }: CommandOptions) {
+async function dev({ extensionsDir, isWeb }: CommandOptions) {
+  const { refreshServerBinaries } = await import("./shared/native/native-binary.ts");
   refreshServerBinaries();
-  handOver([`--${OPTION.EXTENSIONS_DIR}`, extensionsDir, ...(isWeb ? [`--${OPTION.WEB}`] : [])]);
+  await handOver([`--${OPTION.EXTENSIONS_DIR}`, extensionsDir, ...(isWeb ? [`--${OPTION.WEB}`] : [])]);
 }
 
 /** Points the installed copy at the sources once, which `vscode-dev` does in Rust. */
-function install({ extensionsDir }: CommandOptions) {
-  handOver(["install", `--${OPTION.EXTENSIONS_DIR}`, extensionsDir]);
+async function install({ extensionsDir }: CommandOptions) {
+  await handOver(["install", `--${OPTION.EXTENSIONS_DIR}`, extensionsDir]);
 }
 
 /** Runs the integration tests against a fresh build. */
 async function runTestCommand({ tests, vscodeVersion, workspace, isWeb, rest }: CommandOptions) {
+  const { runIntegrationTests } = await import("./commands/integration-test/command.ts");
   process.exitCode = await runIntegrationTests({
     root: ROOT,
     tests,
@@ -193,8 +197,15 @@ async function runTestCommand({ tests, vscodeVersion, workspace, isWeb, rest }: 
   });
 }
 
+/** What `dev --web` keeps running. */
+async function serveWebBridgeCommand() {
+  const { serveWebBridge } = await import("./commands/web-dev/run.ts");
+  return serveWebBridge();
+}
+
 /** Builds, then packages with `vsce`. */
 async function packageCommand({ rest }: CommandOptions) {
+  const { packageExtension } = await import("./commands/publish/command.ts");
   process.exitCode = await packageExtension({
     root: ROOT,
     vsceArguments: rest,
@@ -204,6 +215,7 @@ async function packageCommand({ rest }: CommandOptions) {
 
 /** Builds, then publishes with `vsce`. */
 async function publish({ rest }: CommandOptions) {
+  const { publishExtension } = await import("./commands/publish/command.ts");
   process.exitCode = await publishExtension({
     root: ROOT,
     vsceArguments: rest,
@@ -212,7 +224,8 @@ async function publish({ rest }: CommandOptions) {
 }
 
 /** Makes the extension folder `<name>` in the current folder. */
-function create({ rest }: CommandOptions) {
+async function create({ rest }: CommandOptions) {
+  const { createExtension } = await import("./commands/create/create.ts");
   const [name, ...extra] = rest;
   const isMisused = name === undefined || extra.length > 0;
   try {

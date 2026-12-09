@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { developmentSources } from "#webview/shell/csp.ts";
+
 import { isUndeclared } from "./dev-sources.ts";
-import { developmentSources } from "./shell/csp.ts";
 
 const DECLARED = "connect-src https://api.example.com wss://api.example.com:9; img-src https: *.example.org";
 

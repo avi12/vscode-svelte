@@ -3,8 +3,8 @@
 import { commands, CommentMode, comments, CommentThreadCollapsibleState } from "vscode";
 import type { Comment, CommentThread, Range, Uri } from "vscode";
 
-import { markdownTooltip } from "./markdown.ts";
-import type { MarkdownTooltip } from "./markdown.ts";
+import { markdownTooltip } from "#native/common/markdown.ts";
+import type { MarkdownTooltip } from "#native/common/markdown.ts";
 
 /** One comment of the thread. */
 export interface ThreadComment extends MarkdownTooltip {

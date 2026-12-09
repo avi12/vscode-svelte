@@ -2,8 +2,8 @@
 import { EventEmitter, ThemeColor, ThemeIcon, TreeItem, TreeItemCheckboxState, TreeItemCollapsibleState } from "vscode";
 import type { Command, TreeDataProvider } from "vscode";
 
-import { markdownTooltip } from "./markdown.ts";
-import type { MarkdownTooltip } from "./markdown.ts";
+import { markdownTooltip } from "#native/common/markdown.ts";
+import type { MarkdownTooltip } from "#native/common/markdown.ts";
 
 /** Whether a node has children, and how it shows at first. */
 export const NodeChildren = {

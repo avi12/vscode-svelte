@@ -2,7 +2,7 @@
 import { InputBoxValidationSeverity, window } from "vscode";
 import type { CancellationToken } from "vscode";
 
-import { Severity } from "./severity.ts";
+import { Severity } from "#native/common/severity.ts";
 
 /** What validation says about the text so far: nothing, a message that blocks the answer, or one that only advises. */
 export type Validation =

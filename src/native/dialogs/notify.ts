@@ -1,7 +1,7 @@
 // A notification with actions, whose answer is the value of the action pressed
 import { window } from "vscode";
 
-import { Severity } from "./severity.ts";
+import { Severity } from "#native/common/severity.ts";
 
 /** An action in the notification, with what the answer is when it is pressed. */
 export interface NotificationAction<Value> {
