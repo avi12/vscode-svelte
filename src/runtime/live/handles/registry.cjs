@@ -27,8 +27,9 @@ const SET_CONTEXT = "setContext";
  * @param {import("../../relay/generation-clock.cjs").GenerationClock} parts.clock
  * @param {() => string | undefined} parts.currentScope
  * @param {(key: string) => unknown} parts.resetContext
+ * @param {() => boolean} [parts.isEntered] Whether the running code was entered as an entrypoint's
  */
-function createHandles({ store, clock, currentScope, resetContext }) {
+function createHandles({ store, clock, currentScope, resetContext, isEntered = () => false }) {
   const state = store.state({
     name: "handles",
     create: () => ({
@@ -73,6 +74,8 @@ function createHandles({ store, clock, currentScope, resetContext }) {
   return store.escape({
     prefix: "handles",
     functions: {
+      /** Whether the code that runs now is known to be the extension's, without a look at the stack. */
+      isEntered: () => keeping.getStore() !== undefined || isEntered(),
       /**
        * Takes a handle just made; one made by a generation already swapped out is ended at once.
        * @param {{ handle: unknown, cancel: () => unknown, module?: OwningModule | undefined }} parts

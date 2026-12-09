@@ -1,6 +1,6 @@
 // @ts-check
-// Gives a host module its own `fetch`, as a constant of the module. `globalThis.fetch` stays as it is: the extension
-// host is shared with other extensions
+// Gives a host module its own `fetch`, as a constant of the module. `globalThis.fetch` answers with it only to the
+// extension's code (`../tracked/process-handles.cjs`), as the extension host is shared with other extensions
 "use strict";
 const { usesBareName } = require("./bare-names.cjs");
 

@@ -1,5 +1,6 @@
 // @ts-check
-// The Node builtins a host module imports whose handles end with its generation: `timers` and `timers/promises`. Not
+// The Node builtins a host module imports whose handles end with its generation: `timers` and `timers/promises`, whose
+// waits never settle once swapped out. `process-handles.cjs` notes the other handles. Not
 // `child_process`: a running process may be handed to the next generation, which nothing here can tell
 "use strict";
 const timers = require("node:timers");

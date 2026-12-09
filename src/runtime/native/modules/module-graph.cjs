@@ -80,7 +80,9 @@ function createModuleGraph(parts) {
   const tracked = handles
     ? handleRegistry({
         handles,
-        token
+        token,
+        isDependency,
+        fetch: ownFetch
       })
     : undefined;
   if (hot) {
@@ -142,6 +144,10 @@ function createModuleGraph(parts) {
     for (const { id: imported } of version.imports) {
       importersOf(imported).add(id);
     }
+    tracked?.added({
+      url,
+      file: known
+    });
     const isHot = hot !== undefined && code.includes("import.meta.hot");
     const lead = [
       preamble,

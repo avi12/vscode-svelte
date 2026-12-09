@@ -2,6 +2,8 @@
 // What a graph's modules reach their tracked timers and builtins by, and which version of a module owns what it made
 // while it was first evaluated
 "use strict";
+const { claimWith } = require("./process-handles.cjs");
+const { createStackOwner } = require("./stack-owner.cjs");
 const { createTrackedBuiltins } = require("./tracked-builtins.cjs");
 
 /** The global by which each graph's modules reach their timers and builtins. */
@@ -20,8 +22,14 @@ function registries() {
   return shared[HANDLE_REGISTRY];
 }
 
-/** @param {{ handles: import("../../../live/handles/registry.cjs").Handles, token: string }} parts */
-function handleRegistry({ handles, token }) {
+/**
+ * @param {object} parts
+ * @param {import("../../../live/handles/registry.cjs").Handles} parts.handles
+ * @param {string} parts.token
+ * @param {((file: string) => boolean) | undefined} [parts.isDependency]
+ * @param {typeof fetch | undefined} [parts.fetch] The graph's own, for `globalThis.fetch` called by its code.
+ */
+function handleRegistry({ handles, token, isDependency, fetch: ownFetch }) {
   const { timersFor, modules } = createTrackedBuiltins(handles);
   const reach = `globalThis.${HANDLE_REGISTRY}.get(${JSON.stringify(token)})`;
   const scheme = `${BUILTIN_SCHEME}${token}:`;
@@ -32,6 +40,15 @@ function handleRegistry({ handles, token }) {
   /** The file of each version that asked for timers. @type {Map<string, string>} */
   const files = new Map();
 
+  const stackOwner = createStackOwner({
+    handles,
+    isDependency,
+    fetch: ownFetch
+  });
+  const unclaim = claimWith({
+    token,
+    claimant: stackOwner.claim
+  });
   registries().set(token, {
     modules,
     timersOf(/** @type {string} */ url) {
@@ -48,6 +65,8 @@ function handleRegistry({ handles, token }) {
   });
 
   return {
+    /** A version not evaluated yet: what it makes while it is, is its own. */
+    added: stackOwner.added,
     /** The expression that answers a version's timer functions. @param {{ url: string, file: string }} module */
     timersOf({ url, file }) {
       files.set(url, file);
@@ -73,6 +92,7 @@ function handleRegistry({ handles, token }) {
     /** A version is part of an import that succeeded, so what the one before it made on its own ends. */
     ran(/** @type {Version} */ { id, url }) {
       evaluated.add(url);
+      stackOwner.settled(url);
       const previous = current.get(id);
       current.set(id, url);
 
@@ -82,9 +102,11 @@ function handleRegistry({ handles, token }) {
     },
     /** A version that will never run through. */
     dropped(/** @type {Version} */ { url }) {
+      stackOwner.settled(url);
       handles.releaseModule(url);
     },
     close() {
+      unclaim();
       registries().delete(token);
       for (const url of current.values()) {
         handles.releaseModule(url);

@@ -68,6 +68,7 @@ function createLiveApi(parts) {
     store,
     clock: createGenerationClock(store),
     currentScope: generation.currentScope,
+    isEntered: generation.isEntered,
     resetContext: key => vscode.commands?.executeCommand?.(SET_CONTEXT, key, undefined)
   });
   const pages = createShownPages({

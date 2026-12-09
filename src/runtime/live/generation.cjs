@@ -195,6 +195,8 @@ function createGeneration({ ownerOf = () => undefined, store = createStore() } =
   return store.escape({
     prefix: "generation",
     functions: {
+      /** Whether the running code was entered as an entrypoint's, which asks no stack. */
+      isEntered: () => storage.getStore() !== undefined,
       currentScope,
       run,
       track,
