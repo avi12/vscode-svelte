@@ -5,17 +5,15 @@
 // are resolved again by the new generation's provider (their pages keep their state), and `live/kept/` keeps the rest.
 "use strict";
 const { entriesAt } = require("./entrypoints/contributions.cjs");
-const { createCustomEditorRegistrar } = require("./live/custom-editors.cjs");
 const { createExtensionLookups, developmentMode } = require("./live/extensions/own.cjs");
 const { createForward, isNamespace } = require("./live/forward.cjs");
 const { createGeneration } = require("./live/generation.cjs");
 const { createHandles, SET_CONTEXT } = require("./live/handles/registry.cjs");
-const { createInsetKeeper } = require("./live/insets.cjs");
 const { createKept } = require("./live/kept/index.cjs");
-const { createMarkdownString } = require("./live/markdown-string.cjs");
+const { backupDestination, backupStorage } = require("./live/custom/backups.cjs");
+const { lazily } = require("./live/lazy.cjs");
 const { createOrphanPanels } = require("./live/orphan-panels.cjs");
 const { createSurfaces } = require("./live/surfaces.cjs");
-const { createViewRegistrar } = require("./live/views.cjs");
 const { createCommandLinks, createLinkCommands } = require("./live/webviews/command-links.cjs");
 const { createWidening } = require("./live/webviews/document-options.cjs");
 const { createPageClients } = require("./live/webviews/page-client/clients.cjs");
@@ -37,7 +35,7 @@ const SOURCES_SUFFIX = "/csp";
  * @property {{ executeCommand?: (...args: any[]) => unknown, [name: string]: unknown }} [commands]  Whose `setContext` is noted
  * @property {{
  *   registerWebviewViewProvider: import("./live/views.cjs").Register,
- *   registerCustomEditorProvider: import("./live/custom-editors.cjs").Register
+ *   registerCustomEditorProvider: import("./live/custom/custom-editors.cjs").Register
  * } & import("./live/kept/index.cjs").KeptWindow & Partial<import("./live/orphan-panels.cjs").PanelWindow>} window  The
  *   namespace whose views, editors and kept resources outlive generations
  */
@@ -109,37 +107,35 @@ function createLiveApi(parts) {
     store,
     pages
   });
-  const views = createViewRegistrar({
-    window: vscode.window,
-    surfaces,
-    store
-  });
-  /** Where the extension may write, noted from its context. */
-  const storage = store.state({
-    name: "storage",
-    create: () => ({
-      uri: /** @type {any} */ (undefined),
-      backups: 0
+  const views = lazily(() =>
+    require("./live/views.cjs").createViewRegistrar({
+      window: vscode.window,
+      surfaces,
+      store
     })
-  });
-  const customEditors = createCustomEditorRegistrar({
-    destination() {
-      const { Uri: uris } = /** @type {{ Uri?: typeof import("vscode").Uri }} */ (/** @type {unknown} */ (vscode));
-      storage.backups += 1;
-      return storage.uri && uris?.joinPath(storage.uri, "swap-backups", `${Date.now()}-${storage.backups}`);
-    },
-    vscode,
-    generation,
-    surfaces,
-    owners: handles,
-    note,
-    store
-  });
-  const insets = createInsetKeeper({
-    window: vscode.window,
-    store,
-    pages
-  });
+  );
+  const storage = backupStorage(store);
+  const customEditors = lazily(() =>
+    require("./live/custom/custom-editors.cjs").createCustomEditorRegistrar({
+      destination: backupDestination({
+        vscode,
+        storage
+      }),
+      vscode,
+      generation,
+      surfaces,
+      owners: handles,
+      note,
+      store
+    })
+  );
+  const insets = lazily(() =>
+    require("./live/insets.cjs").createInsetKeeper({
+      window: vscode.window,
+      store,
+      pages
+    })
+  );
 
   const panels = createOrphanPanels({
     window: vscode.window,
@@ -177,8 +173,11 @@ function createLiveApi(parts) {
   generation.wrap({
     real: vscode.window,
     overrides: {
-      registerWebviewViewProvider: views.registerWebviewViewProvider,
-      registerCustomEditorProvider: customEditors.register,
+      registerWebviewViewProvider: (/** @type {Parameters<import("./live/views.cjs").Register>} */ ...args) =>
+        views.get().registerWebviewViewProvider(...args),
+      registerCustomEditorProvider: (
+        /** @type {Parameters<import("./live/custom/custom-editors.cjs").Register>} */ ...args
+      ) => customEditors.get().register(...args),
       ...kept.namespaces.window,
       ...store.escape({
         prefix: "api.window",
@@ -187,7 +186,7 @@ function createLiveApi(parts) {
            * @param {any} editor
            * @param {...any} rest
            */
-          createWebviewTextEditorInset: (editor, ...rest) => generation.adopt(insets.create(editor, ...rest))
+          createWebviewTextEditorInset: (editor, ...rest) => generation.adopt(insets.get().create(editor, ...rest))
         }
       })
     }
@@ -270,19 +269,28 @@ function createLiveApi(parts) {
     store
   });
   const markdown = /** @type {{ MarkdownString?: new (...args: any[]) => any }} */ (modules).MarkdownString;
+  const markdownString = lazily(() =>
+    require("./live/markdown-string.cjs").createMarkdownString({
+      base: /** @type {NonNullable<typeof markdown>} */ (markdown),
+      links: linkCommands
+    })
+  );
   root.record.extra = {
-    ...(markdown && {
-      MarkdownString: createMarkdownString({
-        base: markdown,
-        links: linkCommands
-      })
-    }),
     ...(l10n && {
       l10n
     }),
     // `import vscode from "vscode"` reads `default`, which the CommonJS module itself lacks
     default: api
   };
+
+  if (markdown) {
+    // Read, and so built, when an extension first uses it
+    Object.defineProperty(root.record.extra, "MarkdownString", {
+      enumerable: true,
+      configurable: true,
+      get: markdownString.get
+    });
+  }
 
   /**
    * The extension context as an entrypoint's `activate` gets it: subscriptions to its events, such as
@@ -333,9 +341,9 @@ function createLiveApi(parts) {
   async function adoptViews() {
     const errors = await surfaces.adopt();
     handles.resetContexts();
-    insets.endSwap();
+    insets.get().endSwap();
     await kept.readPageStates();
-    return [...errors, ...customEditors.takeErrors(), ...kept.endSwap()];
+    return [...errors, ...customEditors.get().takeErrors(), ...kept.endSwap()];
   }
 
   /**
@@ -345,7 +353,7 @@ function createLiveApi(parts) {
    */
   function dispose() {
     linkCommands.dispose();
-    insets.dispose();
+    insets.get().dispose();
     handles.dispose();
     return [...disposeGeneration(), ...surfaces.dispose(), ...kept.dispose()];
   }
@@ -375,9 +383,9 @@ function createLiveApi(parts) {
     currentScope: generation.currentScope,
     disposeGeneration,
     handles,
-    beginSwap: insets.beginSwap,
-    visibleViews: views.visibleViews,
-    openViews: views.openViews,
+    beginSwap: () => insets.get().beginSwap(),
+    visibleViews: () => views.get().visibleViews(),
+    openViews: () => views.get().openViews(),
     forgetViews: kept.forgetViews,
     adoptViews,
     closeOrphanPanels: panels.close,

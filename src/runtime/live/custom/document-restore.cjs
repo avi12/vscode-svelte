@@ -4,7 +4,7 @@
 // history VS Code holds runs their code; an undo of such an edit changes that document, and the shown one is opened
 // again from its backup
 "use strict";
-const { NEVER_CANCELLED } = require("./surfaces.cjs");
+const { NEVER_CANCELLED } = require("../surfaces.cjs");
 
 /** @typedef {import("vscode").CustomDocument} CustomDocument */
 /** @typedef {import("./custom-documents.cjs").DocumentRecord} DocumentRecord */
@@ -99,8 +99,8 @@ function shelve({ record, replaced }) {
  * @param {(error: unknown) => void} parts.onError
  * @param {(record: DocumentRecord) => unknown} parts.onReplaced
  * @param {<T>(parts: { record: DocumentRecord, task: () => T }) => T} parts.within
- * @param {() => import("./handles/registry.cjs").OwningModule} parts.newOwner
- * @param {(ended: import("./handles/registry.cjs").OwningModule[]) => void} parts.end
+ * @param {() => import("../handles/registry.cjs").OwningModule} parts.newOwner
+ * @param {(ended: import("../handles/registry.cjs").OwningModule[]) => void} parts.end
  * @param {(parts: { record: DocumentRecord, provider: any }) => void} parts.keepFrom
  * @param {(parts: any) => Promise<void>} parts.disposeReplaced
  */

@@ -2,26 +2,26 @@
 // Custom editors, kept like views: VS Code holds one stand-in provider per view type, which forwards to the running
 // generation's provider.
 "use strict";
-const { createStore } = require("../swap/kernel.cjs");
+const { createStore } = require("../../swap/kernel.cjs");
 const { createCustomDocuments } = require("./custom-documents.cjs");
-const { documentStandIns, textStandIns } = require("./editors/stand-ins.cjs");
-const { editorOptions, wantEditor } = require("./webviews/registration-options.cjs");
+const { documentStandIns, textStandIns } = require("../editors/stand-ins.cjs");
+const { editorOptions, wantEditor } = require("../webviews/registration-options.cjs");
 
 /** @typedef {import("vscode").CustomTextEditorProvider} TextProvider */
 /** @typedef {import("vscode").CustomReadonlyEditorProvider} ReadonlyProvider */
 /** @typedef {import("vscode").CustomEditorProvider} EditableProvider */
 /** @typedef {TextProvider | ReadonlyProvider | EditableProvider} Provider */
 /** @typedef {Parameters<typeof import("vscode").window.registerCustomEditorProvider>[2]} EditorOptions */
-/** @typedef {import("./disposables.cjs").Disposable} Disposable */
+/** @typedef {import("../disposables.cjs").Disposable} Disposable */
 /** @typedef {(viewType: string, provider: any, options?: EditorOptions) => Disposable} Register */
 /** @typedef {import("vscode").CustomDocument} CustomDocument */
-/** @typedef {import("./surfaces.cjs").Surfaces} Surfaces */
+/** @typedef {import("../surfaces.cjs").Surfaces} Surfaces */
 /** @typedef {ReturnType<typeof createCustomDocuments>} Documents */
 /** @typedef {import("vscode").EventEmitter<any>} ChangeEmitter */
-/** @typedef {import("../swap/kernel.cjs").Store} Store */
+/** @typedef {import("../../swap/kernel.cjs").Store} Store */
 /**
  * @template P
- * @typedef {import("./surfaces.cjs").KeptType<P>} KeptType
+ * @typedef {import("../surfaces.cjs").KeptType<P>} KeptType
  */
 /**
  * @typedef {object} EditorType A view type as it is registered.
@@ -55,7 +55,7 @@ function kindOf(provider) {
  * @param {object} parts.vscode  The real module's parts this uses
  * @param {{ registerCustomEditorProvider: Register }} parts.vscode.window
  * @param {new () => ChangeEmitter} parts.vscode.EventEmitter
- * @param {import("./generation.cjs").Generation} parts.generation
+ * @param {import("../generation.cjs").Generation} parts.generation
  * @param {Surfaces} parts.surfaces
  * @param {import("./custom-documents.cjs").Owners} parts.owners  Keeps what a custom document starts
  * @param {(line: string) => void} [parts.note]  Says what a swap left pending

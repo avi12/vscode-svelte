@@ -5,12 +5,13 @@
 // when every edit is data the new code can undo, or else through its backup (`document-restore.cjs`); it is kept as it
 // is only when neither can carry its unsaved changes.
 "use strict";
-const { createStore } = require("../swap/kernel.cjs");
+const { createStore } = require("../../swap/kernel.cjs");
+const { found, Missing, missing } = require("./outcome.cjs");
 const { canRestore, createRestorer, handoffBetween } = require("./document-restore.cjs");
 
 /** @typedef {import("vscode").CustomDocument} CustomDocument */
-/** @typedef {import("./handles/registry.cjs").OwningModule} Owner */
-/** @typedef {Pick<import("./handles/registry.cjs").Handles, "keep" | "endOwner">} Owners */
+/** @typedef {import("../handles/registry.cjs").OwningModule} Owner */
+/** @typedef {Pick<import("../handles/registry.cjs").Handles, "keep" | "endOwner">} Owners */
 /** @typedef {import("vscode").CustomDocumentOpenContext} OpenContext */
 /** @typedef {import("vscode").CustomReadonlyEditorProvider} Provider */
 /** @typedef {import("vscode").CustomDocumentEditEvent | import("vscode").CustomDocumentContentChangeEvent} ChangeEvent */
@@ -52,7 +53,7 @@ function newOwner() {
  * @param {Owners} parts.owners  Keeps what a document starts for as long as it is held
  * @param {(error: unknown) => void} parts.onError  Told when a handoff or disposing a replaced document throws
  * @param {(line: string) => void} [parts.note]  Says what a swap left pending
- * @param {import("../swap/kernel.cjs").Store} [parts.store]
+ * @param {import("../../swap/kernel.cjs").Store} [parts.store]
  * @param {import("./document-restore.cjs").Destination} [parts.destination]  Where a backup may be written
  * @param {(record: DocumentRecord) => unknown} [parts.onReplaced]  The shown document was opened again
  */
@@ -207,14 +208,20 @@ function createCustomDocuments(parts) {
     return record;
   }
 
-  /** @param {CustomDocument} handle */
+  /**
+   * @param {CustomDocument} handle
+   * @returns {import("./outcome.cjs").Outcome<DocumentRecord>}
+   */
   function recordOf(handle) {
     const record = byHandle.get(handle);
     if (record === undefined) {
-      throw new Error(`No custom document is open for ${handle.uri}`);
+      return missing({
+        reason: Missing.DOCUMENT,
+        uri: handle.uri
+      });
     }
 
-    return record;
+    return found(record);
   }
 
   /** Leaves the document on the code that has it, saying so once per new provider. */
