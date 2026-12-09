@@ -4,6 +4,7 @@ import { OUTPUT_CHANNEL_NAME } from "#runtime/host/core.ts";
 import { describeError } from "#runtime/host/log.ts";
 import type { Startup } from "#runtime/host/session.ts";
 import type { Session } from "#runtime/host/session.ts";
+import { loadZod } from "#runtime/shared/zod/load.ts";
 
 import { ledgerOf } from "./ledger.ts";
 import type { Ledger } from "./ledger.ts";
@@ -35,6 +36,7 @@ export function guardStart({
   return async function start(startup) {
     // Whatever loaded since, this session runs its own modules
     graph.adopt();
+    loadZod(startup.options.packageFolder);
     const isTakeover = "handed" in startup;
     const { handed } = startup;
     const discard = handed?.discard;

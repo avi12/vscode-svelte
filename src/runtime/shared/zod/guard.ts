@@ -1,0 +1,28 @@
+// The one home of the runtime's type guards. A value that crosses a boundary (a message, parsed JSON, a file, a
+// `globalThis` store, what `require` answers) is checked by a schema here or beside its protocol, and its type is
+// inferred from that schema
+import type * as z from "zod";
+import type * as mini from "zod/mini";
+import type { ZodMiniType } from "zod/mini";
+
+import { zod } from "./instance.ts";
+
+/**
+ * A type guard from a schema, for a value that is used as it is rather than as a parsed copy; takes `zod/mini`
+ * schemas too, so code bundled into a webview page stays small
+ */
+export function createGuard<Schema extends z.ZodType | ZodMiniType>(schema: Schema) {
+  return (value: unknown): value is z.infer<Schema> => schema.safeParse(value).success;
+}
+
+/**
+ * A guard whose schema is built at its first use, since the runtime gets zod only once a session starts:
+ * `const isEntry = lazyGuard(z => z.object({ name: z.string() }));`
+ */
+export function lazyGuard<Schema extends ZodMiniType>(build: (z: typeof mini) => Schema) {
+  let built: Schema | undefined;
+  return (value: unknown): value is mini.infer<Schema> => {
+    built ??= build(zod());
+    return built.safeParse(value).success;
+  };
+}

@@ -3,6 +3,7 @@
 // companions. `loader.cjs` replaces this with the bridge's newer bundle when the runtime changes
 
 import * as vscode from "vscode";
+import * as zod from "zod/mini";
 
 import { createPlanApplier } from "#runtime/companions/apply.ts";
 import type { CompanionIo } from "#runtime/companions/extensions/reconcile.ts";
@@ -18,6 +19,7 @@ import { createLiveApi } from "#runtime/live-api.ts";
 import { isImageFile } from "#runtime/live/kept/views/icon-files.ts";
 import { createOperationsPort } from "#runtime/live/operations.ts";
 import { createGenerationClock } from "#runtime/relay/generation-clock.ts";
+import { provideZod } from "#runtime/shared/zod/instance.ts";
 import { CORE_VERSION, takeOver } from "#runtime/swap/handover.ts";
 import { createStore } from "#runtime/swap/kernel.ts";
 
@@ -159,6 +161,7 @@ type WebCore = ReturnType<typeof createWebCore>;
  * version.
  */
 export async function start({ url, context, exports, log, replace, handed: released }: Startup): Promise<Session> {
+  provideZod(zod);
   provideNodeGlobals();
   const bridge = createBridge(url);
   let hello = await bridge.hello();

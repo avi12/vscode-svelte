@@ -13,6 +13,7 @@ import type { Plugin } from "vite";
 import { importFromFolder } from "#runtime/host/import-from-folder.ts";
 import { compileModule } from "#runtime/native/modules/compile.ts";
 import { VSCODE_SPECIFIER } from "#runtime/native/options.ts";
+import { loadZod } from "#runtime/shared/zod/load.ts";
 
 import { Environment, openContainer, pluginNames, VITE_PLUGINS, viteConfigOf } from "./compile-parts/container.ts";
 import type { Vite } from "./compile-parts/container.ts";
@@ -52,6 +53,7 @@ export async function createPluginCompiler({
   viteFolder?: string;
   sourceRoot?: string;
 }) {
+  loadZod(packageFolder);
   const vite: Vite = await importFromFolder({
     specifier: "vite",
     folder: viteFolder
