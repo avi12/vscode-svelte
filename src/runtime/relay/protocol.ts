@@ -29,11 +29,9 @@ interface ErrorEvent {
   type: typeof RelayEvent.ERROR;
   id: number;
   message: string;
-  reason?: RelayReason;
+  reason?: RelayReason | undefined;
 }
-/**
- *
- */
+/** One event of the relay's answer to a request. */
 export type Answer = HeadEvent | ChunkEvent | EndEvent | ErrorEvent;
 
 /** The schema of a line the relay wrote, parsed to its kind and fields. */
@@ -67,11 +65,32 @@ export function createAnswerSchema(z: Zod) {
   ]);
   return {
     parse(line: string) {
-      const [[type, fields] = []] = Object.entries(lines.parse(JSON.parse(line)));
+      const answer = lines.parse(JSON.parse(line));
+      if (RelayEvent.HEAD in answer) {
+        return {
+          type: RelayEvent.HEAD,
+          ...answer[RelayEvent.HEAD]
+        };
+      }
+
+      if (RelayEvent.CHUNK in answer) {
+        return {
+          type: RelayEvent.CHUNK,
+          ...answer[RelayEvent.CHUNK]
+        };
+      }
+
+      if (RelayEvent.END in answer) {
+        return {
+          type: RelayEvent.END,
+          ...answer[RelayEvent.END]
+        };
+      }
+
       return {
-        type,
-        ...Object(fields)
-      } as Answer;
+        type: RelayEvent.ERROR,
+        ...answer[RelayEvent.ERROR]
+      };
     }
   };
 }

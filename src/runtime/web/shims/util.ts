@@ -2,10 +2,9 @@
 
 /**
  * Whether two values of plain data, such as an item's properties, hold the same.
- * @param given - The two
+ * @param pair - The two
  */
-export function isDeepStrictEqual(...given: any[]): boolean {
-  const [first, second] = given;
+export function isDeepStrictEqual(...[first, second]: [first: unknown, second: unknown]) {
   if (Object.is(first, second)) {
     return true;
   }
@@ -17,8 +16,15 @@ export function isDeepStrictEqual(...given: any[]): boolean {
   }
 
   const keys = Object.keys(first);
-  return (
-    keys.length === Object.keys(second).length &&
-    keys.every(key => key in second && isDeepStrictEqual(Object(first)[key], Object(second)[key]))
-  );
+  if (keys.length !== Object.keys(second).length) {
+    return false;
+  }
+
+  for (const key of keys) {
+    const isSame: boolean = key in second && Boolean(isDeepStrictEqual(Object(first)[key], Object(second)[key]));
+    if (!isSame) {
+      return false;
+    }
+  }
+  return true;
 }

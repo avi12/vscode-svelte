@@ -4,13 +4,14 @@
 
 import { importFromFolder } from "#runtime/host/import-from-folder.ts";
 import type { Log } from "#runtime/host/log.ts";
-import { retiredUnlessPending } from "#runtime/live/invocations.ts";
+import { retiredUnlessPending } from "#runtime/live/operations/invocations.ts";
 import { runnableCopy } from "#runtime/native/runnable-copy.ts";
 import type { Zod } from "#runtime/native/server/protocol.ts";
 
 import { createConnection } from "./connection.ts";
 import type { Connection } from "./connection.ts";
 import { attempt, attemptAsync, RelayFailure } from "./failure.ts";
+import type { RelayResult } from "./failure.ts";
 import type { Tag } from "./generation-clock.ts";
 import type { GenerationClock } from "./generation-clock.ts";
 import { createAnswerSchema } from "./protocol.ts";
@@ -52,9 +53,7 @@ function isReplayable([input, init]: FetchArguments) {
   return !isStream && !isRequestBody && !isNodeOnly;
 }
 
-/**
- *
- */
+/** Sends an extension's requests through the relay program. */
 export function createRelay({
   binary,
   packageFolder,
@@ -65,7 +64,7 @@ export function createRelay({
 }: RelayParts) {
   let connection: Connection | undefined;
 
-  let schema: Promise<import("./failure.ts").RelayResult<Zod>> | undefined;
+  let schema: Promise<RelayResult<Zod>> | undefined;
   let requestCount = 0;
   let isClosed = false;
 
@@ -194,8 +193,8 @@ export function createRelay({
       }),
     /** `fetch` for requests tagged as `tag`, whoever calls it. */
     fetchAs:
-      (tag: Tag): typeof fetch =>
-      (...args) =>
+      (tag: Tag) =>
+      (...args: FetchArguments) =>
         relayed({
           args,
           tag

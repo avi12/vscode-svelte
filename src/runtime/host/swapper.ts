@@ -6,12 +6,11 @@ import { performance } from "node:perf_hooks";
 import type { HostEntrypoint } from "#runtime/entrypoints/discover.ts";
 
 import { modulesNaming, modulesReading } from "./changes/named-files.ts";
-import { planSwap } from "./changes/plan.ts";
+import { isPlan, planSwap } from "./changes/plan.ts";
 import { describeError } from "./log.ts";
 import { collectStaleModules } from "./module-graph.ts";
 import type { HostModule } from "./module-graph.ts";
 import { fail, ok, Reason } from "./state/result.ts";
-import type { Result } from "./state/result.ts";
 import {
   adoptSwapperState,
   createSwapperState,
@@ -20,9 +19,9 @@ import {
   failedEdits,
   failedNames
 } from "./state/states.ts";
-import type { SwapperState as statesSwapperState, LegacySwapperState } from "./state/states.ts";
+import type { LegacySwapperState, SwapperState as statesSwapperState } from "./state/states.ts";
 import { SwapperEffect, SwapperEvent } from "./state/swapper/names.ts";
-import type { SwapperEventData, SwapperEffectData } from "./state/swapper/names.ts";
+import type { SwapperEffectData, SwapperEventData } from "./state/swapper/names.ts";
 import type { SwapperParts } from "./state/swapper/parts.ts";
 import { describeModules, elapsedMilliseconds } from "./state/swapper/report.ts";
 import { answerOf, apply, dispatch } from "./state/swapper/shell.ts";
@@ -182,13 +181,13 @@ export function createSwapper({
       outcomes: planning,
       type: SwapperEffect.PLAN
     })?.result;
-    if (!plan?.ok) {
+    if (!plan?.ok || !isPlan(plan.value)) {
       return;
     }
 
     const planned = await send({
       type: SwapperEvent.PLANNED,
-      plan: plan.value as any
+      plan: plan.value
     });
     const started = answerOf({
       outcomes: planned,
@@ -207,10 +206,11 @@ export function createSwapper({
   }
 
   /**
+   * Starts each entrypoint on its latest code.
    * @returns Every one of them now runs its latest
    * version; else the ones that do not
    */
-  async function startAll(entrypoints: HostEntrypoint[]): Promise<Result<{ names: string[] }>> {
+  async function startAll(entrypoints: HostEntrypoint[]) {
     // What they register must be contributed first
     await beforeStart?.();
 
@@ -249,6 +249,7 @@ export function createSwapper({
 
   // A broken edit, whether it fails to transform or to evaluate, leaves the running generation up
   /**
+   * Imports an entrypoint and switches to what it exports.
    * @returns A throw of the import is the effect's
    * to log and keep
    */

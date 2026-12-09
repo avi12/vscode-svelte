@@ -1,23 +1,20 @@
 // Resources a generation can leave behind for the next one, because disposing them would take something off the
 // screen: a terminal and what runs in it, the Problems panel's entries, status items, decorations.
 
-import { disposeAll } from "#runtime/live/disposables.ts";
-import type { Disposable } from "#runtime/live/disposables.ts";
-import { createForward } from "#runtime/live/forward.ts";
+import { disposeAll } from "#runtime/live/generation/disposables.ts";
+import type { Disposable } from "#runtime/live/generation/disposables.ts";
+import { createForward } from "#runtime/live/generation/forward.ts";
 import { createStore } from "#runtime/swap/kernel.ts";
 import type { Store } from "#runtime/swap/kernel.ts";
+import { isTypedAs } from "#runtime/swap/stand-in-type.ts";
 
-/**
- *
- */
+import { callMember, isResource } from "./api-guards.ts";
+
+/** Something VS Code created that stays on screen until it is disposed. */
 export type Resource = Disposable & {
   exitStatus?: unknown;
   selector?: unknown;
 };
-/**
- *
- */
-export type Create = (...args: any[]) => Resource;
 /** A resource VS Code created, remembered until it is disposed. */
 export interface Entry<T extends Disposable> {
   /** What a later generation asks for it by */
@@ -36,8 +33,8 @@ export interface Entry<T extends Disposable> {
 
 /** An entry and the set it is in. */
 interface Owned {
-  entry: Entry<any>;
-  entries: Set<Entry<any>>;
+  entry: Entry<Disposable>;
+  entries: Set<Entry<Disposable>>;
 }
 
 function close({ entry, entries }: Owned) {
@@ -113,13 +110,18 @@ export function createKeptResources<T extends Disposable>({
     // Replaced on the object itself, so it still equals what VS Code's events and lists answer. A frozen one, such as
     // a decoration type, takes a stand-in
     if (Object.isFrozen(resource)) {
-      entry.resource = forward({
+      const standIn = forward({
         real: resource,
         extra: {
           dispose
         },
         answer: untouched
       });
+      if (!isTypedAs<T>(standIn)) {
+        throw new TypeError(`No stand-in of ${key}`);
+      }
+
+      entry.resource = standIn;
     } else {
       Object.defineProperty(resource, "dispose", {
         configurable: true,
@@ -200,12 +202,18 @@ export function createKeptResources<T extends Disposable>({
     return disposeAll(dropped.map(entry => ({ dispose: () => closeNow(entry) })));
   }
 
-  /** @returns The resources no running generation asked for */
+  /**
+   * Lists what an ended generation left behind.
+   * @returns The resources no running generation asked for
+   */
   function unclaimed() {
     return [...entries].filter(entry => !entry.isHeld).map(entry => entry.resource);
   }
 
-  /** @param resource - One the running generation now holds without having asked for it */
+  /**
+   * Marks a resource as held, so it is not dropped.
+   * @param resource - One the running generation now holds without having asked for it
+   */
   function hold(resource: T) {
     for (const entry of entries) {
       if (entry.resource === resource) {
@@ -219,7 +227,10 @@ export function createKeptResources<T extends Disposable>({
     release,
     unclaimed,
     hold,
-    /** @returns What disposing the unclaimed resources of such a key threw */
+    /**
+     * Disposes the unclaimed resources of such keys.
+     * @returns What disposing them threw
+     */
     discard: (isStale: (key: string) => boolean) => drop(entry => !entry.isHeld && isStale(entry.key)),
     /**
      * Disposes the resources of such keys though they are held, so the next claim creates them anew.
@@ -230,19 +241,31 @@ export function createKeptResources<T extends Disposable>({
       drop(entry => stale.includes(entry));
       return stale.flatMap(({ scope }) => (scope === undefined ? [] : [scope]));
     },
-    /** @returns What disposing the resources no running generation asked for threw */
+    /**
+     * Disposes the resources no running generation asked for.
+     * @returns What disposing them threw
+     */
     dropUnclaimed: () => drop(entry => !entry.isHeld),
-    /** @returns What disposing every resource threw */
+    /**
+     * Disposes every resource.
+     * @returns What disposing them threw
+     */
     dropAll: () => drop(() => true)
   };
 }
 
 /** The real function, run on its own namespace. */
-export function required<N extends object>({ namespace, name }: { namespace: N; name: keyof N }) {
-  const create = namespace[name];
-  if (typeof create !== "function") {
-    throw new TypeError(`This VS Code does not offer ${String(name)}`);
-  }
+export function required({ namespace, name }: { namespace: object; name: string }) {
+  return (...args: unknown[]) => {
+    const created = callMember({
+      target: namespace,
+      name,
+      args
+    });
+    if (!isResource(created)) {
+      throw new TypeError(`${name} answered nothing to dispose`);
+    }
 
-  return create.bind(namespace);
+    return created;
+  };
 }

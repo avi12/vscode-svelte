@@ -27,13 +27,9 @@ export interface HotPayload {
   event: string;
   data?: unknown;
 }
-/**
- *
- */
+/** What the plugin sidecar sends to the extension host. */
 export type SidecarMessage = (Compiled & { requestId: number }) | { isConfigChanged: true } | { hot: HotPayload };
-/**
- *
- */
+/** What the extension host sends to the plugin sidecar. */
 export type LoaderMessage = Compile | { hot: HotPayload } | { isClosing: true };
 /** What the sidecar is started with. */
 export interface SidecarParts {

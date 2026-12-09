@@ -6,6 +6,7 @@ declare global {
   var vscodeSvelteZod: typeof mini | undefined;
 }
 
+/** Hands the runtime the zod that its guards build their schemas with. */
 export function provideZod(instance: typeof mini) {
   globalThis.vscodeSvelteZod = instance;
 }

@@ -1,6 +1,6 @@
 // The types of detached operations, which `vscode-svelte/native` exports and the runtime's session reads
 // What a host imports of these may not come from a CommonJS file, so the constants the runtime shares are written here
-// and in `live/operations.cjs`; a test keeps the two the same
+// and in `live/operations/registry.cjs`; a test keeps the two the same
 
 /** Why an operation's signal aborted, which is the signal's `reason`. */
 export const AbortCause = {

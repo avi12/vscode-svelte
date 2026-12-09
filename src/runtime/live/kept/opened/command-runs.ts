@@ -4,10 +4,14 @@ import { AsyncLocalStorage } from "node:async_hooks";
 
 import type { Disposable } from "vscode";
 
-import type { Generation } from "#runtime/live/generation.ts";
-import { invoke as runInvocation } from "#runtime/live/invocations.ts";
+import type { Generation } from "#runtime/live/generation/generation.ts";
+import { invoke as runInvocation } from "#runtime/live/operations/invocations.ts";
+import { isThenable } from "#runtime/shared/zod/shapes.ts";
 import { createStore } from "#runtime/swap/kernel.ts";
 import type { Store } from "#runtime/swap/kernel.ts";
+
+import type { Restoring } from "./interrupted.ts";
+import type { Box } from "./shown.ts";
 
 /** How a command is named as what started an operation. */
 const COMMAND_ORIGIN = "command.";
@@ -19,9 +23,9 @@ export interface Run {
   /** What it ran with */
   args: unknown[];
   /** What a rerun puts back into what it opens */
-  restoring: unknown;
+  restoring: Restoring | undefined;
   /** What got it */
-  restored: object | undefined;
+  restored: Box | undefined;
   /** What its questions were answered, in order */
   answers: Answer[];
   /** What a rerun answers them with */
@@ -29,9 +33,7 @@ export interface Run {
   /** Answers the caller of the run a rerun replaces */
   takeOver: ((result: unknown) => void) | undefined;
 }
-/**
- *
- */
+/** One question of a run, and what was answered. */
 export interface Answer {
   signature: string;
   answer: unknown;
@@ -44,7 +46,8 @@ interface Replay {
   };
 }
 type Registration = Disposable;
-type Register = (command: string, callback: (...args: unknown[]) => unknown, thisArg?: unknown) => Registration;
+/** VS Code's `registerCommand`. */
+export type Register = (command: string, callback: (...args: unknown[]) => unknown, thisArg?: unknown) => Registration;
 
 /** A command as the extension registered it. */
 interface Registered {
@@ -58,9 +61,7 @@ interface Registered {
   thisArg: unknown;
 }
 
-/**
- *
- */
+/** Notes which command run each thing came from, and runs commands again. */
 export function createCommandRuns({
   commands,
   generation,
@@ -74,8 +75,8 @@ export function createCommandRuns({
   const { running, callbacks } = store.state({
     name: "commandRuns",
     create: () => ({
-      running: new AsyncLocalStorage() as AsyncLocalStorage<Run>,
-      callbacks: new Map() as Map<string, Registered>
+      running: new AsyncLocalStorage<Run>(),
+      callbacks: new Map<string, Registered>()
     })
   });
 
@@ -116,9 +117,8 @@ export function createCommandRuns({
         registered,
         run
       });
-      const isAwaited = typeof Object(result).then === "function";
       // A wait that a swap ends never settles, so the run that replaces this one answers the caller
-      return isAwaited
+      return isThenable(result)
         ? Promise.race([
             result,
             new Promise(resolve => {
@@ -129,7 +129,10 @@ export function createCommandRuns({
     }
   });
 
-  /** @param parameters - VS Code's own parameters */
+  /**
+   * Registers a command whose runs are noted.
+   * @param parameters - VS Code's own parameters
+   */
   function registerCommand(...[command, callback, thisArg]: Parameters<Register>) {
     const registered: Registered = {
       command,
@@ -149,7 +152,7 @@ export function createCommandRuns({
     replay = { answers: [] }
   }: {
     origin: Run;
-    restoring?: unknown;
+    restoring?: Restoring;
     replay?: Replay;
   }) {
     const registered = callbacks.get(origin.command);
@@ -182,7 +185,10 @@ export function createCommandRuns({
     };
   }
 
-  /** @param scope - The entrypoint whose commands are gone, or every one */
+  /**
+   * Forgets the commands of ended code.
+   * @param scope - The entrypoint whose commands are gone, or every one
+   */
   function release(scope?: string) {
     for (const [command, registered] of callbacks) {
       const isEnded = scope === undefined || registered.scope === scope;
@@ -201,7 +207,5 @@ export function createCommandRuns({
   };
 }
 
-/**
- *
- */
+/** What `createCommandRuns` makes. */
 export type CommandRuns = ReturnType<typeof createCommandRuns>;

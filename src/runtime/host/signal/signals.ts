@@ -131,8 +131,8 @@ export function listenForSignals({
  * @param parts - Where the lines go
  * @returns Appends one line; never throws
  */
-export function createReporter({ file }: { file: string }): (line: object) => void {
-  return line => {
+export function createReporter({ file }: { file: string }) {
+  return (line: object) => {
     try {
       appendFileSync(
         file,

@@ -10,9 +10,7 @@ export const READER_SUFFIX = ".reader";
 /** The newest signal format this reader reads: 2 is the JSON envelope. Must match `ENVELOPE_FORMAT` of `deliver/reader.rs`. */
 export const READER_FORMAT = 2;
 
-/**
- *
- */
+/** The file beside the signal where its reader announces itself. */
 export function announcementFile(signalFile: string) {
   return `${signalFile}${READER_SUFFIX}`;
 }

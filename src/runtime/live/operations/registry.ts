@@ -2,101 +2,55 @@
 // owned by the operation (through the handles' `keep`), so a release of its generation leaves it, and it ends with
 // `endOperation`, or when the bound on how long an operation may run is up
 
+import { Lifetime } from "#runtime/live/handles/registry.ts";
+import type { Handles, OwningModule } from "#runtime/live/handles/registry.ts";
+import { lazyGuard } from "#runtime/shared/zod/guard.ts";
 import type { Store } from "#runtime/swap/kernel.ts";
 
-import { Lifetime } from "./handles/registry.ts";
-import type { OwningModule, Handles } from "./handles/registry.ts";
+import { createChannel } from "./channel.ts";
+import type { Channel } from "./channel.ts";
 import { currentInvocation, invoke } from "./invocations.ts";
+import { AbortCause, DEFAULT_MAX_OPERATION_MINUTES, OperationKind, SwapPolicy } from "./kinds.ts";
+import type { Operation, OperationKindName, SwapPolicyName } from "./kinds.ts";
 
 // The timers as they are when this loads, before any patch, as the bound is no handle of a generation
 const { setTimeout: nativeSetTimeout, clearTimeout: nativeClearTimeout } = globalThis;
-/** What an operation is: a call that is running, a progress shown, work detached from any call, or a resource that stays open. */
-export const OperationKind = Object.freeze({
-  INVOCATION: "invocation",
-  PROGRESS: "progress",
-  DETACHED: "detached",
-  RESOURCE: "resource"
-} as const);
-/** What a swap does to an operation: leaves it, hands it to the newest generation, or ends it. */
-export const SwapPolicy = Object.freeze({
-  KEEP: "keep",
-  TRANSFER: "transfer",
-  CLOSE_ON_SWAP: "close-on-swap"
-} as const);
-/** Why an operation's signal aborted, which is the signal's `reason`. Must match `shared/native/operations/types.ts`. */
-export const AbortCause = Object.freeze({
-  USER: "user",
-  SHUTDOWN: "shutdown",
-  MAX_HOLD: "max-hold"
-} as const);
-/**
- *
- */
-export type OperationKindName = (typeof OperationKind)[keyof typeof OperationKind];
-/**
- *
- */
-export type SwapPolicyName = (typeof SwapPolicy)[keyof typeof SwapPolicy];
 const MINUTE_MS = 60_000;
-export const DEFAULT_MAX_OPERATION_MINUTES = 30;
 const OPERATION_KEY_PREFIX = "operation:";
 const UNKNOWN_ORIGIN = "unknown";
 
-/** A typed channel an operation reports through, which new code may read */
-interface Port<T> {
-  /** See the type */
-  send: (value: T) => void;
-  /** The last value sent */
-  latest: () => T | undefined;
-  /** Returns what stops listening */
-  listen: (listener: (value: T) => void) => () => void;
+/** What the registry's own timer gives back: Node's object, or a number in a web worker. */
+interface Timer {
+  unref?: () => unknown;
 }
-interface Operation {
-  /** See the type */
-  id: number;
-  /** See the type */
-  kind: OperationKindName;
-  /** See the type */
-  policy: SwapPolicyName;
-  /** See the type */
-  name: string;
-  /** The session or client id an outside event closes it by */
-  key: string | undefined;
-  /** The entrypoint that owns it */
-  scope: string | undefined;
-  /** The generation that owns it */
-  generation: number;
-  /** What started it: the call it opened in, or `unknown` outside one */
-  origin: string;
-  /** When it opened, in milliseconds since the epoch */
-  startedAt: number;
-  /** How long it may run; a resource has no bound */
-  maxMinutes: number | undefined;
-  /** What the opener keeps with it: a resource, or the promise of a task's result */
-  value: unknown;
-  /** See the type */
-  settled: boolean;
-  /** Resolves once it settled, and never rejects */
-  done: Promise<void>;
-  /** How many handles it holds now */
-  handles: number;
-  /** Aborted only by `abort`, the bound, or the extension's end, never by a swap */
-  signal: AbortSignal;
-  /** See the type */
-  port: <T>() => Port<T>;
-}
+
+const isNativeTimer = lazyGuard(z =>
+  z.custom<NodeJS.Timeout | number>(value => typeof value === "number" || (typeof value === "object" && value !== null))
+);
+
 type Slot = OwningModule & { operation: Operation };
 
-/**
- *
- */
+/** What the registry keeps of an open operation. */
+interface Entry {
+  slot: Slot;
+  abort: AbortController;
+  finish: () => void;
+  timer: Timer | undefined;
+  onEnd?: ((operation: Operation) => unknown) | undefined;
+}
+
+/** The registry of the session's operations. */
 export function createOperations({
   handles,
   store,
   maxOperationMinutes = DEFAULT_MAX_OPERATION_MINUTES,
   onCutOff = () => undefined,
   schedule = (task, delay) => nativeSetTimeout(task, delay),
-  unschedule = timer => nativeClearTimeout(timer as NodeJS.Timeout)
+  unschedule = timer => {
+    if (isNativeTimer(timer)) {
+      nativeClearTimeout(timer);
+    }
+  }
 }: {
   handles: Handles;
   store: Store;
@@ -105,29 +59,23 @@ export function createOperations({
   /** Told when the bound ended an operation */
   onCutOff?: (operation: Operation) => unknown;
   /** A timer no swap ends */
-  schedule?: (task: () => void, delay: number) => { unref?: () => unknown };
-  unschedule?: (timer: object) => unknown;
+  schedule?: (task: () => void, delay: number) => Timer;
+  unschedule?: (timer: Timer) => unknown;
 }) {
   const state = store.state({
     name: "operations",
     create: () => ({
-      slots: new Map() as Map<
-        number,
-        {
-          slot: Slot;
-          abort: AbortController;
-          finish: () => void;
-          timer: object | undefined;
-          onEnd?: ((operation: Operation) => unknown) | undefined;
-        }
-      >,
+      slots: new Map<number, Entry>(),
       next: 1,
       limit: maxOperationMinutes,
-      listeners: new Set() as Set<(operation: Operation) => void>
+      listeners: new Set<(operation: Operation) => void>()
     })
   });
 
-  /** @param minutes - The bound of operations opened from now on */
+  /**
+   * Changes the bound.
+   * @param minutes - The bound of operations opened from now on
+   */
   function setMaxOperationMinutes(minutes: number = DEFAULT_MAX_OPERATION_MINUTES) {
     state.limit = minutes;
   }
@@ -138,6 +86,7 @@ export function createOperations({
   }
 
   /**
+   * Opens an operation, or answers the running one that is asked for again.
    * @param parts - `shouldReuse` returns the running operation of that name and kind, if there is one. A `RESOURCE` has no bound: it
    *   stays until closed. `onEnd` runs once the operation ended, however it did
    */
@@ -172,9 +121,9 @@ export function createOperations({
 
     const id = state.next++;
     const abort = new AbortController();
-    const { promise: done, resolve } = Promise.withResolvers();
+    const { promise: done, resolve } = Promise.withResolvers<void>();
 
-    let sole: Port<unknown> | undefined;
+    let sole: Channel<unknown> | undefined;
 
     const slot: Slot = {
       key: `${OPERATION_KEY_PREFIX}${id}`,
@@ -199,10 +148,10 @@ export function createOperations({
           return handles.countOwned(slot);
         },
         port() {
-          sole ??= createPort();
-          return sole as unknown as Port<never>;
+          sole ??= createChannel();
+          return sole;
         }
-      } as unknown as Operation
+      }
     };
     const { maxMinutes: bound } = slot.operation;
     const timer = bound === undefined ? undefined : schedule(() => cutOff(slot.operation), bound * MINUTE_MS);
@@ -210,7 +159,7 @@ export function createOperations({
     state.slots.set(id, {
       slot,
       abort,
-      finish: () => resolve(undefined),
+      finish: () => resolve(),
       onEnd,
       timer
     });
@@ -244,7 +193,7 @@ export function createOperations({
   function run<T>({ operation, task }: { operation: Operation; task: () => T }) {
     const entry = state.slots.get(operation.id);
     return entry
-      ? (handles.keep({
+      ? handles.keep({
           owner: entry.slot,
           task: () =>
             invoke({
@@ -253,7 +202,7 @@ export function createOperations({
               isOperation: true,
               task
             })
-        }) as T)
+        })
       : task();
   }
 
@@ -380,67 +329,5 @@ export function createOperations({
     swapped,
     dispose,
     setMaxOperationMinutes
-  };
-}
-
-/**
- * What `host/generations.cjs` reads of the registry: the open operations of an entrypoint, as views; each that ends;
- * the end of one; and a swap. A resource is no work to wait for, so it is not listed
- */
-export function createOperationsPort(registry: ReturnType<typeof createOperations>) {
-  function viewOf({ id, name, scope, generation, kind, origin, startedAt, signal, maxMinutes }: Operation) {
-    return {
-      id: String(id),
-      name,
-      scope: scope ?? "",
-      generation,
-      kind,
-      origin,
-      startedAt,
-      cutOffMinutes: signal.reason === AbortCause.MAX_HOLD ? maxMinutes : undefined
-    };
-  }
-
-  function isWork({ kind }: Operation) {
-    return kind !== OperationKind.RESOURCE;
-  }
-  return {
-    running: (scope: string) =>
-      registry
-        .running()
-        .filter(operation => isWork(operation) && operation.scope === scope)
-        .map(viewOf),
-    onSettled: (scope: string, callback: (view: ReturnType<typeof viewOf>) => void) =>
-      registry.onSettled(operation => {
-        if (isWork(operation) && operation.scope === scope) {
-          callback(viewOf(operation));
-        }
-      }),
-    end(view: { id: string }) {
-      const operation = registry.running().find(({ id }) => String(id) === view.id);
-      if (operation) {
-        registry.endOperation(operation);
-      }
-    },
-    swapped: registry.swapped
-  };
-}
-
-function createPort<T>(): Port<T> {
-  const listeners: Set<(value: T) => void> = new Set();
-
-  let last: { value: T } | undefined;
-  return {
-    send(value) {
-      last = { value };
-      for (const listener of listeners) {
-        listener(value);
-      }
-    },
-    latest: () => last?.value,
-    listen(listener) {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    }
   };
 }

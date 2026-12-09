@@ -1,17 +1,21 @@
-// The thin shell under `generation-step.cjs`: runs a list of effects in order, and keeps what each one threw as a result
+// The thin shell under `generation/step.cjs`: runs a list of effects in order, and keeps what each one threw as a result
 
 import { describeError } from "#runtime/host/log.ts";
 import type { Log } from "#runtime/host/log.ts";
+import { Effect } from "#runtime/host/state/generation/names.ts";
 
-import { Effect } from "./generation-step.ts";
-import type { EffectData } from "./generation-step.ts";
 import { fail, ok, Reason } from "./result.ts";
-import type { Result, ReasonKind } from "./result.ts";
+import type { ReasonKind, Result } from "./result.ts";
 import { SwapperEffect } from "./swapper/names.ts";
-import type { SwapperEffectData } from "./swapper/names.ts";
 
-interface Outcome {
-  effect: EffectData | SwapperEffectData;
+/** What every effect says of itself, whichever machine asks for it. */
+interface AnyEffect {
+  type: string;
+  onError?: string | undefined;
+}
+
+interface Outcome<Asked> {
+  effect: Asked;
   result: Result<unknown>;
 }
 
@@ -29,17 +33,17 @@ const FAILURE_KINDS: Record<string, ReasonKind> = {
  * An effect that carries `onError` has its throw logged with that line.
  * @returns What each effect answered, in order; a handler may answer a `Result` of its own
  */
-export async function runEffects({
+export async function runEffects<Asked extends AnyEffect>({
   effects,
   handlers,
   log
 }: {
-  effects: (EffectData | SwapperEffectData)[];
+  effects: Asked[];
   /** One per effect type */
-  handlers: Record<string, (effect: any) => unknown>;
+  handlers: Record<string, (effect: Asked) => unknown>;
   log: Log;
 }) {
-  const outcomes: Outcome[] = [];
+  const outcomes: Outcome<Asked>[] = [];
   for (const effect of effects) {
     const handler = handlers[effect.type];
     if (handler === undefined) {

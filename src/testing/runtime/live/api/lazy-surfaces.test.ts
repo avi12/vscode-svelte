@@ -8,8 +8,8 @@ import { createFakeVscode } from "#testing/runtime/fake-vscode.ts";
 import { replaceModule } from "#testing/runtime/replace-module.ts";
 
 const require = createRequire(import.meta.url);
-const LAZY = ["views.ts", "insets.ts", "markdown-string.ts", "custom/custom-editors.ts"].map(name =>
-  require.resolve(`#runtime/live/${name}`)
+const LAZY = ["surfaces/views.ts", "surfaces/insets.ts", "webviews/markdown-string.ts", "custom/custom-editors.ts"].map(
+  name => require.resolve(`#runtime/live/${name}`)
 );
 
 function setUp() {
@@ -40,7 +40,7 @@ test("a surface loads on its first touch, and no other does", () => {
 
   const live = setUp();
   live.beginSwap();
-  assert.deepEqual(loaded(), [require.resolve("#runtime/live/insets.ts")]);
+  assert.deepEqual(loaded(), [require.resolve("#runtime/live/surfaces/insets.ts")]);
   live.visibleViews();
   assert.equal(loaded().length, 2);
 });
@@ -49,7 +49,7 @@ test("a version swapped in before the first touch is the one used", () => {
   const live = setUp();
   let begun = 0;
   const restore = replaceModule({
-    file: require.resolve("#runtime/live/insets.ts"),
+    file: require.resolve("#runtime/live/surfaces/insets.ts"),
     overrides: {
       createInsetKeeper: () => ({
         beginSwap: () => (begun += 1)

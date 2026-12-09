@@ -6,7 +6,7 @@ import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 
 import type * as viteTypes from "vite";
-import type { ResolvedConfig, DevEnvironment, Rolldown } from "vite";
+import type { DevEnvironment, ResolvedConfig } from "vite";
 
 /** The stylesheets Vite's preprocessors and PostCSS compile. */
 export const STYLESHEET = /\.(?:css|less|sass|scss|styl|stylus|pcss|postcss|sss)$/u;
@@ -15,17 +15,22 @@ const SCANNED = /\.(?:svelte|html|m?[jt]sx?|mdx)$/u;
 const UNSCANNED = new Set(["node_modules", "out", "dist"]);
 
 /** The sources under a folder, installed and built ones left out. */
-async function sourcesUnder(folder: string): Promise<string[]> {
+async function sourcesUnder(folder: string) {
   const entries = await readdir(folder, { withFileTypes: true });
   const found = await Promise.all(
-    entries.map(entry => {
+    entries.map(async entry => {
       const file = path.join(folder, entry.name);
+      const sources: string[] = [];
       if (entry.isDirectory()) {
         const isSkipped = entry.name.startsWith(".") || UNSCANNED.has(entry.name);
-        return isSkipped ? [] : sourcesUnder(file);
+        if (!isSkipped) {
+          sources.push(...(await sourcesUnder(file)));
+        }
+      } else if (SCANNED.test(entry.name)) {
+        sources.push(file.replaceAll("\\", "/"));
       }
 
-      return SCANNED.test(entry.name) ? [file.replaceAll("\\", "/")] : [];
+      return sources;
     })
   );
   return found.flat();
@@ -36,9 +41,7 @@ export function isStylesheet(id: string) {
   return !id.includes("?") && STYLESHEET.test(id);
 }
 
-/**
- *
- */
+/** Builds the modules that webview pages load. */
 export function createPageModules({
   vite,
   config,
@@ -90,8 +93,8 @@ export function createPageModules({
         }
       }
     });
-    const [result] = [built].flat() as Rolldown.RolldownOutput[];
-    const chunk = result?.output[0];
+    const [result] = [built].flat();
+    const chunk = result && "output" in result ? result.output[0] : undefined;
     if (!chunk) {
       throw new Error(`${file} bundled to nothing`);
     }

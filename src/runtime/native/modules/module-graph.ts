@@ -73,14 +73,12 @@ function apis() {
   return shared[API_REGISTRY];
 }
 
-/** @param specifier - Whether it names a module the server serves, whose id is an absolute path. */
+/** Whether a specifier names a file of the project rather than a package or a builtin. */
 function isProject(specifier: string) {
   return path.isAbsolute(specifier);
 }
 
-/**
- *
- */
+/** The graph of the loaded project modules, which swaps the ones that changed. */
 export function createModuleGraph(parts: GraphParts) {
   const { fetchCode, staticOf, dynamicOf, fileOf, api, fetch: ownFetch, preamble, token, hot, handles } = parts;
   const { isDependency } = parts;

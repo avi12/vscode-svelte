@@ -9,16 +9,14 @@ export const Route = {
   VIEWS: "showing the swapped views again"
 } as const satisfies Record<string, string>;
 
-/**
- *
- */
+/** One of the ways a companion extension can be applied. */
 export type RouteName = (typeof Route)[keyof typeof Route];
 
 /** VS Code did not do what a route relies on. */
 export class RouteError extends Error {
   readonly route: RouteName;
 
-  /** @param detail - What was expected and did not happen */
+  /** An error of one route, with the detail of what went wrong on it. */
   constructor(route: RouteName, detail: string) {
     super(detail);
     this.name = "RouteError";
@@ -26,9 +24,7 @@ export class RouteError extends Error {
   }
 }
 
-/**
- *
- */
+/** The log message that explains a failed route on this version of VS Code. */
 export function formatRouteFailure({ error, version }: { error: RouteError; version: string }) {
   return (
     `vscode-svelte: not applied: ${error.route} (${error.message}). Reload the window yourself to apply it. ` +

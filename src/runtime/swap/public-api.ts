@@ -3,9 +3,13 @@
 // answers what it returns now
 
 import { describeError } from "#runtime/host/log.ts";
+import { lazyGuard } from "#runtime/shared/zod/guard.ts";
+import { isObject } from "#runtime/shared/zod/shapes.ts";
 
 import { redirectExports } from "./exports-getter.ts";
 import { createForwarder, isForwardable, isPlainData } from "./forwarder.ts";
+import type { Forwarders } from "./forwarder.ts";
+import { isTypedAs } from "./stand-in-type.ts";
 
 /** The contribution by which Markdown asks an extension's `exports` for `extendMarkdownIt`. */
 const MARKDOWN_PLUGINS = "markdown.markdownItPlugins";
@@ -23,17 +27,36 @@ export interface ApiSlot {
   /** Whether `current` changed since Markdown last asked. */
   isStale?: boolean;
   /** The stand-ins handed out. */
-  forwarders?: {
-    object?: any;
-    function?: any;
-  };
+  forwarders?: Forwarders;
   /** Whether `exports` reads what runs now. */
   isRedirected?: boolean;
 }
 
+/** What is read here of the context VS Code activated the extension with. */
+const isDescribed = lazyGuard(z => z.object({ extension: z.custom<object>(value => typeof value === "object") }));
+
+/** The context's `extension`, if it has one. */
+function extensionOf(context: unknown) {
+  return isDescribed(context) ? context.extension : undefined;
+}
+
+/** The installed manifest, as VS Code describes the extension. */
+function manifestOf(context: unknown) {
+  const extension = extensionOf(context);
+  const description = isObject(extension) ? extension["packageJSON"] : undefined;
+  return isObject(description) ? description : undefined;
+}
+
+/** Whether the installed manifest has Markdown ask this extension. */
+function isAskedByMarkdown(description: Record<PropertyKey, unknown> | undefined) {
+  const contributes = description?.["contributes"];
+  return isObject(contributes) && Boolean(contributes[MARKDOWN_PLUGINS]);
+}
+
+/** Whether the extension contributes to Markdown, as its sources or else its manifest say. */
 function contributesMarkdown(context: unknown) {
-  const description = Object(context).extension?.packageJSON;
-  return description?.[CONTRIBUTES_MARKDOWN] ?? Boolean(description?.contributes?.[MARKDOWN_PLUGINS]);
+  const description = manifestOf(context);
+  return description?.[CONTRIBUTES_MARKDOWN] ?? isAskedByMarkdown(description);
 }
 
 /**
@@ -44,10 +67,10 @@ export function adoptMarkdown({
   description,
   contributes
 }: {
-  description: Record<PropertyKey, any>;
+  description: object;
   contributes: Record<string, unknown>;
 }) {
-  const before = description[CONTRIBUTES_MARKDOWN];
+  const before: unknown = Object.getOwnPropertyDescriptor(description, CONTRIBUTES_MARKDOWN)?.value;
   const isContributed = Boolean(contributes[MARKDOWN_PLUGINS]);
   // Not enumerable: no part of the manifest others read
   Object.defineProperty(description, CONTRIBUTES_MARKDOWN, {
@@ -63,8 +86,13 @@ export function adoptMarkdown({
   };
 }
 
+/** What is used of VS Code to refresh the Markdown preview. */
+export interface CommandRunner {
+  commands: { executeCommand(command: string): unknown };
+}
+
 /** Has the Markdown preview ask for `extendMarkdownIt` again. */
-export function reloadMarkdown({ vscode, log }: { vscode: any; log: (message: string) => void }) {
+export function reloadMarkdown({ vscode, log }: { vscode: CommandRunner; log: (message: string) => void }) {
   // Not awaited: it may wait for this extension, and a swap must not wait for it
   Promise.resolve(vscode.commands.executeCommand(RELOAD_MARKDOWN)).catch(error =>
     log(`Could not refresh the Markdown preview\n${describeError(error)}`)
@@ -87,7 +115,8 @@ function forwarderFor({ slot, context }: { slot: ApiSlot; context: unknown }) {
   slot.forwarders ??= {};
   return (slot.forwarders[kind] ??= createForwarder({
     read: () => standFor(slot),
-    isKept: key => key === EXTEND_MARKDOWN && !(key in Object(slot.current) && contributesMarkdown(context))
+    isKept: key =>
+      key === EXTEND_MARKDOWN && !(isForwardable(slot.current) && key in slot.current && contributesMarkdown(context))
   }));
 }
 
@@ -119,8 +148,8 @@ function latestExports({ slot, context }: { slot: ApiSlot; context: unknown }) {
  * Whether Markdown, which asks every extension that contributes to it, finds an `extendMarkdownIt` on the data itself.
  * It is not enumerable, so it is no part of what is read or cloned.
  */
-function keepsParser({ value, context }: { value: any; context: unknown }) {
-  const isAsked = Boolean(Object(context).extension?.packageJSON?.contributes?.[MARKDOWN_PLUGINS]);
+function keepsParser({ value, context }: { value: object; context: unknown }) {
+  const isAsked = isAskedByMarkdown(manifestOf(context));
   const isAnswered = !isAsked || EXTEND_MARKDOWN in value;
   if (isAnswered) {
     return true;
@@ -137,6 +166,11 @@ function keepsParser({ value, context }: { value: any; context: unknown }) {
   return isExtensible;
 }
 
+/** What is used of VS Code's own `extensions`. */
+export interface ExtensionLookup {
+  getExtension?: (id: string) => unknown;
+}
+
 /** Has `exports` of this extension, which VS Code took once from `activate`, read what runs now. */
 function redirect({
   slot,
@@ -146,9 +180,10 @@ function redirect({
   slot: ApiSlot;
   context: unknown;
   /** VS Code's own `extensions` */
-  extensions?: any;
+  extensions?: ExtensionLookup | undefined;
 }) {
-  const id = Object(context).extension?.id;
+  const own = extensionOf(context);
+  const id = isObject(own) ? own["id"] : undefined;
   if (typeof id !== "string") {
     return;
   }
@@ -161,7 +196,7 @@ function redirect({
         })
       : held;
   }
-  const outcomes = [Object(context).extension, extensions?.getExtension?.(id)].map(extension =>
+  const outcomes = [own, extensions?.getExtension?.(id)].map(extension =>
     redirectExports({
       extension,
       id,
@@ -172,7 +207,7 @@ function redirect({
 }
 
 /** What the loader's `activate` returns: VS Code takes it once, so later reads are redirected. */
-export function handOut({
+export function handOut<Api = unknown>({
   slot,
   context,
   log,
@@ -181,8 +216,8 @@ export function handOut({
   slot: ApiSlot;
   context: unknown;
   log: (message: string) => void;
-  extensions?: any;
-}): any {
+  extensions?: ExtensionLookup | undefined;
+}) {
   const isFirst = !("api" in slot);
   const current = standFor(slot);
   if (isFirst) {
@@ -210,7 +245,12 @@ export function handOut({
     log("The extension now exports a value of another kind; other extensions see it after a window reload");
   }
 
-  return slot.api;
+  const { api } = slot;
+  if (!isTypedAs<Api>(api)) {
+    throw new TypeError("The extension exports nothing to hand out");
+  }
+
+  return api;
 }
 
 /** Has the Markdown preview call the new `extendMarkdownIt`, after a change of the handed out `exports`. */
@@ -223,9 +263,9 @@ export function refreshMarkdown({
 }: {
   slot: ApiSlot;
   context: unknown;
-  vscode: any;
+  vscode: CommandRunner;
   log: (message: string) => void;
-  extensions?: any;
+  extensions?: ExtensionLookup | undefined;
 }) {
   // Before `activate` returned, Markdown has not asked yet
   const isUnchanged = !("api" in slot) || !slot.isStale;

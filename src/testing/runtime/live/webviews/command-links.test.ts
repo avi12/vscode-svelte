@@ -4,8 +4,8 @@ import { test } from "node:test";
 import type { TestContext } from "node:test";
 
 import { noteCompanions } from "#runtime/companions/manifest/documented-ids.ts";
-import { createMarkdownString } from "#runtime/live/markdown-string.ts";
 import { createCommandLinks, createLinkCommands } from "#runtime/live/webviews/command-links.ts";
+import { createMarkdownString } from "#runtime/live/webviews/markdown-string.ts";
 import { createShownPages } from "#runtime/live/webviews/shown-pages.ts";
 import { createStore } from "#runtime/swap/kernel.ts";
 import { HOST_SWAP_MESSAGE } from "#shared/protocol.ts";

@@ -1,7 +1,7 @@
 // The names the swapper's step speaks in: what happened to it, what it asks for, and the shapes of both
 
 /** What happened to the swapper. */
-import type { Status, EditState } from "#runtime/host/state/states.ts";
+import type { EditState, Status } from "#runtime/host/state/states.ts";
 
 export const SwapperEvent = Object.freeze({
   EDIT: "edit",
@@ -34,9 +34,7 @@ export const SwapperEffect = Object.freeze({
   LOG: "log"
 });
 
-/**
- *
- */
+/** An effect the swapper asks for, as data. */
 export interface SwapperEffectData {
   /** What to do (`SwapperEffect`). */
   type: string;
@@ -51,9 +49,7 @@ export interface SwapperEffectData {
   /** What to log if it throws. */
   onError?: string;
 }
-/**
- *
- */
+/** What the swapper's machine holds. */
 export interface SwapperStepState {
   /** What it knows of each entrypoint. */
   entries: Map<string, Status>;
@@ -62,9 +58,7 @@ export interface SwapperStepState {
   /** Whether a configuration change waits for a swapper. */
   isReconfigureNeeded: boolean;
 }
-/**
- *
- */
+/** An event of the swapper, as data. */
 export interface SwapperEventData {
   /** What happened (`SwapperEvent`). */
   type: string;

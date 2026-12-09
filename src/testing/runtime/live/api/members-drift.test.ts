@@ -8,7 +8,7 @@ import { createFakeVscode } from "#testing/runtime/fake-vscode.ts";
 
 const require = createRequire(import.meta.url);
 const { EXTENSION_MEMBERS, KEPT_MEMBERS } = require("#runtime/live/lazy/members.ts");
-const { createGeneration } = require("#runtime/live/generation.ts");
+const { createGeneration } = require("#runtime/live/generation/generation.ts");
 const { createKept } = require("#runtime/live/kept/index.ts");
 const { createExtensionLookups } = require("#runtime/live/extensions/own.ts");
 

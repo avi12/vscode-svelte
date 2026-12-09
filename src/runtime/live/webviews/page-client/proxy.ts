@@ -1,14 +1,21 @@
 // What the open document may not load itself, such as a local root or a port added since it loaded, it asks the
 // extension host for. It is sent into the page as text: it may use nothing outside itself
 
-/**
- *
- */
+/** What the host answers a request with. */
+interface HostResponse {
+  id: number;
+  error?: string;
+  status: number;
+  headers: [string, string][];
+  body: ArrayBuffer;
+}
+
+/** Loads through the host what the open document may not load itself. */
 export function createProxy({ key, post }: { key: string; post: (message: unknown) => void }) {
   /** Where the addresses the host serves begin */
   let prefixes: string[] = [];
 
-  const waiting: Map<number, (response: any) => void> = new Map();
+  const waiting = new Map<number, (response: HostResponse) => void>();
 
   let observer: MutationObserver | undefined;
   let count = 0;
@@ -118,8 +125,9 @@ export function createProxy({ key, post }: { key: string; post: (message: unknow
 
       observer = new MutationObserver(records => {
         for (const record of records) {
-          if (record.type === "attributes") {
-            load(record.target as Element);
+          const isChanged = record.type === "attributes" && record.target instanceof Element;
+          if (isChanged) {
+            load(record.target);
           }
 
           for (const node of record.addedNodes) {
@@ -134,7 +142,7 @@ export function createProxy({ key, post }: { key: string; post: (message: unknow
       });
       loadAll(document.documentElement);
     },
-    answer(response: { id: number }) {
+    answer(response: HostResponse) {
       waiting.get(response.id)?.(response);
       waiting.delete(response.id);
     }

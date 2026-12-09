@@ -1,13 +1,13 @@
 // Serves an open page what the new version of its extension lets it load and its document does not: files in a local
 // root added since, a mapped port, a source its new policy names. Only those, each read by the extension host itself
 
-import type { Webview } from "vscode";
-import type { WebviewOptions, Uri } from "vscode";
+import type { Uri, Webview, WebviewOptions } from "vscode";
+
+import { lazyGuard } from "#runtime/shared/zod/guard.ts";
+import { isObject } from "#runtime/shared/zod/shapes.ts";
 
 type Options = WebviewOptions;
-/**
- *
- */
+/** What serves the addresses that begin one way. */
 export interface Route {
   /** How the addresses it serves begin */
   prefix: string;
@@ -17,7 +17,7 @@ export interface Route {
   target?: string;
 }
 
-const TYPES = {
+const TYPES: Record<string, string> = {
   css: "text/css",
   js: "text/javascript",
   mjs: "text/javascript",
@@ -30,12 +30,47 @@ const TYPES = {
   webp: "image/webp",
   woff2: "font/woff2",
   wasm: "application/wasm"
-} as Record<string, string>;
+};
 /** The statuses a route answers with itself. */
 const Status = Object.freeze({
   OK: 200,
   UNAUTHORIZED: 401
 } as const);
+/** What a page asks the host to load for it. */
+const isRequest = lazyGuard(z =>
+  z.object({
+    url: z.string(),
+    id: z.unknown(),
+    method: z.optional(z.string()),
+    headers: z.optional(z.custom<[string, string][]>(value => Array.isArray(value))),
+    body: z.optional(z.custom<ArrayBuffer>())
+  })
+);
+
+interface PageRequest {
+  url: string;
+  id?: unknown;
+  method?: string | undefined;
+  headers?: [string, string][] | undefined;
+  body?: ArrayBuffer | undefined;
+}
+
+/** What serving a file of a local root takes of `vscode`. */
+type FilesHost = Partial<Record<"Uri" | "workspace", unknown>>;
+
+/** VS Code's URI class, as far as a file in a root is named. */
+const isUriClass = lazyGuard(z =>
+  z.custom<{ joinPath(base: Uri, ...segments: string[]): Uri }>(
+    value => (typeof value === "function" || typeof value === "object") && value !== null && "joinPath" in value
+  )
+);
+
+const isFilesWorkspace = lazyGuard(z =>
+  z.custom<{
+    fs: { readFile(uri: Uri): PromiseLike<Uint8Array> };
+  }>(value => typeof value === "object" && value !== null && "fs" in value)
+);
+
 const ORIGIN = /\bhttps?:\/\/[^\s;'"*]+/gu;
 
 function folderOf(path: string) {
@@ -86,18 +121,24 @@ export function routesFor({
 }
 
 /** What a route answers a page's request with. */
-async function serve({ vscode, route, request }: { vscode: any; route: Route; request: any }) {
-  const rest = String(request.url).slice(route.prefix.length);
+async function serve({ vscode, route, request }: { vscode: FilesHost; route: Route; request: PageRequest }) {
+  const rest = request.url.slice(route.prefix.length);
   const { root, target } = route;
   if (root) {
     const [path = ""] = rest.split(/[?#]/u);
-    const file = vscode.Uri.joinPath(root, ...path.split("/").map(decodeURIComponent));
+    const { Uri: uris, workspace } = vscode;
+    const canRead = isUriClass(uris) && isFilesWorkspace(workspace);
+    if (!canRead) {
+      throw new Error("VS Code gives no way to read the file");
+    }
+
+    const file = uris.joinPath(root, ...path.split("/").map(decodeURIComponent));
     // `joinPath` resolves `..`, which may not leave the root
     if (!file.path.startsWith(folderOf(root.path))) {
       return { status: Status.UNAUTHORIZED };
     }
 
-    const body = await vscode.workspace.fs.readFile(file);
+    const body = await workspace.fs.readFile(file);
     const type = TYPES[path.split(".").pop() ?? ""] ?? "application/octet-stream";
     return {
       status: Status.OK,
@@ -120,9 +161,7 @@ async function serve({ vscode, route, request }: { vscode: any; route: Route; re
   };
 }
 
-/**
- *
- */
+/** Answers a page's request for what its document may not load itself. */
 export async function answer({
   vscode,
   key,
@@ -130,15 +169,14 @@ export async function answer({
   webview,
   message
 }: {
-  vscode: any;
+  vscode: FilesHost;
   key: string;
   routesOf: (webview: Webview) => Route[];
   webview: Webview;
-  message: any;
+  message: unknown;
 }) {
-  const request = message?.[key];
-  const isAsked = typeof request?.url === "string";
-  if (!isAsked) {
+  const request = isObject(message) ? message[key] : undefined;
+  if (!isRequest(request)) {
     return;
   }
 
@@ -153,7 +191,7 @@ export async function answer({
         })
       : { status: Status.UNAUTHORIZED };
   } catch (error) {
-    response = { error: String(Object(error).message ?? error) };
+    response = { error: String(error instanceof Error ? error.message : error) };
   }
 
   await webview.postMessage({

@@ -7,15 +7,16 @@
 export const CORE_VERSION = 2;
 
 /**
+ * Takes over what the previous session released.
  * @param handed - What the previous session released
  * @returns It, or `undefined` once all it ran is stopped, to start anew
  */
 export async function takeOver<
-  C extends {
+  Handed extends {
     version: number;
     discard?: (() => Promise<void>) | undefined;
   }
->(handed: C | undefined) {
+>(handed: Handed | undefined) {
   if (!handed) {
     return undefined;
   }

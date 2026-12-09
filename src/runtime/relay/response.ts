@@ -25,14 +25,14 @@ interface ExchangeParts {
 }
 
 /** A response as `fetch` returns one, with what a constructed `Response` cannot be told. */
-function describeResponse({ response, url, redirected }: { response: Response; url: string; redirected: boolean }) {
+function describeResponse({ response, url, isRedirected }: { response: Response; url: string; isRedirected: boolean }) {
   const clone = response.clone.bind(response);
   return Object.defineProperties(response, {
     url: {
       value: url
     },
     redirected: {
-      value: redirected
+      value: isRedirected
     },
     type: {
       value: RESPONSE_TYPE
@@ -42,7 +42,7 @@ function describeResponse({ response, url, redirected }: { response: Response; u
         describeResponse({
           response: clone(),
           url,
-          redirected
+          isRedirected
         })
     }
   });
@@ -171,7 +171,7 @@ export function receiveResponse({ connection, id, request, isRetired, fields }: 
             headers
           }),
           url,
-          redirected
+          isRedirected: redirected
         }),
       reason: RelayFailure.UPSTREAM
     });

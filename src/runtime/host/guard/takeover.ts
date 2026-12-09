@@ -4,14 +4,12 @@ import type * as vscodeTypes from "vscode";
 
 import { isRestart, mergeRestarts, restart, restartOf, RestartReason, SWAP } from "#runtime/host/changes/plan.ts";
 import type { Change } from "#runtime/host/session.ts";
-import type { Startup, Session } from "#runtime/host/session.ts";
+import type { Session, Startup } from "#runtime/host/session.ts";
 import { listenForSignals } from "#runtime/host/signal/signals.ts";
 
 import type { Ledger } from "./ledger.ts";
 
-/**
- *
- */
+/** The line that says the previous runtime is kept. */
 export function keptLine(reason: string) {
   return `Kept the previous runtime: ${reason}; the next save retries`;
 }
@@ -67,9 +65,7 @@ export function replacement({
   };
 }
 
-/**
- *
- */
+/** Forgets the changes a takeover that held has applied. */
 export function settlePending(ledger: Ledger) {
   ledger.pending.clear();
   ledger.isRestartPending = false;
@@ -98,7 +94,7 @@ export function createDormant({
   vscode: typeof vscodeTypes;
   outputName: string;
   reason: string;
-}): Session {
+}) {
   const output = vscode.window.createOutputChannel(outputName);
 
   function log(message: string) {
@@ -145,7 +141,7 @@ export function createDormant({
     ledger.seenSignal = stopListening();
     output.dispose();
   }
-  return {
+  const session: Session = {
     log,
     stop,
     async release() {
@@ -153,4 +149,5 @@ export function createDormant({
       return undefined;
     }
   };
+  return session;
 }

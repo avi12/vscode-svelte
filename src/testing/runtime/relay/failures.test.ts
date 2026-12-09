@@ -20,10 +20,10 @@ function fakeConnection({ isOpen }: { isOpen: boolean }) {
     close: () => Promise.resolve(),
     sent,
     listeners,
-    listen: ({ id, listener }: { id: number; listener: Listener }) => {
+    listen({ id, listener }: { id: number; listener: Listener }) {
       listeners.set(id, listener);
     },
-    forget: (id: number) => {
+    forget(id: number) {
       listeners.delete(id);
     },
     send(message: unknown) {

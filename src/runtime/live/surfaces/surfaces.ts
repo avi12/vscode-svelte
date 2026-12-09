@@ -2,68 +2,20 @@
 // with VS Code once, so VS Code never disposes its webviews (and their pages); a generation only rebinds the provider
 // the registration forwards to, which then resolves the open ones again.
 
-import type { WebviewView, WebviewPanel, Webview, CancellationToken, WebviewOptions } from "vscode";
+import type { CancellationToken, Webview } from "vscode";
 
+import { disposeAll } from "#runtime/live/generation/disposables.ts";
+import type { Disposable } from "#runtime/live/generation/disposables.ts";
+import type { Generation } from "#runtime/live/generation/generation.ts";
+import { createShownPages } from "#runtime/live/webviews/shown-pages.ts";
+import { pageSetters } from "#runtime/live/webviews/shown-pages.ts";
+import type { ShownPages } from "#runtime/live/webviews/shown-pages.ts";
 import { createStore } from "#runtime/swap/kernel.ts";
 import type { Store } from "#runtime/swap/kernel.ts";
 
-import { disposeAll } from "./disposables.ts";
-import type { Disposable } from "./disposables.ts";
-import type { Generation } from "./generation.ts";
-import { createShownPages } from "./webviews/shown-pages.ts";
-import type { ShownPages } from "./webviews/shown-pages.ts";
+import type { Host, KeptType, Resolving, Surface } from "./types.ts";
 
-type Host = WebviewView | WebviewPanel;
-/** A webview VS Code resolved, remembered until VS Code disposes it. */
-interface Surface<P> {
-  /** The real webview */
-  webview: Webview;
-  /** What VS Code resolved */
-  real: Host;
-  /** What a provider gets of it */
-  wrapped: Host;
-  /** Its view type */
-  kept: KeptType<P>;
-  /** Names how it is resolved */
-  resolver: string;
-  /** What that way of resolving takes */
-  request: unknown;
-  /** The provider that last resolved it */
-  resolvedBy: P | undefined;
-  /** Forgets the surface once VS Code disposes it */
-  subscription: Disposable | undefined;
-  /** Discards its page when hidden, if the code does not retain it */
-  visibility?: Disposable | undefined;
-}
-/** The one real registration of a view type, for the loader's lifetime. */
-export interface KeptType<P> {
-  /** The running generation's provider, if it registered one */
-  provider: P | undefined;
-  /** The entrypoint that registered it */
-  scope: string | undefined;
-  /** Its webviews VS Code resolved and has not disposed yet */
-  surfaces: Set<Surface<P>>;
-  /** The registration and what lives as long as it */
-  owned: Disposable[];
-  /** Told when the registration ends, so the type is registered anew when asked */
-  onRetired?: (() => unknown) | undefined;
-  /** Whether the code registers it without `retainContextWhenHidden` */
-  isDiscarding?: boolean;
-  /** Whether the code registers it without `enableFindWidget` */
-  isFindOff?: boolean;
-  /** Whether the code allows one editor of each document */
-  isSingle?: boolean;
-  /** What the registration forwards a webview to resolve to */
-  route?: (...args: any[]) => any;
-}
-/** How a provider resolves one webview. */
-type Resolve = (parts: {
-  provider: any;
-  wrapped: any;
-  request: any;
-  token: CancellationToken;
-  isAgain: boolean;
-}) => any;
+export type { KeptType, ResolveParts } from "./types.ts";
 
 /** Re-resolving a webview that is already showing is never cancelled. */
 export const NEVER_CANCELLED: CancellationToken = Object.freeze({
@@ -71,12 +23,10 @@ export const NEVER_CANCELLED: CancellationToken = Object.freeze({
   onCancellationRequested: () => ({ dispose() {} })
 });
 
-/**
- *
- */
+/** Keeps the webviews VS Code resolved, for each generation to resolve again. */
 export function createSurfaces(parts: {
   /** For its disposable class */
-  vscode: { Disposable: new (callOnDispose: () => unknown) => Disposable };
+  vscode: Record<"Disposable", new (callOnDispose: () => unknown) => Disposable>;
   generation: Generation;
   /**
    * Keys the message posted to a kept webview's page once the new generation has
@@ -90,14 +40,14 @@ export function createSurfaces(parts: {
   const { types, resolvers } = store.state({
     name: "surfaces",
     create: () => ({
-      types: new Set() as Set<KeptType<any>>,
-      resolvers: new Map() as Map<string, Resolve>
+      types: new Set<KeptType<unknown>>(),
+      resolvers: new Map<string, Resolving["resolve"]>()
     })
   });
 
   const unbind = store.delegating({
     name: "surfaces.unbind",
-    implementation({ kept, provider }: { kept: KeptType<any>; provider: unknown }) {
+    implementation({ kept, provider }: { kept: KeptType<unknown>; provider: unknown }) {
       // A later generation may have rebound the view type already
       if (kept.provider === provider) {
         kept.provider = undefined;
@@ -105,9 +55,12 @@ export function createSurfaces(parts: {
     }
   });
 
-  /** @param register - Registers with VS Code; returns what the type owns */
-  function keep<P>(register: (kept: KeptType<P>) => Disposable[]) {
-    const kept: KeptType<P> = {
+  /**
+   * Keeps a new view type.
+   * @param register - Registers with VS Code; returns what the type owns
+   */
+  function keep<Provider>(register: (kept: KeptType<Provider>) => Disposable[]) {
+    const kept: KeptType<Provider> = {
       provider: undefined,
       scope: undefined,
       surfaces: new Set(),
@@ -121,7 +74,7 @@ export function createSurfaces(parts: {
   /**
    * Lets go of a kept type without ending it: its registration and open webviews stay for another loader's `reclaim`.
    */
-  function release(kept: KeptType<any>) {
+  function release(kept: KeptType<unknown>) {
     types.delete(kept);
   }
 
@@ -129,7 +82,7 @@ export function createSurfaces(parts: {
    * Takes a type another loader released. Its open webviews are resolved again by `adopt` once a provider is bound,
    * through this generation's own wrappers.
    */
-  function reclaim<P>(kept: KeptType<P>) {
+  function reclaim<Provider>(kept: KeptType<Provider>) {
     kept.provider = undefined;
     kept.scope = undefined;
     for (const surface of kept.surfaces) {
@@ -139,8 +92,11 @@ export function createSurfaces(parts: {
     return kept;
   }
 
-  /** @returns The generation's registration, as the extension sees it */
-  function bind<P>({ kept, provider }: { kept: KeptType<P>; provider: P }) {
+  /**
+   * Binds the running generation's provider to a kept type.
+   * @returns The generation's registration, as the extension sees it
+   */
+  function bind<Provider>({ kept, provider }: { kept: KeptType<Provider>; provider: Provider }) {
     kept.provider = provider;
     kept.scope = generation.currentScope();
     return generation.track(
@@ -159,16 +115,13 @@ export function createSurfaces(parts: {
       html: (webview: Webview) => pages.readHtml(webview),
       options: (webview: Webview) => pages.readOptions(webview)
     },
-    set: {
-      html: (webview: Webview, html: string) => pages.writeHtml(webview, html),
-      options: (webview: Webview, options: WebviewOptions) => pages.writeOptions(webview, options)
-    }
+    set: pageSetters(pages)
   });
 
   /** A new version takes over a webview VS Code keeps. */
   function hold(real: Host) {
     if (real.webview) {
-      pages.hold(real.webview, Object(real).viewType ?? Object(real).title);
+      pages.hold(real.webview, real.viewType ?? real.title);
     }
   }
 
@@ -176,7 +129,7 @@ export function createSurfaces(parts: {
    * What a generation gets of a webview that outlives it: its listeners end with the generation, and setting the page
    * it already shows keeps that page.
    */
-  function wrapHost<H extends Host>(real: H) {
+  function wrapHost<Kind extends Host>(real: Kind) {
     return generation.wrap({
       real,
       overrides: real.webview && {
@@ -190,15 +143,15 @@ export function createSurfaces(parts: {
 
   const forget = store.delegating({
     name: "surfaces.forget",
-    implementation(surface: Surface<any>) {
+    implementation(surface: Surface<unknown>) {
       surface.kept.surfaces.delete(surface);
     }
   });
 
   const hidden = store.delegating({
     name: "surfaces.hidden",
-    implementation(surface: Surface<any>) {
-      const isDiscarded = !Object(surface.real).visible && surface.kept.isDiscarding;
+    implementation(surface: Surface<unknown>) {
+      const isDiscarded = !surface.real.visible && surface.kept.isDiscarding;
       const isOpenAndDiscarded = isDiscarded && surface.kept.surfaces.has(surface);
       if (isOpenAndDiscarded) {
         pages.discard(surface.webview);
@@ -212,13 +165,17 @@ export function createSurfaces(parts: {
     token,
     isAgain
   }: {
-    surface: Surface<any>;
+    surface: Surface<unknown>;
     provider: unknown;
     token: CancellationToken;
     isAgain: boolean;
   }) {
     const { kept, wrapped, resolver, request } = surface;
-    const resolve = resolvers.get(resolver) as Resolve;
+    const resolve = resolvers.get(resolver);
+    if (!resolve) {
+      throw new Error(`Nothing resolves a webview as ${resolver}`);
+    }
+
     pages.setFind(surface.webview, !kept.isFindOff);
     return generation.run({
       scope: kept.scope,
@@ -237,14 +194,14 @@ export function createSurfaces(parts: {
    * Remembers a webview VS Code asks to resolve, and resolves it with the bound provider. With no provider bound
    * (between generations) it waits for `adopt`.
    */
-  function open<P>({
+  function open<Provider>({
     kept,
     real,
     resolver,
     request,
     token
   }: {
-    kept: KeptType<P>;
+    kept: KeptType<Provider>;
     real: Host;
     /** One given to `resolving` */
     resolver: string;
@@ -254,12 +211,18 @@ export function createSurfaces(parts: {
     const shown = kept.isSingle ? [...kept.surfaces].find(surface => surface.request === request) : undefined;
     if (shown) {
       // As VS Code does with an editor that allows one of each document: the one already open is shown instead
-      Object(shown.real).reveal?.();
-      Object(real).dispose?.();
+      if ("reveal" in shown.real) {
+        shown.real.reveal?.();
+      }
+
+      if ("dispose" in real) {
+        real.dispose?.();
+      }
+
       return undefined;
     }
 
-    const surface: Surface<P> = {
+    const surface: Surface<Provider> = {
       webview: real.webview,
       real,
       wrapped: wrapHost(real),
@@ -271,7 +234,7 @@ export function createSurfaces(parts: {
     };
     // Owned by the loader, not by a generation: the webview outlives them
     surface.subscription = real.onDidDispose(forget(surface));
-    const onVisibility = Object(real).onDidChangeVisibility ?? Object(real).onDidChangeViewState;
+    const onVisibility = "onDidChangeVisibility" in real ? real.onDidChangeVisibility : real.onDidChangeViewState;
     surface.visibility = onVisibility?.call(real, hidden(surface));
     kept.surfaces.add(surface);
     const provider = surface.resolvedBy;
@@ -318,7 +281,7 @@ export function createSurfaces(parts: {
     return outcomes.flatMap(outcome => (outcome.status === "rejected" ? [outcome.reason] : []));
   }
 
-  async function resolveAgain<P>({ surface, provider }: { surface: Surface<P>; provider: P }) {
+  async function resolveAgain<Provider>({ surface, provider }: { surface: Surface<Provider>; provider: Provider }) {
     hold(surface.real);
     await resolveWith({
       surface,
@@ -349,15 +312,18 @@ export function createSurfaces(parts: {
    * Unregisters a view type.
    * @returns The errors the disposes threw
    */
-  function retire<P>(kept: KeptType<P>) {
+  function retire<Provider>(kept: KeptType<Provider>) {
     types.delete(kept);
     kept.onRetired?.();
-    const subscriptions = [...kept.surfaces].map(surface => surface.subscription as Disposable);
+    const subscriptions = [...kept.surfaces].flatMap(surface => surface.subscription ?? []);
     const watches = [...kept.surfaces].flatMap(surface => surface.visibility ?? []);
     return disposeAll([...subscriptions, ...watches, ...kept.owned]);
   }
 
-  /** @returns The errors the disposes threw */
+  /**
+   * Retires every kept type.
+   * @returns The errors the disposes threw
+   */
   function dispose() {
     return [...types].flatMap(kept => retire(kept));
   }
@@ -367,7 +333,7 @@ export function createSurfaces(parts: {
     return [...types].reduce((count, kept) => count + kept.surfaces.size, 0);
   }
 
-  function resolving({ resolver, resolve }: { resolver: string; resolve: Resolve }) {
+  function resolving({ resolver, resolve }: { resolver: string } & Resolving) {
     resolvers.set(resolver, resolve);
   }
 
@@ -388,7 +354,5 @@ export function createSurfaces(parts: {
   };
 }
 
-/**
- *
- */
+/** What `createSurfaces` makes. */
 export type Surfaces = ReturnType<typeof createSurfaces>;

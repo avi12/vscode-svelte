@@ -1,24 +1,26 @@
 // The providers VS Code holds for custom editors, which forward to the running generation's.
 
-import type { CustomDocument } from "vscode";
 import type {
-  CustomTextEditorProvider,
-  CustomReadonlyEditorProvider,
-  CustomEditorProvider,
   CancellationToken,
+  CustomDocument,
+  CustomDocumentBackupContext,
+  CustomDocumentOpenContext,
+  CustomEditorProvider,
+  CustomReadonlyEditorProvider,
+  CustomTextEditorProvider,
   EventEmitter,
   TextDocument,
-  WebviewPanel,
   Uri,
-  CustomDocumentOpenContext,
-  CustomDocumentBackupContext
+  WebviewPanel
 } from "vscode";
 
 import type { createCustomDocuments } from "#runtime/live/custom/custom-documents.ts";
 import { found, Missing, missing, orThrow } from "#runtime/live/custom/outcome.ts";
-import type { Surfaces } from "#runtime/live/surfaces.ts";
-import type { KeptType as surfacesKeptType } from "#runtime/live/surfaces.ts";
+import type { Surfaces } from "#runtime/live/surfaces/surfaces.ts";
+import type { KeptType, ResolveParts } from "#runtime/live/surfaces/surfaces.ts";
+import { lazyGuard } from "#runtime/shared/zod/guard.ts";
 import type { Store } from "#runtime/swap/kernel.ts";
+import { isTypedAs } from "#runtime/swap/stand-in-type.ts";
 
 type TextProvider = CustomTextEditorProvider;
 type ReadonlyProvider = CustomReadonlyEditorProvider;
@@ -27,9 +29,11 @@ type EditableProvider = CustomEditorProvider;
 type Token = CancellationToken;
 
 type Documents = ReturnType<typeof createCustomDocuments>;
-type ChangeEmitter = EventEmitter<any>;
+type ChangeEmitter = EventEmitter<unknown>;
 
-type KeptType<P> = surfacesKeptType<P>;
+const isDocumentProvider = lazyGuard(z =>
+  z.custom<EditableProvider>(value => typeof value === "object" && value !== null)
+);
 
 /** Names how each stand-in's webview is resolved. */
 const Resolver = Object.freeze({
@@ -41,11 +45,12 @@ const Resolver = Object.freeze({
 export function textStandIns({ surfaces, store }: { surfaces: Surfaces; store: Store }) {
   surfaces.resolving({
     resolver: Resolver.TEXT,
-    resolve: ({ provider, wrapped, request, token }) => provider.resolveCustomTextEditor(request, wrapped, token)
+    resolve: ({ provider, wrapped, request, token }: ResolveParts<TextProvider, WebviewPanel, TextDocument>) =>
+      provider.resolveCustomTextEditor(request, wrapped, token)
   });
   const resolve = store.delegating({
     name: "editors.text.resolve",
-    implementation: (kept: KeptType<TextProvider>, document: TextDocument, panel: WebviewPanel, token: Token) =>
+    implementation: (kept: KeptType<unknown>, document: TextDocument, panel: WebviewPanel, token: Token) =>
       surfaces.open({
         kept,
         real: panel,
@@ -55,7 +60,10 @@ export function textStandIns({ surfaces, store }: { surfaces: Surfaces; store: S
       })
   });
 
-  return (kept: KeptType<TextProvider>) => ({ resolveCustomTextEditor: resolve(kept) });
+  return (kept: KeptType<unknown>) => {
+    const standIn: TextProvider = { resolveCustomTextEditor: resolve(kept) };
+    return standIn;
+  };
 }
 
 /** The providers VS Code holds for editors with their own documents; with `changes` one can also save them. */
@@ -69,19 +77,19 @@ export function documentStandIns({
   store: Store;
 }) {
   /** Runs `call` with the running provider and its document for `handle`, or says why it cannot. */
-  async function onDocument<T>({
+  async function onDocument<Result>({
     kept,
     handle,
     token,
     call
   }: {
-    kept: KeptType<any>;
+    kept: KeptType<unknown>;
     handle: CustomDocument;
     token: Token;
-    call: (parts: { provider: EditableProvider; document: CustomDocument }) => T | PromiseLike<T>;
+    call: (parts: { provider: EditableProvider; document: CustomDocument }) => Result | PromiseLike<Result>;
   }) {
     const { provider } = kept;
-    if (provider === undefined) {
+    if (!isDocumentProvider(provider)) {
       return missing({
         reason: Missing.EDITOR,
         uri: handle.uri
@@ -113,7 +121,12 @@ export function documentStandIns({
 
   surfaces.resolving({
     resolver: Resolver.DOCUMENT,
-    async resolve({ provider, wrapped, request, token }) {
+    async resolve({
+      provider,
+      wrapped,
+      request,
+      token
+    }: ResolveParts<EditableProvider, WebviewPanel, Parameters<Documents["documentFor"]>[0]["record"]>) {
       const document = await documents.documentFor({
         record: request,
         provider,
@@ -125,13 +138,13 @@ export function documentStandIns({
 
   const openDocument = store.delegating({
     name: "editors.document.open",
-    async implementation(kept: KeptType<any>, uri: Uri, openContext: CustomDocumentOpenContext, token: Token) {
+    async implementation(kept: KeptType<unknown>, uri: Uri, openContext: CustomDocumentOpenContext, token: Token) {
       const record = documents.add({
         uri,
         openContext
       });
       // With no provider (between generations) the next one opens it
-      if (kept.provider !== undefined) {
+      if (isDocumentProvider(kept.provider)) {
         await documents.documentFor({
           record,
           provider: kept.provider,
@@ -144,7 +157,7 @@ export function documentStandIns({
   });
   const resolveEditor = store.delegating({
     name: "editors.document.resolve",
-    implementation: (kept: KeptType<any>, handle: CustomDocument, panel: WebviewPanel, token: Token) =>
+    implementation: (kept: KeptType<unknown>, handle: CustomDocument, panel: WebviewPanel, token: Token) =>
       surfaces.open({
         kept,
         real: panel,
@@ -155,7 +168,7 @@ export function documentStandIns({
   });
   const save = store.delegating({
     name: "editors.document.save",
-    async implementation(kept: KeptType<any>, handle: CustomDocument, token: Token) {
+    async implementation(kept: KeptType<unknown>, handle: CustomDocument, token: Token) {
       return orThrow(
         await onDocument({
           kept,
@@ -168,7 +181,7 @@ export function documentStandIns({
   });
   const saveAs = store.delegating({
     name: "editors.document.saveAs",
-    async implementation(kept: KeptType<any>, handle: CustomDocument, destination: Uri, token: Token) {
+    async implementation(kept: KeptType<unknown>, handle: CustomDocument, destination: Uri, token: Token) {
       return orThrow(
         await onDocument({
           kept,
@@ -181,7 +194,7 @@ export function documentStandIns({
   });
   const revert = store.delegating({
     name: "editors.document.revert",
-    async implementation(kept: KeptType<any>, handle: CustomDocument, token: Token) {
+    async implementation(kept: KeptType<unknown>, handle: CustomDocument, token: Token) {
       return orThrow(
         await onDocument({
           kept,
@@ -195,7 +208,7 @@ export function documentStandIns({
   const backup = store.delegating({
     name: "editors.document.backup",
     async implementation(
-      kept: KeptType<any>,
+      kept: KeptType<unknown>,
       handle: CustomDocument,
       context: CustomDocumentBackupContext,
       token: Token
@@ -211,7 +224,7 @@ export function documentStandIns({
     }
   });
 
-  return ({ kept, changes }: { kept: KeptType<any>; changes: ChangeEmitter | undefined }) => {
+  return ({ kept, changes }: { kept: KeptType<unknown>; changes: ChangeEmitter | undefined }) => {
     const readonly: ReadonlyProvider = {
       openCustomDocument: openDocument(kept),
       resolveCustomEditor: resolveEditor(kept)
@@ -220,9 +233,15 @@ export function documentStandIns({
       return readonly;
     }
 
+    const { event } = changes;
+    // What the emitter fires is what VS Code's event takes, as `changeOf` makes it
+    if (!isTypedAs<EditableProvider["onDidChangeCustomDocument"]>(event)) {
+      throw new TypeError("No change event");
+    }
+
     const editable: EditableProvider = {
       ...readonly,
-      onDidChangeCustomDocument: changes.event,
+      onDidChangeCustomDocument: event,
       saveCustomDocument: save(kept),
       saveCustomDocumentAs: saveAs(kept),
       revertCustomDocument: revert(kept),

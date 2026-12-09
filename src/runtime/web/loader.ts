@@ -11,9 +11,7 @@ import type { CodeAnswer } from "./protocol.ts";
 
 const OUTPUT_CHANNEL_NAME = "vscode-svelte";
 
-/**
- *
- */
+/** What the loader hands to a session that starts. */
 export interface Startup {
   /** The bridge's address, with its secret path */
   url: string;
@@ -28,9 +26,7 @@ export interface Startup {
   /** What the previous session left running */
   handed?: unknown;
 }
-/**
- *
- */
+/** A running session of the web host. */
 export interface Session {
   /** Ends everything */
   stop: () => Promise<void>;
@@ -41,6 +37,11 @@ export interface Session {
   release: (modules: string[]) => Promise<unknown>;
 }
 type Start = (startup: Startup) => Promise<Session>;
+
+// Checked here rather than with zod, which only the session this answers brings along
+function isStart(value: unknown): value is Start {
+  return typeof value === "function";
+}
 
 /** The `start` of the runtime's bundle as it is now. */
 async function fetchStart(url: string) {
@@ -54,11 +55,18 @@ async function fetchStart(url: string) {
     throw new Error(answer.error);
   }
 
-  const made = {
-    exports: {} as { start?: Start }
+  const made: {
+    exports: { start?: unknown };
+  } = {
+    exports: {}
   };
   new Function("module", "exports", "require", answer.code)(made, made.exports, () => vscode);
-  return made.exports.start as Start;
+  const { start } = made.exports;
+  if (!isStart(start)) {
+    throw new Error("The web runtime's bundle exports no `start`");
+  }
+
+  return start;
 }
 
 /** The extension's entry, which `dev --web` writes to the manifest's `browser`. */

@@ -1,22 +1,23 @@
 // Test, comment, source control and notebook controllers, which stay across generations with what they hold: test items
 // and runs, comment threads, the commit message and resource groups, the picked kernel.
 
-import type { Disposable } from "#runtime/live/disposables.ts";
-import type { Generation } from "#runtime/live/generation.ts";
+import type { Generation } from "#runtime/live/generation/generation.ts";
 import { createStore } from "#runtime/swap/kernel.ts";
 import type { Store } from "#runtime/swap/kernel.ts";
 
-import { createKeptResources } from "./resources.ts";
+import { membersOf } from "./api-guards.ts";
+import { createKeptResources, required } from "./resources.ts";
+import type { Entry, Resource } from "./resources.ts";
 
-type Controller = Disposable & Record<string, any>;
+type Controller = Resource;
 /** A child a controller creates and the next generation takes over. */
 interface Child {
   /** The controller's function that creates it */
   method: string;
   /** What a later generation asks for it by */
-  keyOf: (args: any[]) => string;
+  keyOf: (args: unknown[]) => string;
   /** Applies the later request */
-  adopt?: (child: any, args: any[]) => void;
+  adopt?: (child: Resource, args: unknown[]) => void;
   /** Whether one the new code does not create goes; a comment thread holds what users wrote */
   isDropped: boolean;
   /**
@@ -31,9 +32,9 @@ interface Kind {
   /** Such as `createTestController` */
   factory: string;
   /** What cannot change after creation */
-  keyOf: (args: any[]) => unknown[];
+  keyOf: (args: unknown[]) => unknown[];
   /** Resets what the previous code set */
-  adopt?: (controller: Controller, args: any[]) => void;
+  adopt?: (controller: Controller, args: unknown[]) => void;
   /** What it creates that is kept */
   child?: Child;
 }
@@ -60,15 +61,17 @@ const KINDS: readonly Kind[] = [
     keyOf: args => args,
     // What the previous code set and the new one leaves alone must not stay
     adopt(controller) {
-      if (controller["options"] !== undefined) {
-        controller["options"] = undefined;
+      if (membersOf(controller)["options"] !== undefined) {
+        Object.assign(controller, {
+          options: undefined
+        });
       }
     },
     child: {
       method: "createCommentThread",
       keyOf: ([uri, range]) => JSON.stringify([uri, range]),
       // The reply box's prompt and placeholder
-      drawnWith: controller => controller["options"] ?? null,
+      drawnWith: controller => membersOf(controller)["options"] ?? null,
       isDropped: false
     }
   },
@@ -78,9 +81,11 @@ const KINDS: readonly Kind[] = [
     keyOf: args => args,
     child: {
       method: "createResourceGroup",
-      keyOf: ([id]) => id,
+      keyOf: ([id]) => String(id),
       adopt(group, [, label]) {
-        group.label = label;
+        Object.assign(group, {
+          label
+        });
       },
       isDropped: true
     }
@@ -96,15 +101,15 @@ const KINDS: readonly Kind[] = [
       });
 
       if (handler) {
-        controller["executeHandler"] = handler;
+        Object.assign(controller, {
+          executeHandler: handler
+        });
       }
     }
   }
 ];
 
-/**
- *
- */
+/** Keeps VS Code's controllers, and the children they created, across generations. */
 export function createControllers({
   vscode,
   generation,
@@ -112,26 +117,26 @@ export function createControllers({
   overrides = {}
 }: {
   /** The real module */
-  vscode: Record<string, any>;
+  vscode: object;
   generation: Generation;
   store?: Store;
   /**
    * More that a controller of a
    * namespace answers in place of VS Code's
    */
-  overrides?: Record<string, (controller: any) => Record<string, Function>>;
+  overrides?: Record<string, (controller: object) => Readonly<Record<string, unknown>>>;
 }) {
   /** The kept children of each controller. */
   interface Family {
     scope: string | undefined;
     namespace: string;
-    entries: Set<any>;
+    entries: Set<Entry<Resource>>;
   }
   const { entries, families } = store.state({
     name: "controllers",
     create: () => ({
-      entries: new Set<any>(),
-      families: new Map() as Map<Controller, Family>
+      entries: new Set<Entry<Controller>>(),
+      families: new Map<Controller, Family>()
     })
   });
   const controllers = createKeptResources({
@@ -141,7 +146,11 @@ export function createControllers({
   });
 
   function childrenOf({ namespace, entries: children }: Family) {
-    const child = KINDS.find(kind => kind.namespace === namespace)?.child as Child;
+    const child = KINDS.find(kind => kind.namespace === namespace)?.child;
+    if (!child) {
+      throw new TypeError(`A ${namespace} controller keeps no children`);
+    }
+
     return {
       child,
       kept: createKeptResources({
@@ -154,14 +163,17 @@ export function createControllers({
 
   const createChild = store.delegating({
     name: "controllers.child",
-    implementation({ controller, family }: { controller: Controller; family: Family }, ...args: any[]) {
+    implementation({ controller, family }: { controller: Controller; family: Family }, ...args: unknown[]) {
       const { child, kept } = childrenOf(family);
       const place = child.keyOf(args);
       const drawn = child.drawnWith ? JSON.stringify([place, child.drawnWith(controller)]) : place;
       // An expanded thread may hold a reply being typed, so it is made anew only once it is collapsed
       const open = child.drawnWith
         ? [...family.entries].find(
-            entry => !entry.isHeld && entry.resource.collapsibleState === EXPANDED && JSON.parse(entry.key)[0] === place
+            entry =>
+              !entry.isHeld &&
+              membersOf(entry.resource)["collapsibleState"] === EXPANDED &&
+              JSON.parse(entry.key)[0] === place
           )
         : undefined;
       const key = open?.key ?? drawn;
@@ -172,7 +184,11 @@ export function createControllers({
 
       return kept.claim({
         key,
-        create: () => controller[child.method](...args),
+        create: () =>
+          required({
+            namespace: controller,
+            name: child.method
+          })(...args),
         adopt: made => child.adopt?.(made, args)
       });
     }
@@ -198,10 +214,10 @@ export function createControllers({
       });
     }
 
-    const family = families.get(controller) ?? {
+    const family: Family = families.get(controller) ?? {
       scope: generation.currentScope(),
       namespace,
-      entries: new Set()
+      entries: new Set<Entry<Resource>>()
     };
     families.set(controller, family);
     return generation.wrap({
@@ -217,17 +233,22 @@ export function createControllers({
 
   /** The functions that replace VS Code's, by namespace. */
   function factories() {
-    const namespaces: Record<string, Record<string, (...args: any[]) => unknown>> = {};
+    const namespaces: Record<string, Record<string, (...args: unknown[]) => unknown>> = {};
     for (const { namespace, factory, keyOf, adopt, child } of KINDS) {
       const functions = (namespaces[namespace] ??= {});
       functions[factory] = (...args) => {
         const controller = controllers.claim({
           key: JSON.stringify([factory, ...keyOf(args)]),
-          create: () => vscode[namespace][factory](...args),
-          adopt: kept => adopt?.(kept as Controller, args)
+          create() {
+            return required({
+              namespace: membersOf(membersOf(vscode)[namespace]),
+              name: factory
+            })(...args);
+          },
+          adopt: kept => adopt?.(kept, args)
         });
         return wrapped({
-          controller: controller as Controller,
+          controller,
           namespace,
           child
         });
@@ -236,7 +257,10 @@ export function createControllers({
     return namespaces;
   }
 
-  /** @param scope - The entrypoint whose generation ended, or every one */
+  /**
+   * Leaves the controllers of ended code for the next generation to claim.
+   * @param scope - The entrypoint whose generation ended, or every one
+   */
   function release(scope?: string) {
     controllers.release(scope);
     for (const family of families.values()) {
@@ -250,7 +274,10 @@ export function createControllers({
   return {
     factories: factories(),
     release,
-    /** @returns What disposing what the new code did not create again threw */
+    /**
+     * Disposes what the new code did not create again.
+     * @returns What disposing it threw
+     */
     dropUnclaimed: () => [
       ...[...families.values()]
         .map(childrenOf)

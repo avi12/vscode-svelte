@@ -1,16 +1,12 @@
 // Opens the interrupted boxes again, by running the commands that opened them
 
 import type { CommandRuns } from "./command-runs.ts";
-import type { Box } from "./interrupted.ts";
 import type { Run } from "./interrupted.ts";
-import type { Held } from "./interrupted.ts";
 import type { Restoring } from "./interrupted.ts";
 import type { createInterruptions } from "./interrupted.ts";
 import { restoreRows } from "./shown.ts";
 
-/**
- *
- */
+/** Makes the function that opens the interrupted boxes again. */
 export function createReopen({
   commandRuns,
   interruptions
@@ -31,7 +27,7 @@ export function createReopen({
       () => {
         if (again?.run.restored) {
           restoreRows({
-            box: again.run.restored as Box,
+            box: again.run.restored,
             shown: restoring.shown
           });
         }
@@ -68,8 +64,8 @@ export function createReopen({
         errors.push(error);
       } finally {
         // Still there if the new code did not take it
-        if (isDismissed || restoring.held) {
-          closeBox((held as Held).box);
+        if (held && (isDismissed || restoring.held)) {
+          closeBox(held.box);
         }
       }
     }

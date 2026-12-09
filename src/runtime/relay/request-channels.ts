@@ -3,12 +3,12 @@
 
 import type { ExtensionContext } from "vscode";
 
+import type { Entrypoint } from "#entrypoint/define.ts";
+import type { RequestSend as requestsRequestSend } from "#entrypoint/requests.ts";
 import type { Tag } from "#runtime/relay/generation-clock.ts";
 
-import type { Entrypoint } from "../../entrypoint/define.ts";
-import type { RequestSend as requestsRequestSend } from "../../entrypoint/requests.ts";
 import { attemptAsync, RelayFailure } from "./failure.ts";
-import type { RelayResult, Failed } from "./failure.ts";
+import type { Failed, RelayResult } from "./failure.ts";
 
 /** How long a response waits for a handler, which a swap registers within moments. */
 const HANDLER_WAIT_MILLISECONDS = 120_000;
@@ -80,7 +80,7 @@ async function send({ channel, sent: { input, init, tag } }: { channel: Channel;
 }
 
 /** Calls the definition's handlers; what fails goes to `onError`, or is logged. */
-function receiverFor({ definition, context }: { definition: RequestEntrypoint; context: ExtensionContext }): Receiver {
+function receiverFor({ definition, context }: { definition: RequestEntrypoint; context: ExtensionContext }) {
   /** What the code that asked is told: what was thrown, not the typed wrapper. */
   async function report({ error, tag }: { error: Failed; tag: unknown }) {
     const { cause = error.message } = error;
@@ -104,7 +104,7 @@ function receiverFor({ definition, context }: { definition: RequestEntrypoint; c
     }
   }
 
-  return async ({ outcome, tag }) => {
+  async function receive({ outcome, tag }: Parameters<Receiver>[0]) {
     if (!outcome.ok) {
       await report({
         error: outcome.error,
@@ -128,7 +128,8 @@ function receiverFor({ definition, context }: { definition: RequestEntrypoint; c
         tag
       });
     }
-  };
+  }
+  return receive;
 }
 
 /** Registers the definition's handlers as the ones its channel hands responses to. */

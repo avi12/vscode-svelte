@@ -1,111 +1,48 @@
 // The surfaces of the live API, each a stand-in that requires and builds its module when first touched. Making them
 // loads nothing; a surface built by another one's first touch is built then, with the current version of its module.
 
-import type * as contributionsTypes from "#runtime/entrypoints/contributions.ts";
 import type { VscodeModule } from "#runtime/live-api.ts";
-import type * as backupsTypes from "#runtime/live/custom/backups.ts";
-import type * as customEditorsTypes from "#runtime/live/custom/custom-editors.ts";
 import type { Register as customEditorsRegister } from "#runtime/live/custom/custom-editors.ts";
-import type * as ownTypes from "#runtime/live/extensions/own.ts";
-import type * as generationTypes from "#runtime/live/generation.ts";
-import type { Generation } from "#runtime/live/generation.ts";
-import type * as registryTypes from "#runtime/live/handles/registry.ts";
-import type * as insetsTypes from "#runtime/live/insets.ts";
+import type { Generation } from "#runtime/live/generation/generation.ts";
 import type * as indexTypes from "#runtime/live/kept/index.ts";
-import type * as operationsTypes from "#runtime/live/operations.ts";
-import type * as orphanPanelsTypes from "#runtime/live/orphan-panels.ts";
-import type { createOrphanPanels } from "#runtime/live/orphan-panels.ts";
-import type * as progressTypes from "#runtime/live/progress.ts";
-import type * as surfacesTypes from "#runtime/live/surfaces.ts";
-import type * as viewsTypes from "#runtime/live/views.ts";
-import type { Register } from "#runtime/live/views.ts";
-import type * as commandLinksTypes from "#runtime/live/webviews/command-links.ts";
-import type * as documentOptionsTypes from "#runtime/live/webviews/document-options.ts";
-import type * as clientsTypes from "#runtime/live/webviews/page-client/clients.ts";
-import type * as shownPagesTypes from "#runtime/live/webviews/shown-pages.ts";
+import type * as insetsTypes from "#runtime/live/surfaces/insets.ts";
+import type { createOrphanPanels } from "#runtime/live/surfaces/orphan-panels.ts";
+import type { Register } from "#runtime/live/surfaces/views.ts";
 import type { createShownPages } from "#runtime/live/webviews/shown-pages.ts";
-import type * as generationClockTypes from "#runtime/relay/generation-clock.ts";
+import { isObject } from "#runtime/shared/zod/shapes.ts";
 import type { Store } from "#runtime/swap/kernel.ts";
 
 import { deferred, lazily, withLazyMembers } from "./lazy.ts";
 import { EXTENSION_MEMBERS, KEPT_MEMBERS } from "./members.ts";
-
-function generationModule(): typeof generationTypes {
-  return require("#runtime/live/generation.ts");
-}
-
-function generationClockModule(): typeof generationClockTypes {
-  return require("#runtime/relay/generation-clock.ts");
-}
-
-function registryModule(): typeof registryTypes {
-  return require("#runtime/live/handles/registry.ts");
-}
-
-function operationsModule(): typeof operationsTypes {
-  return require("#runtime/live/operations.ts");
-}
-
-function commandLinksModule(): typeof commandLinksTypes {
-  return require("#runtime/live/webviews/command-links.ts");
-}
-
-function shownPagesModule(): typeof shownPagesTypes {
-  return require("#runtime/live/webviews/shown-pages.ts");
-}
-
-function clientsModule(): typeof clientsTypes {
-  return require("#runtime/live/webviews/page-client/clients.ts");
-}
-
-function documentOptionsModule(): typeof documentOptionsTypes {
-  return require("#runtime/live/webviews/document-options.ts");
-}
-
-function surfacesModule(): typeof surfacesTypes {
-  return require("#runtime/live/surfaces.ts");
-}
-
-function backupsModule(): typeof backupsTypes {
-  return require("#runtime/live/custom/backups.ts");
-}
-
-function orphanPanelsModule(): typeof orphanPanelsTypes {
-  return require("#runtime/live/orphan-panels.ts");
-}
-
-function keptModule(): typeof indexTypes {
-  return require("#runtime/live/kept/index.ts");
-}
-
-function contributionsModule(): typeof contributionsTypes {
-  return require("#runtime/entrypoints/contributions.ts");
-}
-
-function viewsModule(): typeof viewsTypes {
-  return require("#runtime/live/views.ts");
-}
-
-function customEditorsModule(): typeof customEditorsTypes {
-  return require("#runtime/live/custom/custom-editors.ts");
-}
-
-function insetsModule(): typeof insetsTypes {
-  return require("#runtime/live/insets.ts");
-}
-
-function ownModule(): typeof ownTypes {
-  return require("#runtime/live/extensions/own.ts");
-}
-
-function progressModule(): typeof progressTypes {
-  return require("#runtime/live/progress.ts");
-}
+import {
+  backupsModule,
+  clientsModule,
+  commandLinksModule,
+  contributionsModule,
+  customEditorsModule,
+  documentedIdsModule,
+  documentOptionsModule,
+  generationClockModule,
+  generationModule,
+  insetsModule,
+  keptModule,
+  operationsModule,
+  orphanPanelsModule,
+  ownModule,
+  progressModule,
+  registryModule,
+  shownPagesModule,
+  surfacesModule,
+  viewsModule
+} from "./modules.ts";
 
 /** What the message's key takes for the declared sources of a development page. */
 const SOURCES_SUFFIX = "/csp";
 
-/** @param parts - What `createLiveApi` was given */
+/**
+ * Makes the stand-ins of the surfaces.
+ * @param parts - What `createLiveApi` was given
+ */
 export function createLazyParts(parts: {
   vscode: VscodeModule;
   swapMessage: string;
@@ -113,13 +50,12 @@ export function createLazyParts(parts: {
   ownerOf: (() => string | undefined) | undefined;
   panelState: Parameters<typeof createOrphanPanels>[0]["state"];
   note: ((line: string) => void) | undefined;
-  treeItem: ((item: any) => any) | undefined;
+  treeItem: Parameters<typeof indexTypes.createKept>[0]["treeItem"];
   manifest: () => unknown;
   ownId: () => string | undefined;
   hasPageClient: boolean | undefined;
 }) {
   const { vscode, swapMessage, store, ownerOf, panelState, note, treeItem, manifest, ownId } = parts;
-  const modules = vscode as unknown as Record<string, object | undefined>;
 
   const generationBuilt = lazily(() => {
     const built = generationModule().createGeneration({
@@ -238,13 +174,14 @@ export function createLazyParts(parts: {
           treeItem
         }),
         isContributed(viewId) {
-          const description = Object(manifest());
+          const description = manifest();
+          const contributes = isObject(description) ? description["contributes"] : undefined;
           // With no description there is nothing to tell by
           return (
-            description.contributes === undefined ||
+            !isObject(contributes) ||
             contributionsModule()
               .entriesAt({
-                contributes: description.contributes,
+                contributes,
                 key: "views"
               })
               .some((view: { id?: unknown }) => view.id === viewId)
@@ -284,14 +221,26 @@ export function createLazyParts(parts: {
   );
   const commandCaller = lazily(() => {
     const { commands } = vscode;
+    const method = commands?.executeCommand;
+    if (!commands || !method) {
+      throw new Error("VS Code gives no executeCommand");
+    }
+
     return generation.caller({
-      real: commands as object,
-      method: commands?.executeCommand as Function
+      real: commands,
+      method
     });
   });
+  function requireExtensions() {
+    if (!vscode.extensions) {
+      throw new Error("VS Code gives no extensions");
+    }
+
+    return vscode.extensions;
+  }
   const lookups = lazily(() =>
     ownModule().createExtensionLookups({
-      extensions: vscode.extensions as NonNullable<typeof vscode.extensions>,
+      extensions: requireExtensions(),
       generation,
       store,
       manifest,
@@ -300,7 +249,7 @@ export function createLazyParts(parts: {
   );
 
   /** The functions the live API answers in place of each namespace's own; those of `live/kept/` are read lazily. */
-  function overridesByNamespace(): Record<string, Readonly<Record<PropertyKey, unknown>>> {
+  function overridesByNamespace() {
     const window = withLazyMembers({
       target: {
         registerWebviewViewProvider: (...args: Parameters<Register>) =>
@@ -312,14 +261,15 @@ export function createLazyParts(parts: {
             operations,
             currentScope: () => generation.currentScope(),
             generationOf: () => clock.get().tagFor(generation.currentScope()).generation,
-            real: (...args: any[]) => vscode.window?.withProgress?.(...args)
+            real: (options, task) => vscode.window?.withProgress?.(options, task)
           })
         }),
         ...store.escape({
           prefix: "api.window",
           functions: {
-            createWebviewTextEditorInset: (editor: any, ...rest: any[]) =>
-              generation.adopt(insets.get().create(editor, ...rest))
+            createWebviewTextEditorInset: (
+              ...args: Parameters<ReturnType<typeof insetsTypes.createInsetKeeper>["create"]>
+            ) => generation.adopt(insets.get().create(...args))
           }
         })
       },
@@ -335,9 +285,7 @@ export function createLazyParts(parts: {
               executeCommand(...args: unknown[]) {
                 handles.noteCommand(args);
                 // Required at the call, so it is the one the plan was noted in
-                return commandCaller.get()(
-                  ...require("#runtime/companions/manifest/documented-ids.ts").rewriteArguments(args)
-                );
+                return commandCaller.get()(...documentedIdsModule().rewriteArguments(args));
               }
             }
           }))
@@ -352,10 +300,14 @@ export function createLazyParts(parts: {
         withLazyMembers({
           target: {},
           names,
-          resolve: () => (kept.namespaces as Record<string, Record<string, unknown>>)[name] ?? {}
+          resolve() {
+            const byName: Partial<Record<string, object>> = kept.namespaces;
+            const namespace = byName[name];
+            return isObject(namespace) ? namespace : {};
+          }
         })
       ]);
-    return {
+    const overrides: Record<string, Readonly<Record<PropertyKey, unknown>>> = {
       window,
       commands,
       ...Object.fromEntries(others),
@@ -367,13 +319,18 @@ export function createLazyParts(parts: {
         })
       })
     };
+    return overrides;
   }
 
-  /** @param built - Window first, so its cached wrapper carries the overrides */
+  /**
+   * Wraps each namespace with its overrides.
+   * @param built - Window first, so its cached wrapper carries the overrides
+   */
   function wrapNamespaces(built: Generation) {
     for (const [name, overrides] of Object.entries(overridesByNamespace())) {
-      const real = modules[name];
-      if (real) {
+      const modules: unknown = vscode;
+      const real = isObject(modules) ? modules[name] : undefined;
+      if (isObject(real)) {
         built.wrap({
           real,
           overrides

@@ -48,7 +48,7 @@ function installed() {
   return Object(globalThis)[STATE_KEY];
 }
 
-/** @param module - Its source map, parsed once, or `null` for code that only had its types blanked. */
+/** The source map of a module, parsed at its first use. */
 function mapOf(module: Traced) {
   if (module.map === undefined) {
     const encoded = INLINE_MAP.exec(module.code)?.[1];
@@ -58,7 +58,7 @@ function mapOf(module: Traced) {
   return module.map;
 }
 
-/** @param location - One in the evaluated code, counted from 1. */
+/** The source position that a position in a compiled module came from. */
 function sourceLocation({ module, line, column }: { module: Traced; line: number; column: number }) {
   const generatedColumn = line === 1 ? column - module.preambleLength : column;
   const entry = mapOf(module)?.findEntry(line - 1, Math.max(generatedColumn - 1, 0));
@@ -176,7 +176,7 @@ export function traceModule(module: TracedModule) {
   modules.set(module.url, module);
 }
 
-/** @param url - A version that was part of an import that succeeded. */
+/** Marks the modules loaded from now on as belonging to this run. */
 export function markRun(url: string) {
   const module = installed()?.modules.get(url);
   if (module) {
@@ -184,7 +184,7 @@ export function markRun(url: string) {
   }
 }
 
-/** @param mark - What the URLs of a closed graph hold. The last graph to close takes the hook with it. */
+/** Drops the modules of a run that ended. */
 export function forgetModules(mark: string) {
   const state = installed();
   if (!state) {
@@ -202,8 +202,14 @@ export function forgetModules(mark: string) {
   }
 }
 
-// A copy required anew takes over a hook that is installed already
-const running = installed();
-if (running) {
-  running.format = format;
+function takeOverHook() {
+  const running = installed();
+  if (running) {
+    running.format = format;
+  }
+
+  return running !== undefined;
 }
+
+/** Whether this copy, required anew, took over a hook that was installed already. */
+export const HAS_TAKEN_OVER = takeOverHook();

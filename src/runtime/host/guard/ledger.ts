@@ -3,6 +3,9 @@
 // from here by the next one that starts anew, so nothing it registered stays in the way
 
 import type { RestartRequest } from "#runtime/host/changes/plan.ts";
+import { lazyGuard } from "#runtime/shared/zod/guard.ts";
+import { isFunction, isObject } from "#runtime/shared/zod/shapes.ts";
+import { isTypedAs } from "#runtime/swap/stand-in-type.ts";
 
 const LEDGERS = Symbol.for("vscode-svelte.runtime");
 /** What the namespaces register with VS Code. */
@@ -10,14 +13,12 @@ const REGISTERS = /^(?:register|create)[A-Z]/;
 /** What the person sees and works in, which no cleanup closes. */
 const KEPT_OPEN = new Set(["createTerminal", "createWebviewPanel"]);
 
-/**
- *
- */
+/** What is kept of an extension across every version of the runtime. */
 export interface Ledger {
   /** What VS Code holds and is not disposed yet */
   registrations: Set<{ dispose(): unknown }>;
   /** The recording `vscode` of each real one, which keeps its identity */
-  recorded: WeakMap<object, any>;
+  recorded: WeakMap<object, object>;
   /** Ends the core that runs now */
   end: (() => Promise<void>) | undefined;
   /** The entrypoints that ran when the runtime was last handed over */
@@ -37,11 +38,9 @@ export interface Ledger {
   notice: string | undefined;
 }
 
-/**
- *
- */
+/** The ledger of the extension at `root`, made at its first use. */
 export function ledgerOf(root: string) {
-  const holder = globalThis as { [LEDGERS]?: Map<string, Ledger> };
+  const holder: typeof globalThis & { [LEDGERS]?: Map<string, Ledger> } = globalThis;
   const ledgers = (holder[LEDGERS] ??= new Map());
   let ledger = ledgers.get(root);
   if (!ledger) {
@@ -61,14 +60,21 @@ export function ledgerOf(root: string) {
   return ledger;
 }
 
-function note({ registrations, result }: { registrations: Ledger["registrations"]; result: any }) {
-  if (typeof result?.dispose !== "function") {
+/** What VS Code answers a registration with, whose `dispose` can be watched. */
+const isRegistration = lazyGuard(z =>
+  z.custom<{ dispose: (this: unknown, ...args: unknown[]) => unknown }>(
+    value => typeof value === "object" && value !== null && "dispose" in value && typeof value.dispose === "function"
+  )
+);
+
+function note({ registrations, result }: { registrations: Ledger["registrations"]; result: unknown }) {
+  if (!isRegistration(result)) {
     return result;
   }
 
   const dispose = result.dispose;
   try {
-    result.dispose = function (...args: unknown[]) {
+    result.dispose = function (...args) {
       registrations.delete(result);
       return dispose.apply(this, args);
     };
@@ -81,12 +87,12 @@ function note({ registrations, result }: { registrations: Ledger["registrations"
 }
 
 /** A copy of a namespace whose registrations are noted; VS Code freezes its namespaces, so a copy. */
-function recordNamespace({ namespace, registrations }: { namespace: any; registrations: Ledger["registrations"] }) {
-  if (typeof namespace !== "object" || namespace === null) {
+function recordNamespace({ namespace, registrations }: { namespace: unknown; registrations: Ledger["registrations"] }) {
+  if (!isObject(namespace)) {
     return namespace;
   }
 
-  const descriptors = Object.getOwnPropertyDescriptors(namespace);
+  const descriptors: PropertyDescriptorMap = Object.getOwnPropertyDescriptors(namespace);
   const names = Object.keys(descriptors).filter(
     name => REGISTERS.test(name) && !KEPT_OPEN.has(name) && typeof descriptors[name]?.value === "function"
   );
@@ -95,7 +101,11 @@ function recordNamespace({ namespace, registrations }: { namespace: any; registr
   }
 
   for (const name of names) {
-    const register = descriptors[name]?.value;
+    const register: unknown = descriptors[name]?.value;
+    if (!isFunction(register)) {
+      continue;
+    }
+
     descriptors[name] = {
       configurable: true,
       enumerable: true,
@@ -107,14 +117,15 @@ function recordNamespace({ namespace, registrations }: { namespace: any; registr
         })
     };
   }
-  return Object.defineProperties({}, descriptors);
+  const copy: object = Object.defineProperties({}, descriptors);
+  return copy;
 }
 
 /** `vscode` with every registration noted in the ledger. */
-export function recording<V extends object>({ ledger, vscode }: { ledger: Ledger; vscode: V }) {
+export function recording<Api extends object>({ ledger, vscode }: { ledger: Ledger; vscode: Api }) {
   let recorded = ledger.recorded.get(vscode);
   if (!recorded) {
-    const descriptors = Object.getOwnPropertyDescriptors(vscode);
+    const descriptors: PropertyDescriptorMap = Object.getOwnPropertyDescriptors(vscode);
     for (const descriptor of Object.values(descriptors)) {
       if ("value" in descriptor) {
         descriptor.value = recordNamespace({
@@ -125,6 +136,10 @@ export function recording<V extends object>({ ledger, vscode }: { ledger: Ledger
     }
     recorded = Object.defineProperties({}, descriptors);
     ledger.recorded.set(vscode, recorded);
+  }
+
+  if (!isTypedAs<Api>(recorded)) {
+    throw new TypeError("VS Code's API was not recorded");
   }
 
   return recorded;

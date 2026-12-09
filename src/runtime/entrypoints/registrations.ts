@@ -3,11 +3,11 @@
 import type * as vscodeTypes from "vscode";
 import type { ExtensionContext } from "vscode";
 
+import type { Entrypoint } from "#entrypoint/define.ts";
+import type { EntrypointKind } from "#entrypoint/define.ts";
 import type { Tag } from "#runtime/relay/generation-clock.ts";
 import { openRequest } from "#runtime/relay/request-channels.ts";
 
-import type { Entrypoint } from "../../entrypoint/define.ts";
-import type { EntrypointKind } from "../../entrypoint/define.ts";
 import { languageFeature, workspaceSymbolProvider } from "./language-registrations.ts";
 import { LISTENER_REGISTRATIONS } from "./listener-registrations.ts";
 import { PLATFORM_REGISTRATIONS } from "./platform-registrations.ts";
@@ -15,21 +15,17 @@ import { UI_REGISTRATIONS } from "./ui-registrations.ts";
 
 type Kinds = typeof EntrypointKind;
 type RegistrationKind = Exclude<Entrypoint["kind"], Kinds["EXTENSION"]>;
-/**
- *
- */
+/** Makes the `fetch` that belongs to one generation of an entrypoint, where requests are relayed. */
 export type FetchAs = ((tag: Tag) => typeof fetch) | undefined;
-/**
- *
- */
-export type Register<K extends RegistrationKind> = (parts: {
+/** Registers one kind of entrypoint with VS Code. */
+export type Register<Kind extends RegistrationKind> = (parts: {
   vscode: typeof vscodeTypes;
-  definition: Extract<Entrypoint, { kind: K }>;
+  definition: Extract<Entrypoint, { kind: Kind }>;
   context: ExtensionContext;
   fetchAs?: FetchAs;
 }) => { dispose(): unknown };
 
-export const REGISTRATIONS: { [K in RegistrationKind]: Register<K> } = {
+export const REGISTRATIONS: { [Kind in RegistrationKind]: Register<Kind> } = {
   // The manifest declares settings and view containers, so there is nothing to register
   settings: () => ({ dispose() {} }),
   viewContainer: () => ({ dispose() {} }),
@@ -78,8 +74,13 @@ export const REGISTRATIONS: { [K in RegistrationKind]: Register<K> } = {
   ...LISTENER_REGISTRATIONS
 };
 
+// A method's parameter is checked both ways, so the registration of one kind fits where the one of any kind is asked
+type AnyRegister = {
+  register(parts: Parameters<Register<RegistrationKind>>[0]): { dispose(): unknown };
+}["register"];
+
 /** Registers what the definition names. */
-export function register(parts: Parameters<Register<any>>[0]) {
-  const kind = parts.definition.kind as RegistrationKind;
-  return (REGISTRATIONS[kind] as Register<any>)(parts);
+export function register(parts: Parameters<AnyRegister>[0]) {
+  const registerKind: AnyRegister = REGISTRATIONS[parts.definition.kind];
+  return registerKind(parts);
 }

@@ -1,15 +1,16 @@
 // The `window` and `languages` functions whose results outlive generations, and what ends them.
 
-import type { Disposable } from "vscode";
+import type { EventEmitter, TreeItem, WebviewPanelSerializer } from "vscode";
 
-import { disposeAll } from "#runtime/live/disposables.ts";
-import type { Generation } from "#runtime/live/generation.ts";
-import type { Surfaces } from "#runtime/live/surfaces.ts";
+import { disposeAll } from "#runtime/live/generation/disposables.ts";
+import type { Generation } from "#runtime/live/generation/generation.ts";
+import type { Surfaces } from "#runtime/live/surfaces/surfaces.ts";
 import { createStore } from "#runtime/swap/kernel.ts";
 import type { Store } from "#runtime/swap/kernel.ts";
 
+import { isCommands } from "./api-guards.ts";
 import { createControllers } from "./controllers.ts";
-import { createItemStates } from "./item-state.ts";
+import { createItemStates, LANGUAGE_STATUS_FIELDS, STATUS_BAR_FIELDS } from "./item-state.ts";
 import { createCommandRuns } from "./opened/command-runs.ts";
 import { DEFINED_BOX } from "./opened/defined-box.ts";
 import type { BoxKind } from "./opened/defined-box.ts";
@@ -18,72 +19,54 @@ import { createQuickInputs } from "./opened/quick-inputs.ts";
 import { createOutputChannels } from "./output-channels.ts";
 import { createPtyRelays } from "./pty-relay.ts";
 import type { Lasting, Relay } from "./pty-relay.ts";
-import type { Entry } from "./resources.ts";
 import { createKeptResources, required } from "./resources.ts";
-import type { Resource } from "./resources.ts";
-import type { Create } from "./resources.ts";
+import type { Entry, Resource } from "./resources.ts";
 import { createTerminals } from "./terminals.ts";
 import { createTestRuns } from "./test-runs.ts";
 import { createPageStateReader } from "./views/page-state.ts";
 import { createPanels } from "./views/panels.ts";
 import { createTreeViews } from "./views/tree-views.ts";
 
-type Kept = Entry<Disposable>;
+type Kept = Entry<Resource>;
 
-/** What the user sees of each kind of status item. */
-const STATUS_BAR_FIELDS = [
-  "name",
-  "text",
-  "tooltip",
-  "command",
-  "color",
-  "backgroundColor",
-  "accessibilityInformation"
-] as const;
-const LANGUAGE_STATUS_FIELDS = [
-  "name",
-  "text",
-  "detail",
-  "severity",
-  "command",
-  "busy",
-  "accessibilityInformation"
-] as const;
-/**
- *
- */
+/** What is kept of the real `vscode.window`. */
 export interface KeptWindow {
   /** VS Code's `createOutputChannel` */
   createOutputChannel: Parameters<typeof createOutputChannels>[0]["window"]["createOutputChannel"];
   /** VS Code's `createTerminal` */
-  createTerminal?: Create;
+  createTerminal?(...args: unknown[]): unknown;
   /** VS Code's `createStatusBarItem` */
-  createStatusBarItem?: Create;
+  createStatusBarItem?(...args: unknown[]): unknown;
   /** VS Code's `createTextEditorDecorationType` */
-  createTextEditorDecorationType?: Create;
+  createTextEditorDecorationType?(...args: unknown[]): unknown;
   /** VS Code's `createQuickPick` */
-  createQuickPick?: Create;
+  createQuickPick?(...args: unknown[]): unknown;
   /** VS Code's `createInputBox` */
-  createInputBox?: Create;
+  createInputBox?(...args: unknown[]): unknown;
 }
 
-/**
- *
- */
+/** What is kept of the real `vscode` module. */
+interface KeptVscode extends Record<"EventEmitter", new () => EventEmitter<unknown>> {
+  window: KeptWindow;
+  commands?: object;
+  languages?: object;
+}
+
+/** Everything the extension creates that stays on screen over a swap. */
 export function createKept(parts: {
   /** The real module */
-  vscode: Record<string, any> & { window: KeptWindow };
+  vscode: KeptVscode;
   generation: Generation;
   surfaces: Surfaces;
   createPanel: Parameters<typeof createPanels>[0]["createPanel"];
-  registerSerializer: (viewType: string, serializer: any) => unknown;
+  registerSerializer(viewType: string, serializer: WebviewPanelSerializer): unknown;
   /** Keys what a swap says to a page */
   swapMessage: string;
   /** Runs what outlives its generation */
   lasting: Lasting;
   store?: Store;
   /** What VS Code is given for a tree item */
-  treeItem?: (item: any) => any;
+  treeItem?: (item: TreeItem) => TreeItem;
   /** Whether VS Code knows a tree view */
   isContributed?: (viewId: string) => boolean;
 }) {
@@ -97,7 +80,7 @@ export function createKept(parts: {
     store
   });
   const commandRuns = createCommandRuns({
-    commands,
+    commands: isCommands(commands) ? commands : undefined,
     generation,
     store
   });
@@ -156,7 +139,7 @@ export function createKept(parts: {
     name: "kept",
     create: () => ({
       /** The pseudoterminal each terminal runs. */
-      relays: new WeakMap() as WeakMap<Resource, Relay>,
+      relays: new WeakMap<Resource, Relay>(),
       entries: {
         terminals: new Set<Kept>(),
         collections: new Set<Kept>(),
@@ -196,14 +179,13 @@ export function createKept(parts: {
 
   /** What replaces VS Code's own functions, by namespace. */
   const replaced = {
-    ...controllers.factories,
     commands: {
       registerCommand: commandRuns.registerCommand
     },
     window: {
       ...prompts.functions,
       createWebviewPanel: panels.create,
-      registerWebviewPanelSerializer(viewType: string, serializer: any) {
+      registerWebviewPanelSerializer(viewType: string, serializer: WebviewPanelSerializer) {
         panels.remember({
           viewType,
           serializer
@@ -212,14 +194,20 @@ export function createKept(parts: {
       },
       createTreeView: treeViews.createTreeView,
       registerTreeDataProvider: treeViews.registerTreeDataProvider,
-      /** @param args - A message that hides itself keeps its time; one that does not ends with its code */
-      setStatusBarMessage(...args: any[]) {
-        const message = (window as any).setStatusBarMessage(...args);
+      /**
+       * Shows a message in the status bar.
+       * @param args - A message that hides itself keeps its time; one that does not ends with its code
+       */
+      setStatusBarMessage(...args: unknown[]) {
+        const message = required({
+          namespace: window,
+          name: "setStatusBarMessage"
+        })(...args);
         return args.length > 1 ? message : generation.adopt(message);
       },
       createOutputChannel: channels.createOutputChannel,
-      createTerminal: (...args: any[]) => terminals.create(args),
-      createStatusBarItem: (...args: any[]) =>
+      createTerminal: (...args: unknown[]) => terminals.create(args),
+      createStatusBarItem: (...args: unknown[]) =>
         redrawn.statusBarItems.claim({
           // Its id, alignment and priority, none of which can change later
           key: keyOf(args[0], args[1], args[2]),
@@ -233,7 +221,7 @@ export function createKept(parts: {
             }),
           adopt: items.adopt
         }),
-      createTextEditorDecorationType: (options: any) =>
+      createTextEditorDecorationType: (options: unknown) =>
         redrawn.decorationTypes.claim({
           key: keyOf(options),
           create: () =>
@@ -297,17 +285,41 @@ export function createKept(parts: {
     }
   };
 
-  const namespaces = Object.fromEntries(
-    Object.entries(replaced).map(([name, functions]) => [
-      name,
-      store.escape({
-        prefix: `kept.${name}`,
-        functions
-      })
-    ])
-  ) as typeof replaced;
+  function escaped<Functions extends object>({ name, functions }: { name: string; functions: Functions }) {
+    return store.escape({
+      prefix: `kept.${name}`,
+      functions
+    });
+  }
 
-  /** @param scope - The entrypoint whose generation ended, or every one */
+  const namespaces = {
+    ...Object.fromEntries(
+      Object.entries(controllers.factories).map(([name, functions]) => [
+        name,
+        escaped({
+          name,
+          functions
+        })
+      ])
+    ),
+    commands: escaped({
+      name: "commands",
+      functions: replaced.commands
+    }),
+    window: escaped({
+      name: "window",
+      functions: replaced.window
+    }),
+    languages: escaped({
+      name: "languages",
+      functions: replaced.languages
+    })
+  };
+
+  /**
+   * Leaves what ended code held for the next generation.
+   * @param scope - The entrypoint whose generation ended, or every one
+   */
   function release(scope?: string) {
     for (const kind of [
       terminals.resources,
@@ -337,7 +349,10 @@ export function createKept(parts: {
     return errors;
   }
 
-  /** @returns What disposing everything but the terminals threw */
+  /**
+   * Disposes everything but the terminals.
+   * @returns What disposing it threw
+   */
   function dispose() {
     return [
       ...disposeAll(channels.release()),
@@ -345,7 +360,10 @@ export function createKept(parts: {
     ];
   }
 
-  /** @returns What disposing what VS Code holds by the extension's ids threw; nothing the user has open closes */
+  /**
+   * Disposes what VS Code holds by the extension's ids; nothing the user has open closes.
+   * @returns What disposing it threw
+   */
   function releaseRegistrations() {
     return [controllers, treeViews, ...Object.values(redrawn)].flatMap(kind => kind.dropAll());
   }

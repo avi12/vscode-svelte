@@ -1,13 +1,14 @@
 // What a generation's life leaves to say or to undo: the manifest problems of what runs, and the subscriptions of what stops
 
+import type { Entrypoint } from "#entrypoint/define.ts";
 import type * as contributionsTypes from "#runtime/entrypoints/contributions.ts";
 import { logDisposeErrors } from "#runtime/host/log.ts";
 import type { Log } from "#runtime/host/log.ts";
 
-import type { Entrypoint } from "../../../entrypoint/define.ts";
-
+/** Required at each use, so what runs after a signal is the version on disk. */
 function contributionsModule() {
-  return require("#runtime/entrypoints/contributions.ts");
+  const found: typeof contributionsTypes = require("#runtime/entrypoints/contributions.ts");
+  return found;
 }
 
 /** Says what the running entrypoints need that the installed manifest does not hold, once each. */
@@ -29,8 +30,7 @@ export function reportProblems({
     return;
   }
 
-  // Required at each use, so what runs after a signal is the version on disk
-  const { checkContributions } = contributionsModule() as typeof contributionsTypes;
+  const { checkContributions } = contributionsModule();
   for (const problem of checkContributions({
     manifest,
     definitions

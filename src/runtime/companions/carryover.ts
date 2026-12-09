@@ -6,6 +6,8 @@ import { cp } from "node:fs/promises";
 
 import type { ExtensionContext } from "vscode";
 
+import { lazyGuard } from "#runtime/shared/zod/guard.ts";
+
 /** What waits for each successor, by its id; a symbol every copy of the loader shares. */
 const CARRIED = Symbol.for("vscode-svelte.carried-state");
 const MEMENTOS = ["globalState", "workspaceState"] as const;
@@ -21,19 +23,32 @@ interface Carried {
   folders: Partial<Record<(typeof FOLDERS)[number], string>>;
 }
 
+const isWaiting = lazyGuard(z => z.custom<Map<string, Carried>>(value => value instanceof Map));
+
 function waiting() {
-  const shared = globalThis as typeof globalThis & { [CARRIED]?: Map<string, Carried> };
-  return (shared[CARRIED] ??= new Map());
+  const found: unknown = Object.getOwnPropertyDescriptor(globalThis, CARRIED)?.value;
+  if (isWaiting(found)) {
+    return found;
+  }
+
+  const made = new Map<string, Carried>();
+  Object.assign(globalThis, { [CARRIED]: made });
+  return made;
 }
 
 /** Keeps what this extension holds for the extension `successor`. */
 export async function leave({ context, successor }: { context: Context; successor: string }) {
   const secrets = (await context.secrets?.keys?.()) ?? [];
 
+  const state: Carried["state"] = [];
+  for (const name of MEMENTOS) {
+    for (const key of context[name]?.keys() ?? []) {
+      state.push([name, key, context[name].get(key)]);
+    }
+  }
+
   const carried: Carried = {
-    state: MEMENTOS.flatMap(name =>
-      (context[name]?.keys() ?? []).map(key => [name, key, context[name].get(key)] as Carried["state"][number])
-    ),
+    state,
     hasSecrets: secrets.length > 0,
     folders: Object.fromEntries(FOLDERS.map(name => [name, context[name]?.fsPath]))
   };
@@ -43,12 +58,16 @@ export async function leave({ context, successor }: { context: Context; successo
 /** Takes what a predecessor left for this extension, before any of its code runs. What it already holds stays. */
 export async function receive({ context, log }: { context: Context; log: (line: string) => void }) {
   const id = context.extension?.id?.toLowerCase();
-  const carried = id === undefined ? undefined : waiting().get(id);
+  if (id === undefined) {
+    return;
+  }
+
+  const carried = waiting().get(id);
   if (!carried) {
     return;
   }
 
-  waiting().delete(id as string);
+  waiting().delete(id);
   try {
     for (const [name, key, value] of carried.state) {
       if (context[name].get(key) === undefined) {

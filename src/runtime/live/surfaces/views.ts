@@ -1,13 +1,24 @@
-import type { WebviewViewProvider, window as vscodeWindow, WebviewView, CancellationToken } from "vscode";
+import type {
+  CancellationToken,
+  window as vscodeWindow,
+  WebviewView,
+  WebviewViewProvider,
+  WebviewViewResolveContext
+} from "vscode";
 
+import type { Disposable } from "#runtime/live/generation/disposables.ts";
+import { leaveViews, takeView } from "#runtime/live/webviews/handoff.ts";
+import { viewOptions, wantView } from "#runtime/live/webviews/registration-options.ts";
+import { lazyGuard } from "#runtime/shared/zod/guard.ts";
 import { createStore } from "#runtime/swap/kernel.ts";
 import type { Store } from "#runtime/swap/kernel.ts";
 
-import type { Disposable } from "./disposables.ts";
 import type { Surfaces } from "./surfaces.ts";
-import type { KeptType } from "./surfaces.ts";
-import { leaveViews, takeView } from "./webviews/handoff.ts";
-import { viewOptions, wantView } from "./webviews/registration-options.ts";
+import type { KeptType, ResolveParts } from "./surfaces.ts";
+
+const isResolveContext = lazyGuard(z =>
+  z.custom<WebviewViewResolveContext>(value => typeof value === "object" && value !== null)
+);
 
 /** Names how a view is resolved. */
 const RESOLVER = "view";
@@ -15,9 +26,7 @@ const RESOLVER = "view";
 type Provider = WebviewViewProvider;
 type KeptViewType = KeptType<Provider>;
 type ViewOptions = Parameters<typeof vscodeWindow.registerWebviewViewProvider>[2];
-/**
- *
- */
+/** The signature of `window.registerWebviewViewProvider`. */
 export type Register = (viewType: string, provider: Provider, options?: ViewOptions) => Disposable;
 
 /** The live `window.registerWebviewViewProvider`. */
@@ -34,13 +43,15 @@ export function createViewRegistrar({
 }) {
   const viewTypes = store.state({
     name: "views",
-    create: () => new Map() as Map<string, KeptViewType>
+    create: () => new Map<string, KeptViewType>()
   });
 
   surfaces.resolving({
     resolver: RESOLVER,
-    resolve: ({ provider, wrapped, request, token, isAgain }) =>
-      provider.resolveWebviewView(wrapped, isAgain ? { state: undefined } : request, token)
+    resolve({ provider, wrapped, request, token, isAgain }: ResolveParts<Provider, WebviewView, unknown>) {
+      const isFirst = !isAgain && isResolveContext(request);
+      return provider.resolveWebviewView(wrapped, isFirst ? request : { state: undefined }, token);
+    }
   });
   const resolveView = store.delegating({
     name: "views.resolve",
@@ -86,7 +97,7 @@ export function createViewRegistrar({
       /** The ids of the registered views on screen. */
       visibleViews: () =>
         [...viewTypes].flatMap(([viewType, kept]) =>
-          [...kept.surfaces].some(surface => Object(surface.real).visible === true) ? [viewType] : []
+          [...kept.surfaces].some(surface => surface.real.visible === true) ? [viewType] : []
         ),
       /**
        * Leaves the view types for the loader of the renamed extension, which takes them with their open views.

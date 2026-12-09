@@ -3,27 +3,24 @@
 // history VS Code holds runs their code; an undo of such an edit changes that document, and the shown one is opened
 // again from its backup
 
-import type { CustomDocument } from "vscode";
-import type { Uri, CustomReadonlyEditorProvider, CancellationToken } from "vscode";
+import type { CancellationToken, CustomDocument, CustomReadonlyEditorProvider, Uri } from "vscode";
 
 import type { HandoffCustomEditorProvider } from "#entrypoint/define.ts";
 import type { OwningModule } from "#runtime/live/handles/registry.ts";
-import { NEVER_CANCELLED } from "#runtime/live/surfaces.ts";
+import { isBackupProvider, isHandoffProvider, membersOf } from "#runtime/live/kept/api-guards.ts";
+import { NEVER_CANCELLED } from "#runtime/live/surfaces/surfaces.ts";
 
-import type { DocumentRecord } from "./custom-documents.ts";
+import type { DocumentRecord } from "./document-record.ts";
 
-/**
- *
- */
+/** Names where the next backup may be written, if anywhere. */
 export type Destination = () => Uri | undefined;
 
 type Provider = CustomReadonlyEditorProvider;
 type HandoffProvider = HandoffCustomEditorProvider;
 
-function canHandOff(provider: Provider): provider is HandoffProvider {
-  const { handoffVersion, handoff, adopt, undoEdit, redoEdit } = provider as Partial<HandoffProvider>;
-  const hasVersion = typeof handoffVersion === "number";
-  return hasVersion && [handoff, adopt, undoEdit, redoEdit].every(member => typeof member === "function");
+/** Whether a provider can pass its edited documents on, and take them over. */
+export function canHandOff(provider: Provider): provider is HandoffProvider {
+  return isHandoffProvider(provider);
 }
 
 /** Both providers when the record's edited document can move from one to the other. */
@@ -50,10 +47,18 @@ export function handoffBetween({
 }
 
 /** Whether the new provider can open what the old one backs up. Differing handoff versions say it cannot. */
-export function canRestore({ previous, next, destination }: { previous: any; next: any; destination: Destination }) {
-  const versions = [previous.handoffVersion, next.handoffVersion];
+export function canRestore({
+  previous,
+  next,
+  destination
+}: {
+  previous: Provider | undefined;
+  next: Provider;
+  destination: Destination;
+}) {
+  const versions = [previous, next].map(provider => membersOf(provider)["handoffVersion"]);
   const isRefused = versions.every(version => typeof version === "number") && versions[0] !== versions[1];
-  return !isRefused && typeof previous.backupCustomDocument === "function" && destination() !== undefined;
+  return !isRefused && isBackupProvider(previous) && destination() !== undefined;
 }
 
 /** `source` as `provider` opens it from its backup. */
@@ -66,12 +71,18 @@ async function openFromBackup({
 }: {
   record: DocumentRecord;
   source: CustomDocument;
-  provider: any;
+  provider: Provider;
   destination: Destination;
   token: CancellationToken;
 }) {
   const opener = record.openers.get(source);
-  const backup = await opener.backupCustomDocument(source, { destination: destination() }, token);
+  const folder = destination();
+  const canBackUp = isBackupProvider(opener) && folder !== undefined;
+  if (!canBackUp) {
+    throw new TypeError(`No backup can be taken of ${record.handle.uri}`);
+  }
+
+  const backup = await opener.backupCustomDocument(source, { destination: folder }, token);
   try {
     return await provider.openCustomDocument(
       record.handle.uri,
@@ -96,7 +107,10 @@ function shelve({ record, replaced }: { record: DocumentRecord; replaced: Custom
   replaced.dispose();
 }
 
-/** @param parts - What the documents' own module lends */
+/**
+ * Makes the functions that move an edited document to another provider.
+ * @param parts - What the documents' own module lends
+ */
 export function createRestorer(parts: {
   byReal: WeakMap<CustomDocument, DocumentRecord>;
   destination: Destination;
@@ -105,8 +119,13 @@ export function createRestorer(parts: {
   within: <T>(parts: { record: DocumentRecord; task: () => T }) => T;
   newOwner: () => OwningModule;
   end: (ended: OwningModule[]) => void;
-  keepFrom: (parts: { record: DocumentRecord; provider: any }) => void;
-  disposeReplaced: (parts: any) => Promise<void>;
+  keepFrom: (parts: { record: DocumentRecord; provider: Provider }) => void;
+  disposeReplaced: (parts: {
+    record: DocumentRecord;
+    previous: Promise<CustomDocument> | undefined;
+    next: CustomDocument;
+    stale: OwningModule[];
+  }) => Promise<void>;
 }) {
   const { byReal, destination, onError, onReplaced, within, newOwner, end, keepFrom, disposeReplaced } = parts;
   /** Runs an edit's own code on the document that made it, then shows that document's state. */
@@ -125,14 +144,15 @@ export function createRestorer(parts: {
       task: own
     });
     const isShown = current === source || !record.shadows.has(source);
-    if (isShown) {
+    const provider = record.openedBy;
+    if (isShown || !provider) {
       return;
     }
 
     await restore({
       record,
       source,
-      provider: record.openedBy,
+      provider,
       token: NEVER_CANCELLED
     });
     await onReplaced(record);
@@ -147,15 +167,19 @@ export function createRestorer(parts: {
   }: {
     record: DocumentRecord;
     /** Whose document `make` answers */
-    provider: any;
+    provider: Provider;
     make: (previous: CustomDocument) => Promise<CustomDocument>;
     settle: (parts: { document: CustomDocument; previous: CustomDocument }) => unknown;
   }) {
-    const current = record.real as Promise<CustomDocument>;
-    const from = record.openedBy;
+    const { real: current, openedBy: from } = record;
+    if (!current) {
+      throw new TypeError(`No document of ${record.handle.uri} to replace`);
+    }
+
+    const shown = current;
 
     async function move() {
-      const previous = await current;
+      const previous = await shown;
       // What the old document started may be handed on, so its owners stay beside the new one
       const owner = newOwner();
       record.owners.push(owner);
@@ -198,8 +222,8 @@ export function createRestorer(parts: {
   }: {
     record: DocumentRecord;
     source: CustomDocument | undefined;
-    provider: any;
-    token: any;
+    provider: Provider;
+    token: CancellationToken;
   }) {
     return replaceDocument({
       record,

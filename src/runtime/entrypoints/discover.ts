@@ -16,9 +16,7 @@ export const HostTarget = {
 } as const;
 const TARGETS = Object.values(HostTarget);
 
-/**
- *
- */
+/** One entrypoint found among the extension's files. */
 export interface HostEntrypoint {
   /** The file's or folder's name. */
   name: string;
@@ -27,9 +25,7 @@ export interface HostEntrypoint {
   /** The only extension host it runs in; both without one. */
   target?: Target;
 }
-/**
- *
- */
+/** An extension host an entrypoint can be limited to. */
 export type Target = (typeof HostTarget)[keyof typeof HostTarget];
 
 /**
@@ -50,11 +46,7 @@ export function discoverEntrypoints({
   folder: string;
   pageEntry: string;
   host?: Target | undefined;
-}): {
-  folder: string;
-  hosts: HostEntrypoint[];
-  pages: string[];
-} {
+}) {
   const directory = path.resolve(root, folder);
 
   const hosts: HostEntrypoint[] = [];
@@ -132,10 +124,7 @@ function addFolderHosts({ hosts, name, folder }: { hosts: HostEntrypoint[]; name
 }
 
 /** The entrypoint a module file's name without `.ts` gives, if any. */
-function nameOf(stem: string): {
-  name: string;
-  target?: Target;
-} | null {
+function nameOf(stem: string) {
   const [name = "", suffix, ...rest] = stem.split(".");
   if (suffix === undefined) {
     return {

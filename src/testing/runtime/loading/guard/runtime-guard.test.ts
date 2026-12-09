@@ -166,11 +166,11 @@ function defineGuardTests() {
   it("leaves it untouched when a module is cut short where it still parses", async () => {
     const events = state.events.length;
     await saveBroken({
-      name: "live/views.cjs",
+      name: "live/surfaces/views.cjs",
       change: () => `"use strict";\n`
     });
     assert.equal(state.events.length, events);
-    await saveFixed("live/views.cjs");
+    await saveFixed("live/surfaces/views.cjs");
   });
 
   it("rolls back when the new runtime fails to start", async () => {

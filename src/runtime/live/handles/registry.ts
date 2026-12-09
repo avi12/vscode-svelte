@@ -4,9 +4,9 @@
 
 import { AsyncLocalStorage } from "node:async_hooks";
 
-import { advance, Phase, phaseOf } from "#runtime/live/disposables.ts";
-import type { PhaseName } from "#runtime/live/disposables.ts";
-import { currentOwner, onHandBack } from "#runtime/live/invocations.ts";
+import { advance, Phase, phaseOf } from "#runtime/live/generation/disposables.ts";
+import type { PhaseName } from "#runtime/live/generation/disposables.ts";
+import { currentOwner, onHandBack } from "#runtime/live/operations/invocations.ts";
 import type { Tag } from "#runtime/relay/generation-clock.ts";
 import type { GenerationClock } from "#runtime/relay/generation-clock.ts";
 import type { Store } from "#runtime/swap/kernel.ts";
@@ -41,14 +41,10 @@ type Owned = Tag & {
   cancel: () => unknown;
   phase?: PhaseName;
 };
-/**
- *
- */
+/** What `createHandles` makes. */
 export type Handles = ReturnType<typeof createHandles>;
 
-/**
- *
- */
+/** Notes what each generation holds, and ends it when the generation is swapped out. */
 export function createHandles({
   store,
   clock,
@@ -66,17 +62,17 @@ export function createHandles({
   const state = store.state({
     name: "handles",
     create: () => ({
-      owned: new Map() as Map<unknown, Owned>,
+      owned: new Map<unknown, Owned>(),
       /** The context keys set, and by which generation. */
-      contexts: new Map() as Map<string, Tag>,
+      contexts: new Map<string, Tag>(),
       /** The latest generation of each entrypoint whose handles were ended. */
-      released: new Map() as Map<string | undefined, number>
+      released: new Map<string | undefined, number>()
     })
   });
   const { owned, contexts, released } = state;
   const { keeping } = store.state({
     name: "handles.keeping",
-    create: () => ({ keeping: new AsyncLocalStorage() as AsyncLocalStorage<OwningModule> })
+    create: () => ({ keeping: new AsyncLocalStorage<OwningModule>() })
   });
 
   function isReleased({ scope, generation }: Tag) {
@@ -162,11 +158,11 @@ export function createHandles({
        * Runs `task`, a method of an object that stays over swaps, such as an open terminal's pseudoterminal: what it
        * starts, then or later, stays with that object, which ends it itself.
        */
-      lasting(task: () => unknown) {
+      lasting<Result>(task: () => Result) {
         return keeping.run(LASTING, task);
       },
       /** Runs `task` as `owner`'s: what it starts, then or later, ends with `endOwner`, not with a generation. */
-      keep({ owner, task }: { owner: OwningModule; task: () => unknown }) {
+      keep<Result>({ owner, task }: { owner: OwningModule; task: () => Result }) {
         return keeping.run(owner, task);
       },
       /** Ends what the owner's tasks started, and whatever they still start. */

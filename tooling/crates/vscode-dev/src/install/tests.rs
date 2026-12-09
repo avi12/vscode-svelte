@@ -331,9 +331,9 @@ fn the_running_loader_takes_new_options_and_names_the_changed_modules(
         changes(MOVED_PORT)?,
         (LoaderChange::Reconfigured, false, Vec::new())
     );
-    edit("live/views.cjs")?;
+    edit("live/surfaces/views.cjs")?;
     let replaced = |name: &str| (LoaderChange::Replaced, false, vec![name.to_owned()]);
-    assert_eq!(changes(MOVED_PORT)?, replaced("live/views.cjs"));
+    assert_eq!(changes(MOVED_PORT)?, replaced("live/surfaces/views.cjs"));
     edit("loader.cjs")?;
     assert_eq!(
         changes(MOVED_PORT)?,

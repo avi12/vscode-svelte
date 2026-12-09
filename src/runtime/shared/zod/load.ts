@@ -4,6 +4,7 @@ import path from "node:path";
 
 import { provideZod } from "./instance.ts";
 
+/** Provides the zod installed in `packageFolder`. */
 export function loadZod(packageFolder: string) {
   provideZod(createRequire(path.join(packageFolder, "package.json"))("zod/mini"));
 }

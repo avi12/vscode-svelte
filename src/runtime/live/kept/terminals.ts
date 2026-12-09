@@ -1,18 +1,16 @@
 // Terminals outlive their generation, with each pseudoterminal behind a relay that moves to the next one's.
 
-import type { Pseudoterminal } from "vscode";
-
+import { isObject } from "#runtime/shared/zod/shapes.ts";
 import type { Store } from "#runtime/swap/kernel.ts";
 
+import { isPseudoterminal } from "./api-guards.ts";
 import type { KeptWindow } from "./index.ts";
 import { terminalKey } from "./keys.ts";
 import type { createPtyRelays, Relay } from "./pty-relay.ts";
 import { createKeptResources, required } from "./resources.ts";
-import type { Resource } from "./resources.ts";
+import type { Entry, Resource } from "./resources.ts";
 
-/**
- *
- */
+/** Keeps the terminals, moving each one's pseudoterminal to the next generation's. */
 export function createTerminals({
   window,
   ptys,
@@ -27,7 +25,7 @@ export function createTerminals({
   relays: WeakMap<Resource, Relay>;
   scopeOf: () => string | undefined;
   store: Store;
-  entries: Set<any>;
+  entries: Set<Entry<Resource>>;
 }) {
   /** Never disposed for the extension: the user may be using them. */
   const resources = createKeptResources({
@@ -38,8 +36,10 @@ export function createTerminals({
   });
 
   /** `window.createTerminal`, with a pseudoterminal behind a relay. */
-  function create(args: any[]) {
-    const pty = args[0]?.pty as Pseudoterminal | undefined;
+  function create(args: unknown[]) {
+    const [options] = args;
+    const given = isObject(options) ? options["pty"] : undefined;
+    const pty = isPseudoterminal(given) ? given : undefined;
     return resources.claim({
       key: terminalKey(args),
       create() {
@@ -55,7 +55,7 @@ export function createTerminals({
           namespace: window,
           name: "createTerminal"
         })({
-          ...args[0],
+          ...(isObject(options) && options),
           pty: relayed.pty
         });
         relays.set(terminal, relayed.relay);

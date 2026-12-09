@@ -14,11 +14,7 @@ export function editOf({
   end: number;
   isDynamic: boolean;
   target: string;
-}): {
-  start: number;
-  end: number;
-  text: string;
-} {
+}) {
   const literal = JSON.stringify(target);
   return {
     start,
@@ -27,9 +23,7 @@ export function editOf({
   };
 }
 
-/**
- *
- */
+/** The code with every edit applied to it. */
 export function applyEdits({
   code,
   edits

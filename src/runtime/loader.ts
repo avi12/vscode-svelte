@@ -3,17 +3,22 @@
 
 import path from "node:path";
 
-import type { Startup } from "./host/session.ts";
-import type { Change } from "./host/session.ts";
-import type { Session } from "./host/session.ts";
-import type { start as sessionStart } from "./host/session.ts";
+import type * as sessionTypes from "./host/session.ts";
+import type { Change, Session, Startup } from "./host/session.ts";
 
 const SESSION = path.join(__dirname, "host", "session.cjs");
 
-type Start = typeof sessionStart;
+type Start = typeof sessionTypes.start;
+
+/** What the loader's entry does. */
+interface Loader {
+  activate(context: Startup["context"]): Promise<unknown>;
+  deactivate(): Promise<void>;
+}
 
 function requireStart() {
-  return require(SESSION).start;
+  const found: typeof sessionTypes = require(SESSION);
+  return found.start;
 }
 
 /** The session of the modules as they are on disk now; on a failure the loaded ones stay. */
@@ -33,10 +38,7 @@ function requireStartAnew() {
 }
 
 /** The extension's entry: activation starts a session, and each change of the runtime replaces it. */
-export function createLoader(options: Startup["options"]): {
-  activate(context: Startup["context"]): Promise<unknown>;
-  deactivate(): Promise<void>;
-} {
+export function createLoader(options: Startup["options"]) {
   const exports: Startup["exports"] = {};
 
   let running:
@@ -47,7 +49,7 @@ export function createLoader(options: Startup["options"]): {
     | undefined;
   /** One replacement at a time. */
   let replacing: Promise<void> = Promise.resolve();
-  return {
+  const loader: Loader = {
     async activate(context) {
       const startup: Startup = {
         options,
@@ -68,7 +70,8 @@ export function createLoader(options: Startup["options"]): {
         try {
           next = requireStartAnew();
         } catch (error) {
-          session.log(`Could not apply the changed loader\n${Object(error).stack ?? error}`);
+          const said = error instanceof Error ? (error.stack ?? error) : error;
+          session.log(`Could not apply the changed loader\n${said}`);
           return;
         }
 
@@ -103,4 +106,5 @@ export function createLoader(options: Startup["options"]): {
       await stopping?.session.stop();
     }
   };
+  return loader;
 }

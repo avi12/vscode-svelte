@@ -4,70 +4,33 @@
 // when every edit is data the new code can undo, or else through its backup (`document-restore.cjs`); it is kept as it
 // is only when neither can carry its unsaved changes.
 
-import type { CustomDocument } from "vscode";
 import type {
+  CancellationToken,
+  CustomDocument,
+  CustomDocumentEditEvent,
   CustomDocumentOpenContext,
   CustomReadonlyEditorProvider,
-  CustomDocumentEditEvent,
-  CustomDocumentContentChangeEvent,
-  Uri,
-  CancellationToken
+  Uri
 } from "vscode";
 
 import type { HandoffCustomEditorProvider } from "#entrypoint/define.ts";
-import type { OwningModule, Handles } from "#runtime/live/handles/registry.ts";
+import type { OwningModule } from "#runtime/live/handles/registry.ts";
 import { createStore } from "#runtime/swap/kernel.ts";
 import type { Store } from "#runtime/swap/kernel.ts";
 
-import { canRestore, createRestorer, handoffBetween } from "./document-restore.ts";
+import type { ChangeEvent, DocumentRecord, Owners } from "./document-record.ts";
+import { canHandOff, canRestore, createRestorer, handoffBetween } from "./document-restore.ts";
 import type { Destination } from "./document-restore.ts";
 import { found, Missing, missing } from "./outcome.ts";
 import type { Outcome } from "./outcome.ts";
 
 type Owner = OwningModule;
-/**
- *
- */
-export type Owners = Pick<Handles, "keep" | "endOwner">;
 type OpenContext = CustomDocumentOpenContext;
 type Provider = CustomReadonlyEditorProvider;
-/**
- *
- */
-export type ChangeEvent = CustomDocumentEditEvent | CustomDocumentContentChangeEvent;
 type EditEvent = CustomDocumentEditEvent & { edit?: unknown };
 type HandoffProvider = HandoffCustomEditorProvider;
-/**
- *
- */
-export interface DocumentRecord {
-  /** What VS Code holds */
-  handle: CustomDocument;
-  /** How VS Code asked to open it */
-  openContext: OpenContext;
-  /** The provider that opened `real` */
-  openedBy: Provider | undefined;
-  /** The extension's own document */
-  real: Promise<CustomDocument> | undefined;
-  /** Whether it holds changes no new generation can read back from the file */
-  isEdited: boolean;
-  /** Whether every edit VS Code can undo is data another provider can apply */
-  isPortable: boolean;
-  /** Whether a handoff is under way */
-  isAdopting: boolean;
-  /** Whether `real` was made from another document's handoff */
-  isAdopted: boolean;
-  /** The provider the document was already found not to move to */
-  refusedBy: Provider | undefined;
-  /** Own what the document's code starts; the last one is the newest code's */
-  owners: Owner[];
-  /** The provider of each document opened */
-  openers: Map<CustomDocument, any>;
-  /** The documents the undo history runs */
-  authored: Set<CustomDocument>;
-  /** Replaced documents kept open for the history */
-  shadows: Set<CustomDocument>;
-}
+
+export type { ChangeEvent, DocumentRecord, Owners };
 
 /** A document opened again reads the file: it has no backup and no untitled content. */
 const FROM_FILE: OpenContext = Object.freeze({
@@ -82,9 +45,7 @@ function newOwner() {
   };
 }
 
-/**
- *
- */
+/** Holds the custom documents, moving each to the running code's provider. */
 export function createCustomDocuments(parts: {
   /** Keeps what a document starts for as long as it is held */
   owners: Owners;
@@ -103,8 +64,8 @@ export function createCustomDocuments(parts: {
   const { byHandle, byReal } = store.state({
     name: "documents",
     create: () => ({
-      byHandle: new WeakMap() as WeakMap<CustomDocument, DocumentRecord>,
-      byReal: new WeakMap() as WeakMap<CustomDocument, DocumentRecord>
+      byHandle: new WeakMap<CustomDocument, DocumentRecord>(),
+      byReal: new WeakMap<CustomDocument, DocumentRecord>()
     })
   });
   const disposeReal = store.delegating({
@@ -161,12 +122,24 @@ export function createCustomDocuments(parts: {
   /** Runs `task`, a call into the document's code, so that what it starts lasts as long as the document. */
   function within<T>({ record, task }: { record: DocumentRecord; task: () => T }) {
     const owner = record.owners.at(-1);
-    return owner
-      ? (owners.keep({
-          owner,
-          task
-        }) as T)
-      : task();
+    if (!owner) {
+      return task();
+    }
+
+    let done: { value: T } | undefined;
+    owners.keep({
+      owner,
+      task() {
+        done = { value: task() };
+        return done.value;
+      }
+    });
+
+    if (!done) {
+      throw new Error("The document's task did not run");
+    }
+
+    return done.value;
   }
 
   /**
@@ -207,13 +180,15 @@ export function createCustomDocuments(parts: {
     return record.real?.then(document =>
       within({
         record,
-        task: () =>
-          record.isAdopted
+        task() {
+          const provider = record.openedBy;
+          return record.isAdopted && provider && canHandOff(provider)
             ? handedOff({
-                provider: record.openedBy as HandoffProvider,
+                provider,
                 document
               })
-            : own()
+            : own();
+        }
       })
     );
   }
@@ -242,16 +217,16 @@ export function createCustomDocuments(parts: {
     return record;
   }
 
-  function recordOf(handle: CustomDocument): Outcome<DocumentRecord> {
+  function recordOf(handle: CustomDocument) {
     const record = byHandle.get(handle);
-    if (record === undefined) {
-      return missing({
-        reason: Missing.DOCUMENT,
-        uri: handle.uri
-      });
-    }
-
-    return found(record);
+    const outcome: Outcome<DocumentRecord> =
+      record === undefined
+        ? missing({
+            reason: Missing.DOCUMENT,
+            uri: handle.uri
+          })
+        : found(record);
+    return outcome;
   }
 
   /** Leaves the document on the code that has it, saying so once per new provider. */
@@ -278,11 +253,13 @@ export function createCustomDocuments(parts: {
       }
 
       if (record.isEdited) {
-        const handoff = handoffBetween({
-          record,
-          previous: openedBy as Provider,
-          next: provider
-        });
+        const handoff =
+          openedBy &&
+          handoffBetween({
+            record,
+            previous: openedBy,
+            next: provider
+          });
         if (handoff) {
           return moveDocument({
             record,

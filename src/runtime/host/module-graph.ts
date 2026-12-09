@@ -15,9 +15,7 @@ export interface HostModule {
   /** How stack frames name it, when not by its file. */
   stackName?: string;
 }
-/**
- *
- */
+/** The modules an engine evaluated. */
 export interface HostModules {
   /** Every module known, by id. */
   idToModuleMap: Map<string, HostModule>;

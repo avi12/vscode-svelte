@@ -31,7 +31,7 @@ let own = "";
 
 let holders: Map<string, string> = new Map();
 
-/** @param given - The extension's id and its companions */
+/** Remembers which ids the companion extensions contribute. */
 export function noteCompanions({
   id = "",
   extensions = []

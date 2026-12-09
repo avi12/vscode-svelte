@@ -4,11 +4,13 @@ import { OUTPUT_CHANNEL_NAME } from "#runtime/host/core.ts";
 import { describeError } from "#runtime/host/log.ts";
 import type { Startup } from "#runtime/host/session.ts";
 import type { Session } from "#runtime/host/session.ts";
+import { messageOf } from "#runtime/host/state/result.ts";
 import { loadZod } from "#runtime/shared/zod/load.ts";
 
 import { ledgerOf } from "./ledger.ts";
 import type { Ledger } from "./ledger.ts";
 import { createDormant, keptLine } from "./takeover.ts";
+import { vscodeModule } from "./vscode-module.ts";
 
 /** What the guard gives a start besides the loader's own */
 export interface Guarded {
@@ -32,8 +34,8 @@ export function guardStart({
   /** The modules of the session */
   graph: { adopt(): void };
   startSession: (startup: Startup & Guarded) => Promise<Session>;
-}): (startup: Startup) => Promise<Session> {
-  return async function start(startup) {
+}) {
+  return async function start(startup: Startup) {
     // Whatever loaded since, this session runs its own modules
     graph.adopt();
     loadZod(startup.options.packageFolder);
@@ -58,7 +60,7 @@ export function guardStart({
         handed?.output.appendLine(describeError(discardError));
       }
 
-      const [reason = ""] = String(Object(error).message ?? error).split("\n");
+      const [reason = ""] = String(messageOf(error) ?? error).split("\n");
       if (isTakeover) {
         const detail = failure.last ? ` (${failure.last})` : "";
         ledger.notice = keptLine(reason + detail);
@@ -68,7 +70,7 @@ export function guardStart({
       return createDormant({
         startup,
         ledger,
-        vscode: require("vscode"),
+        vscode: vscodeModule(),
         outputName: OUTPUT_CHANNEL_NAME,
         reason: describeError(error)
       });

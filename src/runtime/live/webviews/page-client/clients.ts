@@ -1,8 +1,7 @@
 // The development webviews whose pages hold the client, and what each is told. Every one is given scripts and forms,
 // so that the code can switch them with the page open; what the code leaves off, the client and the policy hold back
 
-import type { Webview } from "vscode";
-import type { WebviewOptions } from "vscode";
+import type { Webview, WebviewOptions } from "vscode";
 
 import { createStore } from "#runtime/swap/kernel.ts";
 import type { Store } from "#runtime/swap/kernel.ts";
@@ -16,16 +15,14 @@ const PAGE_SUFFIX = "/page";
 
 type Options = WebviewOptions;
 
-/**
- *
- */
+/** Talks to the pages that hold the client. */
 export function createPageClients({
   vscode,
   swapMessage,
   note = () => {},
   store = createStore()
 }: {
-  vscode: any;
+  vscode: Parameters<typeof answer>[0]["vscode"];
   swapMessage: string;
   note?: ((line: string) => void) | undefined;
   store?: Store;
@@ -34,7 +31,7 @@ export function createPageClients({
   const records = store.state({
     name: "pageClients",
     create: () =>
-      new WeakMap() as WeakMap<
+      new WeakMap<
         Webview,
         {
           nonce: string;
@@ -42,7 +39,7 @@ export function createPageClients({
           routes: Route[];
           isHeard: boolean;
         }
-      >
+      >()
   });
 
   function recordOf(webview: Webview) {
@@ -79,7 +76,7 @@ export function createPageClients({
         routesOf: shown => recordOf(shown).routes,
         webview,
         message
-      }).catch(error => note(`Could not serve an open page: ${Object(error).message}`));
+      }).catch(error => note(`Could not serve an open page: ${error instanceof Error ? error.message : error}`));
     }
   });
 
@@ -143,7 +140,5 @@ export function createPageClients({
   };
 }
 
-/**
- *
- */
+/** What `createPageClients` makes. */
 export type PageClients = ReturnType<typeof createPageClients>;

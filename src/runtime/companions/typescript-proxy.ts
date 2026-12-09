@@ -6,9 +6,10 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-import type { server, LanguageService } from "typescript";
+import type { LanguageService, server } from "typescript";
 
-import type { HotPluginModule } from "../../shared/hot/typescript-plugin-shell.ts";
+import type { HotPluginModule } from "#shared/hot/typescript-plugin-shell.ts";
+
 import { pollContents } from "./poll-file.ts";
 
 type PluginModule = HotPluginModule;
@@ -28,20 +29,32 @@ interface Decorated {
   layers: PluginModule[];
 }
 
+// Checked here rather than with zod, which tsserver's copy of this file cannot load
+function isListed(value: unknown): value is Listed {
+  return typeof value === "object" && value !== null && "name" in value && "entry" in value;
+}
+
+function isFactory(value: unknown): value is Factory {
+  return typeof value === "function";
+}
+
 /** The plugins listed now, none while the file is half written. */
-function readListed(file: string): Listed[] | undefined {
+function readListed(file: string) {
   try {
-    return Object(JSON.parse(readFileSync(file, "utf8"))).plugins ?? [];
+    const plugins: unknown = Object(JSON.parse(readFileSync(file, "utf8"))).plugins ?? [];
+    return Array.isArray(plugins) && plugins.every(isListed) ? plugins : undefined;
   } catch {
     return undefined;
   }
 }
 
 /**
+ * The TypeScript server plugin that hosts the extension's own plugins and reloads them.
+ *
  * @param modules - What tsserver gives a plugin; a test names the
  * package.json that lists the plugins
  */
-function createProxy(modules: Parameters<Factory>[0] & { listFile?: string }): PluginModule {
+export function createProxy(modules: Parameters<Factory>[0] & { listFile?: string }) {
   const file = modules.listFile ?? path.join(__dirname, "package.json");
   let listed = readListed(file) ?? [];
 
@@ -54,7 +67,12 @@ function createProxy(modules: Parameters<Factory>[0] & { listFile?: string }): P
   function instanceOf({ name, entry }: Listed) {
     let instance = instances.get(entry);
     if (!instance) {
-      instance = (require(entry) as Factory)(modules);
+      const factory: unknown = require(entry);
+      if (!isFactory(factory)) {
+        throw new TypeError(`${entry} does not export a plugin factory`);
+      }
+
+      instance = factory(modules);
       instances.set(entry, instance);
 
       if (configurations[name] !== undefined) {
@@ -127,7 +145,7 @@ function createProxy(modules: Parameters<Factory>[0] & { listFile?: string }): P
     isPersistent: false
   });
 
-  return {
+  const proxy: PluginModule = {
     create(info) {
       // A project made after `configurePlugin` is given what was sent as its configuration
       configurations = {
@@ -162,6 +180,5 @@ function createProxy(modules: Parameters<Factory>[0] & { listFile?: string }): P
       }
     }
   };
+  return proxy;
 }
-
-export default createProxy;

@@ -1,8 +1,8 @@
 // What a custom document or editor lookup answers, so only the provider VS Code calls throws.
 
-/** Why a lookup found nothing. */
 import type { Uri } from "vscode";
 
+/** Why a lookup found nothing. */
 export const Missing = Object.freeze({
   DOCUMENT: "no-document",
   EDITOR: "no-editor"
@@ -13,9 +13,7 @@ interface Failure {
   reason: MissingReason;
   uri: Uri;
 }
-/**
- *
- */
+/** A lookup's value, or why there is none. */
 export type Outcome<T> =
   | {
       ok: true;
@@ -26,28 +24,18 @@ export type Outcome<T> =
       error: Failure;
     };
 
-/**
- *
- */
-export function found<T>(value: T): {
-  ok: true;
-  value: T;
-} {
+/** A lookup that found its value. */
+export function found<T>(value: T) {
   return {
-    ok: true,
+    ok: true as const,
     value
   };
 }
 
-/**
- *
- */
-export function missing(error: Failure): {
-  ok: false;
-  error: Failure;
-} {
+/** A lookup that found nothing. */
+export function missing(error: Failure) {
   return {
-    ok: false,
+    ok: false as const,
     error
   };
 }

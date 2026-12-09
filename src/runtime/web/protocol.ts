@@ -62,9 +62,7 @@ export interface Hello {
   /** Where the webviews are served */
   origin: string;
 }
-/**
- *
- */
+/** An event that the bridge sends to the web host. */
 export interface BridgeEvent {
   /** What happened */
   type: (typeof EVENT)[keyof typeof EVENT];
@@ -75,9 +73,7 @@ export interface BridgeEvent {
   /** The entrypoints now */
   entrypoints: Hello["entrypoints"];
 }
-/**
- *
- */
+/** The bridge's answer to a request for a module's code. */
 export type CodeAnswer = { code: string } | { error: string };
 
 /**

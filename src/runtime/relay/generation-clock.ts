@@ -9,30 +9,24 @@ import type { Store } from "#runtime/swap/kernel.ts";
 /** The generation of code that belongs to none: it never takes over a request, and is never retired. */
 export const NO_GENERATION = 0;
 
-/**
- *
- */
+/** The module and generation that made a request. */
 export interface Tag {
   /** The entrypoint. */
   scope: string | undefined;
   /** Greater for a later one. */
   generation: number;
 }
-/**
- *
- */
+/** The clock that `createGenerationClock` makes. */
 export type GenerationClock = ReturnType<typeof createGenerationClock>;
 
-/**
- *
- */
+/** Tells which generation of a module the running code belongs to. */
 export function createGenerationClock(store: Store = createStore()) {
   const state = store.state({
     name: "clock",
     create: () => ({
-      storage: new AsyncLocalStorage() as AsyncLocalStorage<Tag>,
+      storage: new AsyncLocalStorage<Tag>(),
       /** The oldest generation of each entrypoint that is not retired. */
-      floors: new Map() as Map<string | undefined, number>,
+      floors: new Map<string | undefined, number>(),
       count: NO_GENERATION
     })
   });

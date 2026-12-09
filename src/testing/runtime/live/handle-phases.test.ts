@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { advance, MOVES, Phase } from "#runtime/live/disposables.ts";
+import { advance, MOVES, Phase } from "#runtime/live/generation/disposables.ts";
 import { createHandles } from "#runtime/live/handles/registry.ts";
 import { createGenerationClock } from "#runtime/relay/generation-clock.ts";
 import { createStore } from "#runtime/swap/kernel.ts";

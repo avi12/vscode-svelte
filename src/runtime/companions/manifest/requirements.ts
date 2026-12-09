@@ -28,9 +28,7 @@ function ids(list: unknown) {
   return Array.isArray(list) ? list.filter(id => typeof id === "string") : [];
 }
 
-/**
- *
- */
+/** Installs the extensions a manifest depends on. */
 export function createRequirements({ vscode, log }: { vscode: typeof vscodeTypes; log: (message: string) => void }) {
   /** The pack as first seen: a member the user removed is not installed again. */
   let packed: Set<string> | undefined;
@@ -38,7 +36,7 @@ export function createRequirements({ vscode, log }: { vscode: typeof vscodeTypes
   const tried = new Set();
   let warned = "";
 
-  /** @returns whether it was added */
+  /** Installs one extension by its id. */
   async function install(id: string) {
     tried.add(id);
     try {
@@ -56,6 +54,8 @@ export function createRequirements({ vscode, log }: { vscode: typeof vscodeTypes
   }
 
   /**
+   * Installs whatever the manifest requires and is missing.
+   *
    * @param manifest - The source's entries
    * @returns whether a dependency was added, which the running code may now use
    */

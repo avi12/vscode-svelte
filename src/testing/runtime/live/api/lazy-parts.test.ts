@@ -10,11 +10,11 @@ import { replaceModule } from "#testing/runtime/replace-module.ts";
 
 const require = createRequire(import.meta.url);
 const SURFACES = {
-  generation: "generation.ts",
-  forward: "forward.ts",
+  generation: "generation/generation.ts",
+  forward: "generation/forward.ts",
   handles: "handles/registry.ts",
   kept: "kept/index.ts",
-  surfaces: "surfaces.ts",
+  surfaces: "surfaces/surfaces.ts",
   shownPages: "webviews/shown-pages.ts",
   pageClient: "webviews/page-client/clients.ts",
   own: "extensions/own.ts"

@@ -7,6 +7,8 @@ import { readFileSync, unwatchFile, watchFile } from "node:fs";
 import path from "node:path";
 
 import { POLL_MILLISECONDS } from "#runtime/host/signal/signals.ts";
+import { lazyGuard } from "#runtime/shared/zod/guard.ts";
+import { isObject } from "#runtime/shared/zod/shapes.ts";
 import { createStore } from "#runtime/swap/kernel.ts";
 import type { Store } from "#runtime/swap/kernel.ts";
 
@@ -17,24 +19,38 @@ const MANIFEST_FILE = "package.json";
 const PLACEHOLDER = /{([^}]+)}/g;
 const BYTE_ORDER_MARK = /^﻿/;
 
-type Contents = Record<string, string>;
+const isManifest = lazyGuard(z => z.object({ l10n: z.optional(z.string()) }));
+
+const isContents = lazyGuard(z => z.record(z.string(), z.string()));
+
+/** VS Code's options object of `t`. */
+const isMessageOptions = lazyGuard(z =>
+  z.object({
+    message: z.string(),
+    args: z.optional(z.custom<object>(value => typeof value === "object" && value !== null)),
+    comment: z.optional(z.union([z.string(), z.array(z.string())]))
+  })
+);
+
 interface Bundle {
   file: string;
   text: string;
-  contents: Contents;
+  contents: Record<string, string>;
 }
-interface L10nModule {
+interface L10nModule extends Record<"Uri", { file(path: string): unknown }> {
   /** Names the display language */
   env?: { language: string };
   /** VS Code's URI class */
-  Uri: { file(path: string): unknown };
 }
 
 /** `message` with each placeholder that `values` holds replaced. */
-function format({ message, values }: { message: string; values: any }) {
+function format({ message, values }: { message: string; values: object }) {
   return Object.keys(values).length === 0
     ? message
-    : message.replace(PLACEHOLDER, (match, name) => values[name] ?? match);
+    : message.replace(PLACEHOLDER, (match, name: string) => {
+        const value = isObject(values) ? values[name] : undefined;
+        return String(value ?? match);
+      });
 }
 
 /** What `file` holds, or `undefined` when there is none. */
@@ -42,7 +58,7 @@ function readIfPresent(file: string) {
   try {
     return readFileSync(file, "utf8").replace(BYTE_ORDER_MARK, "");
   } catch (error) {
-    if (Object(error).code === "ENOENT") {
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") {
       return undefined;
     }
 
@@ -72,18 +88,22 @@ export function createL10n({
   }
 
   const manifest = path.join(root, MANIFEST_FILE);
-  const state = store.state({
+  const state = store.state<{
+    location: string | undefined;
+    bundle: Bundle | undefined;
+  }>({
     name: "l10n",
     create: () => ({
       /** Where the manifest says the bundle is, read or not. */
-      location: undefined as string | undefined,
-      bundle: undefined as Bundle | undefined
+      location: undefined,
+      bundle: undefined
     })
   });
 
   function locate() {
     const text = readIfPresent(manifest);
-    const folder = text === undefined ? undefined : JSON.parse(text).l10n;
+    const parsed: unknown = text === undefined ? undefined : JSON.parse(text);
+    const folder = isManifest(parsed) ? parsed.l10n : undefined;
     return folder ? path.join(root, folder, `bundle.l10n.${language}.json`) : undefined;
   }
 
@@ -94,8 +114,8 @@ export function createL10n({
       return undefined;
     }
 
-    const contents = JSON.parse(text);
-    return contents
+    const contents: unknown = JSON.parse(text);
+    return isContents(contents)
       ? {
           file: location,
           text,
@@ -110,11 +130,19 @@ export function createL10n({
       state.location = locate();
       state.bundle = load();
     } catch (error) {
-      log(`Could not load the translations of ${language}\n${Object(error).message}`);
+      log(`Could not load the translations of ${language}\n${error instanceof Error ? error.message : error}`);
     }
   }
 
-  function translate({ message, args, comment }: { message: string; args?: unknown; comment?: string | string[] }) {
+  function translate({
+    message,
+    args,
+    comment
+  }: {
+    message: string;
+    args?: object | undefined;
+    comment?: string | string[] | undefined;
+  }) {
     const hasComment = comment !== undefined && comment.length > 0;
     const key = hasComment ? `${message}/${Array.isArray(comment) ? comment.join("") : comment}` : message;
     return format({
@@ -124,15 +152,19 @@ export function createL10n({
   }
 
   /** VS Code's overloads: a message with its values, or one record of them, or the options object. */
-  function localize(...params: any[]) {
+  function localize(...params: unknown[]) {
     const [first, ...rest] = params;
     if (typeof first !== "string") {
+      if (!isMessageOptions(first)) {
+        throw new TypeError("t takes a message or its options");
+      }
+
       return translate(first);
     }
 
     return translate({
       message: first,
-      args: typeof rest[0] === "object" ? rest[0] : rest
+      args: typeof rest[0] === "object" && rest[0] !== null ? rest[0] : rest
     });
   }
 
@@ -143,7 +175,7 @@ export function createL10n({
       uri: () => state.bundle && vscode.Uri.file(state.bundle.file)
     },
     call: {
-      t: (_record: undefined, ...params: any[]) => localize(...params)
+      t: (_record: undefined, ...params: unknown[]) => localize(...params)
     }
   });
 

@@ -3,24 +3,41 @@
 import fileSystem from "node:fs";
 import workerThreads from "node:worker_threads";
 
-import { note } from "./note-handle.ts";
-import type { OwnerOf } from "./process-handles.ts";
-import type { Patch } from "./process-handles.ts";
+import { note } from "#runtime/native/modules/tracked/note-handle.ts";
+import type { OwnerOf } from "#runtime/native/modules/tracked/process-handles.ts";
+import type { Patch } from "#runtime/native/modules/tracked/process-handles.ts";
+import { lazyGuard } from "#runtime/shared/zod/guard.ts";
+import { isFunction, isObject } from "#runtime/shared/zod/shapes.ts";
 
-/**
- *
- */
+const isWatcher = lazyGuard(z =>
+  z.custom<Pick<fileSystem.FSWatcher, "close" | "once">>(
+    value => typeof value === "object" && value !== null && "close" in value && "once" in value
+  )
+);
+
+const isConstructor = lazyGuard(z =>
+  z.custom<new (...parameters: unknown[]) => workerThreads.Worker>(value => typeof value === "function")
+);
+
+const isEvents = lazyGuard(z =>
+  z.custom<AsyncIterable<unknown>>(
+    value => typeof value === "object" && value !== null && Symbol.asyncIterator in value
+  )
+);
+
+/** Makes watchers and workers that a module starts end with it. */
 export function patchWatchers({ patch, ownerOf }: { patch: Patch; ownerOf: OwnerOf }) {
   patch({
     target: fileSystem,
     name: "watch",
     around({ original, self, args, patched }) {
-      const watcher = original.apply(self, args) as fileSystem.FSWatcher;
+      const watcher = original.apply(self, args);
       const owner = ownerOf({
         isFrequent: false,
         below: patched
       });
-      if (owner) {
+      const isTracked = owner !== undefined && isWatcher(watcher);
+      if (isTracked) {
         watcher.once("close", () => owner.forget(watcher));
         note({
           owner,
@@ -46,7 +63,12 @@ export function patchWatchers({ patch, ownerOf }: { patch: Patch; ownerOf: Owner
         note({
           owner,
           handle: listener,
-          end: () => fileSystem.unwatchFile(args[0], listener)
+          end() {
+            const unwatch: unknown = fileSystem.unwatchFile;
+            if (isFunction(unwatch)) {
+              unwatch.call(fileSystem, args[0], listener);
+            }
+          }
         });
       }
 
@@ -67,27 +89,37 @@ export function patchWatchers({ patch, ownerOf }: { patch: Patch; ownerOf: Owner
 
       const [filename, options] = args;
       const own = new AbortController();
-      const given = typeof options === "string" ? { encoding: options } : options;
-      const signal = given?.signal ? AbortSignal.any([given.signal, own.signal]) : own.signal;
+      const named = typeof options === "string" ? { encoding: options } : options;
+      const given = isObject(named) ? named : undefined;
+      const outer = given?.["signal"];
+      const signal = outer instanceof AbortSignal ? AbortSignal.any([outer, own.signal]) : own.signal;
       note({
         owner,
         handle: own,
         end: () => own.abort()
       });
-      return untilSwapped({
-        events: original.call(self, filename, {
-          ...given,
-          signal
-        }) as AsyncIterable<unknown>,
-        signal: own.signal
+      const events = original.call(self, filename, {
+        ...given,
+        signal
       });
+      return isEvents(events)
+        ? untilSwapped({
+            events,
+            signal: own.signal
+          })
+        : events;
     }
   });
 
   function construct(
     ...[target, args, newTarget]: Parameters<NonNullable<ProxyHandler<typeof workerThreads.Worker>["construct"]>>
   ) {
-    const worker = new target(...(args as [string]));
+    const constructed: unknown = target;
+    if (!isConstructor(constructed)) {
+      throw new TypeError("Worker is not a constructor");
+    }
+
+    const worker = new constructed(...args);
     // A subclass keeps its own prototype
     Object.setPrototypeOf(worker, newTarget.prototype);
     const owner = ownerOf({
@@ -122,7 +154,12 @@ export function patchWatchers({ patch, ownerOf }: { patch: Patch; ownerOf: Owner
           note({
             owner,
             handle: listener,
-            end: () => process.removeListener(event, listener)
+            end() {
+              const remove: unknown = process.removeListener;
+              if (isFunction(remove)) {
+                remove.call(process, event, listener);
+              }
+            }
           });
         }
 

@@ -7,6 +7,11 @@
 import type * as viteTypes from "vite";
 import type { InlineConfig, Plugin, UserConfig } from "vite";
 
+import { lazyGuard } from "#runtime/shared/zod/guard.ts";
+
+/** A list of plugins as an environment holds it, which its type offers only to read. */
+export const isPluginList = lazyGuard(z => z.custom<Plugin[]>(value => Array.isArray(value)));
+
 export const VITE_PLUGINS = [
   "alias",
   "vite:resolve-builtin:get-environment",
@@ -22,9 +27,7 @@ export const Environment = {
   PAGES: "client"
 } as const;
 
-/**
- *
- */
+/** The Vite module that the extension installed. */
 export type Vite = typeof viteTypes;
 
 /** A plugin container of the config, with Vite's own plugins it needs. */
@@ -41,7 +44,11 @@ export async function openContainer({
 }) {
   const resolved = await vite.resolveConfig(config, "serve");
   const environment = new vite.DevEnvironment(name, resolved, { hot: false });
-  const plugins = environment.plugins as Plugin[];
+  const plugins: unknown = environment.plugins;
+  if (!isPluginList(plugins)) {
+    throw new TypeError(`The environment ${name} holds no list of plugins`);
+  }
+
   plugins.splice(0, plugins.length, ...plugins.filter(({ name }) => names.has(name)));
   // Vite runs the start and end hooks for its client environment alone, and this one is the only one here
   for (const plugin of plugins) {
@@ -53,10 +60,11 @@ export async function openContainer({
 }
 
 /** The plugins of `written`, which Vite takes nested to any depth and as promises. */
-export async function pluginNames(written: unknown): Promise<string[]> {
+export async function pluginNames(written: unknown) {
   const plugin = await written;
   if (Array.isArray(plugin)) {
-    return (await Promise.all(plugin.map(pluginNames))).flat();
+    const nested: string[][] = await Promise.all(plugin.map(pluginNames));
+    return nested.flat();
   }
 
   const name = plugin ? String(Object(plugin).name) : "";
@@ -66,16 +74,8 @@ export async function pluginNames(written: unknown): Promise<string[]> {
 /**
  * The config the plugins run under: the one written, with what the server answers itself taken out of Vite's hands.
  */
-export function viteConfigOf({
-  written,
-  isPages,
-  root
-}: {
-  written: UserConfig;
-  isPages: boolean;
-  root: string;
-}): InlineConfig {
-  return {
+export function viteConfigOf({ written, isPages, root }: { written: UserConfig; isPages: boolean; root: string }) {
+  const config: InlineConfig = {
     ...written,
     // The pages' server scopes the names of a CSS module itself
     ...(isPages
@@ -94,4 +94,5 @@ export function viteConfigOf({
     root: written.root ?? root,
     configFile: false as const
   };
+  return config;
 }

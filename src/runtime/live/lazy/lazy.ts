@@ -1,7 +1,12 @@
 // A surface of the live API is required and built when first touched, not when the API is made, so a module that
 // swapped in since is the version that gets used, and one never touched is never loaded
 
-/** @param build - Requires the surface's module and makes it, so it runs once and at the first touch. */
+import { isObject } from "#runtime/shared/zod/shapes.ts";
+
+/**
+ * Holds what `build` makes, made at the first `get`.
+ * @param build - Requires the surface's module and makes it, so it runs once and at the first touch.
+ */
 export function lazily<T>(build: () => T) {
   let built: { value: T } | undefined;
   return {
@@ -21,10 +26,15 @@ export function lazily<T>(build: () => T) {
 export function deferred<T extends object>(holder: { get: () => T }) {
   /** The built object, whose members are read and written by any key. */
   function built() {
-    return holder.get() as Record<PropertyKey, unknown>;
+    const value: unknown = holder.get();
+    if (!isObject(value)) {
+      throw new TypeError("Only an object can be stood for");
+    }
+
+    return value;
   }
 
-  const handler: ProxyHandler<object> = {
+  const handler: ProxyHandler<T> = {
     get: (_target, key) => built()[key],
     set(_target, key, value) {
       built()[key] = value;
@@ -43,7 +53,8 @@ export function deferred<T extends object>(holder: { get: () => T }) {
     },
     getPrototypeOf: () => Object.getPrototypeOf(built())
   };
-  return new Proxy({}, handler) as T;
+  // An empty object, as every trap answers from the built one instead
+  return new Proxy<T>(Object.create(Object.prototype), handler);
 }
 
 /**

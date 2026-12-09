@@ -100,7 +100,7 @@ const RUNTIME: Record<string, RuntimeChange> = {
     restart: SWAP
   },
   "a module no unit holds": {
-    modules: ["live/views.cjs"],
+    modules: ["live/surfaces/views.cjs"],
     restart: SWAP
   },
   "the kernel the entrypoints hold": {
@@ -124,11 +124,11 @@ const RUNTIME: Record<string, RuntimeChange> = {
     restart: SWAP
   },
   "the loader beside another module": {
-    modules: ["loader.cjs", "live/views.cjs"],
+    modules: ["loader.cjs", "live/surfaces/views.cjs"],
     restart: SWAP
   },
   "a restart the signal asked for": {
-    modules: ["live/views.cjs"],
+    modules: ["live/surfaces/views.cjs"],
     restart: restart(RestartReason.REQUESTED)
   },
   "a restart with the loader alone": {
@@ -257,7 +257,7 @@ describe("planSwap decisions", () => {
   it("a restart request keeps the reason it was asked with", () => {
     const plan = planSwap({
       changes: {
-        modules: ["live/views.cjs"],
+        modules: ["live/surfaces/views.cjs"],
         restart: restart(RestartReason.OPTIONS_CHANGED)
       }
     });

@@ -2,9 +2,9 @@
 
 import type { QuickPickItem } from "vscode";
 
-/** What is read and restored of a quick pick or an input box. */
-import type { Disposable } from "#runtime/live/disposables.ts";
+import type { Disposable } from "#runtime/live/generation/disposables.ts";
 
+/** What is read and restored of a quick pick or an input box. */
 export type Box = Disposable & {
   value?: string;
   items?: readonly QuickPickItem[];
@@ -47,9 +47,7 @@ export function restoreRows({ box, shown }: { box: Box; shown: Shown }) {
   }
 }
 
-/**
- *
- */
+/** Reads what the user sees in a box. */
 export function shownIn(box: Box) {
   return {
     value: box.value,

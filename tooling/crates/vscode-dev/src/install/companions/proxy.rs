@@ -36,6 +36,9 @@ const LANGUAGES: [&str; 8] = [
 const CONFIG_NAMESPACE: &str = "configNamespace";
 /// The proxy's entry, and each plugin's.
 const ENTRY: &str = "index.js";
+/// The proxy compiled, which [`ENTRY`] hands to tsserver: it takes the factory as `module.exports`
+const PROXY_FILE: &str = "proxy.cjs";
+const PROXY_FACTORY: &str = "createProxy";
 /// What the proxy requires, which sits beside it in the framework as in the companion.
 const POLL_MODULE: &str = "poll-file";
 
@@ -149,7 +152,11 @@ pub(super) fn write(
         &module.with_file_name(format!("{POLL_MODULE}.{TYPESCRIPT_EXTENSION}")),
         &folder.join(format!("{POLL_MODULE}.{COMMON_JS_EXTENSION}")),
     )?;
-    write_compiled(&module, &folder.join(ENTRY))?;
+    write_compiled(&module, &folder.join(PROXY_FILE))?;
+    write_if_different(
+        &folder.join(ENTRY),
+        format!("module.exports = require(\"./{PROXY_FILE}\").{PROXY_FACTORY};\n").as_bytes(),
+    )?;
     let plugins: Vec<Value> = names(&proxied.plugins)
         .map(|plugin| {
             let entry = companion.location.join(plugin_entry(plugin));

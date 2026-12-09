@@ -1,13 +1,25 @@
 // What a development page runs before anything of its own, so that it can take a new version of itself and of its
 // webview's options without a new document. It is sent into the page as text: it may use nothing outside itself
 
-/**
- *
- */
 import type { trackLifetime as lifetimeTrackLifetime } from "./lifetime.ts";
 import type { createMorph as morphCreateMorph } from "./morph.ts";
 import type { createProxy as proxyCreateProxy } from "./proxy.ts";
 
+/** What the client uses of the API VS Code gives a page. */
+interface HostApi {
+  postMessage(message: unknown): unknown;
+}
+
+/** What the client is sent: a new version of the page, of its options, or of both; or the answer to a request. */
+interface Update {
+  options?: Partial<Pick<Settings, "scripts" | "forms" | "find">>;
+  proxied?: string[];
+  from: string;
+  to?: string;
+  response?: Parameters<ReturnType<typeof proxyCreateProxy>["answer"]>[0];
+}
+
+/** What the host tells the client when it puts it into a page. */
 export interface Settings {
   /** Names this client's messages */
   key: string;
@@ -21,9 +33,7 @@ export interface Settings {
   find: boolean;
 }
 
-/**
- *
- */
+/** The client itself, as the page runs it. */
 export function pageClient({
   settings,
   trackLifetime,
@@ -41,10 +51,10 @@ export function pageClient({
     forms: settings.forms,
     find: settings.find
   };
-  const page = globalThis as any;
+  const page: typeof globalThis & { acquireVsCodeApi?: (() => HostApi | undefined) | undefined } = globalThis;
   const acquire = page.acquireVsCodeApi;
 
-  let api: any;
+  let api: HostApi | undefined;
   // One API for the page, so a script that runs again, and this client, are handed the one there is
   function host() {
     return (api ??= acquire?.());
@@ -65,7 +75,7 @@ export function pageClient({
   listen(
     "message",
     event => {
-      const data = event.data?.[key];
+      const data: Update | undefined = event.data?.[key];
       if (data === undefined) {
         if (held) {
           event.stopImmediatePropagation();
@@ -94,8 +104,11 @@ export function pageClient({
   });
   let queue = Promise.resolve();
 
-  /** @param data - A new version of the page, of its options, or of both */
-  async function update(data: any) {
+  /**
+   * Takes the page to what it was sent.
+   * @param data - A new version of the page, of its options, or of both
+   */
+  async function update(data: Update) {
     const wereScripts = state.scripts;
     Object.assign(state, data.options);
     proxy.route(data.proxied ?? []);

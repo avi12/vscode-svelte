@@ -12,9 +12,7 @@ export function describeModules({ root, modules }: { root: string; modules: Set<
   return `${files.length} ${noun} (${files.join(", ")})`;
 }
 
-/**
- *
- */
+/** The whole milliseconds since `startedAt`. */
 export function elapsedMilliseconds(startedAt: number) {
   return Math.round(performance.now() - startedAt);
 }

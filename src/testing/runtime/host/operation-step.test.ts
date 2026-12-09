@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { Effect, GenerationEvent, step } from "#runtime/host/state/generation-step.ts";
-import type { GenerationState } from "#runtime/host/state/generation-step.ts";
-import { describeStillRunning } from "#runtime/host/state/operation-step.ts";
-import type { OperationInfo } from "#runtime/host/state/operation-step.ts";
+import { Effect, GenerationEvent } from "#runtime/host/state/generation/names.ts";
+import type { GenerationState } from "#runtime/host/state/generation/names.ts";
+import { describeStillRunning } from "#runtime/host/state/generation/operation-step.ts";
+import type { OperationInfo } from "#runtime/host/state/generation/operation-step.ts";
+import { step } from "#runtime/host/state/generation/step.ts";
 import { GenerationPhase } from "#runtime/host/state/states.ts";
 
 const STARTED_AT = 1000;

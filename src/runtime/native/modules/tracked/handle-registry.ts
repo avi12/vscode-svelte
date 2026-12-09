@@ -25,9 +25,7 @@ function registries() {
   return shared[HANDLE_REGISTRY];
 }
 
-/**
- *
- */
+/** Keeps the handles each module opened, so that they can be closed when it is swapped out. */
 export function handleRegistry({
   handles,
   token,

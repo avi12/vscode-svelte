@@ -54,25 +54,28 @@ function trackedPromises(handles: Handles) {
     }
   }
 
-  function delay(...args: any[]) {
-    const [milliseconds, value, options] = args;
+  function delay(...[milliseconds, value, options]: [milliseconds?: number, value?: unknown, options?: object]) {
     return wait({
       options,
       start: signalled => timersPromises.setTimeout(milliseconds, value, signalled)
     });
   }
 
-  function immediate(...args: any[]) {
-    const [value, options] = args;
+  function immediate(...[value, options]: [value?: unknown, options?: object]) {
     return wait({
       options,
       start: signalled => timersPromises.setImmediate(value, signalled)
     });
   }
 
-  /** @yields What the host's own yields. */
-  async function* interval(...args: any[]) {
-    const [milliseconds, value, options] = args;
+  /**
+   * Node's promise interval, ended with the module that started it.
+   *
+   * @yields The value given, each time the interval passes.
+   */
+  async function* interval(
+    ...[milliseconds, value, options]: [milliseconds?: number, value?: unknown, options?: object]
+  ) {
     const { own, options: signalled } = cancellable(options);
     try {
       yield* timersPromises.setInterval(milliseconds, value, signalled);
@@ -102,9 +105,7 @@ function trackedPromises(handles: Handles) {
   };
 }
 
-/**
- *
- */
+/** The builtins whose timers and listeners end with the module that made them. */
 export function createTrackedBuiltins(handles: Handles) {
   const promises = trackedPromises(handles);
 

@@ -1,26 +1,37 @@
 // `import.meta.hot` of the host modules, as Vite defines it: what a module accepts goes to the server, which then names
 // it as the boundary of an update, and the module's callbacks take the new version
 
+import { lazyGuard } from "#runtime/shared/zod/guard.ts";
+import { isFunction } from "#runtime/shared/zod/shapes.ts";
+
 /** The global by which each graph's modules reach their hot contexts. */
 const HOT_REGISTRY = "vscodeHotContexts";
 
+// A method's parameter is checked both ways, so a module's own callback, which names what it takes, fits
+type Callback = { take(value: unknown): unknown }["take"];
+
 interface Acceptance {
   dependencies: string[] | undefined;
-  callback: ((module: any) => unknown) | undefined;
+  callback: Callback | undefined;
 }
-interface Record {
+interface Registered {
   acceptances: Acceptance[];
-  disposes: ((data: any) => unknown)[];
-  listeners: [string, Function][];
+  disposes: Callback[];
+  listeners: [string, Callback][];
 }
 
-/**
- *
- */
+const isRegistry = lazyGuard(z => z.custom<Map<string, (id: string) => unknown>>(value => value instanceof Map));
+
+/** The hot records of every module, shared by all versions of the runtime. */
 export function hotRegistry() {
-  const shared = Object(globalThis);
-  shared[HOT_REGISTRY] ??= new Map();
-  return shared[HOT_REGISTRY];
+  const found: unknown = Object.getOwnPropertyDescriptor(globalThis, HOT_REGISTRY)?.value;
+  if (isRegistry(found)) {
+    return found;
+  }
+
+  const made = new Map<string, (id: string) => unknown>();
+  Object.assign(globalThis, { [HOT_REGISTRY]: made });
+  return made;
 }
 
 /**
@@ -31,7 +42,7 @@ function givenTo({
   dependencies,
   id
 }: {
-  callback: (module: any) => unknown;
+  callback: Callback;
   dependencies: string[] | undefined;
   id: string;
 }) {
@@ -47,9 +58,7 @@ export function hotPreamble({ token, id }: { token: string; id: string }) {
   return `import.meta.hot=globalThis.${HOT_REGISTRY}.get(${JSON.stringify(token)})(${JSON.stringify(id)});`;
 }
 
-/**
- *
- */
+/** Makes the `import.meta.hot` object of each module. */
 export function createHotContexts({
   accepts,
   invalidate,
@@ -61,13 +70,13 @@ export function createHotContexts({
   send: (payload: { event: string; data?: unknown }) => void;
 }) {
   /** What the running version of each module registered. */
-  const records: Map<string, Record> = new Map();
+  const records: Map<string, Registered> = new Map();
   /** What each module keeps between its versions. */
   const data: Map<string, object> = new Map();
 
   /** The context of a version of the module that is about to run. */
   function contextOf(id: string) {
-    const record: Record = {
+    const record: Registered = {
       acceptances: [],
       disposes: [],
       listeners: []
@@ -77,13 +86,13 @@ export function createHotContexts({
     data.set(id, kept);
     return {
       data: kept,
-      /** @param first - The callback for its own updates, or the dependencies it takes. */
-      accept(first?: unknown, callback?: (module: any) => unknown) {
+      /** Registers what to run when this module, or a dependency it names, is replaced. */
+      accept(first?: unknown, callback?: Callback) {
         const isSelf = first === undefined || typeof first === "function";
         const dependencies = isSelf ? undefined : [first].flat().map(String);
         record.acceptances.push({
           dependencies,
-          callback: typeof first === "function" ? (first as (module: any) => unknown) : callback
+          callback: isFunction(first) ? first : callback
         });
         for (const dependency of dependencies ?? [null]) {
           accepts({
@@ -92,14 +101,14 @@ export function createHotContexts({
           });
         }
       },
-      dispose: (dispose: (data: any) => unknown) => record.disposes.push(dispose),
+      dispose: (dispose: Callback) => record.disposes.push(dispose),
       prune() {},
       decline() {},
       invalidate: () => invalidate(id),
-      on(event: string, listener: Function) {
+      on(event: string, listener: Callback) {
         record.listeners.push([event, listener]);
       },
-      off(event: string, listener: Function) {
+      off(event: string, listener: Callback) {
         record.listeners = record.listeners.filter(([known, found]) => known !== event || found !== listener);
       },
       send: (event: string, payload?: unknown) =>

@@ -11,9 +11,7 @@ import type { ServerMessage } from "./protocol.ts";
 import type { Zod } from "./protocol.ts";
 import { startServer } from "./server-link.ts";
 
-/**
- *
- */
+/** A server message that asks the runtime to do something. */
 export type Command = Extract<ServerMessage, { type: typeof MESSAGE.UPDATE | typeof MESSAGE.RESTART }>;
 
 interface ServerSessionParts {
@@ -44,9 +42,7 @@ interface ServerSessionParts {
   onLost: (reason: Error) => void;
 }
 
-/**
- *
- */
+/** Runs the server for a session and answers its commands. */
 export function createServerSession(parts: ServerSessionParts) {
   const { binary, args, root, packageFolder, z, plugins, log, onStart, onCommand, onSettingsChanged, onLost } = parts;
   const schema = createServerMessageSchema(z);

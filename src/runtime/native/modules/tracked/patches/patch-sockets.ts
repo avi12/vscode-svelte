@@ -3,19 +3,17 @@
 import dgram from "node:dgram";
 import net from "node:net";
 
-import { note } from "./note-handle.ts";
-import type { Owner } from "./process-handles.ts";
-import type { OwnerOf } from "./process-handles.ts";
-import type { Patch } from "./process-handles.ts";
+import { note } from "#runtime/native/modules/tracked/note-handle.ts";
+import type { Owner } from "#runtime/native/modules/tracked/process-handles.ts";
+import type { OwnerOf } from "#runtime/native/modules/tracked/process-handles.ts";
+import type { Patch } from "#runtime/native/modules/tracked/process-handles.ts";
 
-/**
- *
- */
+/** Makes servers and sockets that a module opens close with it. */
 export function patchSockets({ patch, ownerOf }: { patch: Patch; ownerOf: OwnerOf }) {
   /** The connections of each noted server. */
   const connections: WeakMap<object, Set<net.Socket>> = new WeakMap();
 
-  function noteServer({ owner, server }: { owner: Owner; server: any }) {
+  function noteServer({ owner, server }: { owner: Owner; server: net.Server }) {
     const open = connections.get(server) ?? new Set();
     if (!connections.has(server)) {
       connections.set(server, open);
@@ -47,7 +45,7 @@ export function patchSockets({ patch, ownerOf }: { patch: Patch; ownerOf: OwnerO
         isFrequent: false,
         below: patched
       });
-      if (owner) {
+      if (owner && self instanceof net.Server) {
         noteServer({
           owner,
           server: self
@@ -65,7 +63,7 @@ export function patchSockets({ patch, ownerOf }: { patch: Patch; ownerOf: OwnerO
         isFrequent: false,
         below: patched
       });
-      if (owner) {
+      if (owner && self instanceof net.Socket) {
         self.once("close", () => owner.forget(self));
         note({
           owner,
@@ -82,12 +80,12 @@ export function patchSockets({ patch, ownerOf }: { patch: Patch; ownerOf: OwnerO
     target: dgram,
     name: "createSocket",
     around({ original, self, args, patched }) {
-      const socket = original.apply(self, args) as dgram.Socket;
+      const socket = original.apply(self, args);
       const owner = ownerOf({
         isFrequent: false,
         below: patched
       });
-      if (owner) {
+      if (owner && socket instanceof dgram.Socket) {
         socket.once("close", () => owner.forget(socket));
         note({
           owner,

@@ -2,24 +2,25 @@
 // generation's provider.
 
 import type {
-  CustomTextEditorProvider,
-  CustomReadonlyEditorProvider,
   CustomEditorProvider,
-  window,
-  EventEmitter
+  CustomReadonlyEditorProvider,
+  CustomTextEditorProvider,
+  EventEmitter,
+  window
 } from "vscode";
 
-import type { Disposable } from "#runtime/live/disposables.ts";
 import { documentStandIns, textStandIns } from "#runtime/live/editors/stand-ins.ts";
-import type { Generation } from "#runtime/live/generation.ts";
-import type { Surfaces } from "#runtime/live/surfaces.ts";
-import type { KeptType as surfacesKeptType } from "#runtime/live/surfaces.ts";
+import type { Disposable } from "#runtime/live/generation/disposables.ts";
+import type { Generation } from "#runtime/live/generation/generation.ts";
+import type { Surfaces } from "#runtime/live/surfaces/surfaces.ts";
+import type { KeptType } from "#runtime/live/surfaces/surfaces.ts";
 import { editorOptions, wantEditor } from "#runtime/live/webviews/registration-options.ts";
 import { createStore } from "#runtime/swap/kernel.ts";
 import type { Store } from "#runtime/swap/kernel.ts";
+import { isTypedAs } from "#runtime/swap/stand-in-type.ts";
 
 import { createCustomDocuments } from "./custom-documents.ts";
-import type { Owners, ChangeEvent } from "./custom-documents.ts";
+import type { ChangeEvent, Owners } from "./document-record.ts";
 import type { Destination } from "./document-restore.ts";
 
 type TextProvider = CustomTextEditorProvider;
@@ -28,20 +29,17 @@ type EditableProvider = CustomEditorProvider;
 type Provider = TextProvider | ReadonlyProvider | EditableProvider;
 type EditorOptions = Parameters<typeof window.registerCustomEditorProvider>[2];
 
-/**
- *
- */
-export type Register = (viewType: string, provider: any, options?: EditorOptions) => Disposable;
+/** VS Code's `registerCustomEditorProvider`. */
+export type Register = (viewType: string, provider: Provider, options?: EditorOptions) => Disposable;
 
-type ChangeEmitter = EventEmitter<any>;
+type ChangeEmitter = EventEmitter<unknown>;
 
-type KeptType<P> = surfacesKeptType<P>;
 /** A view type as it is registered. */
 interface EditorType {
   /** The provider's shape */
   kind: EditorKind;
   /** Its webviews and bound provider */
-  kept: KeptType<any>;
+  kept: KeptType<Provider>;
   /** What an editable one reports edits on */
   changes: ChangeEmitter | undefined;
 }
@@ -65,11 +63,10 @@ function kindOf(provider: Provider) {
 /** The live `window.registerCustomEditorProvider`. */
 export function createCustomEditorRegistrar(parts: {
   /** The real module's parts this uses */
-  vscode: {
+  vscode: Record<"EventEmitter", new () => ChangeEmitter> & {
     window: {
       registerCustomEditorProvider: Register;
     };
-    EventEmitter: new () => ChangeEmitter;
   };
   generation: Generation;
   surfaces: Surfaces;
@@ -85,8 +82,8 @@ export function createCustomEditorRegistrar(parts: {
   const state = store.state({
     name: "editors",
     create: () => ({
-      errors: [] as unknown[],
-      viewTypes: new Map() as Map<string, EditorType>
+      errors: new Array<unknown>(),
+      viewTypes: new Map<string, EditorType>()
     })
   });
   const { viewTypes } = state;
@@ -124,16 +121,58 @@ export function createCustomEditorRegistrar(parts: {
     implementation: (viewType: string) => viewTypes.delete(viewType)
   });
 
+  function textFor(type: KeptType<Provider>) {
+    if (!isTypedAs<Parameters<typeof textStandIn>[0]>(type)) {
+      throw new TypeError("No text editor type");
+    }
+
+    return textStandIn(type);
+  }
+
+  function documentFor({ type, changes }: { type: KeptType<Provider>; changes: ChangeEmitter | undefined }) {
+    const parts: unknown = {
+      kept: type,
+      changes
+    };
+    if (!isTypedAs<Parameters<typeof documentStandIn>[0]>(parts)) {
+      throw new TypeError("No document editor type");
+    }
+
+    return documentStandIn(parts);
+  }
+
+  /** The stand-in VS Code is given for a view type of this kind. */
+  function standInFor({
+    type,
+    kind,
+    changes
+  }: {
+    type: KeptType<Provider>;
+    kind: EditorKind;
+    changes: ChangeEmitter | undefined;
+  }) {
+    const standIn: unknown =
+      kind === EditorKind.TEXT
+        ? textFor(type)
+        : documentFor({
+            type,
+            changes
+          });
+    if (!isTypedAs<Provider>(standIn)) {
+      throw new TypeError(`No stand-in for a ${kind} editor`);
+    }
+
+    return standIn;
+  }
+
   function keepViewType({ viewType, kind }: { viewType: string; kind: EditorKind }) {
     const changes = kind === EditorKind.EDITABLE ? new vscode.EventEmitter() : undefined;
-    const kept = surfaces.keep<any>(type => {
-      const standIn =
-        kind === EditorKind.TEXT
-          ? textStandIn(type)
-          : documentStandIn({
-              kept: type,
-              changes
-            });
+    const kept = surfaces.keep<Provider>(type => {
+      const standIn = standInFor({
+        type,
+        kind,
+        changes
+      });
       const registration = vscode.window.registerCustomEditorProvider(viewType, standIn, editorOptions());
       return changes === undefined ? [registration] : [registration, changes];
     });
@@ -147,7 +186,10 @@ export function createCustomEditorRegistrar(parts: {
     return entry;
   }
 
-  /** @returns What went wrong since the last call */
+  /**
+   * Hands over the errors collected.
+   * @returns What went wrong since the last call
+   */
   function takeErrors() {
     const taken = state.errors;
     state.errors = [];
@@ -162,7 +204,7 @@ export function createCustomEditorRegistrar(parts: {
        * registration forwards to. A provider of another kind registers it anew, since VS Code fixes the kind at
        * registration.
        */
-      register(viewType: string, provider: any, options?: EditorOptions) {
+      register(viewType: string, provider: Provider, options?: EditorOptions) {
         const kind = kindOf(provider);
         let entry = viewTypes.get(viewType);
         if (entry !== undefined && entry.kind !== kind) {
@@ -183,7 +225,7 @@ export function createCustomEditorRegistrar(parts: {
           provider
         });
         const { changes } = entry;
-        if (changes !== undefined) {
+        if (changes !== undefined && "onDidChangeCustomDocument" in provider) {
           generation.track(provider.onDidChangeCustomDocument(changed(changes)));
         }
 

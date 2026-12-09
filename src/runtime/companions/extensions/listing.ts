@@ -20,7 +20,7 @@ const POLL_MILLISECONDS = 50;
 /** The Extensions view's own Refresh, which runs its search again while it is on screen and takes no focus. */
 const REFRESH_VIEW_COMMAND = "workbench.extensions.action.refreshExtension";
 
-/** @param ids - VS Code tells extensions apart without case */
+/** Whether two extension ids are the same, since VS Code ignores their case. */
 function isSameId({ one, other }: { one: string; other: string }) {
   return one.toLowerCase() === other.toLowerCase();
 }

@@ -98,7 +98,7 @@ test("a proxy's traps and a facade's members follow the newest implementation", 
       read: (held: typeof record) => held.value
     }
   })(record);
-  assert.equal(proxy.anything, "first anything one");
+  assert.equal(proxy["anything"], "first anything one");
   assert.equal(facade.html, "first one");
 
   store.proxying({
@@ -115,7 +115,7 @@ test("a proxy's traps and a facade's members follow the newest implementation", 
     }
   });
   facade.html = "two";
-  assert.equal(proxy.anything, "second anything two");
+  assert.equal(proxy["anything"], "second anything two");
   assert.equal(facade.html, "second two");
   assert.equal(facade.read(), "second two");
 });

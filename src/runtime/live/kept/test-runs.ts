@@ -1,11 +1,23 @@
 // Test runs in progress. A running handler cannot take new code, so its run is cancelled and ended, and the same
 // request goes to the new handler of the profile with that label and kind
 
-import type { Generation } from "#runtime/live/generation.ts";
+import type { CancellationToken, TestRunRequest } from "vscode";
+
+import type { Generation } from "#runtime/live/generation/generation.ts";
+import { lazyGuard } from "#runtime/shared/zod/guard.ts";
 import { createStore } from "#runtime/swap/kernel.ts";
 import type { Store } from "#runtime/swap/kernel.ts";
 
-type Handler = (request: any, token: any) => unknown;
+import { callMember, isCancellationSourceClass, membersOf } from "./api-guards.ts";
+
+type Handler = (request: TestRunRequest, token: CancellationToken) => unknown;
+
+const isRun = lazyGuard(z => z.custom<{ end(): void }>(value => typeof membersOf(value)["end"] === "function"));
+
+const isRunRequestClass = lazyGuard(z =>
+  z.custom<new (...args: unknown[]) => TestRunRequest>(value => typeof value === "function")
+);
+
 interface Profile {
   profile: unknown;
   handler: Handler;
@@ -17,9 +29,9 @@ interface Running {
   /** The entrypoint whose profile runs it */
   scope: string | undefined;
   /** VS Code's `TestRunRequest` */
-  request: any;
+  request: TestRunRequest;
   /** VS Code's, which the user cancels */
-  token: any;
+  token: CancellationToken;
   /** The test runs it created */
   runs: Set<{ end(): void }>;
   /** Cancels the token its handler has */
@@ -30,37 +42,42 @@ interface Running {
   finish: (result: unknown) => void;
 }
 
-/**
- *
- */
+/** Tracks the running test runs, so a swap can run them again with the new handlers. */
 export function createTestRuns({
   vscode,
   generation,
   store = createStore()
 }: {
   /** The real module */
-  vscode: Record<string, any>;
+  vscode: object;
   generation: Generation;
   store?: Store;
 }) {
   const { profiles, running } = store.state({
     name: "testRuns",
     create: () => ({
-      profiles: new Map() as Map<string, Profile>,
-      running: new Set() as Set<Running>
+      profiles: new Map<string, Profile>(),
+      running: new Set<Running>()
     })
   });
 
-  function start({ key, request, token }: { key: string; request: any; token: any }) {
-    const profile = profiles.get(key) as Profile;
-    const source = new vscode["CancellationTokenSource"]();
+  function start({ key, request, token }: { key: string; request: TestRunRequest; token: CancellationToken }) {
+    const profile = profiles.get(key);
+    const tokenSourceClass = membersOf(vscode)["CancellationTokenSource"];
+    const canStart = profile !== undefined && isCancellationSourceClass(tokenSourceClass);
+    if (!canStart) {
+      throw new TypeError(`No test run profile of ${key}`);
+    }
+
+    const { handler, scope } = profile;
+    const source = new tokenSourceClass();
     token.onCancellationRequested(() => source.cancel());
 
     const replaced: PromiseWithResolvers<unknown> = Promise.withResolvers();
 
     const entry: Running = {
       key,
-      scope: profile.scope,
+      scope,
       request,
       token,
       runs: new Set(),
@@ -74,7 +91,7 @@ export function createTestRuns({
       try {
         const result = await generation.run({
           scope: entry.scope,
-          task: () => profile.handler(request, source.token)
+          task: () => handler(request, source.token)
         });
         return entry.isStale ? await replaced.promise : result;
       } catch (error) {
@@ -91,7 +108,7 @@ export function createTestRuns({
 
   const handling = store.delegating({
     name: "testRuns.handler",
-    implementation: (key: string, request: any, token: any) =>
+    implementation: (key: string, request: TestRunRequest, token: CancellationToken) =>
       start({
         key,
         request,
@@ -101,35 +118,47 @@ export function createTestRuns({
 
   return {
     /** What a test controller answers in place of VS Code's. */
-    overridesFor(controller: any) {
+    overridesFor(controller: object) {
       return {
-        createRunProfile(...args: any[]) {
-          const [label, kind, handler, ...rest] = args;
-          const key = JSON.stringify([controller.id, label, kind]);
-          const entry = {
+        createRunProfile(label: unknown, kind: unknown, handler: Handler, ...rest: unknown[]) {
+          const key = JSON.stringify([membersOf(controller)["id"], label, kind]);
+          const entry: Profile = {
             profile: undefined,
             handler,
             scope: generation.currentScope()
           };
           profiles.set(key, entry);
-          const isCancellable = vscode["CancellationTokenSource"] !== undefined;
-          const profile = controller.createRunProfile(label, kind, isCancellable ? handling(key) : handler, ...rest);
-          Object.assign(entry, { profile });
+          const isCancellable = membersOf(vscode)["CancellationTokenSource"] !== undefined;
+          const profile = callMember({
+            target: controller,
+            name: "createRunProfile",
+            args: [label, kind, isCancellable ? handling(key) : handler, ...rest]
+          });
+          entry.profile = profile;
           return generation.adopt(profile);
         },
-        createTestRun(...args: any[]) {
-          const run = controller.createTestRun(...args);
+        createTestRun(...args: unknown[]) {
+          const run = callMember({
+            target: controller,
+            name: "createTestRun",
+            args
+          });
           for (const entry of running) {
             const isItsRun = entry.request === args[0] && !entry.isStale;
             if (isItsRun) {
-              entry.runs.add(run);
+              if (isRun(run)) {
+                entry.runs.add(run);
+              }
             }
           }
           return run;
         }
       };
     },
-    /** @param scope - The entrypoint whose generation ended, or every one */
+    /**
+     * Cancels and ends what the ended code was running.
+     * @param scope - The entrypoint whose generation ended, or every one
+     */
     release(scope?: string | undefined) {
       for (const [key, profile] of profiles) {
         const isGone = scope === undefined || profile.scope === scope;
@@ -162,10 +191,15 @@ export function createTestRuns({
         }
 
         const { include, exclude, continuous } = entry.request;
+        const requestClass = membersOf(vscode)["TestRunRequest"];
+        if (!isRunRequestClass(requestClass)) {
+          throw new TypeError("This VS Code does not offer TestRunRequest");
+        }
+
         entry.finish(
           start({
             key: entry.key,
-            request: new vscode["TestRunRequest"](include, exclude, profile.profile, continuous),
+            request: new requestClass(include, exclude, profile.profile, continuous),
             token: entry.token
           })
         );

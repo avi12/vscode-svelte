@@ -3,8 +3,8 @@
 import { registerHooks } from "node:module";
 
 import { createHandles } from "#runtime/live/handles/registry.ts";
-import { OPERATIONS_MEMBER } from "#runtime/live/invocations.ts";
-import { createOperations } from "#runtime/live/operations.ts";
+import { OPERATIONS_MEMBER } from "#runtime/live/operations/invocations.ts";
+import { createOperations } from "#runtime/live/operations/registry.ts";
 import { createGenerationClock } from "#runtime/relay/generation-clock.ts";
 import { createStore } from "#runtime/swap/kernel.ts";
 

@@ -18,47 +18,55 @@ interface ProbeResult {
   missing?: string[];
 }
 
-/**
- *
- */
+/** What the probe reads of the `vscode` API. */
+export interface ProbedHost {
+  extensions?: {
+    all?: readonly {
+      id: string;
+      packageJSON?: unknown;
+    }[];
+  };
+}
+
+/** The API proposals that a manifest enables. */
 export function proposalsOf(packageJson: unknown) {
   const proposals = Object(packageJson).enabledApiProposals;
   return Array.isArray(proposals) ? proposals.filter(name => typeof name === "string") : [];
 }
 
-/** @returns The companion that contributes the type */
+/** An installed extension that enables the proposals a probe can ask for. */
 function findCarrier({
   vscode,
   type,
   ownId
 }: {
-  vscode: any;
+  vscode: ProbedHost;
   /** A chat session type */
   type: string;
   /** The running extension, which holds the type in the installed manifest too */
   ownId: string | undefined;
 }) {
-  const all: readonly any[] = vscode.extensions?.all ?? [];
+  const all = vscode.extensions?.all ?? [];
   return all.find(extension => {
     const isOwn = String(extension.id).toLowerCase() === ownId?.toLowerCase();
-    const sessions = Object(extension.packageJSON?.contributes).chatSessions;
+    const sessions = Object(Object(extension.packageJSON).contributes).chatSessions;
     return !isOwn && Array.isArray(sessions) && sessions.some(session => session?.type === type);
   });
 }
 
-/** @returns Nothing until a companion carries the type */
+/** Asks the API once whether the proposals are usable. */
 function look({
   vscode,
   type,
   ownId,
   expected
 }: {
-  vscode: any;
+  vscode: ProbedHost;
   type: string;
   ownId: string | undefined;
   /** The proposals the source manifest declares */
   expected: string[];
-}): ProbeResult | undefined {
+}) {
   const carrier = findCarrier({
     vscode,
     type,
@@ -71,7 +79,7 @@ function look({
   const held = proposalsOf(carrier.packageJSON);
   const missing = expected.filter(name => !held.includes(name));
   const isKept = expected.length > 0 && missing.length === 0;
-  return isKept
+  const result: ProbeResult = isKept
     ? {
         state: "passed",
         carrier: carrier.id
@@ -81,6 +89,7 @@ function look({
         carrier: carrier.id,
         missing
       };
+  return result;
 }
 
 /** Looks for the companion of each chat session type until it shows or the wait is over. */
@@ -92,7 +101,7 @@ export async function probeProposals({
   waitMilliseconds = WAIT_MILLISECONDS,
   pollMilliseconds = POLL_MILLISECONDS
 }: {
-  vscode: any;
+  vscode: ProbedHost;
   types: string[];
   /** The proposals the source manifest declares */
   expected: string[];

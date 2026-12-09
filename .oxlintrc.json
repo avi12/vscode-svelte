@@ -22,6 +22,26 @@
   ],
   "overrides": [
     {
+      "files": [
+        "src/runtime/companions/apply.ts",
+        "src/runtime/companions/typescript-proxy.ts",
+        "src/runtime/host/generations/scope.ts",
+        "src/runtime/host/guard/graph.ts",
+        "src/runtime/host/guard/vscode-module.ts",
+        "src/runtime/host/session.ts",
+        "src/runtime/host/session/modules.ts",
+        "src/runtime/host/state/generation/teardown.ts",
+        "src/runtime/live-api.ts",
+        "src/runtime/live/extensions/own.ts",
+        "src/runtime/live/lazy/modules.ts",
+        "src/runtime/live/webviews/command-links.ts",
+        "src/runtime/loader.ts"
+      ],
+      "rules": {
+        "typescript/no-require-imports": "off"
+      }
+    },
+    {
       "files": ["src/typescript-hook.ts"],
       "rules": {
         "house/positional-parameters": "off"

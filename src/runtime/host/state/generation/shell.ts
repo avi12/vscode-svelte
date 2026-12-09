@@ -1,20 +1,21 @@
-// What the generations' shell does around `generation-step.cjs`: applying an event to a generation, reading a refusal,
+// What the generations' shell does around `generation/step.cjs`: applying an event to a generation, reading a refusal,
 // and driving a switch until it is done
 
 import type { Log } from "#runtime/host/log.ts";
+import { runEffects } from "#runtime/host/state/effects.ts";
+import { fail, ok, Reason } from "#runtime/host/state/result.ts";
+import type { Failure } from "#runtime/host/state/result.ts";
+import type { Phase } from "#runtime/host/state/states.ts";
 
-import { runEffects } from "./effects.ts";
-import { Effect, step, stepSwitch, SwitchEvent, SwitchPhase } from "./generation-step.ts";
-import type { EffectData } from "./generation-step.ts";
-import type { GenerationEventData, SwitchState } from "./generation-step.ts";
+import { Effect } from "./names.ts";
+import type { EffectData } from "./names.ts";
+import type { GenerationEventData } from "./names.ts";
 import type { OperationInfo } from "./operation-step.ts";
-import { fail, ok, Reason } from "./result.ts";
-import type { Result, ReasonKind, Failure } from "./result.ts";
-import type { Phase } from "./states.ts";
+import { step } from "./step.ts";
+import { stepSwitch, SwitchEvent, SwitchPhase } from "./switch.ts";
+import type { SwitchState } from "./switch.ts";
 
-/**
- *
- */
+/** One handler per effect type. */
 export type Handlers = Record<string, (effect: EffectData) => unknown>;
 
 /** The effects of a switch that run something whose answer is the next event. */
@@ -55,15 +56,17 @@ export function advance({
   return effects;
 }
 
-/** @returns The refusal in them, if any */
-export function refusal(effects: EffectData[]): Result<never> | undefined {
+/**
+ * The refusal among the effects, as a failure.
+ * @returns The refusal in them, if any
+ */
+export function refusal(effects: EffectData[]) {
   const refused = effects.find(({ type }) => type === Effect.REFUSE);
   if (refused === undefined) {
     return undefined;
   }
 
-  const { reason, from, to } = refused;
-  const kind = reason as ReasonKind;
+  const { reason: kind = Reason.ILLEGAL_TRANSITION, from, to } = refused;
   return fail({
     kind,
     message:
@@ -73,7 +76,10 @@ export function refusal(effects: EffectData[]): Result<never> | undefined {
   });
 }
 
-/** @param parts - `asked` is the effect that answered, `isOk` whether it worked. */
+/**
+ * The event that follows what an effect answered.
+ * @param parts - `asked` is the effect that answered, `isOk` whether it worked.
+ */
 function nextEvent({ asked, isOk }: { asked: string; isOk: boolean }) {
   if (asked === Effect.STOP_ENTRY) {
     return { type: SwitchEvent.STOPPED };
@@ -115,10 +121,12 @@ export async function runSwitch({
     isRestored?: boolean;
   } = { type: SwitchEvent.SWITCH };
   while (switching.phase !== SwitchPhase.DONE) {
-    const { state, effects } = stepSwitch({
+    const stepped = stepSwitch({
       state: switching,
       event
     });
+    const { state } = stepped;
+    const effects: EffectData[] = stepped.effects;
     switching = {
       ...switching,
       ...state

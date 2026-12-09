@@ -2,16 +2,16 @@
 // channels and language status items
 
 import type * as vscodeTypes from "vscode";
-import type { Terminal, TerminalOptions } from "vscode";
+import type { Terminal } from "vscode";
 
+import type { UiEntrypoint } from "#entrypoint/registrations/ui.ts";
 import { openDefinedBox } from "#runtime/live/kept/opened/defined-box.ts";
-import type { BoxKind } from "#runtime/live/kept/opened/defined-box.ts";
+import type { Boxes, BoxKind } from "#runtime/live/kept/opened/defined-box.ts";
 
-import type { UiEntrypoint } from "../../entrypoint/registrations/ui.ts";
 import type { Register as registrationsRegister } from "./registrations.ts";
 
 type UiKind = UiEntrypoint["kind"];
-type Register<K extends UiKind> = registrationsRegister<K>;
+type Register<Kind extends UiKind> = registrationsRegister<Kind>;
 
 /** Sets on `target` each of `values` that is given. */
 export function assignDefined({ target, values }: { target: object; values: Record<string, unknown> }) {
@@ -22,7 +22,7 @@ export function assignDefined({ target, values }: { target: object; values: Reco
  * A command that opens a new box each run: set up first, then shown, and disposed once hidden. Disposing the
  * registration closes the boxes still open, except while developing: a hot swap keeps them open and sets them up again.
  */
-function boxCommand({
+function boxCommand<Kind extends BoxKind>({
   vscode,
   command,
   kind,
@@ -30,8 +30,8 @@ function boxCommand({
 }: {
   vscode: typeof vscodeTypes;
   command: string;
-  kind: BoxKind;
-  setUp: (box: any, args: unknown[]) => unknown;
+  kind: Kind;
+  setUp: (box: Boxes[Kind], args: unknown[]) => unknown;
 }) {
   const open: Set<() => void> = new Set();
   const registration = vscode.commands.registerCommand(command, (...args: unknown[]) => {
@@ -65,7 +65,7 @@ function boxCommand({
   };
 }
 
-export const UI_REGISTRATIONS: { [K in UiKind]: Register<K> } = {
+export const UI_REGISTRATIONS: { [Kind in UiKind]: Register<Kind> } = {
   textEditorCommand: ({ vscode, definition: { command, callback, thisArg } }) =>
     vscode.commands.registerTextEditorCommand(command, callback, thisArg),
   terminal({ vscode, definition: { command, createOptions, onTerminal }, context }) {
@@ -76,8 +76,13 @@ export const UI_REGISTRATIONS: { [K in UiKind]: Register<K> } = {
     const registration = vscode.commands.registerCommand(command, (...args: unknown[]) => {
       // A terminal has an exit status once it is closed
       if (terminal === undefined || terminal.exitStatus !== undefined) {
-        const options = createOptions?.(context, ...args) as TerminalOptions | undefined;
-        terminal = vscode.window.createTerminal(options as TerminalOptions);
+        const options = createOptions?.(context, ...args);
+        if (options === undefined) {
+          terminal = vscode.window.createTerminal();
+        } else {
+          // One call per kind of options, since `createTerminal` has an overload for each
+          terminal = "pty" in options ? vscode.window.createTerminal(options) : vscode.window.createTerminal(options);
+        }
       }
 
       terminal.show();
@@ -95,14 +100,14 @@ export const UI_REGISTRATIONS: { [K in UiKind]: Register<K> } = {
       vscode,
       command,
       kind: "createQuickPick",
-      setUp: (quickPick, args) => onQuickPick(quickPick, context, ...args)
+      setUp: (box, args) => onQuickPick(box, context, ...args)
     }),
   inputBox: ({ vscode, definition: { command, onInputBox }, context }) =>
     boxCommand({
       vscode,
       command,
       kind: "createInputBox",
-      setUp: (inputBox, args) => onInputBox(inputBox, context, ...args)
+      setUp: (box, args) => onInputBox(box, context, ...args)
     }),
   outputChannel({ vscode, definition: { name, languageId, onChannel }, context }) {
     // An absent language id is not passed, so the name answers the same channel as a bare `createOutputChannel(name)`

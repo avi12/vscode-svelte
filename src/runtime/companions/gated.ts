@@ -4,7 +4,7 @@
 /** What the Rust side's `GATED_CONTRIBUTIONS` names. */
 const GATED_CONTRIBUTIONS = ["chatSessions", "languageModelChatProviders"];
 
-/** @returns Whether any gated contribution is declared */
+/** Whether a manifest contributes anything that VS Code allows only with an API proposal. */
 export function declaresGated(contributes: unknown) {
   const declared = Object(contributes);
   return GATED_CONTRIBUTIONS.some(name => Array.isArray(declared[name]) && declared[name].length > 0);

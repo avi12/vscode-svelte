@@ -1,7 +1,7 @@
 // `fetch` for the host modules of a web worker. It lives outside every runner and generation, so a swap neither cancels
 // nor resends a request in flight: a later generation of the same entrypoint that asks the same one is handed it
 
-import { retiredUnlessPending } from "#runtime/live/invocations.ts";
+import { retiredUnlessPending } from "#runtime/live/operations/invocations.ts";
 import type { Tag } from "#runtime/relay/generation-clock.ts";
 import type { GenerationClock } from "#runtime/relay/generation-clock.ts";
 
@@ -61,9 +61,7 @@ async function identityOf({ request, tag, identity }: { request: Request; tag: T
   return JSON.stringify([tag.scope, request.method, request.url, headers, stable(text)]);
 }
 
-/**
- *
- */
+/** Sends an extension's requests in the web host, tagged with the generation that made them. */
 export function createWebRelay({ clock, currentScope, send = request => globalThis.fetch(request) }: WebRelayParts) {
   const inFlight: Map<string, Held> = new Map();
 
@@ -175,8 +173,8 @@ export function createWebRelay({ clock, currentScope, send = request => globalTh
   }
 
   /** `fetch` for requests tagged as `tag`. */
-  function fetchAs(tag: Tag): typeof fetch {
-    return (input, init) =>
+  function fetchAs(tag: Tag) {
+    return (input: RequestInfo | URL, init?: RequestInit) =>
       relayed({
         input,
         init,

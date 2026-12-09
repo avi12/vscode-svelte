@@ -16,9 +16,7 @@ export interface Change {
   /** The same, with its reason */
   restart?: RestartRequest;
 }
-/**
- *
- */
+/** What a session is started with. */
 export interface Startup {
   /** As the installed entry or the last signal gave them */
   options: LoaderOptions;
@@ -31,9 +29,7 @@ export interface Startup {
   /** What the previous session left running */
   handed?: Core | undefined;
 }
-/**
- *
- */
+/** A running session, as the loader holds it. */
 export interface Session {
   /** Writes to the output channel */
   log: (message: string) => void;

@@ -16,16 +16,17 @@ const DEPENDENCIES_FOLDER = "node_modules";
 export function hookRequire({ root, specifier, api }: { root: string; specifier: string; api: unknown }) {
   const isDependencyFile = dependencyFiles(root);
   /** Node's loader function, which every `require` goes through and VS Code itself patches. */
-  const loader: { _load(...args: unknown[]): unknown } = Object(Module);
+  const loader: { _load(this: unknown, ...args: unknown[]): unknown } = Object(Module);
   const previous = loader._load;
   let isActive = true;
 
-  /** @param args - The request, the requiring module and whether it is the main one */
-  function load(this: unknown, ...args: unknown[]) {
+  /** Node passes the request, the requiring module and whether it is the main one. */
+  loader._load = function (...args) {
     const [request, parent] = args;
     const isAnswered = isActive && request === specifier && isDependency(parent);
     return isAnswered ? api : previous.apply(this, args);
-  }
+  };
+  const load = loader._load;
 
   function isDependency(parent: unknown) {
     const isFile =
@@ -33,7 +34,6 @@ export function hookRequire({ root, specifier, api }: { root: string; specifier:
     return isFile && isDependencyFile(String(parent.filename));
   }
 
-  loader._load = load;
   return () => {
     isActive = false;
 

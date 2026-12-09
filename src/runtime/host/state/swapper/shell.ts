@@ -49,7 +49,10 @@ export function dispatch({
   });
 }
 
-/** @returns What the effect of that type answered */
+/**
+ * Finds the outcome of one kind of effect.
+ * @returns What the effect of that type answered
+ */
 export function answerOf({ outcomes, type }: { outcomes: Awaited<ReturnType<typeof runEffects>>; type: string }) {
   return outcomes.find(({ effect }) => effect.type === type);
 }

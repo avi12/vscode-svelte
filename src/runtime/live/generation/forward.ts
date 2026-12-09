@@ -19,9 +19,7 @@ function read({ record: { real, extra, answer }, key }: { record: Forwarded; key
   return Object.hasOwn(extra, key) ? extra[key] : answer(propertiesOf(real)[key]);
 }
 
-/**
- *
- */
+/** Makes the proxies, whose traps are those of the newest version. */
 export function createForward(store: Store) {
   const keyOf = store.delegating({
     name: "forward.property",
@@ -71,8 +69,8 @@ export function createForward(store: Store) {
    * A proxy answering for `real` from an empty target: VS Code freezes its namespaces, and the proxy invariants forbid
    * a proxy over a frozen object from answering anything but that object's own values.
    */
-  function forward(record: Forwarded) {
-    return proxied(record);
+  function forward<Stood extends object = Record<PropertyKey, unknown>>(record: Forwarded) {
+    return proxied<Stood>(record);
   }
 
   return forward;

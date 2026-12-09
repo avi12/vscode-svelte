@@ -5,9 +5,7 @@ import type { Register } from "./registrations.ts";
 type RegisterFeature = Register<"languageFeature">;
 type RegisterWorkspaceSymbols = Register<"workspaceSymbolProvider">;
 
-/**
- *
- */
+/** Registers an entrypoint that provides a language feature for a selector of documents. */
 export function languageFeature({
   vscode,
   definition: { feature, selector, createProvider, extra = [] },
@@ -21,9 +19,7 @@ export function languageFeature({
   return register.call(vscode.languages, selector, createProvider(context), ...extra);
 }
 
-/**
- *
- */
+/** Registers an entrypoint that provides workspace symbols. */
 export function workspaceSymbolProvider({
   vscode,
   definition: { createProvider },

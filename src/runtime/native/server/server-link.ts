@@ -24,9 +24,7 @@ interface ServerLinkParts {
   onSettingsChanged: () => void;
 }
 
-/**
- *
- */
+/** Starts the server process and carries messages to and from it. */
 export function startServer({ binary, args, cwd, receive, onLost, log, onSettingsChanged }: ServerLinkParts) {
   const child = spawn(binary, args, {
     cwd,

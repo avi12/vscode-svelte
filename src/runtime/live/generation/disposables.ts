@@ -1,13 +1,9 @@
-/**
- *
- */
+/** What can be let go of. */
 export interface Disposable {
   dispose(): unknown;
 }
 
-/**
- *
- */
+/** Whether `value` has a `dispose` method. */
 export function isDisposable(value: unknown): value is Disposable {
   return typeof value === "object" && value !== null && "dispose" in value && typeof value.dispose === "function";
 }
@@ -34,17 +30,16 @@ export const Phase = Object.freeze({
   DISPOSING: "disposing",
   DISPOSED: "disposed"
 } as const);
-/**
- *
- */
+/** One of the `Phase` values. */
 export type PhaseName = (typeof Phase)[keyof typeof Phase];
 
 /** Each phase, with the ones it may move to; a handle that ends by itself skips `DISPOSING`. */
-export const MOVES = Object.freeze({
+const moves: Record<PhaseName, readonly PhaseName[]> = {
   [Phase.LIVE]: [Phase.DISPOSING, Phase.DISPOSED],
   [Phase.DISPOSING]: [Phase.DISPOSED],
   [Phase.DISPOSED]: []
-} as Record<PhaseName, readonly PhaseName[]>);
+};
+export const MOVES = Object.freeze(moves);
 
 /**
  * The phase of a handle noted before phases existed, which a newer version of this module may find in the store.

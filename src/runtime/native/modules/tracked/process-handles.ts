@@ -5,14 +5,15 @@
 import { syncBuiltinESMExports } from "node:module";
 import timers from "node:timers";
 
-import { note } from "./note-handle.ts";
-import { patchProcesses } from "./patch-processes.ts";
-import { patchSockets } from "./patch-sockets.ts";
-import { patchWatchers } from "./patch-watchers.ts";
+import { lazyGuard } from "#runtime/shared/zod/guard.ts";
+import { isFunction, isObject } from "#runtime/shared/zod/shapes.ts";
 
-/**
- *
- */
+import { note } from "./note-handle.ts";
+import { patchProcesses } from "./patches/patch-processes.ts";
+import { patchSockets } from "./patches/patch-sockets.ts";
+import { patchWatchers } from "./patches/patch-watchers.ts";
+
+/** The module that a handle belongs to. */
 export interface Owner {
   /** Takes a handle just made */
   own: (parts: { handle: unknown; cancel: () => unknown; isResource?: boolean }) => void;
@@ -21,26 +22,32 @@ export interface Owner {
   /** The `fetch` the extension's code gets */
   fetch?: typeof fetch | undefined;
 }
-/**
- *
- */
-export type Claimant = (parts: { isFrequent: boolean; below: Function }) => Owner | undefined;
+/** Names the owner of a call that is being made, when it knows one. */
+export type Claimant = (parts: { isFrequent: boolean; below: Below }) => Owner | undefined;
+/** The function a stack is read from the caller of. */
+export type Below = NonNullable<Parameters<typeof Error.captureStackTrace>[1]>;
+/** A function that is patched, or what stands in for it. */
+type Method = (this: unknown, ...args: unknown[]) => unknown;
 
 /** Where the patched functions find who asks, shared by every copy of this module. */
 const CLAIMANTS = Symbol.for("vscode-svelte.handle-claimants");
 
+const isClaimants = lazyGuard(z => z.custom<Map<string, Claimant>>(value => value instanceof Map));
+
 function installed() {
-  const shared = Object(globalThis);
-  if (!shared[CLAIMANTS]) {
-    shared[CLAIMANTS] = new Map();
-    patchAll(shared[CLAIMANTS]);
+  const found: unknown = Object.getOwnPropertyDescriptor(globalThis, CLAIMANTS)?.value;
+  if (isClaimants(found)) {
+    return found;
   }
 
-  return shared[CLAIMANTS];
+  const claimants = new Map<string, Claimant>();
+  Object.assign(globalThis, { [CLAIMANTS]: claimants });
+  patchAll(claimants);
+  return claimants;
 }
 
 function patchAll(claimants: Map<string, Claimant>) {
-  function ownerOf(parts: { isFrequent: boolean; below: Function }) {
+  function ownerOf(parts: Parameters<Claimant>[0]) {
     for (const claimant of claimants.values()) {
       const owner = claimant(parts);
       if (owner) {
@@ -51,32 +58,34 @@ function patchAll(claimants: Map<string, Claimant>) {
   }
 
   /** Puts `around` in place of a method, keeping what the function carries, such as its `util.promisify` form. */
-  function patch({
-    target,
-    name,
-    around
-  }: {
-    target: any;
-    name: string;
-    around: (call: { original: Function; self: any; args: any[]; patched: Function }) => unknown;
-  }) {
-    const original = target[name];
-    if (typeof original !== "function") {
+  function patch({ target, name, around }: Parameters<Patch>[0]) {
+    if (!isObject(target)) {
       return;
     }
 
-    function patched(this: unknown, ...args: any[]) {
-      return claimants.size === 0
-        ? original.apply(this, args)
-        : around({
-            original,
-            self: this,
-            args,
-            patched
-          });
+    const original = target[name];
+    if (!isFunction(original)) {
+      return;
     }
+
+    // A method, for a `this` of its own and the name `patched`
+    const { patched }: { patched: Method } = {
+      patched(...args) {
+        return claimants.size === 0
+          ? original.apply(this, args)
+          : around({
+              original,
+              self: this,
+              args,
+              patched
+            });
+      }
+    };
     for (const key of Object.getOwnPropertySymbols(original)) {
-      Object.defineProperty(patched, key, Object.getOwnPropertyDescriptor(original, key) as PropertyDescriptor);
+      const descriptor = Object.getOwnPropertyDescriptor(original, key);
+      if (descriptor) {
+        Object.defineProperty(patched, key, descriptor);
+      }
     }
     target[name] = patched;
   }
@@ -105,23 +114,20 @@ function patchAll(claimants: Map<string, Claimant>) {
         isFrequent: true,
         below: patched
       });
-      return owner?.fetch ? owner.fetch(...(args as Parameters<typeof fetch>)) : original.apply(self, args);
+      const ownFetch: unknown = owner?.fetch;
+      return isFunction(ownFetch) ? ownFetch(...args) : original.apply(self, args);
     }
   });
   syncBuiltinESMExports();
 }
 
-/**
- *
- */
+/** Asks every claimant for the owner of a call. */
 export type OwnerOf = (parts: Parameters<Claimant>[0]) => Owner | undefined;
-/**
- *
- */
+/** Replaces a method with one that notes what each call opens. */
 export type Patch = (parts: {
-  target: any;
+  target: object;
   name: string;
-  around: (call: { original: Function; self: any; args: any[]; patched: Function }) => unknown;
+  around: (call: { original: Method; self: unknown; args: unknown[]; patched: Below }) => unknown;
 }) => void;
 
 function patchTimers({ patch, ownerOf }: { patch: Patch; ownerOf: OwnerOf }) {
@@ -149,18 +155,19 @@ function patchTimers({ patch, ownerOf }: { patch: Patch; ownerOf: OwnerOf }) {
         name,
         around({ original, self, args, patched }) {
           const [callback, ...rest] = args;
-          const owner =
-            typeof callback === "function"
-              ? ownerOf({
-                  isFrequent: true,
-                  below: patched
-                })
-              : undefined;
+          if (!isFunction(callback)) {
+            return original.apply(self, args);
+          }
+
+          const owner = ownerOf({
+            isFrequent: true,
+            below: patched
+          });
           if (!owner) {
             return original.apply(self, args);
           }
 
-          const handle: any = original.call(
+          const handle: unknown = original.call(
             self,
             isOnce
               ? function fired(this: unknown, ...given: unknown[]) {
@@ -173,7 +180,12 @@ function patchTimers({ patch, ownerOf }: { patch: Patch; ownerOf: OwnerOf }) {
           note({
             owner,
             handle,
-            end: () => clear(handle)
+            end() {
+              const stop: unknown = clear;
+              if (isFunction(stop)) {
+                stop(handle);
+              }
+            }
           });
           return handle;
         }

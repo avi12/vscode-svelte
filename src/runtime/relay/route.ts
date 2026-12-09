@@ -4,15 +4,6 @@
 
 import { ProxyRoute } from "./wire.generated.ts";
 
-type Route =
-  | "direct"
-  | "system"
-  | {
-      through: {
-        url: string;
-        authorization: string | null;
-      };
-    };
 /** The `http` section of VS Code's configuration */
 export interface HttpSettings {
   get(key: string): unknown;
@@ -57,8 +48,8 @@ export function routeFor({
   url: URL;
   settings: HttpSettings | undefined;
   env: Record<string, string | undefined>;
-}): Route | undefined {
-  /** @param setting - `fallback` is VS Code's default. */
+}) {
+  /** A setting's value, or the fallback when it is not set. */
   function read({ key, fallback }: { key: string; fallback: unknown }) {
     return settings?.get(key) ?? fallback;
   }
@@ -92,10 +83,11 @@ export function routeFor({
     return ProxyRoute.DIRECT;
   }
 
-  const configured = read({
+  const noProxy = read({
     key: "noProxy",
     fallback: []
-  }) as string[];
+  });
+  const configured = Array.isArray(noProxy) ? noProxy.map(String) : [];
   const entries = configured.length > 0 ? configured : (env["no_proxy"] || env["NO_PROXY"] || "").split(",");
   if (
     isBypassed({

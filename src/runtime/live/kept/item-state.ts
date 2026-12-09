@@ -4,9 +4,31 @@
 
 import { isDeepStrictEqual } from "node:util";
 
-import type { Disposable } from "#runtime/live/disposables.ts";
+import type { Disposable } from "#runtime/live/generation/disposables.ts";
+import { membersOf } from "#runtime/live/kept/api-guards.ts";
 import { createStore } from "#runtime/swap/kernel.ts";
 import type { Store } from "#runtime/swap/kernel.ts";
+
+/** What the user sees of a status bar item. */
+export const STATUS_BAR_FIELDS = [
+  "name",
+  "text",
+  "tooltip",
+  "command",
+  "color",
+  "backgroundColor",
+  "accessibilityInformation"
+] as const;
+/** What the user sees of a language status item. */
+export const LANGUAGE_STATUS_FIELDS = [
+  "name",
+  "text",
+  "detail",
+  "severity",
+  "command",
+  "busy",
+  "accessibilityInformation"
+] as const;
 
 /** Stands for `show()` and `hide()`, which have no property to read. */
 const IS_SHOWN = "isShown";
@@ -17,7 +39,7 @@ type Item = Disposable & {
   hide?(): void;
 };
 type Values = Record<string, unknown>;
-interface Record_ {
+interface ItemRecord {
   /** The properties the user sees */
   fields: readonly string[];
   /** Its fields as VS Code created it */
@@ -32,30 +54,28 @@ interface Record_ {
   isVisible: boolean;
 }
 
-/**
- *
- */
+/** Carries what the running code changed on kept status items over to the next code. */
 export function createItemStates(store: Store = createStore()) {
   const state = store.state({
     name: "items",
     create: () => ({
-      records: new WeakMap() as WeakMap<Item, Record_>,
+      records: new WeakMap<Item, ItemRecord>(),
       /** The items being set up. */
-      pending: new Set() as Set<Item>,
+      pending: new Set<Item>(),
       isSwapping: true
     })
   });
   const { records, pending } = state;
 
-  function read({ item, record }: { item: Item; record: Record_ }) {
-    const properties = item as unknown as Values;
+  function read({ item, record }: { item: Item; record: ItemRecord }) {
+    const properties = membersOf(item);
     return Object.fromEntries(
       record.fields.map(field => [field, field === IS_SHOWN ? record.isShown : properties[field]])
     );
   }
 
   /** Writes the values that differ, leaving visibility to `show` and `hide`. */
-  function write({ item, record, values }: { item: Item; record: Record_; values: Values }) {
+  function write({ item, record, values }: { item: Item; record: ItemRecord; values: Values }) {
     const now = read({
       item,
       record
@@ -112,7 +132,7 @@ export function createItemStates(store: Store = createStore()) {
   });
   const shownAs = store.delegating({
     name: "items.show",
-    implementation({ record, isShown, real }: { record: Record_; isShown: boolean; real: () => void }) {
+    implementation({ record, isShown, real }: { record: ItemRecord; isShown: boolean; real: () => void }) {
       record.isShown = isShown;
       record.isVisible = isShown;
       real();
@@ -137,7 +157,7 @@ export function createItemStates(store: Store = createStore()) {
     /** The properties the user sees */
     fields: readonly string[];
   }) {
-    const record: Record_ = {
+    const record: ItemRecord = {
       fields: [...fields, IS_SHOWN],
       created: {},
       initial: {},

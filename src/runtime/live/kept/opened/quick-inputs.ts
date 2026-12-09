@@ -3,7 +3,7 @@
 // code. One the code disposes during a swap is remembered, and the new code opens it again: by running the command that
 // opened it, or, for one opened by `activate`, as the new `activate` shows its own.
 
-import type { Generation } from "#runtime/live/generation.ts";
+import type { Generation } from "#runtime/live/generation/generation.ts";
 import { createStore } from "#runtime/swap/kernel.ts";
 import type { Store } from "#runtime/swap/kernel.ts";
 
@@ -16,14 +16,11 @@ import type { Box } from "./interrupted.ts";
 import type { Run } from "./interrupted.ts";
 import type { BoxKind } from "./interrupted.ts";
 import type { Held } from "./interrupted.ts";
-import type { Restoring } from "./interrupted.ts";
 import type { Opened } from "./interrupted.ts";
 import { createReopen } from "./reopen.ts";
 import { restoreRows, shownIn } from "./shown.ts";
 
-/**
- *
- */
+/** Keeps quick picks and input boxes open, or opens them again, over a swap. */
 export function createQuickInputs({
   commandRuns,
   generation,
@@ -51,7 +48,7 @@ export function createQuickInputs({
 
   const showing = store.delegating({
     name: "boxes.show",
-    implementation({ box, record, show }: { box: any; record: Opened; show: (() => void) | undefined }) {
+    implementation({ box, record, show }: { box: Box; record: Opened; show: (() => void) | undefined }) {
       const { run, scope } = record;
       const shown = claimShown({
         box,
@@ -93,7 +90,10 @@ export function createQuickInputs({
     }
   });
 
-  /** @param box - A new one */
+  /**
+   * Watches a box, so a swap knows whether it is open.
+   * @param box - A new one
+   */
   function open<T extends Box>(box: T) {
     const show = box.show?.bind(box);
     const dispose = box.dispose.bind(box);
@@ -133,7 +133,7 @@ export function createQuickInputs({
 
   /** The box that stayed open for this run, as the new set-up starts on it. */
   function adopt({ kind, run }: { kind: BoxKind; run: Run | undefined }) {
-    const restoring = run?.restoring as Restoring | undefined;
+    const restoring = run?.restoring;
     const held = restoring?.held;
     const record = held && records.get(held.box);
     const isAdoptable = restoring && record && held.kind === kind;
@@ -176,7 +176,7 @@ export function createQuickInputs({
   });
 
   /** A box for a `define*` command: the one still open from before a swap, or a new one. */
-  function openDefined({ kind, create }: { kind: BoxKind; create: () => Box }): DefinedBox<Box> {
+  function openDefined({ kind, create }: { kind: BoxKind; create: () => Box }) {
     const run = commandRuns.current();
     const adopted = adopt({
       kind,
@@ -192,7 +192,7 @@ export function createQuickInputs({
       box,
       isKept: adopted !== undefined
     });
-    return {
+    const defined: DefinedBox<Box> = {
       box: view,
       withdraw: withdrawing({
         run,
@@ -200,6 +200,7 @@ export function createQuickInputs({
         view: record
       })
     };
+    return defined;
   }
 
   return {

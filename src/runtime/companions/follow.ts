@@ -35,14 +35,14 @@ function readText(file: string) {
 }
 
 /** The files of the installed extension's profile. */
-function nodeIo({ vscode, context }: { vscode: typeof vscodeTypes; context: ExtensionContext }): CompanionIo {
+function nodeIo({ vscode, context }: { vscode: typeof vscodeTypes; context: ExtensionContext }) {
   function file() {
     return listFile({
       extensionPath: context.extensionPath,
       globalStoragePath: context.globalStorageUri.fsPath
     });
   }
-  return {
+  const companionIo: CompanionIo = {
     readList: () => readList(file()),
     changeList: change =>
       changeList({
@@ -77,11 +77,10 @@ function nodeIo({ vscode, context }: { vscode: typeof vscodeTypes; context: Exte
       });
     }
   };
+  return companionIo;
 }
 
-/**
- *
- */
+/** Applies the companion extensions and follows the changes to them. */
 export function followCompanions(parts: {
   vscode: typeof vscodeTypes;
   context: ExtensionContext;
@@ -182,7 +181,7 @@ export function followCompanions(parts: {
 
       return reason !== "";
     },
-    /** @param onChange - Called when the workspace's trust or folders change */
+    /** Calls back when the workspace folders change. */
     watchWorkspace(onChange: () => void) {
       const subscriptions = [
         vscode.workspace?.onDidGrantWorkspaceTrust?.(onChange),
@@ -194,7 +193,7 @@ export function followCompanions(parts: {
         }
       };
     },
-    /** @param onBundles - Called with the new bundles the host modules run */
+    /** Calls back with the bundle files that changed. */
     watchBundles: (onBundles: (files: string[]) => void) =>
       watchAnnounced({
         name: BUNDLES_FILE,
@@ -204,13 +203,13 @@ export function followCompanions(parts: {
             onBundles
           })
       }),
-    /** @param onAssets - Called with the files the host modules may read that differ */
+    /** Calls back with the asset files that changed. */
     watchAssets: (onAssets: (files: string[]) => void) =>
       watchAnnounced({
         name: ASSETS_FILE,
         onFiles: onAssets
       }),
-    /** @param onChange - Called for each new plan */
+    /** Calls back when the watched file changes. */
     watch(onChange: () => void) {
       const stopPolling = pollContents({
         file,

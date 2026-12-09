@@ -6,7 +6,6 @@ import * as vscode from "vscode";
 import * as zod from "zod/mini";
 
 import { createPlanApplier } from "#runtime/companions/apply.ts";
-import type { CompanionIo } from "#runtime/companions/extensions/reconcile.ts";
 import { staleUnits } from "#runtime/host/changes/units.ts";
 import { createGenerations } from "#runtime/host/generations.ts";
 import type { GenerationsState } from "#runtime/host/generations.ts";
@@ -17,24 +16,23 @@ import { createSwapper } from "#runtime/host/swapper.ts";
 import type { SwapperState } from "#runtime/host/swapper.ts";
 import { createLiveApi } from "#runtime/live-api.ts";
 import { isImageFile } from "#runtime/live/kept/views/icon-files.ts";
-import { createOperationsPort } from "#runtime/live/operations.ts";
+import { createOperationsPort } from "#runtime/live/operations/host-port.ts";
 import { createGenerationClock } from "#runtime/relay/generation-clock.ts";
+import { lazyGuard } from "#runtime/shared/zod/guard.ts";
 import { provideZod } from "#runtime/shared/zod/instance.ts";
 import { CORE_VERSION, takeOver } from "#runtime/swap/handover.ts";
 import { createStore } from "#runtime/swap/kernel.ts";
 
+import { createBridge } from "./bridge.ts";
 import type { Startup } from "./loader.ts";
 import type { Session } from "./loader.ts";
-import { EVENT, planKey, POST, QUERY, ROUTE } from "./protocol.ts";
+import { EVENT } from "./protocol.ts";
 import type { Hello } from "./protocol.ts";
 import type { BridgeEvent } from "./protocol.ts";
-import type { CodeAnswer } from "./protocol.ts";
 import { createWebRelay } from "./relay.ts";
 import { createWebRunner } from "./runner.ts";
 
 const RETRY_MILLISECONDS = 1000;
-/** A web extension host's `getExtension` sees no companion, so VS Code is given this long to follow its list. */
-const FOLLOW_MILLISECONDS = 1000;
 
 function delay(milliseconds: number) {
   return new Promise(resolve => {
@@ -42,130 +40,55 @@ function delay(milliseconds: number) {
   });
 }
 
-/** @param url - The bridge's address, with its secret path. */
-function createBridge(url: string) {
-  async function ask({
-    route,
-    query = {},
-    method = "GET",
-    body
-  }: {
-    route: string;
-    query?: Record<string, string>;
-    method?: string;
-    body?: unknown;
-  }) {
-    const search = new URLSearchParams(query).toString();
-    const response = await fetch(`${url}/${route}?${search}`, {
-      method,
-      ...(body !== undefined && {
-        body: JSON.stringify(body)
-      })
-    });
-    if (!response.ok) {
-      throw new Error(`The dev bridge answered ${response.status} to ${route}`);
-    }
-
-    return response.json();
-  }
-
-  async function code({ route, query }: { route: string; query: Record<string, string> }) {
-    const answer: CodeAnswer = await ask({
-      route,
-      query
-    });
-    if ("error" in answer) {
-      throw new Error(answer.error);
-    }
-
-    return answer.code;
-  }
-
-  return {
-    hello: () => ask({ route: ROUTE.HELLO }),
-    next: ({ epoch, plan }: { epoch: number; plan: string }) =>
-      ask({
-        route: ROUTE.NEXT,
-        query: {
-          [QUERY.EPOCH]: String(epoch),
-          [QUERY.PLAN]: planKey(plan)
-        }
-      }),
-    plan: () => ask({ route: ROUTE.PLAN }),
-    companions: {
-      readList: () => ask({ route: ROUTE.LIST }),
-      changeList: async change =>
-        ask({
-          route: ROUTE.LIST,
-          method: POST,
-          body: change(await ask({ route: ROUTE.LIST }))
-        }),
-      touch: async files =>
-        files.length > 0 &&
-        ask({
-          route: ROUTE.TOUCH,
-          method: POST,
-          body: files
-        }),
-      followMilliseconds: FOLLOW_MILLISECONDS,
-      // A web worker's `Uri.file` takes no `\`
-      locate: location => location.replaceAll("\\", "/")
-    } as CompanionIo,
-    applied: () =>
-      ask({
-        route: ROUTE.APPLIED,
-        method: POST
-      }),
-    module: (id: string) =>
-      code({
-        route: ROUTE.MODULE,
-        query: {
-          [QUERY.ID]: id
-        }
-      }),
-    dependency: (file: string) =>
-      code({
-        route: ROUTE.DEPENDENCY,
-        query: {
-          [QUERY.URL]: file
-        }
-      })
-  };
+interface WebCore {
+  version: number;
+  /** Stops all that was released, for a next session that cannot take it over. */
+  discard: (() => Promise<void>) | undefined;
+  store: ReturnType<typeof createStore>;
+  ports: { ownerOf: () => string | undefined };
+  relay: ReturnType<typeof createWebRelay> | undefined;
+  runner: ReturnType<typeof createWebRunner> | undefined;
+  generations: GenerationsState;
+  swapper: SwapperState;
+  /** The server's start the loaded modules are of. */
+  epoch: number;
 }
+
+const isWebCore = lazyGuard(z =>
+  z.custom<WebCore>(value => typeof value === "object" && value !== null && "version" in value)
+);
 
 /** What outlives a session, for the next one to take over. */
 function createWebCore(hello: Hello) {
-  const ports: { ownerOf: () => string | undefined } = { ownerOf: () => undefined };
-  return {
+  const core: WebCore = {
     version: CORE_VERSION,
-    /** Stops all that was released, for a next session that cannot take it over. */
-    discard: undefined as (() => Promise<void>) | undefined,
+    discard: undefined,
     store: createStore(),
-    ports,
-    relay: undefined as ReturnType<typeof createWebRelay> | undefined,
-    runner: undefined as ReturnType<typeof createWebRunner> | undefined,
+    ports: {
+      ownerOf: () => undefined
+    },
+    relay: undefined,
+    runner: undefined,
     generations: {
       running: new Map(),
       reported: new Set()
-    } as GenerationsState,
-    swapper: createSwapperState() as SwapperState,
-    /** The server's start the loaded modules are of. */
+    },
+    swapper: createSwapperState(),
     epoch: hello.epoch
   };
+  return core;
 }
-
-type WebCore = ReturnType<typeof createWebCore>;
 
 /**
  * Starts the entrypoints, or takes over those the previous session left running, and keeps them at their latest
  * version.
  */
-export async function start({ url, context, exports, log, replace, handed: released }: Startup): Promise<Session> {
+export async function start({ url, context, exports, log, replace, handed: released }: Startup) {
   provideZod(zod);
   provideNodeGlobals();
   const bridge = createBridge(url);
   let hello = await bridge.hello();
-  const handed = await takeOver(released as WebCore | undefined);
+  const handed = await takeOver(isWebCore(released) ? released : undefined);
   const core = handed ?? createWebCore(hello);
   const { store, ports } = core;
   const live = createLiveApi({
@@ -196,7 +119,11 @@ export async function start({ url, context, exports, log, replace, handed: relea
   }
   core.runner ??= createRunner();
   function runner() {
-    return core.runner as ReturnType<typeof createWebRunner>;
+    if (!core.runner) {
+      throw new Error("The session was released, so it runs nothing");
+    }
+
+    return core.runner;
   }
   ports.ownerOf = () =>
     createOwnerLookup({
@@ -351,9 +278,9 @@ export async function start({ url, context, exports, log, replace, handed: relea
     await end();
   }
 
-  return {
+  const session: Session = {
     stop,
-    /** @param modules - The changed ones, from the runtime's folder */
+    /** Releases the modules that left, so that they are loaded afresh. */
     async release(modules: string[]) {
       const stale = staleUnits(modules);
       if (stale.isEverything) {
@@ -372,11 +299,15 @@ export async function start({ url, context, exports, log, replace, handed: relea
       return core;
     }
   };
+  return session;
 }
 
 /** The Node globals the live API calls, which a web worker lacks. */
 function provideNodeGlobals() {
-  const scope = globalThis as unknown as Record<string, unknown>;
-  scope["setImmediate"] ??= (task: (...args: unknown[]) => void, ...args: unknown[]) => setTimeout(task, 0, ...args);
-  scope["clearImmediate"] ??= (timer: number) => clearTimeout(timer);
+  Object.assign(globalThis, {
+    setImmediate:
+      globalThis.setImmediate ??
+      ((task: (...args: unknown[]) => void, ...args: unknown[]) => setTimeout(task, 0, ...args)),
+    clearImmediate: globalThis.clearImmediate ?? ((timer: number) => clearTimeout(timer))
+  });
 }

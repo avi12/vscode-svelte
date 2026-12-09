@@ -1,6 +1,8 @@
 // What a change asks of the host, decided without doing any of it: the swapper and the session execute the plan. The
 // same plan is what the log reports
 
+import { lazyGuard } from "#runtime/shared/zod/guard.ts";
+
 import { staleUnits } from "./units.ts";
 
 /** What a plan asks for. */
@@ -40,12 +42,16 @@ export type RestartRequest =
 /** The change that leaves the running host modules be. */
 export const SWAP: RestartRequest = Object.freeze({ kind: "swap" });
 
-/** @param reason - One of `RestartReason`. */
-export function restart(reason: string): RestartRequest {
-  return {
+/**
+ * A request to start the host modules anew.
+ * @param reason - One of `RestartReason`.
+ */
+export function restart(reason: string) {
+  const request: RestartRequest = {
     kind: "restart",
     reason
   };
+  return request;
 }
 
 /**
@@ -71,9 +77,7 @@ export function restartOf(
   return change?.isRestartNeeded ? restart(RestartReason.REQUESTED) : SWAP;
 }
 
-/**
- *
- */
+/** Whether the request asks for a restart. */
 export function isRestart(request: RestartRequest) {
   return request.kind === "restart";
 }
@@ -158,7 +162,7 @@ function planEdits({ state, ids }: { state: EditState; ids: string[] }) {
   };
 }
 
-function planRuntime({ modules, restart: request }: RuntimeChange): Plan {
+function planRuntime({ modules, restart: request }: RuntimeChange) {
   const changed = modules.filter(name => name !== LOADER);
   const isLoaderOnly = modules.length > 0 && changed.length === 0;
   const isRestartAsked = isRestart(request);
@@ -205,6 +209,16 @@ function planRuntime({ modules, restart: request }: RuntimeChange): Plan {
  * change of the runtime's own.
  */
 export function planSwap({ state, changes }: { state?: EditState; changes: { ids: string[] } | RuntimeChange }) {
+  const plan: Plan = planOf({
+    changes,
+    ...(state && {
+      state
+    })
+  });
+  return plan;
+}
+
+function planOf({ state, changes }: { state?: EditState; changes: { ids: string[] } | RuntimeChange }) {
   if ("modules" in changes) {
     return planRuntime(changes);
   }
@@ -218,3 +232,8 @@ export function planSwap({ state, changes }: { state?: EditState; changes: { ids
     ids: changes.ids
   });
 }
+
+/** What a step answered with, checked to be a plan. */
+export const isPlan = lazyGuard(z =>
+  z.custom<ReturnType<typeof planSwap>>(value => typeof value === "object" && value !== null && "kind" in value)
+);

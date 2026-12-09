@@ -5,14 +5,16 @@
 
 import type { WebviewViewProvider } from "vscode";
 
-const HANDOFF = Symbol.for("vscode-svelte.handoff");
+import type { KeptType } from "#runtime/live/surfaces/surfaces.ts";
 
-type KeptViewType = import("../surfaces.ts").KeptType<WebviewViewProvider>;
+const HANDOFF: unique symbol = Symbol.for("vscode-svelte.handoff");
+
+type KeptViewType = KeptType<WebviewViewProvider>;
 
 function shelf() {
-  const shared = globalThis as typeof globalThis & {
+  const shared: typeof globalThis & {
     [HANDOFF]?: { views: Map<string, KeptViewType> };
-  };
+  } = globalThis;
   return (shared[HANDOFF] ??= {
     views: new Map()
   });

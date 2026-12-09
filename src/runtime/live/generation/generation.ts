@@ -2,26 +2,26 @@
 
 import { AsyncLocalStorage } from "node:async_hooks";
 
+import { invoke } from "#runtime/live/operations/invocations.ts";
+import { isFunction } from "#runtime/shared/zod/shapes.ts";
 import { createStore } from "#runtime/swap/kernel.ts";
 import type { Store } from "#runtime/swap/kernel.ts";
+import { isTypedAs } from "#runtime/swap/stand-in-type.ts";
 
 import { disposeAll, isDisposable } from "./disposables.ts";
 import type { Disposable } from "./disposables.ts";
 import { createForward, isEventSource } from "./forward.ts";
 import type { Forwarded } from "./forward.ts";
-import { invoke } from "./invocations.ts";
 
-/**
- *
- */
+/** What `createGeneration` makes. */
 export type Generation = ReturnType<typeof createGeneration>;
 
 /** A wrapper's record, with one caller per real function so a wrapped function keeps one identity too. */
-type Wrapped = Forwarded & { callers: WeakMap<Function, Function> };
+type Wrapped = Forwarded & { callers: WeakMap<Method, Method> };
 
-/**
- *
- */
+type Method = (...args: unknown[]) => unknown;
+
+/** Records what each entrypoint creates, so a generation can be disposed as a whole. */
 export function createGeneration({
   ownerOf = () => undefined,
   store = createStore()
@@ -32,23 +32,26 @@ export function createGeneration({
 } = {}) {
   const state = store.state({
     name: "generation",
-    create: () => ({
+    create() {
       /** Everything created, oldest first, with the entrypoint it belongs to. */
-      created: [] as {
+      const created: {
         scope: string | undefined;
         value: Disposable;
-      }[],
-      /** The entrypoint whose code is running; it follows its promises and timers. */
-      storage: new AsyncLocalStorage() as AsyncLocalStorage<string | undefined>,
-      /** Wrappers by the real object they forward to, so each keeps one identity. */
-      wrappers: new WeakMap() as WeakMap<
-        object,
-        {
-          record: Wrapped;
-          proxy: any;
-        }
-      >
-    })
+      }[] = [];
+      return {
+        created,
+        /** The entrypoint whose code is running; it follows its promises and timers. */
+        storage: new AsyncLocalStorage<string | undefined>(),
+        /** Wrappers by the real object they forward to, so each keeps one identity. */
+        wrappers: new WeakMap<
+          object,
+          {
+            record: Wrapped;
+            proxy: unknown;
+          }
+        >()
+      };
+    }
   });
   const forward = createForward(store);
   const { storage, wrappers } = state;
@@ -77,12 +80,12 @@ export function createGeneration({
    * What a call through a wrapper answers: a disposable is recorded, and an object that only carries events, such as
    * `notebooks.createRendererMessaging`'s, is wrapped so its subscriptions are recorded.
    */
-  function adoptResult(result: unknown) {
+  function adoptResult<Result>(result: Result) {
     if (isDisposable(result)) {
       return track(result);
     }
 
-    return isEventSource(result) ? wrap({ real: result }) : result;
+    return isEventSource(result) ? wrap<Result & object>({ real: result }) : result;
   }
 
   /**
@@ -90,7 +93,7 @@ export function createGeneration({
    * calls it later, so what it registers is that entrypoint's too.
    */
   function scoped(args: unknown[]) {
-    if (!args.some(argument => typeof argument === "function")) {
+    if (!args.some(argument => isFunction(argument))) {
       return args;
     }
 
@@ -100,7 +103,7 @@ export function createGeneration({
     }
 
     return args.map(argument =>
-      typeof argument === "function"
+      isFunction(argument)
         ? bind({
             scope,
             callback: argument
@@ -111,7 +114,7 @@ export function createGeneration({
 
   const bind = store.delegating({
     name: "generation.bound",
-    implementation(this: unknown, { scope, callback }: { scope: string; callback: Function }, ...args: unknown[]) {
+    implementation(this: unknown, { scope, callback }: { scope: string; callback: Method }, ...args: unknown[]) {
       // Each call VS Code makes into the extension is an invocation, which what it starts while pending is tied to
       return storage.run(scope, () =>
         invoke({
@@ -125,14 +128,14 @@ export function createGeneration({
 
   const callerFor = store.delegating({
     name: "generation.call",
-    implementation: ({ real, method }: { real: object; method: Function }, ...args: unknown[]) =>
+    implementation: ({ real, method }: { real: object; method: Method }, ...args: unknown[]) =>
       adoptResult(method.apply(real, scoped(args)))
   });
 
   const answerFor = store.delegating({
     name: "generation.answer",
-    implementation({ real, callers }: Wrapped, value) {
-      if (typeof value === "function") {
+    implementation({ real, callers }: Wrapped, value: unknown) {
+      if (isFunction(value)) {
         let caller = callers.get(value);
         if (!caller) {
           caller = callerFor({
@@ -168,7 +171,7 @@ export function createGeneration({
     const known = wrappers.get(real);
     if (known !== undefined) {
       known.record.extra = overrides ?? known.record.extra;
-      return known.proxy;
+      return standingFor<T>(known.proxy);
     }
 
     const record: Wrapped = {
@@ -183,6 +186,15 @@ export function createGeneration({
       record,
       proxy
     });
+    return standingFor<T>(proxy);
+  }
+
+  /** The wrapper as what it stands for. */
+  function standingFor<Stood>(proxy: unknown) {
+    if (!isTypedAs<Stood>(proxy)) {
+      throw new TypeError("No wrapper");
+    }
+
     return proxy;
   }
 

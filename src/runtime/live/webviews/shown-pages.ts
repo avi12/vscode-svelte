@@ -2,8 +2,7 @@
 // a page: the page client takes the open document to what the new version asks for, which VS Code is given once the page
 // is hidden and not retained
 
-import type { Webview } from "vscode";
-import type { WebviewOptions } from "vscode";
+import type { Webview, WebviewOptions } from "vscode";
 
 import { createStore } from "#runtime/swap/kernel.ts";
 import type { Store } from "#runtime/swap/kernel.ts";
@@ -37,9 +36,7 @@ function declaredSources(name: string | undefined) {
   };
 }
 
-/**
- *
- */
+/** Keeps the page each webview shows while its code is swapped. */
 export function createShownPages(
   parts: {
     /** Says what is pending */
@@ -62,17 +59,17 @@ export function createShownPages(
     name: "shownPages",
     create: () => ({
       /** The page each webview was first shown by its code, without nonces. */
-      first: new WeakMap() as WeakMap<Webview, string>,
+      first: new WeakMap<Webview, string>(),
       /** The webviews a new version has not written its page to yet, by what to call them. */
-      held: new WeakMap() as WeakMap<Webview, string>,
+      held: new WeakMap<Webview, string>(),
       /** The options the code last set. */
-      wanted: new WeakMap() as WeakMap<Webview, Options>,
+      wanted: new WeakMap<Webview, Options>(),
       /** The options, page and policy the new version asks for and the open document lacks. */
-      options: new WeakMap() as WeakMap<Webview, Options>,
-      pages: new WeakMap() as WeakMap<Webview, string>,
-      policies: new WeakMap() as WeakMap<Webview, string>,
+      options: new WeakMap<Webview, Options>(),
+      pages: new WeakMap<Webview, string>(),
+      policies: new WeakMap<Webview, string>(),
       /** The page each webview shows, as written before the client was put in it. */
-      shown: new WeakMap() as WeakMap<Webview, string>,
+      shown: new WeakMap<Webview, string>(),
       discards: {
         count: 0
       }
@@ -107,8 +104,7 @@ export function createShownPages(
   }
 
   /** Takes the open document to what the new version asks for. */
-  function morph({ webview, html }: { webview: Webview; html: string }) {
-    const clients = client as PageClients;
+  function morph({ webview, html, clients }: { webview: Webview; html: string; clients: PageClients }) {
     const options = codeOptions(webview);
     const real = realOf(asked.get(webview) ?? webview.options);
     const isNewPage = pageOf(html) !== first.get(webview);
@@ -169,7 +165,8 @@ export function createShownPages(
     if (client?.holds(webview)) {
       morph({
         webview,
-        html
+        html,
+        clients: client
       });
       return;
     }
@@ -351,7 +348,13 @@ export function createShownPages(
   };
 }
 
-/**
- *
- */
+/** What `createShownPages` makes. */
 export type ShownPages = ReturnType<typeof createShownPages>;
+
+/** The setters of a facade over a webview, which write its page through what keeps the shown one. */
+export function pageSetters(pages: ShownPages) {
+  return {
+    html: (webview: Webview, html: string) => pages.writeHtml(webview, html),
+    options: (webview: Webview, options: WebviewOptions) => pages.writeOptions(webview, options)
+  };
+}

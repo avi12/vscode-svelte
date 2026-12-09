@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { createHandles, Lifetime } from "#runtime/live/handles/registry.ts";
-import type { OperationKindName, SwapPolicyName } from "#runtime/live/operations.ts";
-import { createOperations, OperationKind, SwapPolicy } from "#runtime/live/operations.ts";
+import { OperationKind, SwapPolicy } from "#runtime/live/operations/kinds.ts";
+import type { OperationKindName, SwapPolicyName } from "#runtime/live/operations/kinds.ts";
+import { createOperations } from "#runtime/live/operations/registry.ts";
 import { createGenerationClock } from "#runtime/relay/generation-clock.ts";
 import { createStore } from "#runtime/swap/kernel.ts";
 
@@ -207,11 +208,11 @@ describe("operations", () => {
     assert.equal(operation.signal.reason, "stop");
   });
 
-  it("carries a typed port", () => {
+  it("carries a port", () => {
     const { operations } = setup();
     const open = opener(operations);
-    const port = open().port<number>();
-    const seen: number[] = [];
+    const port = open().port();
+    const seen: unknown[] = [];
     const stop = port.listen(value => seen.push(value));
     port.send(1);
     stop();

@@ -1,8 +1,7 @@
 // The operation half of a generation's pure step: what a stop leaves running, and what happens as each operation settles.
-// `generation-step.cjs` delegates here and spreads these names into its own `Effect` and `GenerationEvent`
+// `generation/step.cjs` delegates here and spreads these names into its own `Effect` and `GenerationEvent`
 
 /** How long an operation may outlive its generation before it is cut off, unless the project says otherwise. */
-import type { EffectData } from "./generation-step.ts";
 
 export const MILLISECONDS_PER_SECOND = 1000;
 
@@ -28,7 +27,7 @@ export const OperationEffect = Object.freeze({
   LOG: "log"
 });
 
-/** What the registry of in-flight operations (`live/operations.cjs`) gives the host. */
+/** What the registry of in-flight operations (`live/operations/registry.cjs`) gives the host. */
 interface OperationView {
   /** Unique among the open operations. */
   id: string;
@@ -50,9 +49,7 @@ interface OperationView {
   /** The bound it ran past, when that is what ended it. */
   cutOffMinutes?: number | undefined;
 }
-/**
- *
- */
+/** What the generations use of the operations registry. */
 export interface OperationsPort {
   /** The open operations of an entrypoint. */
   running: (scope: string) => OperationView[];
@@ -66,13 +63,9 @@ export interface OperationsPort {
   /** A generation was swapped out. */
   swapped?: (parts: { scope: string; generation: number; next: number }) => void;
 }
-/**
- *
- */
+/** What the generations know of an operation. */
 export type OperationInfo = Pick<OperationView, "id" | "name" | "kind" | "origin" | "startedAt">;
-/**
- *
- */
+/** The operations a generation holds. */
 export interface OperationState {
   /** The generation's operations that have not settled. */
   operations?: OperationInfo[] | undefined;
@@ -80,21 +73,20 @@ export interface OperationState {
   isDeactivateDeferred?: boolean | undefined;
 }
 
-/**
- *
- */
+/** The line that says an operation finished. */
 export function describeFinished(name: string) {
   return `Operation "${name}" finished; old module released`;
 }
 
-/**
- *
- */
+/** The line that says an operation was cut off. */
 export function describeCutOff({ name, minutes }: { name: string; minutes: number | undefined }) {
   return `Cut off operation "${name}" after ${minutes} minutes; it ran past maxOperationMinutes`;
 }
 
-/** @returns The line a swap adds when operations outlive their old module, else nothing */
+/**
+ * The line about operations that still run after a swap.
+ * @returns The line a swap adds when operations outlive their old module, else nothing
+ */
 export function describeStillRunning({ operations, now }: { operations: OperationInfo[]; now: number }) {
   if (operations.length === 0) {
     return undefined;
@@ -113,6 +105,7 @@ function openOf({ operations = [] }: OperationState) {
 }
 
 /**
+ * Whether `deactivate` has to wait for open operations.
  * @param parts - `isForced`: the extension is shutting down, so nothing is kept alive
  * @returns Whether a stop must leave the old module's `deactivate` for later
  */
@@ -158,24 +151,22 @@ function settle({
 }
 
 /**
+ * Moves a generation by an event of one of its operations.
  * @returns A refusal-free step: an
  * event about an operation the generation does not hold changes nothing
  */
-export function stepOperation<S extends { phase?: string | undefined }>({
+export function stepOperation<State extends { phase?: string | undefined }>({
   state,
   event
 }: {
-  state: S & OperationState;
+  state: State & OperationState;
   event: {
     type: string;
     operation?: OperationInfo;
     operationId?: string;
     minutes?: number;
   };
-}): {
-  state: S & OperationState;
-  effects: EffectData[];
-} {
+}) {
   const { operation, operationId } = event;
   const known = openOf(state).find(({ id }) => id === (operation?.id ?? operationId));
   if (event.type === OperationEvent.OPERATION_OPEN) {

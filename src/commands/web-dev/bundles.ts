@@ -16,6 +16,8 @@ function runtimeFile(file: string) {
 }
 
 /** The Node modules the shared runtime names, each answered by its stand-in for a web worker. */
+/** The stand-in whose module the runtime imports as one value. */
+const DEFAULTED_SHIM = "shims/path.ts";
 const SHIMS = [
   ["node:async_hooks", "shims/async-hooks.ts"],
   ["node:fs", "shims/fs.ts"],
@@ -89,6 +91,16 @@ function shimAliases() {
   return Object.fromEntries(SHIMS.map(([name, file]) => [name, runtimeFile(file)]));
 }
 
+/** Gives a stand-in the default export that Node's module has, which holds all the named ones. */
+function shimDefaults() {
+  const defaulted = runtimeFile(DEFAULTED_SHIM);
+  return {
+    name: "vscode-svelte:shim-defaults",
+    transform: (code, id) =>
+      id === defaulted ? `${code}\nimport * as self from ${JSON.stringify(id)};\nexport default self;\n` : undefined
+  } satisfies Plugin;
+}
+
 /** A virtual module of `source`, which names the runtime's files. */
 function bundleSource({ vite, root, source }: { vite: Vite; root: string; source: string }) {
   return bundle({
@@ -96,6 +108,7 @@ function bundleSource({ vite, root, source }: { vite: Vite; root: string; source
     root,
     entry: SOURCE_ID,
     plugins: [
+      shimDefaults(),
       {
         name: "vscode-svelte:web-source",
         resolveId: id => (id === SOURCE_ID ? RESOLVED_SOURCE_ID : undefined),

@@ -25,9 +25,7 @@ export function listFile({ extensionPath, globalStoragePath }: { extensionPath: 
   return path.join(isProfile ? profile : path.dirname(extensionPath), LIST_FILE);
 }
 
-/**
- *
- */
+/** One installed extension, as VS Code's extensions list file records it. */
 export interface Entry {
   identifier: { id: string };
   location?: { path?: string };
@@ -41,20 +39,21 @@ function isEntry(entry: unknown): entry is Entry {
  * The entries now.
  * @throws When it is not the list this knows.
  */
-export async function readList(file: string): Promise<Entry[]> {
-  let list;
+export async function readList(file: string) {
+  let list: unknown;
   try {
     list = JSON.parse(await readFile(file, "utf8"));
   } catch (error) {
     throw new RouteError(Route.CONTRIBUTIONS, `cannot read ${file}: ${Object(error).message}`);
   }
 
-  const isList = Array.isArray(list) && list.every(isEntry);
+  const parsed: unknown = list;
+  const isList = Array.isArray(parsed) && parsed.every(isEntry);
   if (!isList) {
     throw new RouteError(Route.CONTRIBUTIONS, `${file} is not a list of extensions`);
   }
 
-  return list;
+  return parsed;
 }
 
 /**

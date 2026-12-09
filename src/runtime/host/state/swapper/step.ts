@@ -4,7 +4,7 @@
 
 import { PlanKind } from "#runtime/host/changes/plan.ts";
 import { EDIT_MOVES, EditStatus, ENTRY_MOVES, EntryStatus } from "#runtime/host/state/states.ts";
-import type { Status, EditState } from "#runtime/host/state/states.ts";
+import type { EditState, Status } from "#runtime/host/state/states.ts";
 
 import { SwapperEffect, SwapperEvent } from "./names.ts";
 import type { SwapperEffectData } from "./names.ts";
@@ -63,7 +63,10 @@ function moveEdit({ state, id, to }: { state: SwapperStepState; id: string; to: 
   return [];
 }
 
-/** @returns The keys at `status` */
+/**
+ * The keys that are at a status.
+ * @returns The keys at `status`
+ */
 function keysAt({ map, status }: { map: Map<string, string>; status: string }) {
   return [...map].filter(([, value]) => value === status).map(([key]) => key);
 }
@@ -214,10 +217,8 @@ function startAllThenAdopt(event: SwapperEventData) {
   ];
 }
 
-/**
- *
- */
-export function step({ state: current, event }: { state: SwapperStepState; event: SwapperEventData }): Stepped {
+/** Moves the swapper by one event. */
+export function step({ state: current, event }: { state: SwapperStepState; event: SwapperEventData }) {
   const state = copy(current);
   const { name = "" } = event;
 
@@ -319,10 +320,11 @@ export function step({ state: current, event }: { state: SwapperStepState; event
       break;
   }
 
-  return {
+  const stepped: Stepped = {
     state,
     effects
   };
+  return stepped;
 }
 
 export { SwapperEffect };

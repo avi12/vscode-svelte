@@ -9,12 +9,29 @@
 
 import type { StatusBarItem } from "vscode";
 
+import { lazyGuard } from "#runtime/shared/zod/guard.ts";
+import { isObject } from "#runtime/shared/zod/shapes.ts";
+
 import { declaresGated } from "./gated.ts";
 import { probeProposals, proposalsOf } from "./proposals-probe.ts";
+import type { ProbedHost } from "./proposals-probe.ts";
 
 /** What the window loaded and what stands in for the rest, on the description, which outlives every session. */
 const STAND_INS = Symbol.for("vscode-svelte.chat-session-stand-ins");
 
+interface StandInItem {
+  text?: string;
+  command?: StatusBarItem["command"];
+  show(): void;
+  dispose(): void;
+}
+interface UriMaker {
+  from(parts: { scheme: string; path: string }): unknown;
+}
+/** What the stand-ins use of the `vscode` API. */
+interface StandInHost extends ProbedHost, Record<"Uri", UriMaker> {
+  window: { createStatusBarItem(): StandInItem };
+}
 interface ChatSession {
   type: string;
   displayName?: string;
@@ -28,7 +45,7 @@ interface StandIns {
    */
   isLoadedEnabled: boolean;
   /** The stand-ins shown */
-  items: Map<string, StatusBarItem>;
+  items: Map<string, StandInItem>;
   /** The types a built-in companion carries, which need none */
   carried: Set<string>;
   /** Counts the looks, so that an older probe's answer is dropped */
@@ -36,8 +53,12 @@ interface StandIns {
   /** The last look's probe, settled once it is answered */
   pending: Promise<void>;
   /** The extension's, which names the proposals the source declares */
-  description: Record<PropertyKey, any>;
+  description: Record<PropertyKey, unknown>;
 }
+
+const isStandIns = lazyGuard(z =>
+  z.custom<StandIns>(value => typeof value === "object" && value !== null && "loaded" in value)
+);
 
 function sessionsOf(contributes: unknown) {
   const sessions = Object(contributes).chatSessions;
@@ -48,7 +69,7 @@ function sessionsOf(contributes: unknown) {
  * Notes the types the window loaded with. Call it before the description takes the sources' contributions.
  * @returns Nothing of a description VS Code no longer lets change
  */
-export function loadedSessions(description: Record<PropertyKey, any>) {
+export function loadedSessions(description: Record<PropertyKey, unknown>) {
   const isNew = !description[STAND_INS] && Object.isExtensible(description);
   if (isNew) {
     // Not enumerable: no part of the manifest others read
@@ -67,7 +88,8 @@ export function loadedSessions(description: Record<PropertyKey, any>) {
     });
   }
 
-  return description[STAND_INS];
+  const standIns = description[STAND_INS];
+  return isStandIns(standIns) ? standIns : undefined;
 }
 
 function showStandIn({
@@ -76,16 +98,17 @@ function showStandIn({
   type,
   displayName = type
 }: {
-  vscode: any;
-  items: Map<string, any>;
+  vscode: StandInHost;
+  items: StandIns["items"];
   type: string;
   displayName?: string | undefined;
 }) {
   const item = items.get(type) ?? vscode.window.createStatusBarItem();
   items.set(type, item);
-  item.text = `$(comment-discussion) New ${displayName} session`;
+  const label = `$(comment-discussion) New ${displayName} session`;
+  item.text = label;
   item.command = {
-    title: item.text,
+    title: label,
     command: "vscode.open",
     arguments: [
       vscode.Uri.from({
@@ -97,7 +120,7 @@ function showStandIn({
   item.show();
 }
 
-function removeStandIn({ items, type }: { items: Map<string, any>; type: string }) {
+function removeStandIn({ items, type }: { items: StandIns["items"]; type: string }) {
   items.get(type)?.dispose();
   items.delete(type);
 }
@@ -112,7 +135,7 @@ export function standInForSessions({
   contributes,
   waitMilliseconds
 }: {
-  vscode: any;
+  vscode: StandInHost;
   standIns: StandIns;
   /** The sources' */
   contributes: unknown;
@@ -162,7 +185,7 @@ async function settle({
   generation,
   waitMilliseconds
 }: {
-  vscode: any;
+  vscode: StandInHost;
   standIns: StandIns;
   added: ChatSession[];
   /** The look this probe answers */
@@ -170,11 +193,13 @@ async function settle({
   waitMilliseconds?: number | undefined;
 }) {
   const { items, carried, description } = standIns;
+  const identifier = description["identifier"];
+  const identified = isObject(identifier) ? identifier["value"] : undefined;
   const results = await probeProposals({
     vscode,
     types: added.map(({ type }) => type),
     expected: proposalsOf(description),
-    ownId: description["identifier"]?.value ?? `${description["publisher"]}.${description["name"]}`,
+    ownId: String(identified ?? `${description["publisher"]}.${description["name"]}`),
     waitMilliseconds
   });
   if (generation !== standIns.generation) {

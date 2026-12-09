@@ -17,7 +17,8 @@ import { messagesFor, translate } from "./manifest/translate.ts";
 import { formatRouteFailure, Route, RouteError } from "./route-failure.ts";
 
 function chatSessionsModule() {
-  return require("./chat-sessions.ts");
+  const loaded: typeof chatSessionsTypes = require("./chat-sessions.ts");
+  return loaded;
 }
 
 /** Loaded once an extension declares chat sessions. */
@@ -54,8 +55,8 @@ function chatSessionsFor({
   own,
   plan
 }: {
-  vscode: any;
-  own: Record<PropertyKey, any> | undefined;
+  vscode: typeof vscodeTypes;
+  own: Record<PropertyKey, unknown> | undefined;
   plan: Plan;
 }) {
   const isDeclared = [own?.["contributes"], plan.contributes].some(declaresGated);
@@ -96,7 +97,7 @@ function adopt({
   plan: {
     contributes: unknown;
     manifest?: Record<string, unknown>;
-    translations?: any;
+    translations?: Plan["translations"];
   };
   /** The window's, which the `%key%` texts are shown in */
   language?: string;
@@ -152,9 +153,7 @@ function ownContributions(contributes: unknown) {
   return Object.fromEntries(entries.filter(([key]) => key !== "typescriptServerPlugins"));
 }
 
-/**
- *
- */
+/** Applies a plan of companion extensions to the running window. */
 export function createPlanApplier(parts: {
   vscode: typeof vscodeTypes;
   /** The one VS Code activated the extension with */
@@ -314,7 +313,7 @@ export function createPlanApplier(parts: {
     }
   }
 
-  /** @returns Once the plan as it is now is applied, one swap at a time */
+  /** Brings the companions in line with the latest plan. */
   function reconcile() {
     running = running.then(apply);
     return running;

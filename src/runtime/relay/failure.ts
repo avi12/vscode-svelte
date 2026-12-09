@@ -23,13 +23,9 @@ export const RelayFailure = Object.freeze({
   HANDLER_FAILED: "handler-failed"
 });
 
-/**
- *
- */
+/** A reason a relayed request can fail. */
 export type RelayReason = (typeof RelayFailure)[keyof typeof RelayFailure];
-/**
- *
- */
+/** A relayed request that failed. */
 export interface Failed {
   /** One of `RelayFailure`. */
   reason: RelayReason;
@@ -38,9 +34,7 @@ export interface Failed {
   /** What was thrown or said, for the full text. */
   cause?: unknown;
 }
-/**
- *
- */
+/** Either the value of a relayed request or why it failed. */
 export type RelayResult<T> =
   | {
       ok: true;
@@ -51,13 +45,8 @@ export type RelayResult<T> =
       error: Failed;
     };
 
-/**
- *
- */
-export function fail({ reason, cause, message }: { reason: RelayReason; cause?: unknown; message?: string }): {
-  ok: false;
-  error: Failed;
-} {
+/** A failed result with its reason. */
+export function fail({ reason, cause, message }: { reason: RelayReason; cause?: unknown; message?: string }) {
   const [first = ""] = String(message ?? Object(cause).message ?? cause ?? reason).split("\n");
 
   const error: Failed = {
@@ -69,7 +58,7 @@ export function fail({ reason, cause, message }: { reason: RelayReason; cause?: 
   }
 
   return {
-    ok: false,
+    ok: false as const,
     error
   };
 }

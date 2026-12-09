@@ -7,20 +7,58 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { isImageFile } from "#runtime/live/kept/views/icon-files.ts";
+import { lazyGuard } from "#runtime/shared/zod/guard.ts";
+import { isObject, isString } from "#runtime/shared/zod/shapes.ts";
+import { isTypedAs } from "#runtime/swap/stand-in-type.ts";
 
 const COPIES_FOLDER = path.join(tmpdir(), "vscode-svelte-icons");
 const HASH_LENGTH = 16;
 
-/** @returns A tree item whose icon files are named by their content, the given one left as it is */
-export function createIconVersions({
+/** An icon as VS Code is given it: a path becomes the `Uri` of its copy. */
+type VersionedIcon<Icon, Uri> = Icon extends string
+  ? Uri
+  : Icon extends {
+        light: unknown;
+        dark: unknown;
+      }
+    ? {
+        light: Uri;
+        dark: Uri;
+      }
+    : Icon;
+/** A tree item with its icon versioned. */
+type VersionedItem<Item, Uri> = {
+  [Key in keyof Item]: Key extends "iconPath" ? VersionedIcon<Item[Key], Uri> : Item[Key];
+};
+
+/** A `Uri` of a file on disk. */
+const isFileUri = lazyGuard(z =>
+  z.object({
+    scheme: z.literal("file"),
+    fsPath: z.string()
+  })
+);
+/** An icon with one image per theme. */
+const isThemedIcon = lazyGuard(z =>
+  z.object({
+    light: z.custom<unknown>(Boolean),
+    dark: z.optional(z.unknown())
+  })
+);
+
+/**
+ * Makes what names the icon files of a tree item by their content.
+ * @returns A tree item whose icon files are named by their content, the given one left as it is
+ */
+export function createIconVersions<Uri>({
   uris,
   folder = COPIES_FOLDER
 }: {
   /** VS Code's `Uri` */
-  uris: { file(path: string): any };
+  uris: { file(path: string): Uri };
   /** Where the copies are written */
   folder?: string;
-}): (item: any) => any {
+}) {
   function copyOf(file: string) {
     try {
       const content = readFileSync(file);
@@ -38,35 +76,53 @@ export function createIconVersions({
     }
   }
 
-  /** @returns The file on disk it names, if it names one */
-  function fileOf(icon: any) {
-    if (typeof icon === "string") {
+  /**
+   * The file on disk an icon names, if it names one.
+   * @returns The file on disk it names, if it names one
+   */
+  function fileOf(icon: unknown) {
+    if (isString(icon)) {
       return icon;
     }
 
-    return icon?.scheme === "file" ? icon.fsPath : undefined;
+    return isFileUri(icon) ? icon.fsPath : undefined;
   }
 
-  /** @param icon - A `Uri`, a path, or anything else VS Code takes for one */
-  function versioned(icon: any) {
+  /**
+   * The copy of an icon named by its content, or the icon as it is.
+   * @param icon - A `Uri`, a path, or anything else VS Code takes for one
+   */
+  function versioned(icon: unknown) {
     const file = fileOf(icon);
     const isCopied = file !== undefined && path.isAbsolute(file) && isImageFile(file);
     return (isCopied ? copyOf(file) : undefined) ?? icon;
   }
 
-  return item => {
-    const icon = item?.iconPath;
-    if (!icon) {
+  function versionedItem(item: unknown) {
+    const icon = isObject(item) ? item["iconPath"] : undefined;
+    const isIconless = !isObject(item) || !icon;
+    if (isIconless) {
       return item;
     }
 
-    const iconPath = icon.light
+    const iconPath = isThemedIcon(icon)
       ? {
           light: versioned(icon.light),
           dark: versioned(icon.dark)
         }
       : versioned(icon);
     // A copy: the extension may keep the item it returned
-    return Object.assign(Object.create(Object.getPrototypeOf(item)), item, { iconPath });
+    const copy: object = Object.create(Object.getPrototypeOf(item));
+    return Object.assign(copy, item, { iconPath });
+  }
+
+  return <Item>(item: Item) => {
+    const versionedCopy: unknown = versionedItem(item);
+    const isHandedOut = isTypedAs<VersionedItem<Item, Uri>>(versionedCopy);
+    if (!isHandedOut) {
+      throw new TypeError("No tree item to hand out");
+    }
+
+    return versionedCopy;
   };
 }

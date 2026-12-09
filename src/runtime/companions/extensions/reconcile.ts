@@ -73,9 +73,7 @@ interface Companion {
   /** VS Code ranks it as built in, so it drops it as a window loads */
   isBuiltin?: boolean;
 }
-/**
- *
- */
+/** The companion extensions that should be installed. */
 export interface Plan {
   /** What every companion's id begins with */
   prefix: string;
@@ -107,9 +105,7 @@ interface Successor {
   location: string;
 }
 
-/**
- *
- */
+/** Makes the installed companion extensions match the plan. */
 export function createReconciler({
   vscode,
   io,

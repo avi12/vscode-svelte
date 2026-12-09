@@ -9,9 +9,7 @@ function lastingHandles() {
   return shared[LASTING_HANDLES];
 }
 
-/**
- *
- */
+/** Whether a handle was marked to outlive the module that created it. */
 export function isKeptOverSwaps(handle: unknown) {
   return typeof handle === "object" && handle !== null && lastingHandles().has(handle);
 }

@@ -1,44 +1,78 @@
 // The pages shown between editor lines outlive a swap: one the stopping generation disposes is held for a while, and the
 // next generation asking for the same place gets it back, with its page as it was
 
-import type { WebviewOptions } from "vscode";
+import type { Uri, Webview } from "vscode";
 
+import { createShownPages } from "#runtime/live/webviews/shown-pages.ts";
+import { pageSetters } from "#runtime/live/webviews/shown-pages.ts";
+import type { ShownPages } from "#runtime/live/webviews/shown-pages.ts";
+import { lazyGuard } from "#runtime/shared/zod/guard.ts";
 import { createStore } from "#runtime/swap/kernel.ts";
 import type { Store } from "#runtime/swap/kernel.ts";
-
-import { createShownPages } from "./webviews/shown-pages.ts";
-import type { ShownPages } from "./webviews/shown-pages.ts";
 
 /** How long the next generation has to ask for an inset again; it may open its editor first. */
 export const HELD_MILLISECONDS = 3000;
 
+/** What this uses of VS Code's inset, which is a proposed API. */
+interface Inset {
+  editor: unknown;
+  line: unknown;
+  height: unknown;
+  webview: Webview;
+  onDidDispose(listener: () => unknown): unknown;
+  dispose(): unknown;
+}
+
+const isInset = lazyGuard(z =>
+  z.custom<Inset>(
+    value =>
+      typeof value === "object" &&
+      value !== null &&
+      "webview" in value &&
+      "onDidDispose" in value &&
+      typeof value.onDidDispose === "function"
+  )
+);
+
+/** The editor an inset is asked for in. */
+interface InsetEditor {
+  document: {
+    uri: { toString(): string };
+  };
+  viewColumn?: unknown;
+}
+
 /** An inset VS Code made, for as long as it lives. */
 interface Held {
   /** VS Code's. */
-  inset: any;
+  inset: Inset;
   /** Whether its generation let go of it during a swap. */
   isReleased: boolean;
 }
 
-/**
- *
- */
+/** Keeps the insets over a swap. */
 export function createInsetKeeper({
   window,
   store = createStore(),
   pages = createShownPages({ store })
 }: {
   /** VS Code's `window`. */
-  window: any;
+  window: {
+    createWebviewTextEditorInset?(...parts: unknown[]): unknown;
+  };
   store?: Store;
   pages?: ShownPages;
 }) {
-  const state = store.state({
+  const state = store.state<{
+    insets: Map<string, Held>;
+    isSwapping: boolean;
+    timer: ReturnType<typeof setTimeout> | undefined;
+  }>({
     name: "insets",
     create: () => ({
-      insets: new Map() as Map<string, Held>,
+      insets: new Map<string, Held>(),
       isSwapping: false,
-      timer: undefined as ReturnType<typeof setTimeout> | undefined
+      timer: undefined
     })
   });
   const { insets } = state;
@@ -47,18 +81,15 @@ export function createInsetKeeper({
   const keepingShownPage = store.facading({
     name: "insets.page",
     get: {
-      html: (webview: any) => webview.html,
-      options: (webview: any) => pages.readOptions(webview),
-      cspSource: (webview: any) => webview.cspSource,
-      onDidReceiveMessage: (webview: any) => webview.onDidReceiveMessage
+      html: (webview: Webview) => webview.html,
+      options: (webview: Webview) => pages.readOptions(webview),
+      cspSource: (webview: Webview) => webview.cspSource,
+      onDidReceiveMessage: (webview: Webview) => webview.onDidReceiveMessage
     },
-    set: {
-      html: (webview: any, html: string) => pages.writeHtml(webview, html),
-      options: (webview: any, options: WebviewOptions) => pages.writeOptions(webview, options)
-    },
+    set: pageSetters(pages),
     call: {
-      postMessage: (webview: any, message: unknown) => webview.postMessage(message),
-      asWebviewUri: (webview: any, uri: unknown) => webview.asWebviewUri(uri)
+      postMessage: (webview: Webview, message: unknown) => webview.postMessage(message),
+      asWebviewUri: (webview: Webview, uri: Uri) => webview.asWebviewUri(uri)
     }
   });
 
@@ -104,7 +135,7 @@ export function createInsetKeeper({
    * As `window.createWebviewTextEditorInset`, whose positional parameters it takes.
    * @param parts - The editor, the line, the height and the webview options.
    */
-  function create(...parts: any[]) {
+  function create(...parts: [editor: InsetEditor, line: number, height: number, ...rest: unknown[]]) {
     const [editor, line, height] = parts;
     const key = [editor.document.uri.toString(), editor.viewColumn, line, height].join("|");
     const kept = insets.get(key);
@@ -117,7 +148,10 @@ export function createInsetKeeper({
       });
     }
 
-    const inset = window.createWebviewTextEditorInset(...parts);
+    const inset = window.createWebviewTextEditorInset?.(...parts);
+    if (!isInset(inset)) {
+      throw new TypeError("VS Code made no inset");
+    }
 
     const held: Held = {
       inset,

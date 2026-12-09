@@ -55,55 +55,61 @@ function watchFiles(files: string[]) {
   }
 }
 
-// Watched before the config loads, so one that does not load is seen mended
-watchFiles(parts.configFile ? [parts.configFile] : []);
-/** The plugins' own watcher requests: an edit of one starts the host modules anew, as one of the config does. */
-const compiling = createPluginCompiler({
-  ...parts,
-  send: hot => send({ hot }),
-  watch: file => watchFiles([path.resolve(parts.root, file)])
-});
-compiling.then(
-  ({ configFiles }) => watchFiles(configFiles),
-  // Each module says why
-  () => {}
-);
+function runSidecar() {
+  // Watched before the config loads, so one that does not load is seen mended
+  watchFiles(parts.configFile ? [parts.configFile] : []);
+  /** The plugins' own watcher requests: an edit of one starts the host modules anew, as one of the config does. */
+  const compiling = createPluginCompiler({
+    ...parts,
+    send: hot => send({ hot }),
+    watch: file => watchFiles([path.resolve(parts.root, file)])
+  });
+  compiling.then(
+    ({ configFiles }) => watchFiles(configFiles),
+    // Each module says why
+    () => {}
+  );
 
-async function close() {
-  const compiler = await compiling.catch(() => undefined);
-  await compiler?.close();
-  process.exit();
+  async function close() {
+    const compiler = await compiling.catch(() => undefined);
+    await compiler?.close();
+    process.exit();
+  }
+
+  process.on("message", async (message: LoaderMessage) => {
+    if ("isClosing" in message) {
+      await close();
+      return;
+    }
+
+    if ("hot" in message) {
+      (await compiling).receive(message.hot);
+      return;
+    }
+
+    const { requestId, id, source } = message;
+    try {
+      const { compile } = await compiling;
+      send({
+        requestId,
+        ...(await compile({
+          id,
+          source
+        }))
+      });
+    } catch (error) {
+      send({
+        requestId,
+        code: null,
+        inputs: [],
+        error: error instanceof Error ? error.message : String(error)
+      });
+    }
+  });
+  // The loader has gone
+  process.on("disconnect", () => process.exit());
+  return compiling;
 }
 
-process.on("message", async (message: LoaderMessage) => {
-  if ("isClosing" in message) {
-    await close();
-    return;
-  }
-
-  if ("hot" in message) {
-    (await compiling).receive(message.hot);
-    return;
-  }
-
-  const { requestId, id, source } = message;
-  try {
-    const { compile } = await compiling;
-    send({
-      requestId,
-      ...(await compile({
-        id,
-        source
-      }))
-    });
-  } catch (error) {
-    send({
-      requestId,
-      code: null,
-      inputs: [],
-      error: error instanceof Error ? error.message : String(error)
-    });
-  }
-});
-// The loader has gone
-process.on("disconnect", () => process.exit());
+/** The compiler this process runs for as long as the loader does. */
+export const SIDECAR = runSidecar();

@@ -6,17 +6,21 @@ import { EventEmitter } from "node:events";
 import type { Plugin } from "vite";
 import type { DevEnvironment } from "vite";
 
+import { isFunction, isObject } from "#runtime/shared/zod/shapes.ts";
+
 import type { HotPayload } from "./messages.ts";
 
-/** @param hook - A hook as a function, or as an object with a `handler`. */
-function handlerOf(hook: unknown): Function | undefined {
-  const handler = typeof hook === "function" ? hook : Object(hook).handler;
-  return typeof handler === "function" ? handler : undefined;
+/** The function of a plugin hook, whether it is written as one or as an object with a handler. */
+function handlerOf(hook: unknown) {
+  if (isFunction(hook)) {
+    return hook;
+  }
+
+  const handler = isObject(hook) ? hook["handler"] : undefined;
+  return isFunction(handler) ? handler : undefined;
 }
 
-/**
- *
- */
+/** The parts of a Vite dev server that the plugins ask for. */
 export async function createDevServer({
   plugins,
   environment,
@@ -87,10 +91,10 @@ export async function createDevServer({
     httpServer: null
   };
 
-  const after: Function[] = [];
+  const after: (() => unknown)[] = [];
   for (const plugin of plugins) {
     const made = await handlerOf(plugin.configureServer)?.call({ environment }, server);
-    if (typeof made === "function") {
+    if (isFunction(made)) {
       after.push(made);
     }
   }
@@ -105,7 +109,7 @@ export async function createDevServer({
      * Runs the hooks of an edit of `file`, as Vite does before it updates.
      * @returns Whether a plugin answered no modules, which leaves the update to it
      */
-    async hotUpdate({ file, read }: { file: string; read: () => Promise<string> }): Promise<boolean> {
+    async hotUpdate({ file, read }: { file: string; read: () => Promise<string> }) {
       watcher.emit("change", file);
       const modules = [
         {

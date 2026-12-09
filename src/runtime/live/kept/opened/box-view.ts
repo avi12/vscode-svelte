@@ -1,8 +1,10 @@
 // One version's view of a `define*` box that outlives it, and what a set-up starts from.
 
-import { disposeAll } from "#runtime/live/disposables.ts";
-import type { Disposable } from "#runtime/live/disposables.ts";
-import { EVENT_NAME } from "#runtime/live/forward.ts";
+import { disposeAll } from "#runtime/live/generation/disposables.ts";
+import type { Disposable } from "#runtime/live/generation/disposables.ts";
+import { EVENT_NAME } from "#runtime/live/generation/forward.ts";
+import { callMember, membersOf } from "#runtime/live/kept/api-guards.ts";
+import { isDisposable } from "#runtime/shared/zod/shapes.ts";
 import type { Store } from "#runtime/swap/kernel.ts";
 
 /** What a set-up decides, which the next one starts from scratch. What the user typed is not among them. */
@@ -29,22 +31,21 @@ const SET_UP_PROPERTIES = [
 const TYPED_PROPERTIES = new Set(["value", "valueSelection"]);
 
 /**
+ * Reads what a box has before any set-up.
  * @param box - A new one
- * @returns What it has before any set-up
+ * @returns Those properties by name
  */
 export function initialStateOf(box: object) {
-  const properties = box as Record<string, unknown>;
-  return Object.fromEntries(SET_UP_PROPERTIES.filter(name => name in box).map(name => [name, properties[name]]));
+  return Object.fromEntries(SET_UP_PROPERTIES.filter(name => name in box).map(name => [name, membersOf(box)[name]]));
 }
 
-/**
- *
- */
+/** Puts a box back to how it was before any set-up. */
 export function resetState({ box, initial }: { box: object; initial: Record<string, unknown> }) {
-  const properties = box as Record<string, unknown>;
   for (const [name, value] of Object.entries(initial)) {
-    if (properties[name] !== value) {
-      properties[name] = value;
+    if (membersOf(box)[name] !== value) {
+      Object.assign(box, {
+        [name]: value
+      });
     }
   }
 }
@@ -61,9 +62,7 @@ export interface View {
   isTypedKept: boolean;
 }
 
-/**
- *
- */
+/** Makes the revocable views through which each version sets a box up. */
 export function createBoxViews(store: Store) {
   const call = store.delegating({
     name: "boxView.call",
@@ -78,8 +77,13 @@ export function createBoxViews(store: Store) {
         view.isTypedKept = false;
       }
 
-      const result = (view.box as any)[key].apply(view.box, args);
-      if (EVENT_NAME.test(String(key))) {
+      const result = callMember({
+        target: view.box,
+        name: String(key),
+        args
+      });
+      const isSubscription = EVENT_NAME.test(String(key)) && isDisposable(result);
+      if (isSubscription) {
         view.subscriptions.push(result);
       }
 
@@ -89,8 +93,8 @@ export function createBoxViews(store: Store) {
   const proxied = store.proxying({
     name: "boxView",
     traps: {
-      get(view: View, key) {
-        const value = (view.box as any)[key];
+      get(view: View, key: string | symbol) {
+        const value = membersOf(view.box)[key];
         return typeof value === "function"
           ? call({
               view,
@@ -98,10 +102,12 @@ export function createBoxViews(store: Store) {
             })
           : value;
       },
-      set(view: View, key, value) {
+      set(view: View, key: string | symbol, value: unknown) {
         const isIgnored = view.isRevoked || (view.isTypedKept && TYPED_PROPERTIES.has(String(key)));
         if (!isIgnored) {
-          (view.box as any)[key] = value;
+          Object.assign(view.box, {
+            [key]: value
+          });
         }
 
         return true;
@@ -118,12 +124,16 @@ export function createBoxViews(store: Store) {
         isRevoked: false,
         isTypedKept: isKept
       };
+      const view: Box = proxied(record, box);
       return {
-        view: proxied(record, box),
+        view,
         record
       };
     },
-    /** @returns What removing the listeners threw */
+    /**
+     * Ends a view and removes its listeners.
+     * @returns What removing them threw
+     */
     revoke(view: View) {
       view.isRevoked = true;
       return disposeAll(view.subscriptions.splice(0));

@@ -1,22 +1,23 @@
 // VS Code takes `exports` from `activate` once. Every extension reads them through the getter of one `Extension` class,
 // so it is the one place where a later value can be answered
 
+import { lazyGuard } from "#runtime/shared/zod/guard.ts";
+
 /** On the replaced getter: who answers for which extension, shared by every copy of this module. */
 const READERS = Symbol.for("vscode-svelte.exports-readers");
+
+type Reader = (held: unknown) => unknown;
+
+/** A getter this module already replaced, whichever copy of it did. */
+const isReplaced = lazyGuard(z =>
+  z.custom<{ [READERS]: Map<string, Reader> }>(value => typeof value === "function" && READERS in value)
+);
 
 /**
  * Has `read` answer the `exports` of the extension `id`, given what VS Code holds.
  * @returns Whether the object has such a getter
  */
-export function redirectExports({
-  extension,
-  id,
-  read
-}: {
-  extension: unknown;
-  id: string;
-  read: (held: unknown) => unknown;
-}) {
+export function redirectExports({ extension, id, read }: { extension: unknown; id: string; read: Reader }) {
   if (typeof extension !== "object" || extension === null) {
     return false;
   }
@@ -33,13 +34,13 @@ export function redirectExports({
       return false;
     }
 
-    const readers =
-      Object(original)[READERS] ??
-      replace({
-        owner,
-        descriptor,
-        original
-      });
+    const readers = isReplaced(original)
+      ? original[READERS]
+      : replace({
+          owner,
+          descriptor,
+          original
+        });
     readers.set(id.toLowerCase(), read);
     return true;
   }
@@ -55,7 +56,7 @@ function replace({
   descriptor: PropertyDescriptor;
   original: () => unknown;
 }) {
-  const readers: Map<string, (held: unknown) => unknown> = new Map();
+  const readers: Map<string, Reader> = new Map();
 
   function get(this: { id?: unknown }) {
     const held = original.call(this);

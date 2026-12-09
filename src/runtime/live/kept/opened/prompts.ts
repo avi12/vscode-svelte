@@ -3,88 +3,20 @@
 // never settles. A pick or input box is closed and asked anew right after the swap; a message or dialog cannot be
 // closed, so its command runs again once it is answered
 
-import type { Generation } from "#runtime/live/generation.ts";
+import type { Generation } from "#runtime/live/generation/generation.ts";
+import {
+  callMember,
+  isCancellationSourceClass,
+  isCancellationToken,
+  membersOf
+} from "#runtime/live/kept/api-guards.ts";
+import { isFunction, isObject } from "#runtime/shared/zod/shapes.ts";
 import { createStore } from "#runtime/swap/kernel.ts";
 import type { Store } from "#runtime/swap/kernel.ts";
 
 import type { Run } from "./command-runs.ts";
 import type { CommandRuns } from "./command-runs.ts";
-
-/** What a message shows after its text: options, then buttons. */
-const MESSAGE_EXTRAS = 1;
-/** Not among what the new code offers. */
-const MISSING = Symbol("missing");
-
-/** @param item - An item, button or string as the user tells them apart */
-function nameOf(item: unknown) {
-  return typeof item === "string" ? item : (Object(item).label ?? Object(item).title);
-}
-
-function buttonsOf(args: any[]) {
-  const rest = args.slice(MESSAGE_EXTRAS);
-  const [options] = rest;
-  const isOptions = typeof options === "object" && options !== null && !("title" in options);
-  return isOptions ? rest.slice(1) : rest;
-}
-
-interface Kind {
-  /** Which argument cancels it; without one it cannot be closed */
-  tokenAt?: number;
-  /** What makes two questions the same */
-  tell: (args: any[]) => unknown[];
-  /** What an answer is one of */
-  offered?: (args: any[]) => unknown;
-}
-
-const MESSAGE: Kind = {
-  tell: args => [args[0], buttonsOf(args).map(nameOf)],
-  offered: buttonsOf
-};
-
-const KINDS: Readonly<Record<string, Kind>> = {
-  showQuickPick: {
-    tokenAt: 2,
-    tell: ([, options]) => [options?.title, options?.placeHolder, options?.canPickMany],
-    offered: ([items]) => items
-  },
-  showInputBox: {
-    tokenAt: 1,
-    tell: ([options]) => [options?.title, options?.prompt, options?.placeHolder, options?.password]
-  },
-  showInformationMessage: MESSAGE,
-  showWarningMessage: MESSAGE,
-  showErrorMessage: MESSAGE,
-  showOpenDialog: {
-    tell: ([options]) => [options?.title, options?.openLabel]
-  },
-  showSaveDialog: {
-    tell: ([options]) => [options?.title, options?.saveLabel]
-  },
-  showWorkspaceFolderPick: {
-    tell: ([options]) => [options?.placeHolder]
-  }
-};
-
-/** The answer as the new code offers it, so that it can compare by identity. */
-function matched({ answer, offered }: { answer: unknown; offered: unknown }): unknown {
-  const isAsItIs = !Array.isArray(offered) || answer === undefined;
-  if (isAsItIs) {
-    return answer;
-  }
-
-  if (Array.isArray(answer)) {
-    const all = answer.map(one =>
-      matched({
-        answer: one,
-        offered
-      })
-    );
-    return all.includes(MISSING) ? MISSING : all;
-  }
-
-  const found = offered.find(item => nameOf(item) === nameOf(answer));
-  return found === undefined ? MISSING : found;
-}
+import { buttonsOf, kindNamed, KINDS, matched, MESSAGE, MISSING } from "./questions.ts";
 
 /** A question VS Code has not answered yet. */
 interface Pending {
@@ -108,9 +40,7 @@ interface Pending {
   reject: (error: unknown) => void;
 }
 
-/**
- *
- */
+/** Asks again, after a swap, what the old code was still waiting for. */
 export function createPrompts({
   vscode,
   commandRuns,
@@ -118,14 +48,14 @@ export function createPrompts({
   store = createStore()
 }: {
   /** The real module */
-  vscode: Record<string, any>;
+  vscode: object;
   commandRuns: CommandRuns;
   generation: Generation;
   store?: Store;
 }) {
   const { pending } = store.state({
     name: "prompts",
-    create: () => ({ pending: new Set() as Set<Pending> })
+    create: () => ({ pending: new Set<Pending>() })
   });
 
   function answered({ prompt, answer }: { prompt: Pending; answer: unknown }) {
@@ -187,24 +117,33 @@ export function createPrompts({
     draft
   }: {
     name: string;
-    args: any[];
+    args: unknown[];
     prompt: Pending;
     draft: string | undefined;
   }) {
-    const { tokenAt } = KINDS[name] as Kind;
-    const isCancellable = tokenAt !== undefined && vscode["CancellationTokenSource"] !== undefined;
+    const { tokenAt } = kindNamed(name);
+    const tokenSourceClass = membersOf(vscode)["CancellationTokenSource"];
+    const isCancellable = tokenAt !== undefined && isCancellationSourceClass(tokenSourceClass);
     if (!isCancellable) {
       return args;
     }
 
-    const source = new vscode["CancellationTokenSource"]();
-    prompt.cancel = () => source.cancel();
+    const source = new tokenSourceClass();
+    function cancel() {
+      source.cancel();
+    }
+    prompt.cancel = cancel;
     const given = [...args];
-    given[tokenAt]?.onCancellationRequested(prompt.cancel);
+    const token = given[tokenAt];
+    if (isCancellationToken(token)) {
+      token.onCancellationRequested(cancel);
+    }
+
     given[tokenAt] = source.token;
 
     if (name === "showInputBox") {
-      const options = given[0] ?? {};
+      const [first] = given;
+      const options = isObject(first) ? first : {};
       given[0] = {
         ...options,
         ...(draft !== undefined && {
@@ -213,7 +152,8 @@ export function createPrompts({
         }),
         validateInput(value: string) {
           prompt.draft = value;
-          return options.validateInput?.(value);
+          const validate = options["validateInput"];
+          return isFunction(validate) ? validate.apply(options, [value]) : undefined;
         }
       };
     }
@@ -221,12 +161,16 @@ export function createPrompts({
     return given;
   }
 
-  function ask({ name, args }: { name: string; args: any[] }) {
-    const kind = KINDS[name] as Kind;
-    const { window } = vscode;
+  function ask({ name, args }: { name: string; args: unknown[] }) {
+    const kind = kindNamed(name);
+    const window = membersOf(vscode)["window"];
     const isNotice = kind === MESSAGE && buttonsOf(args).length === 0;
     if (isNotice) {
-      return window[name](...args);
+      return callMember({
+        target: window,
+        name,
+        args
+      });
     }
 
     const run = commandRuns.current();
@@ -284,7 +228,12 @@ export function createPrompts({
         draft
       });
       pending.add(prompt);
-      Promise.resolve(window[name](...given)).then(settling(prompt), failing(prompt));
+      const asked = callMember({
+        target: window,
+        name,
+        args: given
+      });
+      Promise.resolve(asked).then(settling(prompt), failing(prompt));
     });
   }
 
@@ -292,14 +241,17 @@ export function createPrompts({
     functions: Object.fromEntries(
       Object.keys(KINDS).map(name => [
         name,
-        (...args: any[]) =>
+        (...args: unknown[]) =>
           ask({
             name,
             args
           })
       ])
     ),
-    /** @param scope - The entrypoint whose generation ended, or every one */
+    /**
+     * Marks the questions of ended code as stale.
+     * @param scope - The entrypoint whose generation ended, or every one
+     */
     release(scope?: string | undefined) {
       for (const prompt of pending) {
         const isEnded = scope === undefined || prompt.scope === scope;

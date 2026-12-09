@@ -4,21 +4,25 @@
 
 import { AsyncLocalStorage } from "node:async_hooks";
 import { readFile } from "node:fs/promises";
-import { isBuiltin } from "node:module";
 import path from "node:path";
 
 import type * as esModuleLexerTypes from "es-module-lexer";
-import type { Plugin } from "vite";
 
 import { importFromFolder } from "#runtime/host/import-from-folder.ts";
 import { compileModule } from "#runtime/native/modules/compile.ts";
-import { VSCODE_SPECIFIER } from "#runtime/native/options.ts";
 import { loadZod } from "#runtime/shared/zod/load.ts";
 
-import { Environment, openContainer, pluginNames, VITE_PLUGINS, viteConfigOf } from "./compile-parts/container.ts";
+import {
+  Environment,
+  isPluginList,
+  openContainer,
+  pluginNames,
+  VITE_PLUGINS,
+  viteConfigOf
+} from "./compile-parts/container.ts";
 import type { Vite } from "./compile-parts/container.ts";
-import { digestOf, isFile, writeStub } from "./compile-parts/file-io.ts";
-import { applyEdits, editOf } from "./compile-parts/import-edits.ts";
+import { digestOf, isFile } from "./compile-parts/file-io.ts";
+import { createImportRewriter } from "./compile-parts/import-rewrite.ts";
 import { slashed, splitQuery } from "./compile-parts/module-ids.ts";
 import { isStub } from "./compile-parts/stub-names.ts";
 import { createDevServer } from "./dev-server.ts";
@@ -29,8 +33,6 @@ import { createPageModules, isStylesheet, STYLESHEET } from "./pages.ts";
 
 /** The files the server would run as they are; what else a plugin leaves alone is not its module. */
 const SCRIPT = /\.m?[jt]s$/u;
-/** The import queries the server answers itself. */
-const SERVER_QUERIES = new Set(["raw", "url"]);
 
 /**
  * Compiles modules with the plugins of the config: the host modules', or with `isPages` the pages', whose stylesheets
@@ -110,8 +112,9 @@ export async function createPluginCompiler({
     }
   }
   container.watchFiles = new Recorded();
+  const environmentPlugins: unknown = withPlugins.plugins;
   const server = await createDevServer({
-    plugins: (withPlugins.plugins as Plugin[]).filter(({ name }) => own.includes(name)),
+    plugins: isPluginList(environmentPlugins) ? environmentPlugins.filter(({ name }) => own.includes(name)) : [],
     environment: withPlugins,
     watch,
     send
@@ -137,7 +140,7 @@ export async function createPluginCompiler({
    * an edit.
    * @returns Whether files changed and a plugin took every change on itself
    */
-  async function announceChanges(moduleId: string): Promise<boolean> {
+  async function announceChanges(moduleId: string) {
     const [own = ""] = splitQuery(moduleId);
     const known = [...(isFile(own) ? [slashed(own)] : []), ...(inputsOf.get(moduleId) ?? [])];
 
@@ -160,101 +163,12 @@ export async function createPluginCompiler({
     return handled.length > 0 && handled.every(Boolean);
   }
 
-  function stubOf(id: string) {
-    return writeStub({
-      stubFolder,
-      id
-    });
-  }
-
-  /** What an import is rewritten to, or nothing where the server reads it as written. */
-  async function targetOf({
-    specifier,
-    importer,
-    isStubbed
-  }: {
-    specifier: string;
-    importer: string;
-    isStubbed: boolean;
-  }) {
-    const isNoFile = specifier === VSCODE_SPECIFIER || isBuiltin(specifier) || specifier.startsWith("data:");
-    if (isNoFile) {
-      return undefined;
-    }
-
-    const found = await container.resolveId(specifier, importer);
-    if (!found || found.external) {
-      return undefined;
-    }
-
-    const [, query = ""] = splitQuery(specifier);
-    if (SERVER_QUERIES.has(query)) {
-      // The server answers these itself, unless a plugin has something to say of one
-      return (await isAnswered(found.id)) ? stubOf(found.id) : undefined;
-    }
-
-    // From a stub's folder nothing resolves, so each of its imports names its file
-    const isOurs = isStubbed || (await plain.pluginContainer.resolveId(specifier, importer))?.id !== found.id;
-    if (!isOurs) {
-      return undefined;
-    }
-
-    // The server keeps the query of a file's import, and asks for it by both
-    const [file = "", asked = ""] = splitQuery(found.id);
-    const isOwnFile = asked === "" && isFile(file);
-    return isOwnFile ? slashed(file) : stubOf(found.id);
-  }
-
-  /** The ESM of a `?raw` import, before the plugins transform it. */
-  async function rawModule(file: string) {
-    return `export default ${JSON.stringify(await readFile(file, "utf8"))};`;
-  }
-
-  /** Whether the plugins load a `?raw` or `?url` id, or transform what it would be. */
-  async function isAnswered(id: string) {
-    if (await container.load(id)) {
-      return true;
-    }
-
-    const [file = "", query = ""] = splitQuery(id);
-    const isRawFile = query === "raw" && isFile(file);
-    if (!isRawFile) {
-      return false;
-    }
-
-    const written = await rawModule(file);
-    return (await container.transform(written, id)).code !== written;
-  }
-
-  async function rewriteImports({ code, importer, isStubbed }: { code: string; importer: string; isStubbed: boolean }) {
-    const edits = await Promise.all(
-      lexer.parse(code)[0].map(async found => {
-        if (found.type === "import-meta" || !found.specifier) {
-          return undefined;
-        }
-
-        const target = await targetOf({
-          specifier: found.specifier,
-          importer,
-          isStubbed
-        });
-        if (target === undefined) {
-          return undefined;
-        }
-
-        return editOf({
-          start: found.start,
-          end: found.end,
-          isDynamic: found.type === "dynamic",
-          target
-        });
-      })
-    );
-    return applyEdits({
-      code,
-      edits
-    });
-  }
+  const { rawModule, rewriteImports } = createImportRewriter({
+    lexer,
+    container,
+    plain: plain.pluginContainer,
+    stubFolder
+  });
 
   /** What the plugins load of a module, once they have seen what a virtual stylesheet of the pages is made of. */
   async function loadByPlugins({ moduleId, isStubbed }: { moduleId: string; isStubbed: boolean }) {
@@ -355,7 +269,7 @@ export async function createPluginCompiler({
 //# sourceMappingURL=data:application/json;base64,${encoded}`;
   }
 
-  async function compile(module: { id: string; source: string }): Promise<Compiled> {
+  async function compile(module: { id: string; source: string }) {
     const recorded: Set<string> = new Set();
 
     let made: {
@@ -380,13 +294,14 @@ export async function createPluginCompiler({
     const moduleId = isStub(module.id) ? module.source : module.id;
     inputsOf.set(moduleId, inputs);
     await Promise.all(inputs.map(async file => seen.set(file, await digestOf(file))));
-    return {
+    const compiled: Compiled = {
       ...made,
       // A stylesheet of the pages' stays CSS, for their server to make a module of
       isStylesheet: isPages && isStylesheet(moduleId),
       inputs,
       isHandled
     };
+    return compiled;
   }
 
   return {

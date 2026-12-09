@@ -4,9 +4,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { OperationsHost } from "#native/operations/unswapped.ts";
-import { OPERATIONS_MEMBER as RUNTIME_MEMBER } from "#runtime/live/invocations.ts";
-import type { createOperations } from "#runtime/live/operations.ts";
-import * as runtime from "#runtime/live/operations.ts";
+import { OPERATIONS_MEMBER as RUNTIME_MEMBER } from "#runtime/live/operations/invocations.ts";
+import * as runtime from "#runtime/live/operations/kinds.ts";
+import type { createOperations } from "#runtime/live/operations/registry.ts";
 import {
   AbortCause,
   Continuity,

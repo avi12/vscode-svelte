@@ -9,9 +9,7 @@ interface TypeScriptProxy {
 
 let proxy: TypeScriptProxy | undefined;
 
-/**
- *
- */
+/** Remembers the TypeScript proxy that plugin configurations are forwarded to. */
 export function noteTypeScriptProxy(next?: TypeScriptProxy) {
   proxy = next;
 }

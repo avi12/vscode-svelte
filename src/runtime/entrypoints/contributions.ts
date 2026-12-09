@@ -2,7 +2,7 @@
 // activation event, and a menu or keybinding that runs a command nobody provides. Read while the entrypoints run, since
 // only then are their definitions known
 
-import type { Entrypoint } from "../../entrypoint/define.ts";
+import type { Entrypoint } from "#entrypoint/define.ts";
 
 /**
  * Which contribution each registration kind names, and by which field. `key` is the place in `contributes`, a dotted
@@ -174,7 +174,7 @@ function valuesOf({ definitions, kind, field }: { definitions: readonly object[]
 }
 
 interface Reading {
-  contributes: Record<string, any>;
+  contributes: Record<string, unknown>;
   activationEvents: string[];
   definitions: readonly object[];
 }

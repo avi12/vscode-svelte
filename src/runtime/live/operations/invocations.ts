@@ -7,7 +7,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 
 /** Where the one store lives, shared by every copy of this module. */
-const INVOCATIONS = Symbol.for("vscode-svelte.invocations");
+const INVOCATIONS: unique symbol = Symbol.for("vscode-svelte.invocations");
 
 /**
  * The member of the `vscode` an extension's code imports that holds its session's operations. Each extension of the
@@ -34,9 +34,8 @@ interface Invocation {
 }
 
 function storage() {
-  const shared = Object(globalThis);
-  shared[INVOCATIONS] ??= new AsyncLocalStorage();
-  return shared[INVOCATIONS];
+  const shared: typeof globalThis & { [INVOCATIONS]?: AsyncLocalStorage<Invocation> } = globalThis;
+  return (shared[INVOCATIONS] ??= new AsyncLocalStorage<Invocation>());
 }
 
 /** The invocation the running code belongs to, if any. */
@@ -50,9 +49,7 @@ export function isInCall() {
   return invocation !== undefined && !invocation.settled && !invocation.isActivation;
 }
 
-/**
- *
- */
+/** Ends the invocation, and runs what waited for that. */
 export function settle(invocation: Invocation) {
   if (invocation.settled) {
     return;
@@ -109,7 +106,9 @@ export function invoke<T>({
     throw error;
   }
 
-  const then = (result as { then?: unknown } | null | undefined)?.then;
+  const value: unknown = result;
+  const isHolder = (typeof value === "object" && value !== null) || typeof value === "function";
+  const then = isHolder && "then" in value ? value.then : undefined;
   if (typeof then !== "function") {
     settle(invocation);
     return result;
@@ -133,9 +132,9 @@ export function retiredUnlessPending(isRetired: () => boolean) {
 }
 
 /** The owner an invocation's handles are tied to; made on the first handle, with its hand-back when it settles. */
-const owners = new WeakMap();
+const owners = new WeakMap<Invocation, Owner>();
 
-const handBacks: Set<(owner: Owner) => void> = new Set();
+const handBacks = new Set<(owner: Owner) => void>();
 
 /** A `handles` owner (`OwningModule`) of an operation lifetime whose handles outlast a swap */
 interface Owner {
@@ -171,10 +170,10 @@ export function currentOwner() {
   let owner = owners.get(invocation);
   if (!owner) {
     counter += 1;
-    const made = {
+    const made: Owner = {
       key: `invocation:${counter}`,
       file: `invocation:${invocation.label}`,
-      lifetime: "operation" as const,
+      lifetime: "operation",
       isEnded: false
     };
     owner = made;

@@ -53,9 +53,7 @@ interface WebRunnerParts {
   fetch: typeof fetch;
 }
 
-/**
- *
- */
+/** Runs the extension's modules in the web worker and swaps the ones that changed. */
 export function createWebRunner({ fetchModule, fetchDependency, api, preamble, fetch, handles }: WebRunnerParts) {
   const modules: Map<string, WebModule> = new Map();
   /** Kept apart from the modules, so a new version knows who imports it. */
@@ -105,8 +103,8 @@ export function createWebRunner({ fetchModule, fetchDependency, api, preamble, f
 
   async function evaluateDependency(url: string) {
     const code = await fetchDependency(url);
-    const made = {
-      exports: {} as any
+    const made: { exports: Record<string, unknown> } = {
+      exports: {}
     };
     new Function("module", "exports", "require", `${code}\n//# sourceURL=${url}`)(
       made,
@@ -185,8 +183,8 @@ export function createWebRunner({ fetchModule, fetchDependency, api, preamble, f
         })
       );
     }
-    /** @param given - The name, then what reads it: the transform's positional call */
-    function exportName(...[name, read]: any[]) {
+    /** Defines a getter on the module's exports. */
+    function exportName(...[name, read]: [name: string, read: () => unknown]) {
       Object.defineProperty(exports, name, {
         enumerable: true,
         configurable: true,

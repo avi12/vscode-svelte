@@ -32,9 +32,7 @@ export const limited = import.meta.glob(${JSON.stringify(limited)});
 `;
 }
 
-/**
- *
- */
+/** The command line that starts the server for one session. */
 export function serverArguments({
   options,
   root,

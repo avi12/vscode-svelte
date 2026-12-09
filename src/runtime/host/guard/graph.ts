@@ -7,8 +7,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { Script } from "node:vm";
 
-import { fail, ok, Reason } from "#runtime/host/state/result.ts";
-import type { Result } from "#runtime/host/state/result.ts";
+import { fail, messageOf, ok, Reason } from "#runtime/host/state/result.ts";
 
 const RUNTIME = path.resolve(__dirname, "..", "..");
 /** The last line the compiler writes to every module (`install/transpile/cjs.rs`). */
@@ -32,7 +31,7 @@ const VERDICTS = Symbol.for("vscode-svelte.graph-verdicts");
  * give the same verdict, so a file a save did not touch is not parsed again by the next session.
  */
 function verdicts() {
-  const holder = globalThis as { [VERDICTS]?: Map<string, string | undefined> };
+  const holder: typeof globalThis & { [VERDICTS]?: Map<string, string | undefined> } = globalThis;
   return (holder[VERDICTS] ??= new Map());
 }
 
@@ -60,7 +59,7 @@ export function verify({
     try {
       parse(source);
     } catch (error) {
-      problem = String(Object(error).message ?? error).split("\n")[0];
+      problem = firstLine(error);
     }
   } else if (!source.includes(COMPLETE_MARK)) {
     problem = "has no end, so it is only partly written";
@@ -70,6 +69,10 @@ export function verify({
   return problem;
 }
 
+function firstLine(error: unknown) {
+  return String(messageOf(error) ?? error).split("\n")[0];
+}
+
 function parseScript(source: string) {
   new Script(
     `(function () {${source}
@@ -77,7 +80,10 @@ function parseScript(source: string) {
   );
 }
 
-/** @returns What is wrong with it, from loading it */
+/**
+ * Loads one module and says what is wrong with it.
+ * @returns What is wrong with it, from loading it
+ */
 function load(file: string) {
   const source = readFileSync(file, "utf8");
   const isScript = SCRIPTS.includes(file);
@@ -93,7 +99,7 @@ function load(file: string) {
     try {
       require(file);
     } catch (error) {
-      return String(Object(error).message ?? error).split("\n")[0];
+      return firstLine(error);
     }
   }
 
@@ -105,7 +111,7 @@ function load(file: string) {
  * @returns `adopt` makes `require` answer these very modules
  * again; else the one line naming the broken module
  */
-export function tryLoadGraph(): Result<{ adopt(): void }> {
+export function tryLoadGraph() {
   const files = readdirSync(RUNTIME, {
     recursive: true,
     encoding: "utf8"

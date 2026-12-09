@@ -35,7 +35,10 @@ function isAnyIn({
   return modules.some(name => unit.some(part => (part.endsWith("/") ? name.startsWith(part) : name === part)));
 }
 
-/** @param modules - The changed ones */
+/**
+ * Says which units of the runtime a change makes stale.
+ * @param modules - The changed ones
+ */
 export function staleUnits(modules: string[]) {
   return {
     isEverything: isAnyIn({

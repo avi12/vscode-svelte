@@ -11,9 +11,7 @@ import type { RelayReason } from "./failure.ts";
 import { RelayEvent } from "./protocol.ts";
 import type { Answer } from "./protocol.ts";
 
-/**
- *
- */
+/** The connection that `createConnection` makes. */
 export type Connection = ReturnType<typeof createConnection>;
 
 interface ConnectionParts {
@@ -27,9 +25,7 @@ interface ConnectionParts {
   onLost: () => void;
 }
 
-/**
- *
- */
+/** A connection to the relay program, started at its first request. */
 export function createConnection({ program, schema, log, onLost }: ConnectionParts) {
   // Not in the extension's folder, which a running process would keep Windows from renaming
   const child = spawn(program, [], {

@@ -21,7 +21,7 @@ export function messagesFor({
 }
 
 /** `value` with every `%key%` translated; one without a message leaves its entry out, so what is there stays. */
-export function translate({ value, messages }: { value: unknown; messages: Record<string, unknown> }): unknown {
+export function translate({ value, messages }: { value: unknown; messages: Record<string, unknown> }) {
   if (typeof value === "string") {
     const [, key] = PLACEHOLDER.exec(value) ?? [];
     if (key === undefined) {
@@ -33,27 +33,31 @@ export function translate({ value, messages }: { value: unknown; messages: Recor
   }
 
   if (Array.isArray(value)) {
-    return value.map(entry =>
-      translate({
-        value: entry,
-        messages
-      })
-    );
+    const list: unknown[] = [];
+    for (const entry of value) {
+      list.push(
+        translate({
+          value: entry,
+          messages
+        })
+      );
+    }
+    return list;
   }
 
   if (typeof value !== "object" || value === null) {
     return value;
   }
 
-  return Object.fromEntries(
-    Object.entries(value)
-      .map(([key, entry]) => [
-        key,
-        translate({
-          value: entry,
-          messages
-        })
-      ])
-      .filter(([, entry]) => entry !== undefined)
-  );
+  const entries: [string, unknown][] = [];
+  for (const [key, entry] of Object.entries(value)) {
+    const translated: unknown = translate({
+      value: entry,
+      messages
+    });
+    if (translated !== undefined) {
+      entries.push([key, translated]);
+    }
+  }
+  return Object.fromEntries(entries);
 }

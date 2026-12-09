@@ -6,13 +6,14 @@ import type * as vscodeTypes from "vscode";
 import type { ExtensionContext } from "vscode";
 
 import { createLiveApi } from "#runtime/live-api.ts";
-import { createL10n } from "#runtime/live/l10n.ts";
+import { createL10n } from "#runtime/live/extensions/l10n.ts";
 import type { createNativeRunner } from "#runtime/native/native-runner.ts";
 import type { LoaderOptions } from "#runtime/native/options.ts";
 import { createGenerationClock } from "#runtime/relay/generation-clock.ts";
 import type { createRelay } from "#runtime/relay/relay.ts";
 import { CORE_VERSION } from "#runtime/swap/handover.ts";
 import { createStore } from "#runtime/swap/kernel.ts";
+import type { Store } from "#runtime/swap/kernel.ts";
 
 import type { GenerationsState } from "./generations.ts";
 import { createIconVersions } from "./icon-versions.ts";
@@ -34,14 +35,24 @@ interface Ports {
   ownerOf: () => string | undefined;
 }
 type Host = Awaited<ReturnType<typeof createNativeRunner>>;
-/**
- *
- */
-export type Core = ReturnType<typeof createCore>;
 
-/**
- *
- */
+/** What a session hands to the next one. */
+export interface Core {
+  version: number;
+  /** Stops all that was released, for a next session that cannot take it over. */
+  discard: (() => Promise<void>) | undefined;
+  store: Store;
+  output: vscodeTypes.OutputChannel;
+  ports: Ports;
+  relay: ReturnType<typeof createRelay> | undefined;
+  host: Host | undefined;
+  generations: GenerationsState;
+  swapper: SwapperState;
+  /** The signal obeyed last, so none written while the sessions change is missed. */
+  seenSignal: string | undefined;
+}
+
+/** A core that runs nothing yet. */
 export function createCore(vscode: typeof vscodeTypes) {
   const output = vscode.window.createOutputChannel(OUTPUT_CHANNEL_NAME);
 
@@ -51,23 +62,22 @@ export function createCore(vscode: typeof vscodeTypes) {
     reconfigure() {},
     ownerOf: () => undefined
   };
-  return {
+  const core: Core = {
     version: CORE_VERSION,
-    /** Stops all that was released, for a next session that cannot take it over. */
-    discard: undefined as (() => Promise<void>) | undefined,
+    discard: undefined,
     store: createStore(),
     output,
     ports,
-    relay: undefined as ReturnType<typeof createRelay> | undefined,
-    host: undefined as Host | undefined,
+    relay: undefined,
+    host: undefined,
     generations: {
       running: new Map(),
       reported: new Set()
-    } as GenerationsState,
-    swapper: createSwapperState() as SwapperState,
-    /** The signal obeyed last, so none written while the sessions change is missed. */
-    seenSignal: undefined as string | undefined
+    },
+    swapper: createSwapperState(),
+    seenSignal: undefined
   };
+  return core;
 }
 
 /**
@@ -93,7 +103,9 @@ export function bindCore({
   const live = createLiveApi({
     hasPageClient: true,
     vscode,
-    l10n: l10n?.api,
+    ...(l10n && {
+      l10n: l10n.api
+    }),
     swapMessage: options.swapMessage,
     ownerOf: () => ports.ownerOf(),
     note: message => ports.log(message),

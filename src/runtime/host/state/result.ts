@@ -13,13 +13,9 @@ export const Reason = Object.freeze({
   TAKEOVER_LOST: "takeover-lost"
 });
 
-/**
- *
- */
+/** One of `Reason`. */
 export type ReasonKind = (typeof Reason)[keyof typeof Reason];
-/**
- *
- */
+/** Why a step failed. */
 export interface Failure {
   /** One of `Reason`. */
   kind: ReasonKind;
@@ -30,9 +26,7 @@ export interface Failure {
   /** For a failed switch: whether the previous version runs again. */
   isRestored?: boolean;
 }
-/**
- *
- */
+/** What a step answers: its value, or why it failed. */
 export type Result<T> =
   | {
       ok: true;
@@ -43,22 +37,15 @@ export type Result<T> =
       error: Failure;
     };
 
-/**
- *
- */
-export function ok<T>(value: T): {
-  ok: true;
-  value: T;
-} {
+/** A step that worked, with its value. */
+export function ok<T>(value: T) {
   return {
-    ok: true,
+    ok: true as const,
     value
   };
 }
 
-/**
- *
- */
+/** A step that failed, with why. */
 export function fail({
   kind,
   cause,
@@ -69,11 +56,8 @@ export function fail({
   cause?: unknown;
   message?: string;
   isRestored?: boolean;
-}): {
-  ok: false;
-  error: Failure;
-} {
-  const [first = ""] = String(message ?? Object(cause).message ?? cause ?? kind).split("\n");
+}) {
+  const [first = ""] = String(message ?? messageOf(cause) ?? cause ?? kind).split("\n");
 
   const error: Failure = {
     kind,
@@ -88,12 +72,20 @@ export function fail({
   }
 
   return {
-    ok: false,
+    ok: false as const,
     error
   };
 }
 
-/** @param failure - The line the log carries: the reason, then what was said. */
+/** The `message` of what was thrown, if it has one. Without zod, as the runtime fails before it is given it. */
+export function messageOf(thrown: unknown) {
+  return typeof thrown === "object" && thrown !== null && "message" in thrown ? thrown.message : undefined;
+}
+
+/**
+ * Says a failure in one line.
+ * @param failure - The line the log carries: the reason, then what was said.
+ */
 export function describeFailure({ kind, message }: Failure) {
   return `${kind}: ${message}`;
 }

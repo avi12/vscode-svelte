@@ -1,11 +1,9 @@
 // Takes the open document from one version of a page to the next. Both are read as sources, so what scripts rendered
 // into the document is left where it is. It is sent into the page as text: it may use nothing outside itself
 
-/**
- *
- */
 import type { trackLifetime } from "./lifetime.ts";
 
+/** Makes what applies a new version of the page to the open document. */
 export function createMorph({ nonce, lifetime }: { nonce: string; lifetime: ReturnType<typeof trackLifetime> }) {
   function read(html: string) {
     return new DOMParser().parseFromString(html, "text/html");
@@ -21,9 +19,10 @@ export function createMorph({ nonce, lifetime }: { nonce: string; lifetime: Retu
     return JSON.stringify(scripts.map(script => script.outerHTML.replaceAll(/ nonce="[^"]*"/gu, "")));
   }
   /** The tags of an element's tree. */
-  function shapeOf(element: Element): string {
+  function shapeOf(element: Element) {
     const children = [...element.children].filter(child => child.localName !== "script");
-    return `${element.localName}(${children.map(shapeOf).join()})`;
+    const shapes: string[] = children.map(child => shapeOf(child));
+    return `${element.localName}(${shapes.join()})`;
   }
 
   function textNodes(element: Element) {
@@ -100,14 +99,14 @@ export function createMorph({ nonce, lifetime }: { nonce: string; lifetime: Retu
 
   /** What the user typed and where they scrolled to. */
   function keepPlace() {
-    function fields(): any[] {
-      return [...document.querySelectorAll("input, textarea, select")];
+    function fields() {
+      return [...document.querySelectorAll<HTMLInputElement>("input, textarea, select")];
     }
 
-    function nameOf(field: any) {
+    function nameOf(field: Element) {
       return field.id || field.getAttribute("name") || "";
     }
-    const values = fields().map((field: any) => ({
+    const values = fields().map(field => ({
       name: nameOf(field),
       value: field.value,
       checked: field.checked,
@@ -192,7 +191,7 @@ ${text}
       script.remove();
     }
 
-    const body = document.importNode(after.body, true) as HTMLElement;
+    const body = document.importNode(after.body, true);
     // VS Code's theme classes and marks
     body.classList.add(...document.body.classList);
     for (const { name, value } of document.body.attributes) {
@@ -215,7 +214,17 @@ ${text}
   }
 
   return {
-    async apply({ from, to, scripts, isToggled }: { from: string; to: string; scripts: boolean; isToggled: boolean }) {
+    async apply({
+      from,
+      to,
+      scripts: isScripted,
+      isToggled
+    }: {
+      from: string;
+      to: string;
+      scripts: boolean;
+      isToggled: boolean;
+    }) {
       const [before, after] = [read(from), read(to)];
       patchHead({
         before: before.head,
@@ -224,11 +233,11 @@ ${text}
       const isNewShape = shapeOf(before.body) !== shapeOf(after.body);
       const isNewScripts = textsOf(scriptsOf(before)) !== textsOf(scriptsOf(after));
       // New elements have none of the listeners the scripts gave the old ones
-      const isRestart = isToggled || isNewShape || (scripts && isNewScripts);
+      const isRestart = isToggled || isNewShape || (isScripted && isNewScripts);
       if (isRestart) {
         await restart({
           after,
-          isRunning: scripts
+          isRunning: isScripted
         });
         return;
       }

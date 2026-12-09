@@ -109,7 +109,7 @@ export async function compileModule({
   id: string;
   source: string;
   packageFolder: string;
-}): Promise<string> {
+}) {
   const start = id.indexOf("?");
   if (start >= 0) {
     return queriedModule({

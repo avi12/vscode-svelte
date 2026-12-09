@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 import type { Handles } from "#runtime/live/handles/registry.ts";
 
-import type { Claimant } from "./process-handles.ts";
+import type { Below, Claimant, Owner } from "./process-handles.ts";
 
 /** How many frames of a stack are looked at. */
 const STACK_FRAMES = 40;
@@ -21,8 +21,8 @@ const SESSION = Object.freeze({
 });
 const RUNTIME_FOLDER = `${path.resolve(__dirname, "../../..")}${path.sep}`;
 
-/** @param below - The function whose callers are wanted. */
-function callersOf(below: Function) {
+/** The stack frames above a function, as the files and lines that called it. */
+function callersOf(below: Below) {
   const limit = Error.stackTraceLimit;
   Error.stackTraceLimit = STACK_FRAMES;
   const holder = { stack: "" };
@@ -35,7 +35,7 @@ function callersOf(below: Function) {
   });
 }
 
-/** @returns The file a frame names, without a version's query. */
+/** The file part of a stack frame's location. */
 function fileOf(location: string) {
   if (!location.startsWith("file:")) {
     return location.startsWith("node:") ? location : path.resolve(location);
@@ -44,9 +44,7 @@ function fileOf(location: string) {
   return fileURLToPath(location.split("?")[0] ?? location);
 }
 
-/**
- *
- */
+/** Names the owner of a handle from the stack that created it, for calls that carry no async context. */
 export function createStackOwner({
   handles,
   isDependency,
@@ -85,7 +83,7 @@ export function createStackOwner({
     settled(url: string) {
       pending.delete(url);
     },
-    claim({ isFrequent, below }: Parameters<Claimant>[0]): ReturnType<Claimant> {
+    claim({ isFrequent, below }: Parameters<Claimant>[0]) {
       // A stack costs too much for every timer of the host, so only code entered as the extension's is looked at
       const isSkipped = isFrequent && pending.size === 0 && !handles.isEntered();
       if (isSkipped) {
@@ -107,7 +105,7 @@ export function createStackOwner({
       }
 
       const module = evaluatingIn(callers);
-      return {
+      const owner: Owner = {
         own: ({ handle, cancel, isResource }) =>
           handles.own({
             handle,
@@ -117,6 +115,7 @@ export function createStackOwner({
         forget: handle => handles.forget(handle),
         fetch: ownFetch
       };
+      return owner;
     }
   };
 }

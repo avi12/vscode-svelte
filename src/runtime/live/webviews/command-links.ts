@@ -3,11 +3,12 @@
 // companions of that moment. The page's shell says which: `vscode-svelte/page` reads it. A trusted `MarkdownString`
 // stays shown over a change of the companions, so its links run a command of the runtime's, which resolves them then
 
-import type { Webview } from "vscode";
-import type { Disposable, WebviewOptions } from "vscode";
+import type { Disposable, Webview, WebviewOptions } from "vscode";
 
 import type * as documentedIdsTypes from "#runtime/companions/manifest/documented-ids.ts";
 import { describeError } from "#runtime/host/log.ts";
+import type { VscodeModule } from "#runtime/live-api.ts";
+import { isObject } from "#runtime/shared/zod/shapes.ts";
 import { createStore } from "#runtime/swap/kernel.ts";
 import type { Store } from "#runtime/swap/kernel.ts";
 
@@ -19,8 +20,11 @@ const EVERY = "*";
 /** What the runtime's command for a link adds to the extension's id, before the command it stands for. */
 const ALIAS_MARK = "vscodeSvelteLink";
 
-function documentedIdsModule(): typeof documentedIdsTypes {
-  return require("#runtime/companions/manifest/documented-ids.ts");
+type CommandsHost = Pick<VscodeModule, "commands">;
+
+function documentedIdsModule() {
+  const loaded: typeof documentedIdsTypes = require("#runtime/companions/manifest/documented-ids.ts");
+  return loaded;
 }
 
 /** The module as it is now, so it is the one the plan was noted in. */
@@ -32,8 +36,8 @@ function documentedIds() {
  * Runs what a link asks for, with the ids of the companions there are now.
  * @param parts - The command first, then its arguments
  */
-function run({ vscode, read }: { vscode: any; read: unknown[] }) {
-  return vscode.commands.executeCommand(...documentedIds().rewriteArguments(read));
+function run({ vscode, read }: { vscode: CommandsHost; read: unknown[] }) {
+  return vscode.commands?.executeCommand?.(...documentedIds().rewriteArguments(read));
 }
 
 /**
@@ -45,13 +49,13 @@ export function createLinkCommands({
   ownId,
   store = createStore()
 }: {
-  vscode: any;
+  vscode: CommandsHost;
   ownId: () => string | undefined;
   store?: Store;
 }) {
   const registered = store.state({
     name: "linkCommands",
-    create: () => new Map() as Map<string, Disposable>
+    create: () => new Map<string, Disposable>()
   });
   const { follow } = store.escape({
     prefix: "linkCommands",
@@ -67,10 +71,10 @@ export function createLinkCommands({
   function aliasOf(command: string) {
     const alias = `${ownId()}.${ALIAS_MARK}.${command}`;
     if (!registered.has(alias)) {
-      registered.set(
-        alias,
-        vscode.commands.registerCommand(alias, (...args: unknown[]) => follow(command, args))
-      );
+      const registration = vscode.commands?.registerCommand?.(alias, (...args: unknown[]) => follow(command, args));
+      if (registration) {
+        registered.set(alias, registration);
+      }
     }
 
     return alias;
@@ -124,11 +128,9 @@ function parseLink(link: string) {
   return [command];
 }
 
-/**
- *
- */
+/** Routes the command links of a page through the host. */
 export function createCommandLinks(parts: {
-  vscode: any;
+  vscode: CommandsHost;
   swapMessage: string;
   note?: ((line: string) => void) | undefined;
   store?: Store;
@@ -142,14 +144,14 @@ export function createCommandLinks(parts: {
   const key = `${swapMessage}${LINK_SUFFIX}`;
   const heard = store.state({
     name: "commandLinks",
-    create: () => new WeakSet() as WeakSet<Webview>
+    create: () => new WeakSet<Webview>()
   });
 
   const { follow, write } = store.escape({
     prefix: "commandLinks",
     functions: {
-      follow(webview: Webview, message: any) {
-        const link = message?.[key];
+      follow(webview: Webview, message: unknown) {
+        const link = isObject(message) ? message[key] : undefined;
         if (typeof link !== "string") {
           return;
         }

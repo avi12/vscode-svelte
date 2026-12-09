@@ -15,13 +15,13 @@ interface Tab {
 /** What this uses of `vscode.window`. */
 export interface PanelWindow {
   /** Opens a panel. */
-  createWebviewPanel: (viewType: string, ...rest: any[]) => unknown;
+  createWebviewPanel(viewType: string, ...rest: unknown[]): unknown;
   /** Restores panels. */
-  registerWebviewPanelSerializer: (viewType: string, serializer: any) => unknown;
+  registerWebviewPanelSerializer(viewType: string, serializer: unknown): unknown;
   /** The open tabs. */
   tabGroups: {
     all: readonly { tabs: readonly Tab[] }[];
-    close?(tabs: any): unknown;
+    close?(...args: unknown[]): unknown;
   };
 }
 
@@ -54,7 +54,7 @@ export function createOrphanPanels({
         opened: new Set(Array.isArray(kept) ? kept.map(String) : []),
         leftBehind: window.tabGroups?.all.flatMap(group => group.tabs) ?? [],
         /** Restored by VS Code through their serializer, so not dead. */
-        restored: new Set() as Set<string>
+        restored: new Set<string>()
       };
     }
   });
@@ -63,7 +63,7 @@ export function createOrphanPanels({
     overrides: store.escape({
       prefix: "orphanPanels",
       functions: {
-        createWebviewPanel(viewType: string, ...rest: any[]) {
+        createWebviewPanel(viewType: string, ...rest: unknown[]) {
           if (!opened.has(viewType)) {
             opened.add(viewType);
             state?.update(STATE_KEY, [...opened]);
@@ -71,7 +71,7 @@ export function createOrphanPanels({
 
           return window.createWebviewPanel?.(viewType, ...rest);
         },
-        registerWebviewPanelSerializer(viewType: string, serializer: any) {
+        registerWebviewPanelSerializer(viewType: string, serializer: unknown) {
           restored.add(viewType);
           return window.registerWebviewPanelSerializer?.(viewType, serializer);
         }

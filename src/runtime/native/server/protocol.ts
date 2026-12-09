@@ -28,18 +28,12 @@ export const MESSAGE = Object.freeze({
   APPLIED: "applied"
 });
 
-/**
- *
- */
+/** The zod that the schemas are built with. */
 export type Zod = typeof miniTypes;
 type ServerMessageSchema = ReturnType<typeof createServerMessageSchema>;
-/**
- *
- */
+/** A message that the server sends. */
 export type ServerMessage = miniTypes.infer<ServerMessageSchema>;
-/**
- *
- */
+/** A module that the server pushed. */
 export interface PushedModule {
   id: string;
   code: string;

@@ -1,6 +1,6 @@
 // The boxes their code ended while they were open, kept until the next version takes them or nothing will
 
-import { disposeAll } from "#runtime/live/disposables.ts";
+import { disposeAll } from "#runtime/live/generation/disposables.ts";
 import type { Store } from "#runtime/swap/kernel.ts";
 
 import type { Run } from "./command-runs.ts";
@@ -25,9 +25,7 @@ export interface Restoring {
   shown: Shown;
   held: Held | undefined;
 }
-/**
- *
- */
+/** What is known of a box that was opened. */
 export interface Opened {
   run: Run | undefined;
   scope: string | undefined;
@@ -51,24 +49,22 @@ interface Interrupted {
   forgetting: NodeJS.Immediate | undefined;
 }
 
-/**
- *
- */
+/** Remembers the boxes a swap closes or leaves open. */
 export function createInterruptions({ store }: { store: Store }) {
   const { interrupted, standing, records } = store.state({
     name: "boxes",
     create: () => ({
       /** By the command, or the entrypoint for a box no command opened. */
-      interrupted: new Map() as Map<string, Interrupted>,
+      interrupted: new Map<string, Interrupted>(),
       /** The open boxes no command opened. */
-      standing: new Map() as Map<
+      standing: new Map<
         Box,
         {
           scope: string | undefined;
           isStale: boolean;
         }
-      >,
-      records: new WeakMap() as WeakMap<Box, Opened>
+      >(),
+      records: new WeakMap<Box, Opened>()
     })
   });
 
@@ -84,7 +80,7 @@ export function createInterruptions({ store }: { store: Store }) {
       }
 
       run.restored = box;
-      return (run.restoring as Restoring | undefined)?.shown;
+      return run.restoring?.shown;
     }
 
     const key = keyOf({
@@ -119,7 +115,10 @@ export function createInterruptions({ store }: { store: Store }) {
     record.dispose();
   }
 
-  /** @param key - An interrupted box that no code is going to take */
+  /**
+   * Forgets an interrupted box and closes it.
+   * @param key - An interrupted box that no code is going to take
+   */
   function drop(key: string) {
     const left = interrupted.get(key);
     if (!left) {
@@ -177,7 +176,10 @@ export function createInterruptions({ store }: { store: Store }) {
     }
   }
 
-  /** @returns What closing the boxes held for a swap threw */
+  /**
+   * Closes the boxes held for a swap.
+   * @returns What closing them threw
+   */
   function dropAll() {
     const held = [...interrupted.keys()].map(key => ({ dispose: () => drop(key) }));
     return disposeAll(held);

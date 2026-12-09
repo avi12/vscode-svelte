@@ -1,26 +1,50 @@
 import type { ExtensionMode as vscodeExtensionMode } from "vscode";
 
 import type * as pluginConfigurationsTypes from "#runtime/companions/manifest/plugin-configurations.ts";
-import type { Generation } from "#runtime/live/generation.ts";
+import type { Generation } from "#runtime/live/generation/generation.ts";
+import { lazyGuard } from "#runtime/shared/zod/guard.ts";
 import type { Store } from "#runtime/swap/kernel.ts";
 
-function pluginConfigurationsModule(): typeof pluginConfigurationsTypes {
-  return require("#runtime/companions/manifest/plugin-configurations.ts");
+function pluginConfigurationsModule() {
+  const loaded: typeof pluginConfigurationsTypes = require("#runtime/companions/manifest/plugin-configurations.ts");
+  return loaded;
 }
 // What a live-developed extension reads of itself and of VS Code's TypeScript extension. The installed copy runs as
 // from the Marketplace and holds hardly any contributions, so both are answered as the source would have them
 
 const TYPESCRIPT_EXTENSION_ID = "vscode.typescript-language-features";
 
+/** What this reads of an extension. */
+interface Extension {
+  id?: unknown;
+  packageJSON?: unknown;
+  exports?: unknown;
+  activate(): unknown;
+}
+
+// Checked by `in` alone, as reading `exports` runs VS Code's getter
+const isExtension = lazyGuard(z => z.custom<Extension>(value => typeof value === "object" && value !== null));
+
+const isTypescriptExports = lazyGuard(z =>
+  z.custom<{ getAPI(version: number): unknown }>(
+    value => typeof value === "object" && value !== null && "getAPI" in value && typeof value.getAPI === "function"
+  )
+);
+
+const isPluginApi = lazyGuard(z =>
+  z.custom<{ configurePlugin(...args: unknown[]): unknown }>(value => typeof value === "object" && value !== null)
+);
+
 /** Where the context's mode differs from what developing the extension natively gives. */
 export function developmentMode({
   vscode: { ExtensionMode },
   context
 }: {
-  vscode: { ExtensionMode?: typeof vscodeExtensionMode };
+  vscode: Partial<Record<"ExtensionMode", typeof vscodeExtensionMode>>;
   context: object;
 }) {
-  const isInstalled = ExtensionMode !== undefined && Object(context).extensionMode === ExtensionMode.Production;
+  const mode = "extensionMode" in context ? context.extensionMode : undefined;
+  const isInstalled = ExtensionMode !== undefined && mode === ExtensionMode.Production;
   return isInstalled
     ? {
         extensionMode: ExtensionMode.Development
@@ -41,8 +65,8 @@ export function createExtensionLookups({
 }: {
   /** VS Code's namespace */
   extensions: {
-    getExtension: (...args: any[]) => any;
-    all: readonly any[];
+    getExtension(...args: unknown[]): unknown;
+    all: readonly unknown[];
   };
   generation: Generation;
   store: Store;
@@ -53,44 +77,49 @@ export function createExtensionLookups({
   /** What each proxied plugin was configured with last, as they all share the proxy's one configuration. */
   const configurations = store.state({
     name: "typescript.configurations",
-    create: () => ({}) as Record<string, unknown>
+    create() {
+      const kept: Record<string, unknown> = {};
+      return kept;
+    }
   });
 
-  function configurableApi(api: any) {
-    return (
-      api &&
-      generation.wrap({
-        real: api,
-        overrides: {
-          configurePlugin(name: string, configuration: unknown) {
-            // Required at the call, so it is the one the plan was noted in
-            const { addressed } = pluginConfigurationsModule();
-            return api.configurePlugin(
-              ...addressed({
-                configurations,
-                name,
-                configuration
-              })
-            );
-          }
+  function configurableApi(api: unknown) {
+    if (!isPluginApi(api)) {
+      return api;
+    }
+
+    return generation.wrap({
+      real: api,
+      overrides: {
+        configurePlugin(name: string, configuration: unknown) {
+          // Required at the call, so it is the one the plan was noted in
+          const { addressed } = pluginConfigurationsModule();
+          return api.configurePlugin(
+            ...addressed({
+              configurations,
+              name,
+              configuration
+            })
+          );
         }
-      })
-    );
+      }
+    });
   }
 
-  function configurableExports(exported: any) {
-    return (
-      exported &&
-      generation.wrap({
-        real: exported,
-        overrides: {
-          getAPI: (version: number) => configurableApi(exported.getAPI(version))
-        }
-      })
-    );
+  function configurableExports(exported: unknown) {
+    if (!isTypescriptExports(exported)) {
+      return exported;
+    }
+
+    return generation.wrap({
+      real: exported,
+      overrides: {
+        getAPI: (version: number) => configurableApi(exported.getAPI(version))
+      }
+    });
   }
 
-  function typescriptStandIn(extension: any) {
+  function typescriptStandIn(extension: Extension) {
     return generation.wrap({
       real: extension,
       overrides: {
@@ -102,8 +131,8 @@ export function createExtensionLookups({
     });
   }
 
-  function standIn(extension: any) {
-    if (!extension) {
+  function standIn(extension: unknown) {
+    if (!isExtension(extension)) {
       return extension;
     }
 

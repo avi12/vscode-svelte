@@ -3,8 +3,9 @@
 import type { ExtensionContext } from "vscode";
 import type * as vscodeTypes from "vscode";
 
-import type { Entrypoint } from "../../entrypoint/define.ts";
-import type { EntrypointKind } from "../../entrypoint/define.ts";
+import type { Entrypoint } from "#entrypoint/define.ts";
+import type { EntrypointKind } from "#entrypoint/define.ts";
+
 import { register, REGISTRATIONS } from "./registrations.ts";
 import type { FetchAs } from "./registrations.ts";
 
@@ -57,9 +58,7 @@ export async function activateEntrypoint({
   return undefined;
 }
 
-/**
- *
- */
+/** Runs what an entrypoint does before it is removed. */
 export async function deactivateEntrypoint(definition: Entrypoint | undefined) {
   if (definition?.kind === EXTENSION) {
     await definition.deactivate?.();

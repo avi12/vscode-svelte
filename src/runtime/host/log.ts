@@ -1,8 +1,6 @@
 // What the loader writes to its output channel about errors
 
-/**
- *
- */
+/** Writes a line to the log. */
 export type Log = (message: string) => void;
 
 /** The stack, plus Vite's code frame when the stack doesn't carry it. */
@@ -21,9 +19,7 @@ export function describeError(error: unknown) {
   return typeof frame === "string" && !text.includes(frame) ? `${text}\n${frame}` : text;
 }
 
-/**
- *
- */
+/** Logs what disposing threw. */
 export function logDisposeErrors({
   errors,
   log

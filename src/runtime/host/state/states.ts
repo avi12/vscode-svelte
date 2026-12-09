@@ -23,17 +23,11 @@ export const EditStatus = Object.freeze({
   FAILED: "failed"
 });
 
-/**
- *
- */
+/** One of `GenerationPhase`. */
 export type Phase = (typeof GenerationPhase)[keyof typeof GenerationPhase];
-/**
- *
- */
+/** One of `EntryStatus`. */
 export type Status = (typeof EntryStatus)[keyof typeof EntryStatus];
-/**
- *
- */
+/** One of `EditStatus`. */
 export type EditState = (typeof EditStatus)[keyof typeof EditStatus];
 
 export const GENERATION_MOVES: Record<Phase, Phase[]> = {
@@ -55,17 +49,20 @@ export const EDIT_MOVES: Record<EditState, EditState[]> = {
   [EditStatus.FAILED]: [EditStatus.PENDING]
 };
 
-/** @returns Whether `from` may move to `to`; with nothing before it, only to `start`. */
-function isLegalMove<S extends string>({
+/**
+ * Whether a table allows a move.
+ * @returns Whether `from` may move to `to`; with nothing before it, only to `start`.
+ */
+function isLegalMove<Name extends string>({
   moves,
   from,
   to,
   start
 }: {
-  moves: Record<string, S[]>;
-  from: S | undefined;
-  to: S;
-  start: S;
+  moves: Record<string, Name[]>;
+  from: Name | undefined;
+  to: Name;
+  start: Name;
 }) {
   if (from === undefined) {
     return to === start;
@@ -74,9 +71,7 @@ function isLegalMove<S extends string>({
   return moves[from]?.includes(to) ?? false;
 }
 
-/**
- *
- */
+/** Whether a generation may move between two phases. */
 export function isLegalPhase({ from, to }: { from: Phase | undefined; to: Phase }) {
   return isLegalMove({
     moves: GENERATION_MOVES,
@@ -125,15 +120,14 @@ export interface SwapperState {
   isReconfigureNeeded: boolean;
 }
 
-/**
- *
- */
+/** A swapper state that knows nothing yet. */
 export function createSwapperState() {
-  return {
+  const state: SwapperState = {
     entries: new Map(),
     edits: new Map(),
     isReconfigureNeeded: false
   };
+  return state;
 }
 
 /**
@@ -142,16 +136,32 @@ export function createSwapperState() {
  */
 export function adoptSwapperState(state: Partial<SwapperState> & Partial<LegacySwapperState>) {
   const { editedIds, failedNames, failedIds } = state;
-  state.entries ??= new Map([...(failedNames ?? [])].map(name => [name, EntryStatus.FAILED]));
-  state.edits ??= new Map([
-    ...[...(editedIds ?? [])].map(id => [id, EditStatus.PENDING] as [string, EditState]),
-    ...[...(failedIds ?? [])].map(id => [id, EditStatus.FAILED] as [string, EditState])
-  ]);
-  state.isReconfigureNeeded ??= false;
+  const entries = state.entries ?? new Map<string, Status>();
+  const edits = state.edits ?? new Map<string, EditState>();
+  if (!state.entries) {
+    for (const name of failedNames ?? []) {
+      entries.set(name, EntryStatus.FAILED);
+    }
+  }
+
+  if (!state.edits) {
+    for (const id of editedIds ?? []) {
+      edits.set(id, EditStatus.PENDING);
+    }
+
+    for (const id of failedIds ?? []) {
+      edits.set(id, EditStatus.FAILED);
+    }
+  }
+
   delete state.editedIds;
   delete state.failedNames;
   delete state.failedIds;
-  return state as SwapperState;
+  return Object.assign(state, {
+    entries,
+    edits,
+    isReconfigureNeeded: state.isReconfigureNeeded ?? false
+  });
 }
 
 /** Moves an entrypoint's status along its table. */
@@ -189,14 +199,15 @@ export function moveEdit({ state, id, to }: { state: SwapperState; id: string; t
   return ok(to);
 }
 
-/** @returns The keys at `status`. */
+/**
+ * The keys that are at a status.
+ * @returns The keys at `status`.
+ */
 function keysAt({ map, status }: { map: Map<string, string>; status: string }) {
   return [...map].filter(([, value]) => value === status).map(([key]) => key);
 }
 
-/**
- *
- */
+/** The entrypoints that failed. */
 export function failedNames(state: SwapperState) {
   return keysAt({
     map: state.entries,
@@ -204,9 +215,7 @@ export function failedNames(state: SwapperState) {
   });
 }
 
-/**
- *
- */
+/** The edits behind the failures. */
 export function failedEdits(state: SwapperState) {
   return keysAt({
     map: state.edits,

@@ -5,6 +5,8 @@
   "extends": ["./node_modules/lint-config/packages/fallow-config/fallow.json"],
   "entry": [
     "src/runtime/**/*.ts",
+    // The test script preloads it with `--import`
+    "src/testing/runtime/module-globals.ts",
     // `#node-features` under the `browser` condition, which fallow does not follow
     "src/web/node-features/worker.ts",
     "src/commands/tasks/dev-task.ts",
@@ -13,7 +15,6 @@
     "scripts/start.ts",
     "scripts/pack.ts",
     "scripts/release/*.ts",
-    "src/launch.ts",
     "src/register-typescript.ts",
     "src/typescript-hook.ts",
     // Loaded by path into the pages server's processes
@@ -54,6 +55,8 @@
   "ignoreExports": [{ "file": "src/shared/api/types.generated.ts", "exports": ["*"] }],
   // The platform packages are resolved at run time (native-binary.ts) from the optional dependencies
   "ignoreDependencies": [
+    // `avi12-lint` runs its binary
+    "@ast-grep/cli",
     "vscode-svelte",
     "@vscode-svelte/bin-win32-x64",
     "@vscode-svelte/bin-win32-arm64",

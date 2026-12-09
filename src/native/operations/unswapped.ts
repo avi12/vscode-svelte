@@ -1,16 +1,11 @@
 // What the operations need of a registry, and the one used where nothing swaps: a built extension has no session, so
 // this only counts operations, bounds them and ends them
+import { createChannel } from "#runtime/live/operations/channel.ts";
+import type { Channel } from "#runtime/live/operations/channel.ts";
 import { AbortCause, DEFAULT_MAX_OPERATION_MINUTES, OperationKind } from "#shared/native/operations/types.ts";
-import type { ContinuityValue, PortListener } from "#shared/native/operations/types.ts";
+import type { ContinuityValue } from "#shared/native/operations/types.ts";
 
 const MS_PER_MINUTE = 60_000;
-
-/** The channel an operation reports through. */
-interface RegistryPort<Value> {
-  send(value: Value): void;
-  latest(): Value | undefined;
-  listen(listener: PortListener<Value>): () => unknown;
-}
 
 /** One operation in a registry. */
 export interface Operation {
@@ -25,10 +20,10 @@ export interface Operation {
   readonly done: Promise<void>;
   /** What the opener keeps with it. */
   value: unknown;
-  port(): RegistryPort<unknown>;
+  port(): Channel<unknown>;
 }
 
-/** What `runDetached` and `holdResource` need of a registry; the session's `live/operations.cjs` answers it too. */
+/** What `runDetached` and `holdResource` need of a registry; the session's `live/operations/registry.cjs` answers it too. */
 export interface OperationsHost {
   open(parts: {
     name: string;
@@ -44,26 +39,6 @@ export interface OperationsHost {
   endOperation(operation: Operation): void;
   abort(parts: { operation: Operation; reason?: unknown }): void;
   dispose(): void;
-}
-
-/** Values pass untyped; a reader guards what it takes. */
-function createChannel() {
-  const listeners = new Set<PortListener<unknown>>();
-  let last: { value: unknown } | undefined;
-  const channel: RegistryPort<unknown> = {
-    send(value) {
-      last = { value };
-      for (const listener of listeners) {
-        listener(value);
-      }
-    },
-    latest: () => last?.value,
-    listen(listener) {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    }
-  };
-  return channel;
 }
 
 /** A registry for code that is never swapped. */

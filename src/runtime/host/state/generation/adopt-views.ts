@@ -3,11 +3,24 @@
 import { describeError } from "#runtime/host/log.ts";
 import type { Log } from "#runtime/host/log.ts";
 import { refreshMarkdown } from "#runtime/swap/public-api.ts";
-import type { ApiSlot } from "#runtime/swap/public-api.ts";
+import type { ApiSlot, CommandRunner } from "#runtime/swap/public-api.ts";
+import { isTypedAs } from "#runtime/swap/stand-in-type.ts";
 
-import type { ExtensionContext, LiveGenerations } from "./generation-types.ts";
+import type { ExtensionContext, LiveGenerations } from "./types.ts";
 
-/** @returns Rebuilds the markdown and the open views and editors from the new `exports` */
+/** The live `vscode`, as what runs its commands. */
+function commandRunnerOf(api: unknown) {
+  if (!isTypedAs<CommandRunner>(api)) {
+    throw new TypeError("There is no live API");
+  }
+
+  return api;
+}
+
+/**
+ * Makes what moves the open views to the new generation.
+ * @returns Rebuilds the markdown and the open views and editors from the new `exports`
+ */
 export function createViewAdopter({
   slot,
   context,
@@ -23,7 +36,7 @@ export function createViewAdopter({
     refreshMarkdown({
       slot,
       context,
-      vscode: live.api,
+      vscode: commandRunnerOf(live.api),
       extensions: live.extensions,
       log
     });

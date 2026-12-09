@@ -34,17 +34,15 @@ interface HookParts {
   unloaded: Map<string, string>;
 }
 
-/**
- *
- */
-export function graphHooks(parts: HookParts): RegisterHooksOptions {
+/** The loader hooks that serve project modules from the graph. */
+export function graphHooks(parts: HookParts) {
   const { ownMark, apiUrl, apiExpression, api, isDependency, tracked, currentVersionOf, unloaded } = parts;
 
   function isDependencyUrl(url: string | undefined) {
     return url?.startsWith("file:") === true && isDependency?.(fileURLToPath(url)) === true;
   }
 
-  return {
+  const hooks: RegisterHooksOptions = {
     // Everything that is not this graph's goes on to the other hooks untouched: the extension host is shared
     resolve(specifier, context, nextResolve) {
       const isOwnParent = context.parentURL?.includes(ownMark) ?? false;
@@ -135,4 +133,5 @@ export function graphHooks(parts: HookParts): RegisterHooksOptions {
       };
     }
   };
+  return hooks;
 }

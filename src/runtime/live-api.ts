@@ -7,67 +7,84 @@
 
 import type { EventEmitter, ExtensionMode } from "vscode";
 
+import type { backupStorage } from "./live/custom/backups.ts";
 import type { Register as customEditorsRegister } from "./live/custom/custom-editors.ts";
-import type { Disposable } from "./live/disposables.ts";
-import type * as forwardTypes from "./live/forward.ts";
-import type { Forwarded } from "./live/forward.ts";
-import type * as invocationsTypes from "./live/invocations.ts";
+import type * as ownTypes from "./live/extensions/own.ts";
+import type { Disposable } from "./live/generation/disposables.ts";
+import type * as forwardTypes from "./live/generation/forward.ts";
+import type { Forwarded } from "./live/generation/forward.ts";
 import type { KeptWindow } from "./live/kept/index.ts";
 import { deferred, lazily } from "./live/lazy/lazy.ts";
 import { createLazyParts } from "./live/lazy/parts.ts";
-import type * as markdownStringTypes from "./live/markdown-string.ts";
-import type { PanelWindow, createOrphanPanels } from "./live/orphan-panels.ts";
-import type { Register } from "./live/views.ts";
+import type * as invocationsTypes from "./live/operations/invocations.ts";
+import type { createOrphanPanels, PanelWindow } from "./live/surfaces/orphan-panels.ts";
+import type { Register } from "./live/surfaces/views.ts";
+import type { MarkdownClass } from "./live/webviews/markdown-string.ts";
+import type * as markdownStringTypes from "./live/webviews/markdown-string.ts";
+import { lazyGuard } from "./shared/zod/guard.ts";
 import { createStore } from "./swap/kernel.ts";
 import type { Store } from "./swap/kernel.ts";
 
-function forwardModule(): typeof forwardTypes {
-  return require("./live/forward.ts");
+function ownModule() {
+  const loaded: typeof ownTypes = require("./live/extensions/own.ts");
+  return loaded;
 }
 
-function markdownStringModule(): typeof markdownStringTypes {
-  return require("./live/markdown-string.ts");
+function forwardModule() {
+  const loaded: typeof forwardTypes = require("./live/generation/forward.ts");
+  return loaded;
 }
 
-function invocationsModule(): typeof invocationsTypes {
-  return require("./live/invocations.ts");
+function markdownStringModule() {
+  const loaded: typeof markdownStringTypes = require("./live/webviews/markdown-string.ts");
+  return loaded;
 }
+
+function invocationsModule() {
+  const loaded: typeof invocationsTypes = require("./live/operations/invocations.ts");
+  return loaded;
+}
+/** VS Code's classes the live API makes or extends. */
+type VscodeClasses = Record<"Disposable", new (callOnDispose: () => unknown) => Disposable> &
+  Record<"EventEmitter", new () => EventEmitter<unknown>> &
+  Partial<Record<"ExtensionMode", typeof ExtensionMode>> &
+  Partial<Record<"MarkdownString", MarkdownClass>> &
+  Partial<Record<"Uri", unknown>>;
+
 /** What the live API calls on the `vscode` module itself; every other property is forwarded untouched. */
-export interface VscodeModule {
-  /** VS Code's disposable class */
-  Disposable: new (callOnDispose: () => unknown) => Disposable;
-  /** VS Code's event emitter class */
-  EventEmitter: new () => EventEmitter<any>;
-  /** VS Code's modes, which the context is given in */
-  ExtensionMode?: typeof ExtensionMode;
+export type VscodeModule = VscodeClasses & {
   /** Whose lookups answer for the source */
   extensions?: {
-    getExtension: (...args: any[]) => any;
-    all: readonly any[];
+    getExtension(...args: unknown[]): unknown;
+    all: readonly unknown[];
   };
   /** Whose `setContext` is noted */
   commands?: {
-    executeCommand?: (...args: any[]) => unknown;
+    executeCommand?(...args: unknown[]): unknown;
+    registerCommand?(command: string, callback: (...args: unknown[]) => unknown): Disposable;
     [name: string]: unknown;
   };
-  /**
-   * The
-   * namespace whose views, editors and kept resources outlive generations
-   */
+  /** The namespace whose views, editors and kept resources outlive generations */
   window: {
     registerWebviewViewProvider: Register;
     registerCustomEditorProvider: customEditorsRegister;
-    withProgress?: (...args: any[]) => any;
+    withProgress?(options: unknown, task: (...args: unknown[]) => unknown): unknown;
+    createWebviewTextEditorInset?(...args: unknown[]): unknown;
   } & KeptWindow &
     Partial<PanelWindow>;
-}
+};
+
+const isStorageUri = lazyGuard(z =>
+  z.custom<NonNullable<ReturnType<typeof backupStorage>["uri"]>>(value => value !== undefined && value !== null)
+);
+
 /**
  * Wraps the `vscode` module so each generation of a live-developed extension can be disposed as a whole, while its
  * webview views, custom editors and on-screen resources live on into the next one.
  */
-export function createLiveApi<M extends VscodeModule>(parts: {
+export function createLiveApi<Module extends VscodeModule>(parts: {
   /** The real module */
-  vscode: M;
+  vscode: Module;
   /**
    * Keys the message posted to a kept webview's page once the new generation has
    * adopted it
@@ -84,7 +101,7 @@ export function createLiveApi<M extends VscodeModule>(parts: {
   /** That of the version this one takes over from */
   store?: Store;
   /** What VS Code is given for a tree item */
-  treeItem?: (item: any) => any;
+  treeItem?: Parameters<typeof createLazyParts>[0]["treeItem"];
   /** The extension's description now, which holds the views it contributes */
   manifest?: () => unknown;
   /** The extension's id */
@@ -119,7 +136,6 @@ export function createLiveApi<M extends VscodeModule>(parts: {
     hasPageClient: parts.hasPageClient
   });
 
-  const modules = vscode as unknown as Record<string, object | undefined>;
   /** Built at the first touch, with the forward and answers of the version then current. */
   const forwarding = lazily(() => {
     const { createForward, isNamespace } = forwardModule();
@@ -136,20 +152,18 @@ export function createLiveApi<M extends VscodeModule>(parts: {
       answers
     };
   });
-  const markdown = (modules as { MarkdownString?: new (...args: any[]) => any }).MarkdownString;
-  const markdownString = lazily(() =>
-    markdownStringModule().createMarkdownString({
-      base: markdown as NonNullable<typeof markdown>,
-      links: linkCommands
-    })
-  );
+  const markdown = vscode.MarkdownString;
+
+  type Api = Module & { readonly default: Module };
 
   /** The one `api` object of the store, which every version's shell resolves to. */
   const shell = store.state({
     name: "api.shell",
     create() {
-      const holder = {
-        resolve: (() => undefined) as () => any
+      const holder: { resolve: () => Api } = {
+        resolve() {
+          throw new Error("The live API is not made yet");
+        }
       };
       return {
         holder,
@@ -160,7 +174,7 @@ export function createLiveApi<M extends VscodeModule>(parts: {
     }
   });
 
-  const api: M & { readonly default: M } = shell.proxy;
+  const api = shell.proxy;
   shell.holder.resolve = lazily(() => {
     const { forward, answers } = forwarding.get();
     const root = store.state({
@@ -173,7 +187,7 @@ export function createLiveApi<M extends VscodeModule>(parts: {
         };
         return {
           record,
-          proxy: forward(record)
+          proxy: forward<Api>(record)
         };
       }
     });
@@ -188,6 +202,12 @@ export function createLiveApi<M extends VscodeModule>(parts: {
     };
 
     if (markdown) {
+      const markdownString = lazily(() =>
+        markdownStringModule().createMarkdownString({
+          base: markdown,
+          links: linkCommands
+        })
+      );
       // Read, and so built, when an extension first uses it
       Object.defineProperty(root.record.extra, "MarkdownString", {
         enumerable: true,
@@ -203,11 +223,20 @@ export function createLiveApi<M extends VscodeModule>(parts: {
    * The extension context as an entrypoint's `activate` gets it: subscriptions to its events, such as
    * `secrets.onDidChange`, belong to the entrypoint, and `context.subscriptions` is its own.
    */
-  function wrapContext<C extends object>({ context, subscriptions }: { context: C; subscriptions?: unknown[] }) {
-    storage.uri = Object(context).globalStorageUri ?? storage.uri;
-    const wrapped = generation.wrap({ real: context });
+  function wrapContext<Context extends object>({
+    context,
+    subscriptions
+  }: {
+    context: Context;
+    subscriptions?: unknown[];
+  }) {
+    if ("globalStorageUri" in context && isStorageUri(context.globalStorageUri)) {
+      storage.uri = context.globalStorageUri;
+    }
+
+    const wrapped = generation.wrap<Context>({ real: context });
     const extra = {
-      ...require("./live/extensions/own.ts").developmentMode({
+      ...ownModule().developmentMode({
         vscode,
         context
       }),
@@ -217,7 +246,7 @@ export function createLiveApi<M extends VscodeModule>(parts: {
     };
     return Object.keys(extra).length === 0
       ? wrapped
-      : forwarding.get().forward({
+      : forwarding.get().forward<Context>({
           real: wrapped,
           extra,
           answer: forwarding.get().answers.untouched
@@ -282,7 +311,7 @@ export function createLiveApi<M extends VscodeModule>(parts: {
   const scoping = store.escape({
     prefix: "api.scope",
     functions: {
-      runInScope: (parts => generation.run(parts)) as typeof generation.run,
+      runInScope: <Result>(scoped: { scope: string | undefined; task: () => Result }) => generation.run(scoped),
       currentScope: () => generation.currentScope()
     }
   });
