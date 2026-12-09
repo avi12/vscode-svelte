@@ -7,6 +7,7 @@ import type { IncomingMessage, Server, ServerResponse } from "node:http";
 
 import * as z from "zod";
 
+import { keepOverSwaps } from "#runtime/native/modules/tracked/lasting-handles.cjs";
 import { createChannel } from "#web/core/channel.ts";
 import type { Channel } from "#web/core/channel.ts";
 
@@ -46,6 +47,7 @@ export async function listen() {
     incoming: createChannel<[message: unknown]>(true),
     handle: undefined
   };
+  keepOverSwaps(entry.server);
   entry.server.listen(0, LOOPBACK);
   await once(entry.server, "listening");
   entry.port = address.parse(entry.server.address()).port;
