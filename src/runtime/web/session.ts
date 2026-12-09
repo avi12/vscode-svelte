@@ -46,7 +46,6 @@ interface WebCore {
   discard: (() => Promise<void>) | undefined;
   store: ReturnType<typeof createStore>;
   ports: { ownerOf: () => string | undefined };
-  relay: ReturnType<typeof createWebRelay> | undefined;
   runner: ReturnType<typeof createWebRunner> | undefined;
   generations: GenerationsState;
   swapper: SwapperState;
@@ -67,7 +66,6 @@ function createWebCore(hello: Hello) {
     ports: {
       ownerOf: () => undefined
     },
-    relay: undefined,
     runner: undefined,
     generations: {
       running: new Map(),
@@ -103,10 +101,11 @@ export async function start({ url, context, exports, log, replace, handed: relea
     store
   });
   const clock = createGenerationClock(store);
-  const relay = (core.relay ??= createWebRelay({
+  const relay = createWebRelay({
+    store: core.store,
     clock,
     currentScope: live.currentScope
-  }));
+  });
   function createRunner() {
     return createWebRunner({
       fetchModule: bridge.module,

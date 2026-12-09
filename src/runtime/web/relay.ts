@@ -1,9 +1,12 @@
-// `fetch` for the host modules of a web worker. It lives outside every runner and generation, so a swap neither cancels
-// nor resends a request in flight: a later generation of the same entrypoint that asks the same one is handed it
+// `fetch` for the host modules of a web worker. Its requests live in the store, outside every runner and generation, so
+// a swap neither cancels nor resends one in flight: a later generation of the same entrypoint that asks the same one is
+// handed it. What the host modules hold are stand-ins, so a new version of this module serves them as they run
 
 import { retiredUnlessPending } from "#runtime/live/operations/invocations.ts";
 import type { Tag } from "#runtime/relay/generation-clock.ts";
 import type { GenerationClock } from "#runtime/relay/generation-clock.ts";
+import { createStore } from "#runtime/swap/kernel.ts";
+import type { Store } from "#runtime/swap/kernel.ts";
 
 /** The largest request body compared; a request with a larger one, or with a stream, is its caller's alone. */
 const MAX_REQUEST_BYTES = 8 * 1024 * 1024;
@@ -28,6 +31,8 @@ interface WebRelayParts {
   currentScope: () => string | undefined;
   /** What sends a request. */
   send?: (request: Request) => Promise<Response>;
+  /** Keeps the requests in flight over a swap. */
+  store?: Store;
 }
 
 /** Whether the arguments hold all of the body: a stream is read once. */
@@ -62,8 +67,16 @@ async function identityOf({ request, tag, identity }: { request: Request; tag: T
 }
 
 /** Sends an extension's requests in the web host, tagged with the generation that made them. */
-export function createWebRelay({ clock, currentScope, send = request => globalThis.fetch(request) }: WebRelayParts) {
-  const inFlight: Map<string, Held> = new Map();
+export function createWebRelay({
+  clock,
+  currentScope,
+  send = request => globalThis.fetch(request),
+  store = createStore()
+}: WebRelayParts) {
+  const inFlight = store.state({
+    name: "webRelay.inFlight",
+    create: () => new Map<string, Held>()
+  });
 
   /** The request to hand over, else a new one. */
   function heldFor({ key, request, tag }: { key: string; request: Request; tag: Tag }) {
@@ -173,17 +186,24 @@ export function createWebRelay({ clock, currentScope, send = request => globalTh
   }
 
   /** `fetch` for requests tagged as `tag`. */
-  function fetchAs(tag: Tag) {
-    return (input: RequestInfo | URL, init?: RequestInit) =>
+  const fetchAs = store.delegating({
+    name: "webRelay.fetchAs",
+    implementation: (tag: Tag, input: RequestInfo | URL, init?: RequestInit) =>
       relayed({
         input,
         init,
         tag
-      });
-  }
+      })
+  });
+  /** `fetch` for the entrypoint that asks. */
+  const fetchOwn = store.delegating({
+    name: "webRelay.fetch",
+    implementation: (_unbound: null, input: RequestInfo | URL, init?: RequestInit) =>
+      fetchAs(clock.tagFor(currentScope()))(input, init)
+  });
 
   return {
-    fetch: (input: RequestInfo | URL, init?: RequestInit) => fetchAs(clock.tagFor(currentScope()))(input, init),
+    fetch: fetchOwn(null),
     fetchAs
   };
 }
