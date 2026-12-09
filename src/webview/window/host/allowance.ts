@@ -1,4 +1,5 @@
 // What a page may ask of the host. Nothing is allowed unless the extension names it
+import type { ApiAllowance } from "#webview/api/host/allowance.ts";
 import type { WindowCall } from "#webview/window/protocol.ts";
 import { WINDOW_EVENT, WINDOW_METHOD } from "#webview/window/schema/names.ts";
 import type { WindowEvent, WindowMethod } from "#webview/window/schema/names.ts";
@@ -44,6 +45,12 @@ export interface WindowAllowance {
   writableFiles?: readonly string[];
   /** The URI schemes `env.openExternal` may open; `https` and `mailto` when omitted. */
   externalSchemes?: readonly string[];
+  /**
+   * The rest of the VS Code API, through the typed client of `vscode-svelte/api`: whole namespaces, or single members.
+   * Terminals, tasks, debugging, authentication and secrets are never reachable, and what the lists above scope (commands,
+   * settings, files, the clipboard) stays with them.
+   */
+  api?: ApiAllowance;
 }
 
 /** What a method named in `methods` is further bound to: nothing, or the readable files. */
