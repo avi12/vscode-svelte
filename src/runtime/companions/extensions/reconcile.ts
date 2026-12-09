@@ -290,12 +290,15 @@ export function createReconciler({
     removed: string[];
     held: string[];
   }) {
+    // A web host cannot tell which ids the old ones hold, so only what may overlap goes ahead of the removal
+    const canSeeHeld = io.followMilliseconds === undefined;
     const gone = removed.map(holdsOf);
     const taken = new Set(gone.flatMap(({ views, containers }) => [...views, ...containers]));
     const early = added.filter(({ id, views, containers = [] }) => {
       const ids = [...views, ...containers];
       const isOverlapping = plan.overlapping.some(start => id.startsWith(start));
-      return isOverlapping || (ids.length > 0 && !ids.some(known => taken.has(known)));
+      const isUntaken = canSeeHeld && ids.length > 0 && !ids.some(known => taken.has(known));
+      return isOverlapping || isUntaken;
     });
     const kept = held.filter(id => !removed.includes(id)).map(holdsOf);
     const joined = new Set([
