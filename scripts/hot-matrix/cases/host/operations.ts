@@ -186,9 +186,15 @@ export const operationCases: Case[] = [
           expected: String(hostPid)
         });
       } finally {
+        const { runs: bounded } = await state(context);
         await context.fixture.write({
           name: CONFIG,
           text: config
+        });
+        // The restart the restored config asks for is over before the next case counts runs
+        await reaches({
+          context,
+          isMet: seen => seen.runs > bounded
         });
       }
     }

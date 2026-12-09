@@ -14,7 +14,8 @@ import { until } from "#matrix/lib/wait.ts";
 const COMMAND = "hot.inflight";
 const OWNER = "entrypoints/inflight.ts";
 const UTILITY = "utils/inflight-label.ts";
-const UNRELATED = "utils/shared.ts";
+// A module of the case's own, so the versions later cases expect of the shared one stay
+const UNRELATED = "utils/inflight-unrelated.ts";
 const OUT = "inflight-out";
 const TICK_MS = 100;
 /** The longest the progress timer may go without ticking while the stream runs. */
@@ -153,10 +154,17 @@ function checkUninterrupted({ run, bytes }: { run: z.infer<typeof runSchema> | u
   }
 }
 
+/** How often what `dev` said, of both extensions, speaks of a reload. */
+function reloadMentions(context: Context) {
+  return context.said().match(/reload/giu)?.length ?? 0;
+}
+
 export const inflightCases: Case[] = [
   {
     change: "inflight-survives: a streamed download over edits of its utility, its module and an unrelated one",
     async run(context) {
+      // What was said before this case, such as at the first install, is not of its swaps
+      const reloadsBefore = reloadMentions(context);
       await context.fixture.write({
         name: UTILITY,
         text: UTILITY_SOURCE
@@ -164,6 +172,11 @@ export const inflightCases: Case[] = [
       await context.fixture.write({
         name: OWNER,
         text: OWNER_SOURCE
+      });
+      await context.fixture.write({
+        name: UNRELATED,
+        text: `export const UNRELATED = "unrelated-v1";
+`
       });
       await context.host({
         code: `return (await vscode.commands.getCommands()).includes("${COMMAND}")`,
@@ -201,8 +214,8 @@ export const inflightCases: Case[] = [
       await new Promise(resolve => setTimeout(resolve, SETTLE_MS));
       await context.fixture.edit({
         name: UNRELATED,
-        from: "shared-v1",
-        to: "shared-v2"
+        from: "unrelated-v1",
+        to: "unrelated-v2"
       });
 
       const [first] = await finished({
@@ -240,8 +253,8 @@ export const inflightCases: Case[] = [
         isMet: said => said.includes("Swapped; 1 operation still running")
       });
 
-      if (/reload/iu.test(context.said().split("Swapped; 1 operation still running")[0]?.slice(-2000) ?? "")) {
-        throw new Error("the dev log mentions a reload around the swap");
+      if (reloadMentions(context) > reloadsBefore) {
+        throw new Error("the dev log asks for a reload");
       }
     }
   }
