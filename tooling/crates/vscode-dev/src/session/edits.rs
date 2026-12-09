@@ -178,14 +178,18 @@ impl Session {
     }
 
     pub(super) fn apply(&mut self, batch: &Batch) {
-        let Built { host, pages, own } = batch.built;
-        let is_rebuilt = host || pages;
+        let Built {
+            is_host_rebuilt,
+            is_pages_rebuilt,
+            is_own_changed,
+        } = batch.built;
+        let is_rebuilt = is_host_rebuilt || is_pages_rebuilt;
         if is_rebuilt {
             report(self.run(Ask {
                 is_config_read: false,
                 is_declarations_wanted: false,
-                pages: pages.then_some(PagesStart::Always),
-                sync: host.then_some(Sync {
+                pages: is_pages_rebuilt.then_some(PagesStart::Always),
+                sync: is_host_rebuilt.then_some(Sync {
                     is_restart_needed: true,
                 }),
             }));
@@ -195,7 +199,8 @@ impl Session {
             report(self.apply_edits(batch));
         }
         // An upgraded package brings its own build
-        if own && self.successor.is_none() {
+        let is_successor_wanted = is_own_changed && self.successor.is_none();
+        if is_successor_wanted {
             self.build_successor();
         }
     }

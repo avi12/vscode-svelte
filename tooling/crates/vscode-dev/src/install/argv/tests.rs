@@ -191,7 +191,7 @@ fn the_flag_lists_the_installed_id_once_and_no_flag_touches_nothing(
     let options = |consent| Options {
         mode: Mode::Install,
         root: root.clone(),
-        extensions_dir: base.path().join("vscode/extensions"),
+        extensions_directory: base.path().join("vscode/extensions"),
         entrypoints: None,
         is_web: false,
         consent,

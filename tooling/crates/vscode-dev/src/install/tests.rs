@@ -20,7 +20,7 @@ const ENTRY_SUFFIX: &str = ");\n";
 struct Fixture {
     _base: TempDir,
     root: PathBuf,
-    extensions_dir: PathBuf,
+    extensions_directory: PathBuf,
     installed: PathBuf,
 }
 
@@ -44,8 +44,8 @@ fn as_installed(manifest: &Value) -> Value {
 fn fixture(manifest: &Value) -> io::Result<Fixture> {
     let base = tempfile::tempdir()?;
     let root = base.path().join("project");
-    let extensions_dir = base.path().join("extensions");
-    let installed = extensions_dir.join("me.sample-1.0.0");
+    let extensions_directory = base.path().join("extensions");
+    let installed = extensions_directory.join("me.sample-1.0.0");
     fs::create_dir(&root)?;
     fs::create_dir_all(installed.join("dist"))?;
     fs::write(root.join("package.json"), manifest.to_string())?;
@@ -56,7 +56,7 @@ fn fixture(manifest: &Value) -> io::Result<Fixture> {
     Ok(Fixture {
         _base: base,
         root,
-        extensions_dir,
+        extensions_directory,
         installed,
     })
 }
@@ -72,7 +72,7 @@ impl Fixture {
     fn install_with(&self, loader: &Loader) -> crate::support::error::Result<Installed> {
         install(&Install {
             root: &self.root,
-            extensions_dir: &self.extensions_dir,
+            extensions_directory: &self.extensions_directory,
             loader,
             runtime_folder: RUNTIME_FOLDER,
             companion_files: &CompanionFiles::sample(),
@@ -153,7 +153,7 @@ fn leaves_the_contributions_to_companions_and_activates_the_extension(
     manifest["activationEvents"] = json!(["onUri"]);
     let fixture = fixture(&manifest)?;
     let names = CompanionFiles::sample();
-    let list = fixture.extensions_dir.join(names.list);
+    let list = fixture.extensions_directory.join(names.list);
     fs::write(&list, "[]")?;
     fs::File::options()
         .write(true)

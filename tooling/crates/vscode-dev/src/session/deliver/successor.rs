@@ -9,7 +9,7 @@ use std::process::Command;
 
 use vscode_sources::WEB_FLAG;
 
-use crate::command::{Options, EXTENSIONS_DIR};
+use crate::command::{Options, EXTENSIONS_DIRECTORY};
 use crate::support::error::{Error, Result};
 use crate::support::framework;
 
@@ -50,8 +50,8 @@ fn package_command(folder: &Path, options: &Options) -> Command {
     command
         .arg(folder.join(LAUNCH_SCRIPT))
         .arg(DEVELOP)
-        .arg(EXTENSIONS_DIR)
-        .arg(&options.extensions_dir)
+        .arg(EXTENSIONS_DIRECTORY)
+        .arg(&options.extensions_directory)
         .current_dir(&options.root);
     if options.is_web {
         command.arg(WEB_FLAG);
@@ -102,7 +102,7 @@ mod tests {
         let options = Options {
             mode: Mode::Develop,
             root: folder.path().to_path_buf(),
-            extensions_dir: PathBuf::from("installed"),
+            extensions_directory: PathBuf::from("installed"),
             entrypoints: None,
             is_web: true,
             consent: crate::install::Consent::Withheld,

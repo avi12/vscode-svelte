@@ -19,7 +19,7 @@ const CLEAN_FLAG: &str = "--clean";
 const GEN: &str = "gen";
 const GEN_API: &str = "api";
 const CHECK_FLAG: &str = "--check";
-pub(crate) const EXTENSIONS_DIR: &str = "--extensions-dir";
+pub(crate) const EXTENSIONS_DIRECTORY: &str = "--extensions-dir";
 const ENTRYPOINTS: &str = "--entrypoints";
 /// Consents to listing the extension in VS Code's `argv.json`, which a restart reads.
 const ENABLE_PROPOSED_API: &str = "--enable-proposed-api";
@@ -58,7 +58,7 @@ pub(crate) struct Options {
     /// The extension folder.
     pub(crate) root: PathBuf,
     /// The folder of the installed extensions.
-    pub(crate) extensions_dir: PathBuf,
+    pub(crate) extensions_directory: PathBuf,
     /// The entrypoints folder a check looks into.
     pub(crate) entrypoints: Option<PathBuf>,
     /// Whether to develop for a web extension host, which installs nothing.
@@ -72,7 +72,7 @@ struct Given {
     mode: Mode,
     /// The example or folder `start` names.
     target: Option<OsString>,
-    extensions_dir: Option<OsString>,
+    extensions_directory: Option<OsString>,
     entrypoints: Option<OsString>,
     is_web: bool,
     consent: Consent,
@@ -110,8 +110,8 @@ fn given(arguments: impl IntoIterator<Item = OsString>) -> Result<Given> {
         given.mode = Mode::Check(kind);
     }
     while let Some(argument) = arguments.next() {
-        if argument == EXTENSIONS_DIR {
-            given.extensions_dir = Some(arguments.next().ok_or(Error::Usage)?);
+        if argument == EXTENSIONS_DIRECTORY {
+            given.extensions_directory = Some(arguments.next().ok_or(Error::Usage)?);
             continue;
         }
         let is_installing = matches!(given.mode, Mode::Install | Mode::Develop);
@@ -156,7 +156,7 @@ fn extension_folder(target: &OsStr) -> Result<PathBuf> {
     absolute(Path::new(target))
 }
 
-fn default_extensions_dir() -> Result<PathBuf> {
+fn default_extensions_directory() -> Result<PathBuf> {
     let home = std::env::var_os(HOME_VARIABLE).ok_or(Error::Usage)?;
     let mut folder = PathBuf::from(home);
     folder.extend(INSTALLED_EXTENSIONS);
@@ -168,8 +168,8 @@ fn set_up(options: &Options) -> Result<()> {
     let status = framework::node()
         .arg(framework::folder().join(SETUP_SCRIPT))
         .arg(&options.root)
-        .arg(EXTENSIONS_DIR)
-        .arg(&options.extensions_dir)
+        .arg(EXTENSIONS_DIRECTORY)
+        .arg(&options.extensions_directory)
         .current_dir(framework::folder())
         .status()
         .map_err(Error::context(framework::CANNOT_START_NODE))?;
@@ -182,9 +182,9 @@ fn set_up(options: &Options) -> Result<()> {
 /// What the arguments ask for, with `start`'s setup done.
 pub(crate) fn parse(arguments: impl IntoIterator<Item = OsString>) -> Result<Options> {
     let given = given(arguments)?;
-    let extensions_dir = match given.extensions_dir {
+    let extensions_directory = match given.extensions_directory {
         Some(folder) => absolute(Path::new(&folder))?,
-        None => default_extensions_dir()?,
+        None => default_extensions_directory()?,
     };
     let root = match &given.target {
         Some(target) => extension_folder(target)?,
@@ -196,7 +196,7 @@ pub(crate) fn parse(arguments: impl IntoIterator<Item = OsString>) -> Result<Opt
     let options = Options {
         mode: given.mode,
         root,
-        extensions_dir,
+        extensions_directory,
         entrypoints,
         is_web: given.is_web,
         consent: given.consent,
@@ -241,7 +241,7 @@ mod tests {
         let expected = Given {
             mode: Mode::Develop,
             target: Some("ui-kit".into()),
-            extensions_dir: Some("x".into()),
+            extensions_directory: Some("x".into()),
             entrypoints: None,
             is_web: false,
             consent: Consent::Withheld,

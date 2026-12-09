@@ -48,7 +48,8 @@ fn try_deliver(
     installed: &mut Installed,
     changed: &[PathBuf],
 ) -> Result<()> {
-    let folder = install::running_folder(&options.root, &options.extensions_dir, options.is_web)?;
+    let folder =
+        install::running_folder(&options.root, &options.extensions_directory, options.is_web)?;
     installed.follow(&folder);
     let ignore_file = options.root.join(IGNORE_FILE);
     let observed: Vec<Observed<'_>> = changed

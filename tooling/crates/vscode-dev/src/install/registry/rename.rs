@@ -19,11 +19,11 @@ use crate::tasks::answer::CompanionFiles;
 
 /// The installed copies of this extension folder, which `is_ours` tells by their entry.
 pub(in crate::install) fn copies(
-    extensions_dir: &Path,
+    extensions_directory: &Path,
     files: &CompanionFiles,
     is_ours: impl Fn(&str) -> bool,
 ) -> Vec<PathBuf> {
-    let mut found: Vec<PathBuf> = fs::read_dir(extensions_dir)
+    let mut found: Vec<PathBuf> = fs::read_dir(extensions_directory)
         .into_iter()
         .flatten()
         .flatten()
@@ -69,7 +69,7 @@ fn copy_tree(from: &Path, to: &Path, skipped: &str) -> Result<()> {
 /// Makes the copy of the installed `from` that is `identity`'s, and returns its folder.
 pub(in crate::install) fn succeed(
     from: &Path,
-    extensions_dir: &Path,
+    extensions_directory: &Path,
     identity: &Identity,
     files: &CompanionFiles,
 ) -> Result<PathBuf> {
@@ -78,7 +78,7 @@ pub(in crate::install) fn succeed(
         "{}.{}-{}",
         identity.publisher, identity.name, earlier.version
     );
-    let folder = extensions_dir.join(name.to_lowercase());
+    let folder = extensions_directory.join(name.to_lowercase());
     copy_tree(from, &folder, &files.folder)?;
     carry(
         &from.join(&files.folder),

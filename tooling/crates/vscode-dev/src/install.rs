@@ -52,7 +52,7 @@ pub(crate) struct Install<'a> {
     /// The extension folder, absolute.
     pub(crate) root: &'a Path,
     /// The folder of the installed extensions, absolute.
-    pub(crate) extensions_dir: &'a Path,
+    pub(crate) extensions_directory: &'a Path,
     /// The entry and the options the task worked out.
     pub(crate) loader: &'a Loader,
     /// The folder beside the entry that holds the copied runtime.
@@ -156,14 +156,14 @@ fn locate(request: &Install<'_>, identity: &manifest::Identity, prefix: &str) ->
         text.starts_with(prefix) && own_root.as_ref().is_some_and(|found| text.contains(found))
     };
     let files = request.companion_files;
-    let copies = rename::copies(request.extensions_dir, files, is_ours);
-    let (folder, renamed) = match find_installed(identity, request.extensions_dir) {
+    let copies = rename::copies(request.extensions_directory, files, is_ours);
+    let (folder, renamed) = match find_installed(identity, request.extensions_directory) {
         Ok(folder) => (folder, None),
         Err(error) => {
             let Some(previous) = copies.first() else {
                 return Err(error);
             };
-            let folder = rename::succeed(previous, request.extensions_dir, identity, files)?;
+            let folder = rename::succeed(previous, request.extensions_directory, identity, files)?;
             let id = format!("{}.{}", identity.publisher, identity.name);
             (folder, Some(id))
         }
@@ -250,12 +250,16 @@ pub(crate) fn install(request: &Install<'_>) -> Result<Installed> {
     let is_manifest_changed = changes.is_read_changed || is_any_file_changed?;
     rename::retire(&copies, &folder, &identity, files)?;
     if is_manifest_changed {
-        expire_manifest_cache(&request.extensions_dir.join(&request.companion_files.list))?;
+        expire_manifest_cache(
+            &request
+                .extensions_directory
+                .join(&request.companion_files.list),
+        )?;
     }
     let is_waiting = changes.is_activation_changed
         && !relist::is_active(&folder.join(&files.folder).join(&files.active));
     if is_waiting {
-        let list = request.extensions_dir.join(&files.list);
+        let list = request.extensions_directory.join(&files.list);
         relist::relist(&list, &format!("{}.{}", identity.publisher, identity.name))?;
     }
     // An entry that was not this loader, such as a packaged build's, is not running it
@@ -300,7 +304,7 @@ pub(crate) fn install_once(options: &Options) -> Result<()> {
         .ok_or(Error::Failed("working out the loader"))?;
     let installed = install(&Install {
         root: &options.root,
-        extensions_dir: &options.extensions_dir,
+        extensions_directory: &options.extensions_directory,
         loader: &loader,
         runtime_folder: &answer.settings.runtime_folder,
         companion_files: &answer.settings.companion_files,

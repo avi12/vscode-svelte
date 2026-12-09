@@ -155,7 +155,7 @@ impl SideBuilds {
             return Ok(Vec::new());
         }
         let folder =
-            install::running_folder(&options.root, &options.extensions_dir, options.is_web)?;
+            install::running_folder(&options.root, &options.extensions_directory, options.is_web)?;
         install::withdraw(&options.root, &folder, &gone, names)?;
         self.written.retain(|file| !gone.contains(file));
         println!("Removed: {}", gone.join(", "));
@@ -177,7 +177,7 @@ impl SideBuilds {
         hashes.extend(hash_all(added));
         self.hashes = hashes;
         let folder =
-            install::running_folder(&options.root, &options.extensions_dir, options.is_web)?;
+            install::running_folder(&options.root, &options.extensions_directory, options.is_web)?;
         let place = |files| install::place(&options.root, &folder, files, names);
         let placed = place(&bundled.outputs)?;
         let written = bundled.outputs.iter().chain(&bundled.signals);
@@ -200,7 +200,7 @@ impl SideBuilds {
             return Ok(());
         }
         let folder =
-            install::running_folder(&options.root, &options.extensions_dir, options.is_web)?;
+            install::running_folder(&options.root, &options.extensions_directory, options.is_web)?;
         install::announce(&folder, files, names, &names.bundles)
     }
 
@@ -265,7 +265,7 @@ mod tests {
     ) -> Result<(), Box<dyn std::error::Error>> {
         let base = tempfile::tempdir()?;
         let root = base.path().join("extension");
-        let extensions_dir = base.path().join("staged");
+        let extensions_directory = base.path().join("staged");
         fs::create_dir_all(root.join("entrypoints"))?;
         let manifest = r#"{"name":"one","publisher":"me","version":"0.0.1"}"#;
         fs::write(root.join("package.json"), manifest)?;
@@ -274,7 +274,7 @@ mod tests {
         let options = Options {
             mode: Mode::Develop,
             root: root.clone(),
-            extensions_dir: extensions_dir.clone(),
+            extensions_directory: extensions_directory.clone(),
             entrypoints: None,
             is_web: true,
             consent: crate::install::Consent::Withheld,
@@ -283,7 +283,7 @@ mod tests {
         let mut side = SideBuilds::default();
         side.update(&options, &settings, &[], false);
         let names = &settings.companion_files;
-        let folder = crate::install::running_folder(&root, &extensions_dir, options.is_web)?;
+        let folder = crate::install::running_folder(&root, &extensions_directory, options.is_web)?;
         let bundles = ["out/servers/lint.cjs", "out/servers/lint.cjs.js"];
         assert!(bundles.iter().all(|file| folder.join(file).is_file()));
         let announced = folder.join(&names.folder).join(&names.bundles);

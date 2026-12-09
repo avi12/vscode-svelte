@@ -86,7 +86,7 @@ fn try_sync(options: &Options, answer: &Answer, sync: Sync) -> Result<bool> {
     };
     let installed = install(&Install {
         root: &options.root,
-        extensions_dir: &options.extensions_dir,
+        extensions_directory: &options.extensions_directory,
         loader,
         runtime_folder: &answer.settings.runtime_folder,
         companion_files: &answer.settings.companion_files,

@@ -25,8 +25,8 @@ pub(crate) struct Staged {
 }
 
 /// Where the extension of `identity` is staged.
-pub(super) fn folder_of(extensions_dir: &Path, identity: &manifest::Identity) -> PathBuf {
-    extensions_dir
+pub(super) fn folder_of(extensions_directory: &Path, identity: &manifest::Identity) -> PathBuf {
+    extensions_directory
         .join(STAGE_FOLDER)
         .join(format!("{}.{}", identity.publisher, identity.name))
 }
@@ -47,7 +47,7 @@ pub(crate) fn stage(request: &Install<'_>) -> Result<Staged> {
     let root = normalize(request.root);
     let source = manifest::read(&root)?;
     let identity = manifest::identity(&source, &root)?;
-    let folder = folder_of(request.extensions_dir, &identity);
+    let folder = folder_of(request.extensions_directory, &identity);
     seed(&folder, &source)?;
     let (synced, (copied, contributions)) = rayon::join(
         || {

@@ -82,7 +82,7 @@ fn a_rename_installs_a_successor_and_a_rename_back_returns() -> Outcome {
     manifest["name"] = "renamed".into();
     fixture.write_source(&manifest)?;
     let installed = fixture.install_with(&options)?;
-    let successor = fixture.extensions_dir.join("me.renamed-1.0.0");
+    let successor = fixture.extensions_directory.join("me.renamed-1.0.0");
     assert_eq!(installed.renamed.as_deref(), Some("Me.renamed"));
     assert_eq!(installed.folder, successor);
     let retired = plan(&fixture.installed)?;
@@ -221,7 +221,7 @@ fn lazy_activation_starts_once_the_companions_were_listed() -> Outcome {
     let lazy = || {
         crate::install::install(&crate::install::Install {
             root: &fixture.root,
-            extensions_dir: &fixture.extensions_dir,
+            extensions_directory: &fixture.extensions_directory,
             loader: &options,
             runtime_folder: crate::install::tests::RUNTIME_FOLDER,
             companion_files: &names,
@@ -237,7 +237,7 @@ fn lazy_activation_starts_once_the_companions_were_listed() -> Outcome {
         fixture.installed.join(&names.folder).join(&names.seeded),
         "",
     )?;
-    let list = fixture.extensions_dir.join(&names.list);
+    let list = fixture.extensions_directory.join(&names.list);
     let own = json!({ "identifier": { "id": "me.sample" } });
     let other = json!({ "identifier": { "id": "other.one" } });
     fs::write(&list, json!([own, other]).to_string())?;

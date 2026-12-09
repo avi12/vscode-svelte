@@ -41,7 +41,8 @@ struct Node {
 
 #[derive(Deserialize)]
 struct Dependency {
-    pkg: String,
+    #[serde(rename = "pkg")]
+    package_id: String,
     dep_kinds: Vec<DependencyKind>,
 }
 
@@ -83,7 +84,7 @@ pub(super) fn folders(workspace: &Path) -> Option<Vec<PathBuf>> {
         let linked = nodes
             .flat_map(|node| &node.deps)
             .filter(|dependency| dependency.dep_kinds.iter().any(|one| one.kind.is_none()));
-        pending.extend(linked.map(|dependency| dependency.pkg.as_str()));
+        pending.extend(linked.map(|dependency| dependency.package_id.as_str()));
     }
     Some(found)
 }

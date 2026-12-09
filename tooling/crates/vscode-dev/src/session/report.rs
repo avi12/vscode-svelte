@@ -26,9 +26,9 @@ fn report_file(entry_folder: &Path, signal_file: &str) -> PathBuf {
 
 /// Prints each new line of the host's report, from now on, until the process ends.
 pub(super) fn follow(options: &Options, signal_file: &str) {
-    let (root, extensions_dir, is_web) = (
+    let (root, extensions_directory, is_web) = (
         options.root.clone(),
-        options.extensions_dir.clone(),
+        options.extensions_directory.clone(),
         options.is_web,
     );
     let signal_file = signal_file.to_owned();
@@ -36,7 +36,7 @@ pub(super) fn follow(options: &Options, signal_file: &str) {
         let mut tail = Tail::default();
         loop {
             std::thread::sleep(POLL);
-            let running = install::running_folder(&root, &extensions_dir, is_web);
+            let running = install::running_folder(&root, &extensions_directory, is_web);
             let Some(folder) = running
                 .ok()
                 .and_then(|folder| install::entry_folder_of(&folder))

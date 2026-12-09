@@ -18,13 +18,17 @@ use crate::tasks::answer::CompanionFiles;
 
 /// The folder the running window reads the extension in `root` from: its installed copy, or in
 /// `--web` its staged folder.
-pub(crate) fn running_folder(root: &Path, extensions_dir: &Path, is_web: bool) -> Result<PathBuf> {
+pub(crate) fn running_folder(
+    root: &Path,
+    extensions_directory: &Path,
+    is_web: bool,
+) -> Result<PathBuf> {
     let root = normalize(root);
     let identity = manifest::identity(&manifest::read(&root)?, &root)?;
     if is_web {
-        return Ok(folder_of(extensions_dir, &identity));
+        return Ok(folder_of(extensions_directory, &identity));
     }
-    find_installed(&identity, extensions_dir)
+    find_installed(&identity, extensions_directory)
 }
 
 /// Copies the `files`, from the extension folder `root`, into `folder` where they

@@ -27,10 +27,10 @@ const WORKSPACES: [&str; 2] = [TOOLING_FOLDER, "../intellij-svelte/tooling"];
 /// Which servers a build made anew.
 #[derive(Debug, Clone, Copy, Default)]
 pub(crate) struct Built {
-    pub(crate) host: bool,
-    pub(crate) pages: bool,
+    pub(crate) is_host_rebuilt: bool,
+    pub(crate) is_pages_rebuilt: bool,
     /// Whether what this program is built from differs.
-    pub(crate) own: bool,
+    pub(crate) is_own_changed: bool,
 }
 
 fn built_at(file: &Path) -> Option<SystemTime> {
@@ -52,9 +52,9 @@ fn build(workspace: &Path, servers: &Servers) -> Option<Built> {
     }
     let [next_host, next_pages] = times();
     Some(Built {
-        host: next_host != host,
-        pages: next_pages != pages,
-        own: false,
+        is_host_rebuilt: next_host != host,
+        is_pages_rebuilt: next_pages != pages,
+        is_own_changed: false,
     })
 }
 
@@ -114,7 +114,7 @@ pub(crate) fn watch_servers<T: Send + 'static>(
                 continue;
             };
             let message = to_message(Built {
-                own: is_own,
+                is_own_changed: is_own,
                 ..built
             });
             if sender.send(message).is_err() {

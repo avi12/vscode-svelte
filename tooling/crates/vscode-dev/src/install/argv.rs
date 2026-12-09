@@ -89,7 +89,7 @@ struct Scanner<'text> {
     /// The key, offset the top of the object, whose value is being read.
     key: Option<String>,
     /// Whether the next value is the list's, which must be an array.
-    awaits_list: bool,
+    is_awaiting_list: bool,
     list: Option<List>,
 }
 
@@ -103,7 +103,7 @@ impl<'text> Scanner<'text> {
             depth: 0,
             last: None,
             key: None,
-            awaits_list: false,
+            is_awaiting_list: false,
             list: None,
         }
     }
@@ -118,7 +118,7 @@ impl<'text> Scanner<'text> {
 
     /// Notes that a value starts, which the list's key needs to be an array.
     fn value(&mut self) -> Scanned<()> {
-        if self.awaits_list {
+        if self.is_awaiting_list {
             return Err("enable-proposed-api is not a list");
         }
         Ok(())
@@ -189,7 +189,7 @@ impl<'text> Scanner<'text> {
 
     fn colon(&mut self, offset: usize) {
         if self.depth == 1 {
-            self.awaits_list = self.key.as_deref() == Some(LIST_KEY);
+            self.is_awaiting_list = self.key.as_deref() == Some(LIST_KEY);
         }
         self.mark(offset + 1, ':');
     }
@@ -198,11 +198,11 @@ impl<'text> Scanner<'text> {
         if self.depth == 0 && token != '{' {
             return Err("the file is no object");
         }
-        if self.awaits_list {
+        if self.is_awaiting_list {
             if token != '[' {
                 return Err("enable-proposed-api is not a list");
             }
-            self.awaits_list = false;
+            self.is_awaiting_list = false;
             self.list = Some(List {
                 is_open: true,
                 close: offset,
@@ -387,7 +387,11 @@ pub(crate) fn apply(options: &Options, installed: &Installed) -> Result<Option<&
         .get(key::API_PROPOSALS)
         .and_then(serde_json::Value::as_array)
         .is_some_and(|names| !names.is_empty());
-    let Some(home) = options.extensions_dir.parent().filter(|_| is_declared) else {
+    let Some(home) = options
+        .extensions_directory
+        .parent()
+        .filter(|_| is_declared)
+    else {
         return Ok(None);
     };
     let id = installed_id(installed)?;

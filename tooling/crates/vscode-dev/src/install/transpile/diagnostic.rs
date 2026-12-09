@@ -69,8 +69,9 @@ impl Failure {
 
 impl fmt::Display for Failure {
     fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
-        for (index, found) in self.diagnostics.iter().enumerate() {
-            if index > 0 {
+        for (i_found, found) in self.diagnostics.iter().enumerate() {
+            let is_following = i_found > 0;
+            if is_following {
                 writeln!(out)?;
             }
             write!(
@@ -92,8 +93,9 @@ pub(crate) struct Failures(pub(crate) Vec<Failure>);
 
 impl fmt::Display for Failures {
     fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
-        for (index, failure) in self.0.iter().enumerate() {
-            if index > 0 {
+        for (i_failure, failure) in self.0.iter().enumerate() {
+            let is_following = i_failure > 0;
+            if is_following {
                 writeln!(out)?;
             }
             write!(out, "{failure}")?;

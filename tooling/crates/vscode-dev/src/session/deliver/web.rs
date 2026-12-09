@@ -31,7 +31,8 @@ struct Line<'a> {
 #[serde(rename_all = "camelCase")]
 struct Stage<'a> {
     folder: &'a Path,
-    extensions_dir: &'a Path,
+    #[serde(rename = "extensionsDir")]
+    extensions_directory: &'a Path,
 }
 
 /// The bridge process, started with the first options.
@@ -66,7 +67,7 @@ impl WebBridge {
     ) -> Result<()> {
         let staged = stage(&Install {
             root: &options.root,
-            extensions_dir: &options.extensions_dir,
+            extensions_directory: &options.extensions_directory,
             loader,
             runtime_folder: &answer.settings.runtime_folder,
             companion_files: &answer.settings.companion_files,
@@ -79,7 +80,7 @@ impl WebBridge {
             wanted.is_restart_needed,
             Stage {
                 folder: &staged.folder,
-                extensions_dir: &options.extensions_dir,
+                extensions_directory: &options.extensions_directory,
             },
         )
     }
@@ -144,7 +145,7 @@ mod tests {
                 is_restart_needed,
                 staged: Stage {
                     folder: Path::new("/staged/me.one-0.0.1"),
-                    extensions_dir: Path::new("/staged"),
+                    extensions_directory: Path::new("/staged"),
                 },
             })?;
             assert_eq!(line, fixture, "{file}");
