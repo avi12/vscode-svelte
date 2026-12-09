@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ApiModel",
+  "description": "The shapes the TypeScript side imports; the schema derived from this is what `types.generated.ts`\nis emitted from.",
+  "type": "object",
+  "properties": {
+    "decision_entry": {
+      "$ref": "#/$defs/DecisionEntry"
+    },
+    "member": {
+      "$ref": "#/$defs/Member"
+    },
+    "namespace_table": {
+      "$ref": "#/$defs/NamespaceTable"
+    }
+  },
+  "additionalProperties": false,
+  "required": ["decision_entry", "member", "namespace_table"],
+  "$defs": {
+    "DecisionEntry": {
+      "description": "A row of the decision table, `src/shared/api/decisions.json`.",
+      "type": "object",
+      "properties": {
+        "decision": {
+          "$ref": "#/$defs/Decision"
+        },
+        "parity": {
+          "description": "The parity table row it comes from, such as `web-3` or `chrome-6`.",
+          "type": "string"
+        },
+        "handle": {
+          "description": "The result is a live object that crosses the bridge as an opaque handle.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": ["decision", "parity"]
+    },
+    "Decision": {
+      "description": "The one exposure rule of a member; precedence is web API, then `chrome.*`, then `vscode` as is.",
+      "type": "string",
+      "enum": ["web", "chrome", "vscode"]
+    },
+    "Member": {
+      "description": "A member with its rule, as a generated table row.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/Kind"
+        },
+        "decision": {
+          "$ref": "#/$defs/Decision"
+        },
+        "parity": {
+          "type": ["string", "null"]
+        },
+        "handle": {
+          "type": "boolean"
+        },
+        "proposal": {
+          "description": "The proposal that declares it, when no stable declaration does.",
+          "type": ["string", "null"]
+        }
+      },
+      "additionalProperties": false,
+      "required": ["name", "kind", "decision"]
+    },
+    "Kind": {
+      "description": "What a member of the `vscode` module is.",
+      "type": "string",
+      "enum": ["function", "event", "value", "class", "enum", "interface", "type"]
+    },
+    "NamespaceTable": {
+      "description": "The members of one namespace of `vscode` (`window`), or of its top level (`vscode`: classes,\nenums, interfaces, types): what a generated table file holds.",
+      "type": "object",
+      "properties": {
+        "namespace": {
+          "type": "string"
+        },
+        "members": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Member"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": ["namespace", "members"]
+    }
+  }
+}

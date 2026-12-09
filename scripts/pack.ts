@@ -19,6 +19,11 @@ const REQUIRED = [
   "src/runtime/native/plugins/sidecar.cjs",
   "src/entrypoint/typescript-plugin.ts",
   "src/shared/native/native-binary.ts",
+  // The API tables are committed output: a consumer never needs the generator, cargo or @types/vscode
+  "src/shared/api/api.ts",
+  "src/shared/api/decisions.json",
+  "src/shared/api/tables.generated.ts",
+  "src/shared/api/types.generated.ts",
   "src/commands/create/template/package.json.tpl"
 ];
 const FORBIDDEN = [/\.test\.[cm]?[jt]s$/u, /^src\/testing\//u, /\.exe$/u];

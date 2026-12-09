@@ -7,7 +7,7 @@ pub(crate) type Result<T> = std::result::Result<T, Error>;
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum Error {
     #[error(
-        "Usage: vscode-dev [start <example or extension folder> | install | check <manifest|i18n|entries> [--entrypoints <folder>]] [--extensions-dir <folder>]"
+        "Usage: vscode-dev [start <example or extension folder> | install | check <manifest|i18n|entries> [--entrypoints <folder>] | gen api [--check]] [--extensions-dir <folder>]"
     )]
     Usage,
     #[error("No package.json in {}; run it in the extension folder", .0.display())]
@@ -27,6 +27,8 @@ pub(crate) enum Error {
     NotInstalled { id: String, folder: PathBuf },
     #[error("{}: {reason}", file.display())]
     Manifest { file: PathBuf, reason: String },
+    #[error("{0}")]
+    Api(vscode_api::Error),
     #[error("cannot write JSON: {0}")]
     Encode(serde_json::Error),
     #[error("cannot watch {}: {source}", path.display())]

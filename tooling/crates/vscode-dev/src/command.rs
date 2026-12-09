@@ -13,6 +13,9 @@ use crate::support::framework;
 const START: &str = "start";
 const INSTALL: &str = "install";
 const CHECK: &str = "check";
+const GEN: &str = "gen";
+const GEN_API: &str = "api";
+const CHECK_FLAG: &str = "--check";
 pub(crate) const EXTENSIONS_DIR: &str = "--extensions-dir";
 const ENTRYPOINTS: &str = "--entrypoints";
 /// Consents to listing the extension in VS Code's `argv.json`, which a restart reads.
@@ -32,6 +35,8 @@ pub(crate) enum Mode {
     Install,
     /// Prints what is wrong with the extension, and ends.
     Check(Kind),
+    /// Generates the tables of the VS Code API surface into the current folder, and ends.
+    GenApi(vscode_api::Mode),
 }
 
 /// What the dev loop works on.
@@ -66,6 +71,16 @@ fn given(arguments: impl IntoIterator<Item = OsString>) -> Result<Given> {
     let is_start = arguments.next_if(|first| first == START).is_some();
     if !is_start && arguments.next_if(|first| first == INSTALL).is_some() {
         given.mode = Mode::Install;
+    } else if !is_start && arguments.next_if(|first| first == GEN).is_some() {
+        arguments
+            .next_if(|name| name == GEN_API)
+            .ok_or(Error::Usage)?;
+        let is_check = arguments.next_if(|flag| flag == CHECK_FLAG).is_some();
+        given.mode = Mode::GenApi(if is_check {
+            vscode_api::Mode::Check
+        } else {
+            vscode_api::Mode::Write
+        });
     } else if !is_start && arguments.next_if(|first| first == CHECK).is_some() {
         let name = arguments.next().ok_or(Error::Usage)?;
         let kind = name.to_str().and_then(Kind::named).ok_or(Error::Usage)?;

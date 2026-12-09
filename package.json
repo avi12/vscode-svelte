@@ -55,6 +55,7 @@
     "./pade": "./src/pade/pade.ts",
     "./window": "./src/webview/window/window.ts",
     "./native": "./src/native/native.ts",
+    "./api": "./src/shared/api/api.ts",
     "./web": "./src/web/web.ts",
     "./web/page": "./src/web/page/page.ts",
     "./components": {
@@ -69,11 +70,13 @@
   },
   "scripts": {
     "dev": "cargo build --release --manifest-path tooling/Cargo.toml --target-dir tooling/target && ./tooling/target/release/vscode-dev start",
-    "check": "tsc && svelte-check --tsconfig src/components/tsconfig.json --fail-on-warnings",
+    "check": "tsc && svelte-check --tsconfig src/components/tsconfig.json --fail-on-warnings && bun run gen:api:check",
     "test": "node --import=\"data:text/javascript,setTimeout(process.exit,600000,1).unref()\" --test --test-timeout=120000 --test-force-exit \"src/**/*.test.ts\"",
     "lint": "avi12-lint",
     "lint:fix": "avi12-lint --fix",
     "fallow": "fallow audit",
+    "gen:api": "cargo run --quiet --manifest-path tooling/Cargo.toml -p vscode-dev -- gen api",
+    "gen:api:check": "cargo run --quiet --manifest-path tooling/Cargo.toml -p vscode-dev -- gen api --check",
     "matrix": "node scripts/hot-matrix/main.ts",
     "pack": "node scripts/pack.ts",
     "release:platform-package": "node scripts/release/platform-package.ts"

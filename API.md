@@ -718,6 +718,18 @@ locale. A webview's layout and motion are plain browser CSS (`transition`, `anim
 - Pages bundle their catalogs; the host tells the display language with `shareUiLanguage`, the page re-renders in `onUiLanguage`
 - `dev`: catalogs are imported modules, so a page edit applies by Vite; `build` writes `package.nls*.json`, whose texts `dev` applies live; the display language is VS Code's and takes a window reload
 
+## The VS Code API tables (`vscode-svelte/api`)
+
+Every member of the `vscode` module (stable, and proposed with its proposal named), as data generated from
+`@types/vscode`: `API_TABLES` is a list of `NamespaceTable` (`namespace`, `members`), each `Member` has `name`,
+`kind` (`Kind`: function, event, value, class, enum, interface, type), `decision` (`Decision`: `web` over `chrome` over
+`vscode` as is), and optionally `parity`, `handle` and `proposal`. `DECISIONS` is the decision table
+(`decisions.json`); `TOP_LEVEL` names the namespace of classes, enums, interfaces and types. The zod schemas
+(`DecisionEntry` is its type; `decisionSchema`, `kindSchema`, `decisionEntrySchema`, `memberSchema`, `namespaceTableSchema`) and guards
+(`isDecisionEntry`, `isMember`, `isNamespaceTable`) check the same shapes; `createPresenceGuard(member)` is a guard for
+"this object has the member", for a member a newer VS Code adds. The shapes come from the Rust model, never edit the
+generated files: `bun run gen:api` rewrites them.
+
 ## Command line
 
 | Command                 | Options                                                                                           | Does                                               |
