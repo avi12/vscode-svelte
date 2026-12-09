@@ -10,18 +10,26 @@ import type { Compiled } from "./messages.ts";
 import type { SidecarMessage } from "./messages.ts";
 import type { HotPayload, SidecarParts } from "./messages.ts";
 
-const SIDECAR = path.join(__dirname, "sidecar.cjs");
 const CLOSE_MILLISECONDS = 3000;
 
 type PluginParts = SidecarParts & {
   log: Log;
   onReconfigured: () => void;
   onHot: (payload: HotPayload) => void;
+  /** The module that runs in the sidecar's process. */
+  entry?: string;
 };
 
 /** Starts the process that runs the Vite plugins, and talks to it. */
-export function startPluginSidecar({ log, onReconfigured, onHot, ...parts }: PluginParts) {
-  const child = fork(SIDECAR, [JSON.stringify(parts)], {
+export function startPluginSidecar({
+  log,
+  onReconfigured,
+  onHot,
+  // The installed copy's compiled module; `dev --web`, which runs the sources, names its own
+  entry = path.join(__dirname, "sidecar.cjs"),
+  ...parts
+}: PluginParts) {
+  const child = fork(entry, [JSON.stringify(parts)], {
     cwd: parts.root,
     // None of the extension host's own, such as its inspector's
     execArgv: [],

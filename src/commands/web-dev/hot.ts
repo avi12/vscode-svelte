@@ -3,6 +3,7 @@
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { moduleRunnerTransform } from "vite";
 import * as z from "zod/mini";
@@ -15,6 +16,7 @@ import { createServerSession } from "#runtime/native/server/server-session.ts";
 
 /** The flag with which `vscode-hot` resolves dependencies for a web worker. */
 const WEB_FLAG = "--web";
+const SIDECAR_SOURCE = fileURLToPath(import.meta.resolve("#runtime/native/plugins/sidecar.ts"));
 
 /** What {@link startHot} works with. */
 interface HotParts {
@@ -38,6 +40,7 @@ export async function startHot({ options, log, onEdited, onOutdated }: HotParts)
   const plugins = isCompilingScripts
     ? startPluginSidecar({
         root,
+        entry: SIDECAR_SOURCE,
         packageFolder: options.packageFolder,
         configFile: options.pluginConfig,
         stubFolder: scratch,

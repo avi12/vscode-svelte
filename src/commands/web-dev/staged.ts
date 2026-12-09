@@ -8,7 +8,7 @@ import * as z from "zod";
 
 import { changeList, readList } from "#runtime/companions/extensions/extensions-list.ts";
 import { ASSETS_FILE, BUNDLES_FILE, HOT_FOLDER, LIST_FILE, PLAN_PATH } from "#runtime/companions/files.ts";
-import { POLL_MILLISECONDS } from "#runtime/host/signal/signals.ts";
+import { POLL_MILLISECONDS } from "#runtime/companions/poll-file.ts";
 
 /** Where `vscode-dev` staged the extension, and the folder of the installed extensions. */
 export const stageSchema = z.object({
