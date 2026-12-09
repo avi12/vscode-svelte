@@ -10,7 +10,7 @@ use crate::session::Session;
 use crate::support::error::Result;
 use crate::support::framework;
 use crate::tasks::answer::{Answer, Settings};
-use crate::tasks::{self, PageImports, Request};
+use crate::tasks::{self, Request};
 use crate::watching::contents::is_ignored;
 
 /// The folders of vscode-svelte's own sources.
@@ -32,18 +32,12 @@ pub(super) struct Ask {
     pub(super) sync: Option<Sync>,
 }
 
-pub(super) fn ask_task(
-    options: &Options,
-    config: Option<&Value>,
-    ask: Ask,
-    page_imports: PageImports,
-) -> Result<Answer> {
+pub(super) fn ask_task(options: &Options, config: Option<&Value>, ask: Ask) -> Result<Answer> {
     tasks::run(&Request {
         root: &options.root,
         config,
         is_declarations_wanted: ask.is_declarations_wanted,
         is_pages_wanted: ask.pages.is_some(),
-        page_imports,
         is_loader_wanted: ask.sync.is_some(),
     })
 }
@@ -103,7 +97,7 @@ impl Session {
     /// Runs the task and takes its answer.
     pub(super) fn run(&mut self, ask: Ask) -> Result<()> {
         let kept = (!ask.is_config_read).then_some(&self.config);
-        let answer = ask_task(&self.options, kept, ask, self.page_imports).inspect_err(|_| {
+        let answer = ask_task(&self.options, kept, ask).inspect_err(|_| {
             // The next change tries again, whatever it is
             self.gate.force();
         })?;

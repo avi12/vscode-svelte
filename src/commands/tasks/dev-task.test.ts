@@ -54,7 +54,6 @@ function ask({ root, isDeclarationsWanted }: { root: string; isDeclarationsWante
       config: null,
       isDeclarationsWanted,
       isPagesWanted: false,
-      pageImports: "served",
       isLoaderWanted: false,
       answerFile
     })

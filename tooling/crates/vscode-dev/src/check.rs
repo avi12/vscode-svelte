@@ -7,7 +7,6 @@ use crate::support::entries;
 use crate::support::error::{Error, Result};
 
 pub(crate) mod i18n;
-pub(crate) mod imports;
 pub(crate) mod manifest;
 
 /// What to check.

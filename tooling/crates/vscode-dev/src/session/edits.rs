@@ -2,7 +2,6 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::check::imports;
 use crate::servers::native::Built;
 use crate::session::deliver::successor::{self, Successor};
 use crate::session::deliver::sync::Sync;
@@ -13,7 +12,6 @@ use crate::session::task::{Ask, PagesStart};
 use crate::session::{Key, Session};
 use crate::support::error::Result;
 use crate::support::framework::{self, CLI_SCRIPT};
-use crate::tasks::PageImports;
 use crate::watching::contents::{files_under, is_ignored};
 
 /// vscode-svelte's sources that the dev tasks run, so their edits apply with the next task.
@@ -93,17 +91,6 @@ impl Session {
         )
     }
 
-    /// Takes note of an import only Vite compiles among `changed`; returns whether there is one.
-    fn note_vite_imports(&mut self, changed: &[PathBuf]) -> bool {
-        let found = imports::vite_imports(&self.options.root, changed);
-        let Some(import) = found.first() else {
-            return false;
-        };
-        println!("{import}");
-        self.page_imports = PageImports::Vite;
-        true
-    }
-
     fn apply_edits(&mut self, batch: &Batch) -> Result<()> {
         let mut changed = self.changed_files(batch);
         // What this loop bundles is no edit
@@ -116,9 +103,6 @@ impl Session {
         if is_nothing {
             return Ok(());
         }
-        // The first import only Vite compiles hands the open pages to it
-        let is_vite_new =
-            self.page_imports == PageImports::Served && self.note_vite_imports(&changed);
         // Copied before what swaps the host modules, so what runs again reads the new content
         self.assets.deliver(&self.options, &self.settings, &changed);
         for file in &changed {
@@ -157,7 +141,7 @@ impl Session {
         let pages = if is_first_page || is_stale {
             Some(PagesStart::Always)
         } else {
-            (is_serving && (is_task_change || is_vite_new)).then_some(PagesStart::IfDifferent)
+            (is_serving && is_task_change).then_some(PagesStart::IfDifferent)
         };
         let is_forced = is_dependency_change || is_pages_settings_change || is_task_change;
         self.bundle_side(&changed, is_forced);

@@ -8,7 +8,6 @@ import path from "node:path";
 /** The runtime's functions that make state, and those that name what they make. */
 const MAKERS = new Set(["state", "proxy"]);
 const TAGS = new Set(["tag", "tag_proxy"]);
-const RUNE_MODULE = /\.svelte\.[jt]s$/u;
 /** Put into the module on one line, so the source map keeps its lines. */
 const KEEPER = [
   "(id => {",
@@ -28,11 +27,6 @@ const KEEPER = [
   "};",
   "})"
 ].join(" ");
-
-/** @param {string} id */
-function isRuneModule(id) {
-  return RUNE_MODULE.test(id.split("?")[0] ?? id);
-}
 
 /** @param {any} node @returns {string | undefined} The runtime's function a call is of. */
 function runtimeCallee(node) {
@@ -117,28 +111,5 @@ export function createRuneKeeper(root) {
     const mapStart = result.lastIndexOf("\n//# sourceMappingURL=");
     const end = mapStart === -1 ? result.length : mapStart;
     return `${result.slice(0, lastImport.end)}${keeper}${result.slice(lastImport.end, end)}\n__runes.done();${result.slice(end)}`;
-  };
-}
-
-/** The same for the pages the extension's own Vite serves. @param {string} root */
-export function keptRunes(root) {
-  const keepRunes = createRuneKeeper(root);
-  return {
-    name: "vscode-svelte:kept-runes",
-    // After Svelte's, so the runes are compiled
-    enforce: /** @type {const} */ ("post"),
-    /** @param {string} code @param {string} id */
-    transform(code, id) {
-      const [file = id] = id.split("?");
-      return isRuneModule(file)
-        ? {
-            code: keepRunes({
-              code,
-              id: file
-            }),
-            map: null
-          }
-        : null;
-    }
   };
 }

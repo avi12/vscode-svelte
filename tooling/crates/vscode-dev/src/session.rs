@@ -6,7 +6,6 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use notify::{RecommendedWatcher, RecursiveMode};
 use serde_json::Value;
 
-use crate::check::imports;
 use crate::command::Options;
 use crate::servers::native::watch_servers;
 use crate::servers::pages::PagesServers;
@@ -21,7 +20,6 @@ mod detect;
 mod edits;
 mod task;
 
-use crate::tasks::PageImports;
 use deliver::assets::Assets;
 use deliver::side::SideBuilds;
 use deliver::successor::{self, Successor};
@@ -49,8 +47,6 @@ struct Session {
     side: SideBuilds,
     assets: Assets,
     pages: PagesServers,
-    /// Once a source imports what only Vite compiles, Vite serves the pages until `dev` ends.
-    page_imports: PageImports,
     web: WebBridge,
     outside: Folders<Message>,
     /// Who takes over, once there is one.
@@ -104,22 +100,9 @@ pub(crate) fn develop(options: Options) -> Result<()> {
             is_restart_needed: false,
         }),
     };
-    let found = imports::vite_imports(&options.root, &files_under(&options.root));
-    let page_imports = if found.is_empty() {
-        PageImports::Served
-    } else {
-        PageImports::Vite
-    };
-    let answer = ask_task(&options, None, first, page_imports)?;
+    let answer = ask_task(&options, None, first)?;
     if answer.pages.is_none() {
         return Err(Error::Failed("reading the pages' settings"));
-    }
-    let is_serving_pages = answer
-        .pages
-        .as_ref()
-        .is_some_and(|pages| pages.command.is_some());
-    if let Some(import) = found.first().filter(|_| is_serving_pages) {
-        println!("{import}");
     }
     let settings = answer.settings.clone();
     let print = fingerprint(&options.root, &settings.config_file, Fingerprint(None));
@@ -135,7 +118,6 @@ pub(crate) fn develop(options: Options) -> Result<()> {
         contents,
         gate: SyncGate::new((print, entrypoints(&settings).0)),
         follow: Follow::new(&options.root, &settings),
-        page_imports,
         side: SideBuilds::default(),
         assets: Assets::default(),
         pages: PagesServers::default(),

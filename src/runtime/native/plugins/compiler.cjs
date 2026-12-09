@@ -13,6 +13,7 @@ const { importFromFolder } = require("../../host/import-from-folder.cjs");
 const { VSCODE_SPECIFIER } = require("../options.cjs");
 const { compileModule } = require("../modules/compile.cjs");
 const { createDevServer } = require("./dev-server.cjs");
+const { createPageModules, isStylesheet, STYLESHEET } = require("./pages.cjs");
 
 const STUB_SUFFIX = ".vite-virtual";
 const STUB_NAME_LENGTH = 16;
@@ -33,8 +34,12 @@ const VITE_PLUGINS = [
 ];
 /** The Svelte plugin, which host modules have no use for. */
 const SVELTE_PLUGIN = "vite-plugin-svelte";
-const ENVIRONMENT = "ssr";
-
+/** The environment the plugins run in: the extension host's is a server's, the pages' a browser's. */
+const Environment = /** @type {const} */ ({
+  HOST: "ssr",
+  PAGES: "client"
+});
+/** The stylesheets Vite's preprocessors and PostCSS compile. */
 /** @typedef {import("./messages.cjs").Compiled} Compiled */
 /** @typedef {import("./messages.cjs").SidecarParts} SidecarParts */
 /** @typedef {typeof import("vite")} Vite */
@@ -68,11 +73,11 @@ async function digestOf(file) {
 
 /**
  * A plugin container of the config, with Vite's own plugins it needs.
- * @param {{ vite: Vite, config: import("vite").InlineConfig, names: ReadonlySet<string> }} parts
+ * @param {{ vite: Vite, config: import("vite").InlineConfig, names: ReadonlySet<string>, name: string }} parts
  */
-async function openContainer({ vite, config, names }) {
+async function openContainer({ vite, config, names, name }) {
   const resolved = await vite.resolveConfig(config, "serve");
-  const environment = new vite.DevEnvironment(ENVIRONMENT, resolved, { hot: false });
+  const environment = new vite.DevEnvironment(name, resolved, { hot: false });
   const plugins = /** @type {import("vite").Plugin[]} */ (environment.plugins);
   plugins.splice(0, plugins.length, ...plugins.filter(({ name }) => names.has(name)));
   // Vite runs the start and end hooks for its client environment alone, and this one is the only one here
@@ -81,7 +86,7 @@ async function openContainer({ vite, config, names }) {
   }
   await environment.init();
   await environment.pluginContainer.buildStart();
-  return environment;
+  return Object.assign(environment, { resolved });
 }
 
 /**
@@ -100,10 +105,14 @@ async function pluginNames(written) {
 }
 
 /**
- * Compiles host modules with the plugins of the config.
+ * Compiles modules with the plugins of the config: the host modules', or with `isPages` the pages', whose stylesheets
+ * also go through Vite's preprocessors and PostCSS. `viteFolder` is where Vite is installed, if not `packageFolder`.
  * @param {SidecarParts & {
  *   send?: (payload: import("./messages.cjs").HotPayload) => void,
- *   watch?: (file: string) => void
+ *   watch?: (file: string) => void,
+ *   isPages?: boolean,
+ *   viteFolder?: string,
+ *   sourceRoot?: string
  * }} parts
  */
 async function createPluginCompiler({
@@ -112,12 +121,15 @@ async function createPluginCompiler({
   configFile,
   stubFolder,
   send = () => {},
-  watch = () => {}
+  watch = () => {},
+  isPages = false,
+  viteFolder = packageFolder,
+  sourceRoot = root
 }) {
   /** @type {Vite} */
   const vite = await importFromFolder({
     specifier: "vite",
-    folder: packageFolder
+    folder: viteFolder
   });
   /** @type {typeof import("es-module-lexer")} */
   const lexer = await importFromFolder({
@@ -139,14 +151,30 @@ async function createPluginCompiler({
   const written = loaded?.config ?? {};
   const config = {
     ...written,
+    // The pages' server scopes the names of a CSS module itself
+    ...(isPages
+      ? {
+          css: {
+            ...written.css,
+            modules: /** @type {const} */ (false)
+          },
+          // Nothing is pre-bundled: an import resolves to the file the server serves
+          optimizeDeps: {
+            noDiscovery: true,
+            include: []
+          }
+        }
+      : {}),
     root: written.root ?? root,
     configFile: /** @type {const} */ (false)
   };
+  const environmentName = isPages ? Environment.PAGES : Environment.HOST;
   const own = await pluginNames(written.plugins);
   const withPlugins = await openContainer({
     vite,
     config,
-    names: new Set([...VITE_PLUGINS, ...own])
+    names: new Set([...VITE_PLUGINS, ...own]),
+    name: environmentName
   });
   // What an import leads to without the plugins, which tells the imports they answer
   const plain = await openContainer({
@@ -155,7 +183,8 @@ async function createPluginCompiler({
       ...config,
       plugins: []
     },
-    names: new Set(VITE_PLUGINS)
+    names: new Set(VITE_PLUGINS),
+    name: environmentName
   });
   const container = withPlugins.pluginContainer;
 
@@ -178,6 +207,17 @@ async function createPluginCompiler({
     watch,
     send
   });
+
+  const pages = isPages
+    ? createPageModules({
+        vite,
+        config: withPlugins.resolved,
+        container,
+        configFile,
+        sourceRoot,
+        record: file => recording.getStore()?.add(slashed(file))
+      })
+    : undefined;
 
   /** @type {Map<string, string[]>} */
   const inputsOf = new Map();
@@ -243,14 +283,14 @@ async function createPluginCompiler({
     }
 
     // From a stub's folder nothing resolves, so each of its imports names its file
-    const isOurs =
-      isStubbed || query !== "" || (await plain.pluginContainer.resolveId(specifier, importer))?.id !== found.id;
+    const isOurs = isStubbed || (await plain.pluginContainer.resolveId(specifier, importer))?.id !== found.id;
     if (!isOurs) {
       return undefined;
     }
 
-    const [file = ""] = splitQuery(found.id);
-    const isOwnFile = query === "" && isFile(file);
+    // The server keeps the query of a file's import, and asks for it by both
+    const [file = "", asked = ""] = splitQuery(found.id);
+    const isOwnFile = asked === "" && isFile(file);
     return isOwnFile ? slashed(file) : stubOf(found.id);
   }
 
@@ -311,31 +351,80 @@ async function createPluginCompiler({
     return rewritten;
   }
 
+  /**
+   * What the plugins load of a module, once they have seen what a virtual stylesheet of the pages is made of.
+   * @param {{ moduleId: string, isStubbed: boolean }} parts
+   */
+  async function loadByPlugins({ moduleId, isStubbed }) {
+    const [asked = ""] = splitQuery(moduleId);
+    const isVirtualStyle = isStubbed && STYLESHEET.test(asked);
+    if (isVirtualStyle) {
+      await pages?.scanSources();
+    }
+
+    const result = await container.load(moduleId);
+    return typeof result === "string" ? { code: result } : result;
+  }
+
+  /**
+   * A module made here rather than by the plugins' `transform`: the pages' worker or stylesheet, or a query no plugin
+   * loads, such as `?inline`; `undefined` for any other.
+   * @param {{ moduleId: string, source: string, given: string | undefined, isStubbed: boolean }} parts
+   */
+  async function ownModule({ moduleId, source, given, isStubbed }) {
+    const [asked = "", query = ""] = splitQuery(moduleId);
+    const isOnDisk = given === undefined && isFile(asked);
+    // A stub holds the id of its module, not the file's text
+    const isUnread = isStubbed && isOnDisk;
+    const made = await pages?.module({
+      id: moduleId,
+      text: isUnread ? await readFile(asked, "utf8") : (given ?? source),
+      isGiven: given !== undefined
+    });
+    if (made !== undefined) {
+      return made;
+    }
+
+    const isAskedOfFile = isOnDisk && query !== "" && query !== "raw";
+    if (!isAskedOfFile) {
+      return undefined;
+    }
+
+    recording.getStore()?.add(asked);
+    return compileModule({
+      id: moduleId,
+      source: await readFile(asked, "utf8"),
+      packageFolder
+    });
+  }
+
+  /** The text of a stub's file, which the plugins are given as the server gives a file's. @param {string} moduleId */
+  async function stubbedText(moduleId) {
+    const [file = "", query = ""] = splitQuery(moduleId);
+    recording.getStore()?.add(file);
+    return query === "raw" ? rawModule(file) : readFile(file, "utf8");
+  }
+
   /** @param {{ id: string, source: string }} module */
   async function transform({ id, source }) {
     const isStubbed = id.endsWith(STUB_SUFFIX);
     const moduleId = isStubbed ? source : id;
-    const result = await container.load(moduleId);
-    const given = typeof result === "string" ? { code: result } : result;
-    let text = given?.code ?? source;
-    // A query no plugin loads, such as `?inline`
-    const [asked = "", query = ""] = splitQuery(moduleId);
-    const isAskedOfFile = isStubbed && !given && query !== "" && query !== "raw" && isFile(asked);
-    if (isAskedOfFile) {
-      recording.getStore()?.add(asked);
-      return compileModule({
-        id: moduleId,
-        source: await readFile(asked, "utf8"),
-        packageFolder
-      });
+    const given = await loadByPlugins({
+      moduleId,
+      isStubbed
+    });
+    const own = await ownModule({
+      moduleId,
+      source,
+      given: given?.code,
+      isStubbed
+    });
+    if (own !== undefined) {
+      return own;
     }
 
-    if (isStubbed && !given) {
-      const [file = ""] = splitQuery(moduleId);
-      recording.getStore()?.add(file);
-      text = query === "raw" ? await rawModule(file) : await readFile(file, "utf8");
-    }
-
+    const isStubOfFile = isStubbed && !given;
+    const text = isStubOfFile ? await stubbedText(moduleId) : (given?.code ?? source);
     const { code, map } = await container.transform(text, moduleId);
     const isUntouched = !isStubbed && !given && code === source && !SCRIPT.test(id);
     if (isUntouched) {
@@ -352,7 +441,8 @@ async function createPluginCompiler({
     }
 
     const encoded = Buffer.from(JSON.stringify(map)).toString("base64");
-    return `${rewritten}\n//# sourceMappingURL=data:application/json;base64,${encoded}`;
+    return `${rewritten}
+//# sourceMappingURL=data:application/json;base64,${encoded}`;
   }
 
   /**
@@ -384,6 +474,8 @@ async function createPluginCompiler({
     await Promise.all(inputs.map(async file => seen.set(file, await digestOf(file))));
     return {
       ...made,
+      // A stylesheet of the pages' stays CSS, for their server to make a module of
+      isStylesheet: isPages && isStylesheet(moduleId),
       inputs,
       isHandled
     };

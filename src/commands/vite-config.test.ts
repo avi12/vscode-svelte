@@ -90,7 +90,6 @@ test("names what it cannot honour", () => {
       }),
     /alias/u
   );
-  assert.throws(() => read({ plugins: [{ name: "other" }] }), /cannot run the plugin other/u);
   assert.throws(
     () =>
       read({
@@ -110,14 +109,13 @@ test("names what it cannot honour", () => {
   );
 });
 
-test("the host modules' config may have plugins, which the Svelte plugin is not counted as", () => {
+test("a config may have plugins, which the Svelte plugin is not counted as", () => {
   const settings = devSettingsOf({
     file: "vite.config.ts",
     root: ROOT,
     written: {
       plugins: [{ name: "other" }]
-    },
-    isRunningPlugins: true
+    }
   });
   assert.equal(settings.hasPlugins, true);
   assert.equal(read({ plugins: [{ name: "vite-plugin-svelte:config" }] }).hasPlugins, false);
@@ -149,4 +147,20 @@ test("takes the aliases and defines a plugin's config adds, but not Vite's own",
     ["A", "1"],
     ["B", "2"]
   ]);
+});
+
+test("only the pages' config may set what their transform runs it with", () => {
+  const written = {
+    css: {
+      postcss: {}
+    }
+  };
+  assert.throws(() => read(written), /cannot honour css/u);
+  const pages = devSettingsOf({
+    file: "vite.config.ts",
+    root: process.cwd(),
+    written,
+    isPages: true
+  });
+  assert.equal(pages.hasPlugins, false);
 });

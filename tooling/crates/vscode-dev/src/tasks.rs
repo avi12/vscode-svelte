@@ -21,17 +21,6 @@ use answer::Answer;
 const TASK_SCRIPT: &str = "src/commands/tasks/dev-task.ts";
 const TASK: &str = "the dev task";
 
-/// What compiles all the pages' sources import.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) enum PageImports {
-    /// The pages' own server.
-    #[default]
-    Served,
-    /// Only the extension's Vite.
-    Vite,
-}
-
 /// One question for the task.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -42,8 +31,6 @@ pub(crate) struct Request<'a> {
     /// Whether to write what the entrypoints declare into the manifest.
     pub(crate) is_declarations_wanted: bool,
     pub(crate) is_pages_wanted: bool,
-    /// What compiles all the pages' sources import.
-    pub(crate) page_imports: PageImports,
     /// Whether to work out the loader the installed copy is brought up to date with.
     pub(crate) is_loader_wanted: bool,
 }

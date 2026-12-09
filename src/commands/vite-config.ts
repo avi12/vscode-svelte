@@ -1,6 +1,7 @@
 // What `dev` takes from a Vite config, the pages' or the host modules'. Vite builds with it; the dev servers read no
-// Vite config, so this evaluates it and hands them plain data: `resolve.alias` (string forms) and `define`. The host
-// modules' plugins run in a sidecar of the loader's; anything else that would shape what runs is an error naming it
+// Vite config, so this evaluates it and hands them plain data: `resolve.alias` (string forms) and `define`. Its plugins
+// run beside the server, in the host's sidecar or the pages' transform; anything else that would shape what runs is an
+// error naming it
 import path from "node:path";
 
 import * as z from "zod";
@@ -37,6 +38,15 @@ const configSchema = z.strictObject({
     .optional()
 });
 
+/** What the pages' transform runs the config with besides: stylesheets, assets and workers. */
+const pagesSchema = configSchema.extend({
+  css: z.unknown().optional(),
+  assetsInclude: z.unknown().optional(),
+  worker: z.unknown().optional(),
+  // No dependency is pre-bundled ahead of a page
+  optimizeDeps: z.unknown().optional()
+});
+
 const pluginSchema = z.looseObject({ name: z.string() });
 
 /** The options an issue of the config is about, as dotted paths. */
@@ -62,22 +72,22 @@ function expressionOf(value: unknown) {
   return typeof value === "string" ? value : (JSON.stringify(value) ?? UNDEFINED);
 }
 
-/** A Vite config as written, and whether `dev` can run its plugins. */
+/** A Vite config as written, of the pages with `isPages`. */
 interface Written {
   file: string;
   root: string;
   written: unknown;
-  isRunningPlugins?: boolean;
+  isPages?: boolean;
 }
 
 /**
  * The aliases, with absolute paths from `root`, and the defines of a Vite config as written, and whether it has plugins
  * to run.
  *
- * @throws {Error} For an option or a plugin the dev servers cannot honour, naming it.
+ * @throws {Error} For an option the dev servers cannot honour, naming it.
  */
-export function devSettingsOf({ file, root, written, isRunningPlugins = false }: Written) {
-  const parsed = configSchema.safeParse(written);
+export function devSettingsOf({ file, root, written, isPages = false }: Written) {
+  const parsed = (isPages ? pagesSchema : configSchema).safeParse(written);
   if (!parsed.success) {
     const refused = parsed.error.issues.flatMap(optionsOf).join(", ");
     throw new Error(
@@ -87,10 +97,6 @@ export function devSettingsOf({ file, root, written, isRunningPlugins = false }:
 
   const foreign = pluginNames(parsed.data.plugins).filter(name => !name.startsWith(SVELTE_PLUGIN));
   const hasPlugins = foreign.length > 0;
-  const isRefused = hasPlugins && !isRunningPlugins;
-  if (isRefused) {
-    throw new Error(`${file}: dev runs without Vite, which cannot run the plugin ${foreign.join(", ")}`);
-  }
 
   const alias = parsed.data.resolve?.alias ?? {};
   const found = Array.isArray(alias)
@@ -108,12 +114,12 @@ export async function loadDevSettings({
   importVite,
   root,
   file,
-  isRunningPlugins = false
+  isPages = false
 }: {
   importVite: () => Promise<Vite>;
   root: string;
   file: string | false | undefined;
-  isRunningPlugins?: boolean;
+  isPages?: boolean;
 }) {
   if (file === undefined || file === false) {
     return {
@@ -136,7 +142,7 @@ export async function loadDevSettings({
     file,
     root,
     written: loaded?.config,
-    isRunningPlugins
+    isPages
   });
   if (!settings.hasPlugins) {
     return settings;

@@ -16,10 +16,9 @@
     "src/launch.mjs",
     "src/register-typescript.mjs",
     "src/typescript-hook.mjs",
-    // Preloaded by URL into the pages server's processes
+    // Loaded by path into the pages server's processes
     "src/commands/pages/runes/compiler-hook.mjs",
-    // Read by the Vite pages server and served to its pages as virtual modules
-    "src/commands/pages/vite/browser/*.js",
+    "src/commands/pages/transform/hook.mjs",
     "scripts/parity/generate.ts",
     "scripts/hot-matrix/main.ts",
     "scripts/hot-matrix/suite.ts",

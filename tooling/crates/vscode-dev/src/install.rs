@@ -16,7 +16,7 @@ use crate::support::error::{Error, Result};
 use crate::support::framework;
 use crate::tasks::answer::{CompanionFiles, Loader};
 use crate::tasks::bundle::bundle;
-use crate::tasks::{self, PageImports, Request};
+use crate::tasks::{self, Request};
 
 mod companions;
 mod contributed;
@@ -272,7 +272,6 @@ pub(crate) fn install_once(options: &Options) -> Result<()> {
         config: None,
         is_declarations_wanted: true,
         is_pages_wanted: false,
-        page_imports: PageImports::Served,
         is_loader_wanted: true,
     })?;
     let loader = answer
