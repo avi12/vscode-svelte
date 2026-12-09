@@ -48,6 +48,7 @@ export async function loaderFor({ root, config }: ConfiguredExtension) {
       serverBinary: ensureServerBinary(),
       relayBinary: ensureServerBinary({ name: Binary.RELAY }),
       rootAlias: config.rootAlias,
+      maxOperationMinutes: config.maxOperationMinutes,
       aliases,
       defines,
       ...(hasPlugins && file ? { pluginConfig: file } : {}),

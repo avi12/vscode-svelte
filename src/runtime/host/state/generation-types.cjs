@@ -31,8 +31,8 @@
  * @property {import("./states.cjs").Phase | undefined} [phase] Where it is in its life; one an earlier version of the runtime
  *   started is given `running` when taken over.
  * @property {unknown} returned What its `activate` returned.
- * @property {import("./operation-step.cjs").OperationInfo[]} [operations] Its operations that have not settled.
- * @property {boolean} [isDeactivateDeferred] Whether its `deactivate` waits for the last operation to settle.
+ * @property {import("./operation-step.cjs").OperationInfo[] | undefined} [operations] Its operations that have not settled.
+ * @property {boolean | undefined} [isDeactivateDeferred] Whether its `deactivate` waits for the last operation to settle.
  */
 
 /**

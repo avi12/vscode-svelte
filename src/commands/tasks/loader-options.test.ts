@@ -40,6 +40,7 @@ test("the loader runs the host modules from the extension folder", async context
         root,
         packageFolder: HOST_VITE_FOLDER,
         rootAlias: true,
+        maxOperationMinutes: 30,
         aliases: [],
         defines: [],
         entrypointsFolder: ENTRYPOINTS_FOLDER,

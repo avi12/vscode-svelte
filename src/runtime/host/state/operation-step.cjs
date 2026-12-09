@@ -4,8 +4,6 @@
 "use strict";
 
 /** How long an operation may outlive its generation before it is cut off, unless the project says otherwise. */
-const DEFAULT_MAX_OPERATION_MINUTES = 30;
-const SECONDS_PER_MINUTE = 60;
 const MILLISECONDS_PER_SECOND = 1000;
 
 /** What happened to an operation of a generation. */
@@ -15,11 +13,19 @@ const OperationEvent = Object.freeze({
   OPERATION_EXPIRED: "operation-expired"
 });
 
+/** What a line of the report says. Must match `Report` of `session/report/model.rs`. */
+const ReportEvent = Object.freeze(
+  /** @type {const} */ ({
+    SWAPPED: "swapped",
+    SETTLED: "settled",
+    CUT_OFF: "cut_off"
+  })
+);
+
 /** What an operation asks of the shell. */
 const OperationEffect = Object.freeze({
   OPERATION_OPEN: "operation-open",
   OPERATION_CLOSE: "operation-close",
-  OPERATION_ABORT: "operation-abort",
   DEFER_DEACTIVATE: "defer-deactivate",
   LOG: "log"
 });
@@ -35,19 +41,21 @@ const OperationEffect = Object.freeze({
  *   provider, task or request handler; progress; detached; a resource).
  * @property {string} origin What started it, such as `command.sync`.
  * @property {number} startedAt When it started, in epoch milliseconds.
+ * @property {number | undefined} [cutOffMinutes] The bound it ran past, when that is what ended it.
  */
 /**
  * @typedef {object} OperationsPort
  * @property {(scope: string) => OperationView[]} running The open operations of an entrypoint.
  * @property {(scope: string, callback: (operation: OperationView) => void) => () => void} onSettled Calls back for each
  *   operation of `scope` that settles; the answer stops listening.
- * @property {(operation: OperationView, reason: string) => void} abort Aborts an operation that ran past its bound.
+ * @property {(operation: { id: string }) => void} [end] Ends one that settled.
+ * @property {(parts: { scope: string, generation: number, next: number }) => void} [swapped] A generation was swapped out.
  */
 /** @typedef {Pick<OperationView, "id" | "name" | "kind" | "origin" | "startedAt">} OperationInfo */
 /**
  * @typedef {object} OperationState
- * @property {OperationInfo[]} [operations] The generation's operations that have not settled.
- * @property {boolean} [isDeactivateDeferred] Whether the old module's `deactivate` waits for the last one.
+ * @property {OperationInfo[] | undefined} [operations] The generation's operations that have not settled.
+ * @property {boolean | undefined} [isDeactivateDeferred] Whether the old module's `deactivate` waits for the last one.
  */
 
 /**
@@ -59,7 +67,7 @@ function describeFinished(name) {
 }
 
 /**
- * @param {{ name: string, minutes: number }} parts
+ * @param {{ name: string, minutes: number | undefined }} parts
  * @returns {string}
  */
 function describeCutOff({ name, minutes }) {
@@ -89,7 +97,7 @@ function openOf({ operations = [] }) {
 }
 
 /**
- * @param {{ state: OperationState, isForced?: boolean }} parts `isForced`: the extension is shutting down, so nothing is kept alive
+ * @param {{ state: OperationState, isForced?: boolean | undefined }} parts `isForced`: the extension is shutting down, so nothing is kept alive
  * @returns {boolean} Whether a stop must leave the old module's `deactivate` for later
  */
 function mustDefer({ state, isForced = false }) {
@@ -98,7 +106,7 @@ function mustDefer({ state, isForced = false }) {
 
 /**
  * What a settled (or cut off) operation leaves to do: close it, and release the old module after the last one.
- * @param {{ state: OperationState & { phase?: string }, operation: OperationInfo }} parts
+ * @param {{ state: OperationState & { phase?: string | undefined }, operation: OperationInfo }} parts
  * @returns {{ state: OperationState, effects: import("./generation-step.cjs").EffectData[] }}
  */
 function settle({ state, operation }) {
@@ -132,7 +140,7 @@ function settle({ state, operation }) {
 }
 
 /**
- * @template {{ phase?: string }} S
+ * @template {{ phase?: string | undefined }} S
  * @param {{ state: S & OperationState, event: { type: string, operation?: OperationInfo, operationId?: string, minutes?: number } }} parts
  * @returns {{ state: S & OperationState, effects: import("./generation-step.cjs").EffectData[] }} A refusal-free step: an
  *   event about an operation the generation does not hold changes nothing
@@ -183,7 +191,6 @@ function stepOperation({ state, event }) {
     };
   }
 
-  const minutes = event.minutes ?? DEFAULT_MAX_OPERATION_MINUTES;
   return {
     state: {
       ...state,
@@ -194,13 +201,8 @@ function stepOperation({ state, event }) {
         type: OperationEffect.LOG,
         message: describeCutOff({
           name: known.name,
-          minutes
+          minutes: event.minutes
         })
-      },
-      {
-        type: OperationEffect.OPERATION_ABORT,
-        operation: known,
-        minutes
       },
       ...settled.effects
     ]
@@ -208,8 +210,7 @@ function stepOperation({ state, event }) {
 }
 
 module.exports = {
-  DEFAULT_MAX_OPERATION_MINUTES,
-  SECONDS_PER_MINUTE,
+  ReportEvent,
   MILLISECONDS_PER_SECOND,
   OperationEvent,
   OperationEffect,

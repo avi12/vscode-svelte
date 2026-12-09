@@ -1,21 +1,44 @@
 // A long-lived resource (a child process, a socket, a session, a server) that outlives a generation until it is
-// released, with a policy for what the next generation gets
+// released, with a policy for what the next generation gets. It is an operation of the runtime's registry
 import * as z from "zod";
 
 import { createGuard } from "#lib/zod-guard.ts";
-import { AbortCause, GENERATION_HOST_SLOT } from "#shared/native/operations/key.cjs";
-import { Continuity } from "#shared/native/operations/types.ts";
-import type { GenerationHost, ResourceRecord, ResourceSpec } from "#shared/native/operations/types.ts";
+import { AbortCause, Continuity, OperationKind } from "#shared/native/operations/types.ts";
+import type { HeldResource, ResourceSpec } from "#shared/native/operations/types.ts";
 
-import { createPort, operationsState } from "./store.ts";
+import { createPort, functionSchema, isPromise, operationsHost } from "./store.ts";
+import type { Operation } from "./store.ts";
 
-const isRetireHost = createGuard(
-  z.object({ onRetire: z.custom<GenerationHost["onRetire"]>(value => typeof value === "function") })
-);
+/** What an operation of a resource keeps: the resource, and the one way to close it. */
+const holderSchema = z.object({
+  resource: z.unknown(),
+  close: functionSchema<() => Promise<void>>()
+});
+const isHolder = createGuard(holderSchema);
 
-function generationHost() {
-  const found: unknown = Object(globalThis)[GENERATION_HOST_SLOT];
-  return isRetireHost(found) ? found : undefined;
+/** Keeps a resource's operation apart from other work of the same name. */
+const KEY_PREFIX = "resource:";
+
+/**
+ * The holder of an operation once its resource is open; none when opening failed. The operation's value is the promise
+ * of it, set before anything is awaited, so a second caller waits for the resource being opened and opens no other.
+ */
+async function holderOf({ value }: Operation) {
+  if (!isPromise(value)) {
+    return undefined;
+  }
+
+  const holder: unknown = await value.catch(() => undefined);
+  return isHolder(holder) ? holder : undefined;
+}
+
+async function open<Resource>({ spec, signal }: { spec: ResourceSpec<Resource>; signal: AbortSignal }) {
+  const resource = await spec.open(signal);
+  let closing: Promise<void> | undefined;
+  return {
+    resource,
+    close: () => (closing ??= (async () => spec.close(resource))())
+  };
 }
 
 /**
@@ -27,75 +50,80 @@ function generationHost() {
  * @example a session: `Continuity.TRANSFER`, then `held.port(isSessionState).latest()` gives the state to resume
  */
 export async function holdResource<Resource>(spec: ResourceSpec<Resource>) {
-  const { resources } = operationsState();
-  const found = resources.get(spec.name);
-  const kept = found?.continuity === Continuity.CLOSE_ON_SWAP ? undefined : found;
-  if (kept && spec.isResource(kept.value)) {
-    return describe({
-      spec,
-      record: kept,
-      value: kept.value,
-      isTaken: true
-    });
-  }
-
-  await found?.close();
-
-  const controller = new AbortController();
-  const value = await spec.open(controller.signal);
-  const record: ResourceRecord = {
-    name: spec.name,
-    continuity: spec.continuity,
-    value,
-    controller,
-    latest: {
-      value: undefined,
-      has: false
-    },
-    listeners: new Set(),
-    async close() {
-      if (resources.get(spec.name) === record) {
-        resources.delete(spec.name);
-      }
-
-      controller.abort(AbortCause.SHUTDOWN);
-      await spec.close(value);
+  const registry = operationsHost();
+  const key = `${KEY_PREFIX}${spec.name}`;
+  // Looked up anew after each wait, as another caller may have opened, replaced or released it meanwhile. Nothing is
+  // awaited between finding none and opening one
+  for (let found = registry.byKey(key); found; found = registry.byKey(key)) {
+    const holder = await holderOf(found);
+    if (registry.byKey(key) !== found) {
+      continue;
     }
-  };
-  resources.set(spec.name, record);
 
-  if (spec.continuity === Continuity.CLOSE_ON_SWAP) {
-    generationHost()?.onRetire(() => record.close().catch(() => undefined));
+    const resource = found.policy === Continuity.CLOSE_ON_SWAP ? undefined : holder?.resource;
+    if (spec.isResource(resource)) {
+      return describe({
+        operation: found,
+        resource,
+        isTaken: true
+      });
+    }
+
+    registry.endOperation(found);
+    await holder?.close();
   }
 
-  return describe({
-    spec,
-    record,
-    value,
-    isTaken: false
+  const operation = registry.open({
+    name: spec.name,
+    key,
+    kind: OperationKind.RESOURCE,
+    policy: spec.continuity,
+    // One ended while still opening is closed as soon as it is open
+    onEnd: async ended => (await holderOf(ended))?.close()
   });
+  const opening = open({
+    spec,
+    signal: operation.signal
+  });
+  operation.value = opening;
+  try {
+    const { resource } = await opening;
+    return describe({
+      operation,
+      resource,
+      isTaken: false
+    });
+  } catch (error) {
+    registry.endOperation(operation);
+    throw error;
+  }
 }
 
 function describe<Resource>({
-  spec,
-  record,
-  value,
+  operation,
+  resource,
   isTaken
 }: {
-  spec: ResourceSpec<Resource>;
-  record: ResourceRecord;
-  value: Resource;
+  operation: Operation;
+  resource: Resource;
   isTaken: boolean;
 }) {
-  return {
-    name: spec.name,
-    resource: value,
+  const held: HeldResource<Resource> = {
+    name: operation.name,
+    resource,
     isTaken,
-    port: <State>(guard: (value: unknown) => value is State) =>
+    port: guard =>
       createPort({
-        source: record,
+        operation,
         guard
       }),
-    release: () => record.close()
+    async release() {
+      operationsHost().abort({
+        operation,
+        reason: AbortCause.SHUTDOWN
+      });
+      await (await holderOf(operation))?.close();
+    }
   };
+  return held;
 }

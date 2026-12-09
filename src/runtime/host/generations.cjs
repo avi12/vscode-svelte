@@ -2,6 +2,7 @@
 // The running generation of each host entrypoint: activating, stopping and replacing it
 "use strict";
 const { createGenerationClock } = require("../relay/generation-clock.cjs");
+const { invoke } = require("../live/invocations.cjs");
 const { handOut } = require("../swap/public-api.cjs");
 const { describeError } = require("./log.cjs");
 const { fail, ok, Reason } = require("./state/result.cjs");
@@ -12,12 +13,7 @@ const { createHandlers } = require("./state/handlers.cjs");
 const { advance, refusal, runSwitch } = require("./state/shell.cjs");
 const { GenerationPhase } = require("./state/states.cjs");
 const { reportProblems } = require("./state/teardown.cjs");
-const {
-  DEFAULT_MAX_OPERATION_MINUTES,
-  MILLISECONDS_PER_SECOND,
-  SECONDS_PER_MINUTE,
-  describeStillRunning
-} = require("./state/operation-step.cjs");
+const { MILLISECONDS_PER_SECOND, ReportEvent, describeStillRunning } = require("./state/operation-step.cjs");
 
 /** @typedef {import("../../entrypoint/define.ts").Entrypoint} Entrypoint */
 // Required at each use, so what runs after a signal is the version on disk
@@ -43,7 +39,7 @@ function lifecycle() {
  * @param {import("../swap/public-api.cjs").ApiSlot} [parts.exports] Where the extension's `exports` live, which VS Code
  *   holds for its whole life.
  * @param {import("./state/operation-step.cjs").OperationsPort} [parts.operations] The registry of in-flight operations.
- * @param {number} [parts.maxOperationMinutes] How long an operation may outlive its generation before it is cut off.
+ * @param {(line: object) => void} [parts.report] Tells `dev` what a swap left running, and when it ends.
  * @param {GenerationsState} [parts.state]
  */
 function createGenerations({
@@ -54,7 +50,7 @@ function createGenerations({
   fetchAs,
   exports: slot = {},
   operations,
-  maxOperationMinutes = DEFAULT_MAX_OPERATION_MINUTES,
+  report = () => undefined,
   state = {
     running: new Map(),
     reported: new Set()
@@ -101,6 +97,15 @@ function createGenerations({
    * @param {{ entry: Running, name: string, event: import("./state/generation-step.cjs").GenerationEventData }} parts
    */
   async function operate({ entry, name, event }) {
+    const ended = (entry.operations ?? []).find(({ id }) => id === event.operationId);
+    if (ended) {
+      report({
+        event: event.type === GenerationEvent.OPERATION_EXPIRED ? ReportEvent.CUT_OFF : ReportEvent.SETTLED,
+        name: ended.name,
+        kind: ended.kind
+      });
+    }
+
     const effects = advance({
       entry,
       name,
@@ -120,57 +125,48 @@ function createGenerations({
     }
   }
 
-  /** @param {{ entry: Running, name: string, operation: import("./state/operation-step.cjs").OperationInfo | undefined }} parts */
+  /**
+   * Listens for an operation to end; the registry holds its bound, and says when that is what ended it.
+   * @param {{ entry: Running, name: string, operation: import("./state/operation-step.cjs").OperationInfo | undefined }} parts
+   */
   function watchOperation({ entry, name, operation }) {
-    {
-      if (operation === undefined || operations === undefined) {
+    if (operation === undefined || operations === undefined) {
+      return;
+    }
+
+    const { id } = operation;
+    /** @param {number | undefined} [minutes] The bound it ran past, if that ended it */
+    function ended(minutes) {
+      void operate({
+        entry,
+        name,
+        event:
+          minutes === undefined
+            ? {
+                type: GenerationEvent.OPERATION_SETTLED,
+                operationId: id
+              }
+            : {
+                type: GenerationEvent.OPERATION_EXPIRED,
+                operationId: id,
+                minutes
+              }
+      });
+    }
+
+    const stopListening = operations.onSettled(name, settled => {
+      if (settled.id !== id) {
         return;
       }
 
-      const { id } = operation;
-      const stopListening = operations.onSettled(name, settled => {
-        if (settled.id !== id) {
-          return;
-        }
-
-        finish();
-        void operate({
-          entry,
-          name,
-          event: {
-            type: GenerationEvent.OPERATION_SETTLED,
-            operationId: id
-          }
-        });
-      });
-      const timer = setTimeout(
-        () => {
-          finish();
-          void operate({
-            entry,
-            name,
-            event: {
-              type: GenerationEvent.OPERATION_EXPIRED,
-              operationId: id,
-              minutes: maxOperationMinutes
-            }
-          });
-        },
-        maxOperationMinutes * SECONDS_PER_MINUTE * MILLISECONDS_PER_SECOND
-      );
-      timer.unref?.();
-      function finish() {
-        stopListening();
-        clearTimeout(timer);
-      }
-    }
-  }
-
-  /** @param {{ name: string, operation: import("./state/operation-step.cjs").OperationInfo | undefined, minutes: number | undefined }} parts */
-  function abortOperation({ name, operation, minutes }) {
-    const view = operations?.running(name).find(({ id }) => id === operation?.id);
-    if (view !== undefined) {
-      operations?.abort(view, `Cut off after ${minutes ?? maxOperationMinutes} minutes`);
+      stopListening();
+      ended(settled.cutOffMinutes);
+    });
+    // It may have settled between the look that found it and this, as the stop's earlier steps take turns
+    const isGone = !operations.running(name).some(running => running.id === id);
+    if (isGone) {
+      stopListening();
+      ended();
     }
   }
 
@@ -182,7 +178,7 @@ function createGenerations({
     publish: () => publish(combine()),
     reportManifest: reportManifestProblems,
     watch: watchOperation,
-    abort: abortOperation
+    close: operation => (operation === undefined ? undefined : operations?.end?.(operation))
   });
 
   /**
@@ -261,6 +257,26 @@ function createGenerations({
         type: GenerationEvent.TORN_DOWN
       }
     });
+    operations?.swapped?.({
+      scope: name,
+      generation: entry.generation,
+      next: entry.generation + 1
+    });
+    const still = entry.operations ?? [];
+    const isLeavingOperations = event.type === GenerationEvent.STOP && event.isForced !== true && still.length > 0;
+    if (isLeavingOperations) {
+      const now = Date.now();
+      report({
+        event: ReportEvent.SWAPPED,
+        operations: still.map(({ name: label, kind, origin, startedAt }) => ({
+          name: label,
+          kind,
+          origin,
+          seconds: Math.max(0, Math.round((now - startedAt) / MILLISECONDS_PER_SECOND))
+        }))
+      });
+    }
+
     const threw = outcomes.find(({ effect, result }) => effect.type === Effect.DEACTIVATE && !result.ok);
     if (threw && !threw.result.ok) {
       return fail({
@@ -274,7 +290,7 @@ function createGenerations({
 
   /**
    * Stops an entrypoint: `deactivate`, then its subscriptions newest first, then what it registered.
-   * @param {string} name
+   * @param {{ name: string, isForced?: boolean }} parts
    * @returns {Promise<import("./state/result.cjs").Result<{ generation: number }>>} A failure when `deactivate` threw,
    *   which is cleaned up after all, or when nothing ran
    */
@@ -352,7 +368,14 @@ function createGenerations({
               scope: name,
               generation
             },
-            task: register
+            // The activation is an invocation, so what it starts while pending is tied to it
+            task: () =>
+              invoke({
+                label: `activate ${name}`,
+                scope: name,
+                isActivation: true,
+                task: register
+              })
           })
       });
       next.returned = returned;

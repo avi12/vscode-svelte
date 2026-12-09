@@ -4,6 +4,7 @@
 // `endOperation`, or when the bound on how long an operation may run is up
 "use strict";
 const { Lifetime } = require("./handles/registry.cjs");
+const { currentInvocation, invoke } = require("./invocations.cjs");
 
 // The timers as they are when this loads, before any patch, as the bound is no handle of a generation
 const { setTimeout: nativeSetTimeout, clearTimeout: nativeClearTimeout } = globalThis;
@@ -24,11 +25,20 @@ const SwapPolicy = Object.freeze(
     CLOSE_ON_SWAP: "close-on-swap"
   })
 );
+/** Why an operation's signal aborted, which is the signal's `reason`. Must match `shared/native/operations/types.ts`. */
+const AbortCause = Object.freeze(
+  /** @type {const} */ ({
+    USER: "user",
+    SHUTDOWN: "shutdown",
+    MAX_HOLD: "max-hold"
+  })
+);
 /** @typedef {typeof OperationKind[keyof typeof OperationKind]} OperationKindName */
 /** @typedef {typeof SwapPolicy[keyof typeof SwapPolicy]} SwapPolicyName */
 const MINUTE_MS = 60_000;
 const DEFAULT_MAX_OPERATION_MINUTES = 30;
 const OPERATION_KEY_PREFIX = "operation:";
+const UNKNOWN_ORIGIN = "unknown";
 
 /**
  * @template T
@@ -46,6 +56,10 @@ const OPERATION_KEY_PREFIX = "operation:";
  * @property {string | undefined} key The session or client id an outside event closes it by
  * @property {string | undefined} scope The entrypoint that owns it
  * @property {number} generation The generation that owns it
+ * @property {string} origin What started it: the call it opened in, or `unknown` outside one
+ * @property {number} startedAt When it opened, in milliseconds since the epoch
+ * @property {number | undefined} maxMinutes How long it may run; a resource has no bound
+ * @property {unknown} value What the opener keeps with it: a resource, or the promise of a task's result
  * @property {boolean} settled See the type
  * @property {Promise<void>} done Resolves once it settled, and never rejects
  * @property {number} handles How many handles it holds now
@@ -75,16 +89,17 @@ function createOperations({
     name: "operations",
     create: () => ({
       slots:
-        /** @type {Map<number, { slot: Slot, abort: AbortController, finish: () => void, timer: object | undefined }>} */ (
+        /** @type {Map<number, { slot: Slot, abort: AbortController, finish: () => void, timer: object | undefined, onEnd?: ((operation: Operation) => unknown) | undefined }>} */ (
           new Map()
         ),
       next: 1,
-      limit: maxOperationMinutes
+      limit: maxOperationMinutes,
+      listeners: /** @type {Set<(operation: Operation) => void>} */ (new Set())
     })
   });
 
-  /** @param {number} minutes */
-  function setMaxOperationMinutes(minutes) {
+  /** @param {number} [minutes] The bound of operations opened from now on */
+  function setMaxOperationMinutes(minutes = DEFAULT_MAX_OPERATION_MINUTES) {
     state.limit = minutes;
   }
 
@@ -95,21 +110,25 @@ function createOperations({
   }
 
   /**
-   * @param {{ name: string, key?: string, scope?: string | undefined, generation: number, shouldReuse?: boolean, kind?: OperationKindName, policy?: SwapPolicyName }} parts
-   *   `shouldReuse` returns the running operation of that name, if there is one. A `RESOURCE` has no bound: it stays until closed
+   * @param {{ name: string, key?: string, scope?: string | undefined, generation?: number, shouldReuse?: boolean, kind?: OperationKindName, policy?: SwapPolicyName, value?: unknown, maxMinutes?: number | undefined, onEnd?: (operation: Operation) => unknown }} parts
+   *   `shouldReuse` returns the running operation of that name and kind, if there is one. A `RESOURCE` has no bound: it
+   *   stays until closed. `onEnd` runs once the operation ended, however it did
    * @returns {Operation}
    */
   function open({
     name,
     key,
-    scope,
-    generation,
+    scope = currentInvocation()?.scope,
+    generation = 0,
     shouldReuse = false,
     kind = OperationKind.DETACHED,
-    policy = SwapPolicy.KEEP
+    policy = SwapPolicy.KEEP,
+    value,
+    maxMinutes,
+    onEnd
   }) {
     const keyed = key === undefined ? undefined : byKey(key);
-    const existing = keyed ?? (shouldReuse ? running(name)[0] : undefined);
+    const existing = keyed ?? (shouldReuse ? running(name).find(operation => operation.kind === kind) : undefined);
     if (existing) {
       return existing;
     }
@@ -133,6 +152,10 @@ function createOperations({
           key,
           scope,
           generation,
+          origin: currentInvocation()?.label || UNKNOWN_ORIGIN,
+          startedAt: Date.now(),
+          maxMinutes: kind === OperationKind.RESOURCE ? undefined : (maxMinutes ?? state.limit),
+          value,
           settled: false,
           done,
           signal: abort.signal,
@@ -146,13 +169,14 @@ function createOperations({
         })
       )
     };
-    const isBounded = kind !== OperationKind.RESOURCE;
-    const timer = isBounded ? schedule(() => cutOff(slot.operation), state.limit * MINUTE_MS) : undefined;
+    const { maxMinutes: bound } = slot.operation;
+    const timer = bound === undefined ? undefined : schedule(() => cutOff(slot.operation), bound * MINUTE_MS);
     timer?.unref?.();
     state.slots.set(id, {
       slot,
       abort,
       finish: () => resolve(undefined),
+      onEnd,
       timer
     });
     return slot.operation;
@@ -162,7 +186,7 @@ function createOperations({
   function cutOff(operation) {
     abort({
       operation,
-      reason: new Error(`Cut off after ${state.limit} minutes: "${operation.name}"`)
+      reason: AbortCause.MAX_HOLD
     });
     onCutOff(operation);
   }
@@ -184,17 +208,26 @@ function createOperations({
   }
 
   /**
-   * Runs `task` as the operation's: what it starts, then or later, ends with the operation, not with a generation.
+   * Runs `task` as the operation's: what it starts, then or later, ends with the operation, not with a generation. It is
+   * an invocation of its own, so a child process it starts ends with the operation too.
    * @template T
    * @param {{ operation: Operation, task: () => T }} parts
    */
   function run({ operation, task }) {
     const entry = state.slots.get(operation.id);
     return entry
-      ? handles.keep({
-          owner: entry.slot,
-          task
-        })
+      ? /** @type {T} */ (
+          handles.keep({
+            owner: entry.slot,
+            task: () =>
+              invoke({
+                label: operation.name,
+                scope: operation.scope,
+                isOperation: true,
+                task
+              })
+          })
+        )
       : task();
   }
 
@@ -219,6 +252,41 @@ function createOperations({
       handles.endOwner(entry.slot);
     } finally {
       entry.finish();
+      settleEnd({
+        entry,
+        operation
+      });
+      tell(operation);
+    }
+  }
+
+  /** @param {Operation} operation */
+  function tell(operation) {
+    for (const listener of state.listeners) {
+      try {
+        listener(operation);
+      } catch {
+        // One listener's failure must not stop the others
+      }
+    }
+  }
+
+  /**
+   * Calls `listener` for every operation that ends, however it does.
+   * @param {(operation: Operation) => void} listener
+   * @returns {() => boolean} What stops listening
+   */
+  function onSettled(listener) {
+    state.listeners.add(listener);
+    return () => state.listeners.delete(listener);
+  }
+
+  /** @param {{ entry: { onEnd?: ((operation: Operation) => unknown) | undefined }, operation: Operation }} parts */
+  function settleEnd({ entry, operation }) {
+    try {
+      Promise.resolve(entry.onEnd?.(operation)).catch(() => undefined);
+    } catch {
+      // What the opener closes with must not stop the rest
     }
   }
 
@@ -238,7 +306,9 @@ function createOperations({
    */
   function swapped({ scope, generation, next }) {
     for (const operation of running()) {
-      const isOther = operation.scope !== scope || operation.generation > generation;
+      // Work opened outside any generation's code (no scope) is closed by any swap when it asks to
+      const isUnscoped = operation.scope === undefined && operation.policy === SwapPolicy.CLOSE_ON_SWAP;
+      const isOther = !isUnscoped && (operation.scope !== scope || operation.generation > generation);
       if (isOther) {
         continue;
       }
@@ -269,7 +339,7 @@ function createOperations({
     for (const operation of running()) {
       abort({
         operation,
-        reason: new Error("The extension ended")
+        reason: AbortCause.SHUTDOWN
       });
     }
   }
@@ -280,6 +350,7 @@ function createOperations({
     close,
     running,
     run,
+    onSettled,
     settle: endOperation,
     endOperation,
     abort,
@@ -287,6 +358,54 @@ function createOperations({
     swapped,
     dispose,
     setMaxOperationMinutes
+  };
+}
+
+/**
+ * What `host/generations.cjs` reads of the registry: the open operations of an entrypoint, as views; each that ends;
+ * the end of one; and a swap. A resource is no work to wait for, so it is not listed
+ * @param {ReturnType<typeof createOperations>} registry
+ */
+function createOperationsPort(registry) {
+  /** @param {Operation} operation */
+  function viewOf({ id, name, scope, generation, kind, origin, startedAt, signal, maxMinutes }) {
+    return {
+      id: String(id),
+      name,
+      scope: scope ?? "",
+      generation,
+      kind,
+      origin,
+      startedAt,
+      cutOffMinutes: signal.reason === AbortCause.MAX_HOLD ? maxMinutes : undefined
+    };
+  }
+  /** @param {Operation} operation */
+  function isWork({ kind }) {
+    return kind !== OperationKind.RESOURCE;
+  }
+  return {
+    /** @param {string} scope */
+    running: scope =>
+      registry
+        .running()
+        .filter(operation => isWork(operation) && operation.scope === scope)
+        .map(viewOf),
+    /** @param {string} scope @param {(view: ReturnType<typeof viewOf>) => void} callback */
+    onSettled: (scope, callback) =>
+      registry.onSettled(operation => {
+        if (isWork(operation) && operation.scope === scope) {
+          callback(viewOf(operation));
+        }
+      }),
+    /** @param {{ id: string }} view */
+    end(view) {
+      const operation = registry.running().find(({ id }) => String(id) === view.id);
+      if (operation) {
+        registry.endOperation(operation);
+      }
+    },
+    swapped: registry.swapped
   };
 }
 
@@ -315,8 +434,10 @@ function createPort() {
 }
 
 module.exports = {
+  AbortCause,
   DEFAULT_MAX_OPERATION_MINUTES,
   OperationKind,
   SwapPolicy,
-  createOperations
+  createOperations,
+  createOperationsPort
 };

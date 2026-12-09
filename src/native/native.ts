@@ -24,7 +24,7 @@ export { Continuity, DEFAULT_MAX_OPERATION_MINUTES, Reuse } from "#shared/native
 export type {
   DetachedContext,
   DetachedHandle,
-  DetachedOptions,
+  DetachedParts,
   HeldResource,
   OperationPort,
   OperationView,

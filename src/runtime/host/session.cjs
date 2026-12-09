@@ -20,7 +20,8 @@ const { addPending, loaderLine, replacement, settlePending } = require("./guard/
 const { describeError, logDisposeErrors } = require("./log.cjs");
 const { createOwnerLookup } = require("./module-graph.cjs");
 const { PlanKind, planSwap, restartOf, RestartScope } = require("./changes/plan.cjs");
-const { listenForSignals } = require("./signal/signals.cjs");
+const { createOperationsPort } = require("../live/operations.cjs");
+const { createReporter, listenForSignals, REPORT_FILE } = require("./signal/signals.cjs");
 const { failedNames } = require("./state/states.cjs");
 const { createSwapper } = require("./swapper.cjs");
 
@@ -132,8 +133,13 @@ async function startSession({ options, context, exports, replace, handed: releas
       tag =>
       (...args) =>
         Object(core.relay).fetchAs(tag)(...args),
+    operations: createOperationsPort(live.operations),
+    report: createReporter({ file: REPORT_FILE }),
     state: core.generations
   });
+
+  // The registry outlives a session's code, so each session and each changed option says the bound anew
+  live.operations.setMaxOperationMinutes(options.maxOperationMinutes);
 
   async function closeRelay() {
     await core.relay?.close();
@@ -253,6 +259,7 @@ async function startSession({ options, context, exports, replace, handed: releas
       seen: core.seenSignal ?? ledger.seenSignal,
       onReconfigure(next) {
         Object.assign(options, next);
+        live.operations.setMaxOperationMinutes(options.maxOperationMinutes);
         swapper.reconfigure();
       },
       onReplace(next, change) {
@@ -334,11 +341,18 @@ async function startSession({ options, context, exports, replace, handed: releas
       ledger.notice = undefined;
     }
 
-    async function stop() {
+    /** Ends this session's code. What runs detached is left, as a successor session takes it over. */
+    async function endSession() {
       await detach();
       await end();
       output.dispose();
       ledger.end = undefined;
+    }
+
+    /** The end of the extension: the only time what runs detached is aborted. */
+    async function stop() {
+      live.operations.dispose();
+      await endSession();
     }
 
     /** @param {Change} change */
@@ -357,7 +371,7 @@ async function startSession({ options, context, exports, replace, handed: releas
 
       const isEverythingStale = plan.kind === PlanKind.RESTART_HOST && plan.scope === RestartScope.EVERYTHING;
       if (isEverythingStale) {
-        await stop();
+        await endSession();
         return undefined;
       }
 

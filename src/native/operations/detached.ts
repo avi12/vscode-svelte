@@ -1,51 +1,50 @@
 // Long-lived work that a swap must not cut short: uploads, sync loops, pollers, server loops, child processes,
-// sessions, indexing. It runs outside the generation that started it, so only the user, the end of the extension or
-// the time limit stops it
-import { AbortCause } from "#shared/native/operations/key.cjs";
-import { DEFAULT_MAX_OPERATION_MINUTES, Reuse } from "#shared/native/operations/types.ts";
-import type { DetachedContext, DetachedOptions, OperationRecord } from "#shared/native/operations/types.ts";
+// sessions, indexing. It is an operation of the runtime's registry, so only the user, the end of the extension or the
+// time limit stops it
+import { AbortCause, Continuity, OperationKind, Reuse } from "#shared/native/operations/types.ts";
+import type { DetachedParts, OperationView } from "#shared/native/operations/types.ts";
 
-import { createPort, operationsState } from "./store.ts";
+import { createPort, isPromise, operationsHost } from "./store.ts";
+import type { Operation } from "./store.ts";
 
-function isAnything(_value: unknown): _value is unknown {
-  return true;
+function isDetached({ kind }: Operation) {
+  return kind === OperationKind.DETACHED;
 }
 
-const MS_PER_MINUTE = 60_000;
-
-function viewOf(record: OperationRecord) {
-  return {
-    name: record.name,
-    id: record.id,
-    startedAt: record.startedAt,
-    done: record.done,
-    port: <Value>(guard: (value: unknown) => value is Value) =>
+function viewOf(operation: Operation) {
+  const { value } = operation;
+  const view: OperationView = {
+    name: operation.name,
+    id: operation.id,
+    startedAt: operation.startedAt,
+    done: isPromise(value) ? value : operation.done,
+    port: guard =>
       createPort({
-        source: record,
+        operation,
         guard
       }),
-    cancel: () => record.controller.abort(AbortCause.USER)
+    cancel: () =>
+      operationsHost().abort({
+        operation,
+        reason: AbortCause.USER
+      })
   };
+  return view;
 }
 
 /**
  * Runs `task` as a named operation that outlives swaps. `reuse: "name"` returns the running operation of that name
  * instead of starting another.
  *
- * @example a stream consumer: `runDetached("upload", ({ signal, post }) => pipeline(source, sink, { signal }))`
- * @example a poller: `runDetached("poll", async ({ signal }) => { while (!signal.aborted) { await tick(signal); } })`
+ * @example a stream consumer: `runDetached({ name: "upload", task: ({ signal }) => pipeline(source, sink, { signal }) })`
+ * @example a poller: `runDetached({ name: "poll", task: async ({ signal }) => { while (!signal.aborted) { await tick(signal); } } })`
  */
-export function runDetached<Result>(
-  name: string,
-  task: (context: DetachedContext) => Promise<Result>,
-  { reuse, maxMinutes = DEFAULT_MAX_OPERATION_MINUTES, isResult }: DetachedOptions<Result> = {}
-) {
-  const { running, counter } = operationsState();
-  const existing = running.get(name);
-  const shouldReuse = reuse === Reuse.BY_NAME && existing !== undefined;
-  if (shouldReuse) {
+export function runDetached<Result>({ name, task, reuse, isResult, maxMinutes }: DetachedParts<Result>) {
+  const registry = operationsHost();
+  const existing = reuse === Reuse.BY_NAME ? registry.running(name).find(isDetached) : undefined;
+  if (existing) {
     // The first caller's result may be any type, so a second caller says which it accepts
-    const reused = existing.done.then(value => {
+    const reused = viewOf(existing).done.then(value => {
       if (isResult?.(value)) {
         return value;
       }
@@ -58,42 +57,27 @@ export function runDetached<Result>(
     });
   }
 
-  const controller = new AbortController();
-  const record: OperationRecord = {
-    id: counter.next++,
+  const operation = registry.open({
     name,
-    startedAt: Date.now(),
-    controller,
-    done: Promise.resolve(),
-    latest: {
-      value: undefined,
-      has: false
-    },
-    listeners: new Set()
-  };
-  const timer = setTimeout(() => controller.abort(AbortCause.MAX_HOLD), maxMinutes * MS_PER_MINUTE);
-  timer.unref();
-  const port = createPort({
-    source: record,
-    guard: isAnything
+    kind: OperationKind.DETACHED,
+    policy: Continuity.KEEP,
+    maxMinutes
   });
+  const port = operation.port();
   const done = Promise.resolve()
     .then(() =>
-      task({
-        signal: controller.signal,
-        post: port.post
+      registry.run({
+        operation,
+        task: () =>
+          task({
+            signal: operation.signal,
+            post: port.send
+          })
       })
     )
-    .finally(() => {
-      clearTimeout(timer);
-
-      if (running.get(name) === record) {
-        running.delete(name);
-      }
-    });
-  record.done = done;
-  running.set(name, record);
-  return Object.assign(viewOf(record), {
+    .finally(() => registry.endOperation(operation));
+  operation.value = done;
+  return Object.assign(viewOf(operation), {
     isReused: false,
     done
   });
@@ -102,8 +86,8 @@ export function runDetached<Result>(
 /** What runs now, for new code to find: `operations.running("upload")?.done`, or its port. */
 export const operations = {
   running(name: string) {
-    const record = operationsState().running.get(name);
-    return record && viewOf(record);
+    const operation = operationsHost().running(name).find(isDetached);
+    return operation && viewOf(operation);
   },
-  all: () => [...operationsState().running.values()].map(viewOf)
+  all: () => operationsHost().running().filter(isDetached).map(viewOf)
 };

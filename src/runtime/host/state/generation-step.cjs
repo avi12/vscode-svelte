@@ -33,7 +33,6 @@ const Effect = Object.freeze({
   ACTIVATE_PREVIOUS: "activate-previous",
   OPERATION_OPEN: OperationEffect.OPERATION_OPEN,
   OPERATION_CLOSE: OperationEffect.OPERATION_CLOSE,
-  OPERATION_ABORT: OperationEffect.OPERATION_ABORT,
   DEFER_DEACTIVATE: OperationEffect.DEFER_DEACTIVATE
 });
 
@@ -56,7 +55,6 @@ const ClockGeneration = Object.freeze({
  * @property {string | undefined} [to] For a refusal: what it was asked to move to.
  * @property {import("./operation-step.cjs").OperationInfo} [operation] For an operation effect: which one.
  * @property {boolean} [isKeepingOperations] For `RELEASE_HANDLES`: leave the handles an operation owns.
- * @property {number} [minutes] For `OPERATION_ABORT`: the bound it ran past.
  */
 /** @typedef {{ name: string, generation: number, phase: import("./states.cjs").Phase | undefined } & import("./operation-step.cjs").OperationState} GenerationState */
 /**
@@ -70,7 +68,7 @@ const ClockGeneration = Object.freeze({
  */
 
 /**
- * @param {{ state: GenerationState, isForced?: boolean }} parts
+ * @param {{ state: GenerationState, isForced?: boolean | undefined }} parts
  * @returns {EffectData[]} What stopping undoes, in order; every one runs even when an earlier one threw. With operations
  *   open, registrations are disposed now but `deactivate` and the operations' handles wait for the last to settle
  */
@@ -108,7 +106,7 @@ function teardown({ state, isForced }) {
 }
 
 /**
- * @param {{ state: GenerationState, effects: EffectData[], isForced?: boolean }} step A move to `STOPPING`
+ * @param {{ state: GenerationState, effects: EffectData[], isForced?: boolean | undefined }} step A move to `STOPPING`
  * @returns {{ state: GenerationState, effects: EffectData[] }} The step, marked as owing `deactivate` when it was deferred
  */
 function markDeferred({ state, effects, isForced }) {

@@ -598,11 +598,14 @@ which `TreeView.reveal` needs
 
 Anything that runs long, whether an upload, a sync loop, a poller, a server loop, a child process, a session or
 indexing, can run detached: outside the generation that started it, so a hot swap leaves it running. Its `signal`
-aborts only on the user's cancel (`cancel()`), the end of the extension, or `maxMinutes` (default 30)
+aborts only on the user's cancel (`cancel()`), the end of the extension, or `maxMinutes` (default
+`DEFAULT_MAX_OPERATION_MINUTES`, 30). `runDetached` takes a `DetachedParts<Result>`, its `task` a `DetachedContext`,
+`port(guard)` answers an `OperationPort<Value>` (`post`, `latest`, `subscribe`), and `holdResource` takes a
+`ResourceSpec<Resource>`
 
 | Function                                                      | Returns                                                                              |
 | ------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| `runDetached(name, task, { reuse?, maxMinutes? })`            | `DetachedHandle<Result>`: `done`, `port(guard)`, `cancel()`, `id`, `isReused`        |
+| `runDetached({ name, task, reuse?, isResult?, maxMinutes? })` | `DetachedHandle<Result>`: `done`, `port(guard)`, `cancel()`, `id`, `isReused`        |
 | `operations.running(name)` / `operations.all()`               | the running `OperationView` (`done`, `port(guard)`, `cancel()`), or none             |
 | `holdResource({ name, continuity, open, close, isResource })` | `Promise<HeldResource<Resource>>`: `resource`, `isTaken`, `port(guard)`, `release()` |
 
@@ -614,10 +617,18 @@ state through `port(guard).latest()`), `CLOSE_ON_SWAP` (closed at the swap; new 
 
 ```ts
 // A stream consumer
-runDetached("upload", ({ signal, post }) => pipeline(source, sink, { signal }), { reuse: Reuse.BY_NAME });
+runDetached({
+  name: "upload",
+  task: ({ signal }) => pipeline(source, sink, { signal }),
+  reuse: Reuse.BY_NAME,
+  isResult: isUploaded
+});
 // A poller loop
-runDetached("poll", async ({ signal }) => {
-  while (!signal.aborted) await tick(signal);
+runDetached({
+  name: "poll",
+  async task({ signal }) {
+    while (!signal.aborted) await tick(signal);
+  }
 });
 // A child process, kept across swaps
 const server = await holdResource({

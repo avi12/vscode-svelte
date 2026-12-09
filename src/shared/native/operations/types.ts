@@ -1,10 +1,13 @@
 // The types of detached operations, which `vscode-svelte/native` exports and the runtime's session reads
-import * as z from "zod";
+// What a host imports of these may not come from a CommonJS file, so the constants the runtime shares are written here
+// and in `live/operations.cjs`; a test keeps the two the same
 
-import { createGuard } from "#lib/zod-guard.ts";
-import { AbortCause } from "#shared/native/operations/key.cjs";
-
-export { AbortCause };
+/** Why an operation's signal aborted, which is the signal's `reason`. */
+export const AbortCause = {
+  USER: "user",
+  SHUTDOWN: "shutdown",
+  MAX_HOLD: "max-hold"
+} as const;
 /** One of the {@link AbortCause} values. */
 export type AbortCauseValue = (typeof AbortCause)[keyof typeof AbortCause];
 
@@ -13,6 +16,17 @@ export const Reuse = { BY_NAME: "name" } as const;
 
 /** How long an operation may run before it is cut off, unless `maxMinutes` says otherwise. */
 export const DEFAULT_MAX_OPERATION_MINUTES = 30;
+
+/** The `globalThis` slot the session publishes its registry in; the key of `Symbol.for`. */
+export const OPERATIONS_SLOT_KEY = "vscode-svelte.operations";
+
+/** What kind of work an operation is. */
+export const OperationKind = {
+  INVOCATION: "invocation",
+  PROGRESS: "progress",
+  DETACHED: "detached",
+  RESOURCE: "resource"
+} as const;
 
 /** What a listener of a port gets. */
 export type PortListener<Value> = (value: Value) => void;
@@ -27,8 +41,12 @@ export interface OperationPort<Value> {
   subscribe(listener: PortListener<Value>): () => void;
 }
 
-/** What `runDetached` takes besides the task. */
-export interface DetachedOptions<Result> {
+/** What `runDetached` takes. */
+export interface DetachedParts<Result> {
+  /** What it is called, which is how new code finds it. */
+  name: string;
+  /** The work; its result is the operation's. */
+  task: (context: DetachedContext) => Promise<Result>;
   /** Tells the result of a reused operation, which may have been started by other code; needed with `reuse`. */
   isResult?: (value: unknown) => value is Result;
   /** `"name"`: when an operation of this name runs, return it rather than starting a second. */
@@ -66,50 +84,6 @@ export interface DetachedContext {
   post(value: unknown): void;
 }
 
-/** One running operation, as kept in the slot. */
-export interface OperationRecord {
-  id: number;
-  name: string;
-  startedAt: number;
-  controller: AbortController;
-  done: Promise<unknown>;
-  latest: {
-    value: unknown;
-    has: boolean;
-  };
-  listeners: Set<PortListener<unknown>>;
-}
-
-/** One held resource, as kept in the slot. */
-export interface ResourceRecord {
-  name: string;
-  continuity: ContinuityValue;
-  value: unknown;
-  controller: AbortController;
-  latest: {
-    value: unknown;
-    has: boolean;
-  };
-  listeners: Set<PortListener<unknown>>;
-  close(): Promise<void>;
-}
-
-const slotSchema = z.object({
-  running: z.custom<Map<string, OperationRecord>>(value => value instanceof Map),
-  resources: z.custom<Map<string, ResourceRecord>>(value => value instanceof Map),
-  counter: z.object({ next: z.number() })
-});
-
-/** What the slot holds. */
-export interface OperationsState {
-  running: Map<string, OperationRecord>;
-  resources: Map<string, ResourceRecord>;
-  counter: { next: number };
-}
-
-/** Whether a value is the slot's state. */
-export const isOperationsState = createGuard(slotSchema);
-
 /** What happens to a long-lived resource when the code that opened it is swapped. */
 export const Continuity = {
   /** It stays open and the new code asking for the same name gets the same resource. */
@@ -145,10 +119,4 @@ export interface HeldResource<Resource> {
   port<State>(guard: (value: unknown) => value is State): OperationPort<State>;
   /** Closes it now. */
   release(): Promise<void>;
-}
-
-/** What a host slot may offer for generations; absent in tests and where nothing swaps. */
-export interface GenerationHost {
-  /** Calls `callback` when the generation that is current now is retired by a swap. */
-  onRetire(callback: () => void): void;
 }

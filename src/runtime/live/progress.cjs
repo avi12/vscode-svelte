@@ -2,8 +2,6 @@
 // `window.withProgress` as an operation: what the task starts is owned by the operation, which a swap leaves running
 // and which ends, with everything it holds, when the task settles
 "use strict";
-const { invoke } = require("./invocations.cjs");
-
 const { OperationKind } = require("./operations.cjs");
 const UNTITLED = "progress";
 
@@ -17,8 +15,8 @@ const UNTITLED = "progress";
  * @param {(...args: any[]) => any} parts.real  VS Code's `withProgress`, on its own `window`
  */
 function createWithProgress({ operations, currentScope, generationOf, real }) {
-  /** @param {{ title?: string } | undefined} options @param {(...args: any[]) => any} task */
-  function withProgress(options, task) {
+  /** @param {[options: { title?: string } | undefined, task: (...args: any[]) => any]} args VS Code's own arguments */
+  function withProgress(...[options, task]) {
     const name = options?.title ?? UNTITLED;
     const scope = currentScope();
     const operation = operations.open({
@@ -27,19 +25,15 @@ function createWithProgress({ operations, currentScope, generationOf, real }) {
       generation: generationOf(),
       kind: OperationKind.PROGRESS
     });
-    const end = () => operations.endOperation(operation);
-    /** @param {unknown} progress @param {unknown} token */
-    function inOperation(progress, token) {
+    function end() {
+      operations.endOperation(operation);
+    }
+    /** @param {unknown[]} given The progress and the token */
+    function inOperation(...given) {
       try {
         const result = operations.run({
           operation,
-          task: () =>
-            invoke({
-              label: name,
-              scope,
-              isOperation: true,
-              task: () => task(progress, token)
-            })
+          task: () => task(...given)
         });
         Promise.resolve(result).then(end, end);
         return result;

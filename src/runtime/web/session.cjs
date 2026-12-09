@@ -11,8 +11,8 @@ const { createOwnerLookup } = require("../host/module-graph.cjs");
 const { createSwapperState } = require("../host/state/states.cjs");
 const { createSwapper } = require("../host/swapper.cjs");
 const { staleUnits } = require("../host/changes/units.cjs");
-const { shutdownOperations } = require("../../shared/native/operations/key.cjs");
 const { createLiveApi } = require("../live-api.cjs");
+const { createOperationsPort } = require("../live/operations.cjs");
 const { isImageFile } = require("../live/kept/views/icon-files.cjs");
 const { createGenerationClock } = require("../relay/generation-clock.cjs");
 const { CORE_VERSION, takeOver } = require("../swap/handover.cjs");
@@ -213,6 +213,7 @@ async function start({ url, context, exports, log, replace, handed: released }) 
     log,
     clock,
     fetchAs: relay.fetchAs,
+    operations: createOperationsPort(live.operations),
     state: core.generations
   });
   let planText = (await bridge.plan()).text;
@@ -338,15 +339,20 @@ async function start({ url, context, exports, log, replace, handed: released }) 
     await swapper.close();
   }
 
-  async function stop() {
+  /** Ends this session's code. What runs detached is left, as a successor session takes it over. */
+  async function end() {
     await detach();
     await generations.stopAll();
-    // Only the end of the extension aborts what runs detached; a swap leaves it
-    shutdownOperations();
     logDisposeErrors({
       errors: live.dispose(),
       log
     });
+  }
+
+  /** The end of the extension: the only time what runs detached is aborted. */
+  async function stop() {
+    live.operations.dispose();
+    await end();
   }
 
   return {
@@ -355,7 +361,7 @@ async function start({ url, context, exports, log, replace, handed: released }) 
     async release(modules) {
       const stale = staleUnits(modules);
       if (stale.isEverything) {
-        await stop();
+        await end();
         return undefined;
       }
 
@@ -366,7 +372,7 @@ async function start({ url, context, exports, log, replace, handed: released }) 
         core.swapper.isReconfigureNeeded = true;
       }
 
-      core.discard = stop;
+      core.discard = end;
       return core;
     }
   };

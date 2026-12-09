@@ -30,7 +30,7 @@ const SESSION: OperationInfo = {
   startedAt: STARTED_AT
 };
 
-function running(operations: OperationInfo[] = []): GenerationState {
+function running(operations: OperationInfo[] = []) {
   return {
     name: "main",
     generation: 2,
@@ -44,13 +44,30 @@ function types(effects: { type: string }[]) {
   return effects.map(({ type }) => type);
 }
 
-function apply(
-  state: GenerationState,
-  ...events: {
+/** Feeds the events to the state in turn, as `apply(state)(...events)`. */
+function from(state: GenerationState) {
+  return (
+    ...events: {
+      type: string;
+      [key: string]: unknown;
+    }[]
+  ) =>
+    apply({
+      state,
+      events
+    });
+}
+
+function apply({
+  state,
+  events
+}: {
+  state: GenerationState;
+  events: {
     type: string;
     [key: string]: unknown;
-  }[]
-) {
+  }[];
+}) {
   const all: {
     type: string;
     message?: string;
@@ -72,7 +89,7 @@ function apply(
 
 describe("operations in the step of a generation", () => {
   it("stops at once with nothing open: deactivate runs and nothing is deferred", () => {
-    const { state, effects } = apply(running(), { type: GenerationEvent.STOP });
+    const { state, effects } = from(running())({ type: GenerationEvent.STOP });
     assert.deepEqual(types(effects), [
       Effect.DEACTIVATE,
       Effect.DISPOSE_SUBSCRIPTIONS,
@@ -84,7 +101,7 @@ describe("operations in the step of a generation", () => {
 
   for (const operation of [STREAM, POLLER, SESSION]) {
     it(`defers deactivate while a ${operation.kind} operation is open`, () => {
-      const { state, effects } = apply(running([operation]), { type: GenerationEvent.STOP });
+      const { state, effects } = from(running([operation]))({ type: GenerationEvent.STOP });
       assert.deepEqual(types(effects), [
         Effect.DISPOSE_SUBSCRIPTIONS,
         Effect.DISPOSE_REGISTRATIONS,
@@ -97,7 +114,7 @@ describe("operations in the step of a generation", () => {
   }
 
   it("a forced stop (shutdown) keeps nothing alive", () => {
-    const { effects, state } = apply(running([STREAM]), {
+    const { effects, state } = from(running([STREAM]))({
       type: GenerationEvent.STOP,
       isForced: true
     });
@@ -106,13 +123,13 @@ describe("operations in the step of a generation", () => {
   });
 
   it("closes each operation as it settles and runs the late deactivate after the last", () => {
-    const stopped = apply(running([STREAM, POLLER]), { type: GenerationEvent.STOP }).state;
-    const first = apply(stopped, {
+    const stopped = from(running([STREAM, POLLER]))({ type: GenerationEvent.STOP }).state;
+    const first = from(stopped)({
       type: GenerationEvent.OPERATION_SETTLED,
       operationId: "a"
     });
     assert.deepEqual(types(first.effects), [Effect.OPERATION_CLOSE]);
-    const last = apply(first.state, {
+    const last = from(first.state)({
       type: GenerationEvent.OPERATION_SETTLED,
       operationId: "b"
     });
@@ -122,7 +139,7 @@ describe("operations in the step of a generation", () => {
   });
 
   it("settling on a generation that still runs only closes the operation", () => {
-    const { effects } = apply(running([STREAM]), {
+    const { effects } = from(running([STREAM]))({
       type: GenerationEvent.OPERATION_SETTLED,
       operationId: "a"
     });
@@ -131,21 +148,20 @@ describe("operations in the step of a generation", () => {
 
   it("ignores a settle or expiry of an operation it does not hold, and a second settle", () => {
     assert.deepEqual(
-      apply(running(), {
+      from(running())({
         type: GenerationEvent.OPERATION_SETTLED,
         operationId: "zz"
       }).effects,
       []
     );
     assert.deepEqual(
-      apply(running(), {
+      from(running())({
         type: GenerationEvent.OPERATION_EXPIRED,
         operationId: "zz"
       }).effects,
       []
     );
-    const twice = apply(
-      running([STREAM]),
+    const twice = from(running([STREAM]))(
       {
         type: GenerationEvent.OPERATION_SETTLED,
         operationId: "a"
@@ -159,8 +175,7 @@ describe("operations in the step of a generation", () => {
   });
 
   it("opens an operation once: watch it, and ignore a repeat", () => {
-    const { state, effects } = apply(
-      running(),
+    const { state, effects } = from(running())(
       {
         type: GenerationEvent.OPERATION_OPEN,
         operation: STREAM
@@ -174,25 +189,19 @@ describe("operations in the step of a generation", () => {
     assert.equal(state.operations?.length, 1);
   });
 
-  it("cuts off an operation past its bound: a visible log, abort, then the same release as a settle", () => {
-    const stopped = apply(running([STREAM]), { type: GenerationEvent.STOP }).state;
-    const { effects, state } = apply(stopped, {
+  it("cuts off an operation past its bound: a visible log, then the same release as a settle", () => {
+    const stopped = from(running([STREAM]))({ type: GenerationEvent.STOP }).state;
+    const { effects, state } = from(stopped)({
       type: GenerationEvent.OPERATION_EXPIRED,
       operationId: "a",
       minutes: 5
     });
-    assert.deepEqual(types(effects), [
-      Effect.LOG,
-      Effect.OPERATION_ABORT,
-      Effect.OPERATION_CLOSE,
-      Effect.DEFER_DEACTIVATE,
-      Effect.LOG
-    ]);
+    assert.deepEqual(types(effects), [Effect.LOG, Effect.OPERATION_CLOSE, Effect.DEFER_DEACTIVATE, Effect.LOG]);
     assert.match(effects[0]?.message ?? "", /^Cut off operation "stream consumer" after 5 minutes/);
     assert.equal(state.isDeactivateDeferred, false);
-    // the abort's own settle arrives later and changes nothing
+    // its settle arrives later and changes nothing
     assert.deepEqual(
-      apply(state, {
+      from(state)({
         type: GenerationEvent.OPERATION_SETTLED,
         operationId: "a"
       }).effects,
@@ -202,18 +211,15 @@ describe("operations in the step of a generation", () => {
 
   it("a RESOURCE session outlives several swaps: only its generation's last release runs deactivate", () => {
     // Swap 1 stops generation 2 with the session open; generation 3 starts and is stopped by swap 2, each with the session
-    const first = apply(running([SESSION]), { type: GenerationEvent.STOP });
-    const second = apply(
-      {
-        ...running([SESSION]),
-        generation: 3
-      },
-      { type: GenerationEvent.STOP }
-    );
+    const first = from(running([SESSION]))({ type: GenerationEvent.STOP });
+    const second = from({
+      ...running([SESSION]),
+      generation: 3
+    })({ type: GenerationEvent.STOP });
     assert.equal(first.state.isDeactivateDeferred, true);
     assert.equal(second.state.isDeactivateDeferred, true);
     assert.ok(![...first.effects, ...second.effects].some(({ type }) => type === Effect.DEACTIVATE));
-    const ended = apply(first.state, {
+    const ended = from(first.state)({
       type: GenerationEvent.OPERATION_SETTLED,
       operationId: "s1"
     });

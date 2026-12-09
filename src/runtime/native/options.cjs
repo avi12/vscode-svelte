@@ -17,6 +17,7 @@ const VSCODE_SPECIFIER = "vscode";
  * @property {ReadonlyArray<readonly [string, string]>} [defines] The host Vite config's `define`, each name with the
  *   expression that replaces it.
  * @property {string} [pluginConfig] The host Vite config, when it has plugins, which then run over each host module.
+ * @property {number} [maxOperationMinutes] How long an operation of a swapped-out generation may run, in minutes.
  * @property {string} swapMessage Passed on to the live API.
  * @property {string} originGlobal The name the host modules read `origin` by.
  * @property {string} origin Where the webviews are served.

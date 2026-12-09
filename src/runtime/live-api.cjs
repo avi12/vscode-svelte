@@ -44,26 +44,34 @@ const { createStore } = require("./swap/kernel.cjs");
  * @param {() => unknown} [parts.manifest]  The extension's description now, which holds the views it contributes
  * @param {() => string | undefined} [parts.ownId]  The extension's id
  * @param {boolean} [parts.hasPageClient]  Whether pages take their new versions in place
- * @param {{ registry: import("./live/progress.cjs").OperationsPort, generationOf: () => number }} [parts.operations]
- *   The operations in flight; with them `window.withProgress` is an operation
  */
 function createLiveApi(parts) {
   const { vscode, swapMessage, ownerOf, panelState, l10n, note, store = createStore(), treeItem } = parts;
   const { manifest = () => undefined, ownId = () => undefined } = parts;
-  const { generation, handles, surfaces, storage, panels, linkCommands, kept, views, customEditors, insets } =
-    createLazyParts({
-      vscode,
-      swapMessage,
-      store,
-      ownerOf,
-      panelState,
-      note,
-      treeItem,
-      manifest,
-      ownId,
-      hasPageClient: parts.hasPageClient,
-      operations: parts.operations
-    });
+  const {
+    generation,
+    handles,
+    operations,
+    surfaces,
+    storage,
+    panels,
+    linkCommands,
+    kept,
+    views,
+    customEditors,
+    insets
+  } = createLazyParts({
+    vscode,
+    swapMessage,
+    store,
+    ownerOf,
+    panelState,
+    note,
+    treeItem,
+    manifest,
+    ownId,
+    hasPageClient: parts.hasPageClient
+  });
 
   const modules = /** @type {Record<string, object | undefined>} */ (/** @type {unknown} */ (vscode));
   /** Built at the first touch, with the forward and answers of the version then current. */
@@ -246,6 +254,7 @@ function createLiveApi(parts) {
     ...scoping,
     disposeGeneration,
     handles,
+    operations,
     beginSwap: () => insets.get().beginSwap(),
     visibleViews: () => views.get().visibleViews(),
     forgetViews: (/** @type {Parameters<typeof kept.forgetViews>} */ ...args) => kept.forgetViews(...args),

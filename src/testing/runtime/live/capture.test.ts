@@ -7,6 +7,9 @@ import { createServer } from "node:net";
 import { describe, it } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 
+import * as z from "zod";
+
+import { createGuard } from "#lib/zod-guard.ts";
 import { createHandles } from "#runtime/live/handles/registry.cjs";
 import { createTimers } from "#runtime/live/handles/timers.cjs";
 import { currentInvocation, currentOwner, invoke } from "#runtime/live/invocations.cjs";
@@ -17,6 +20,11 @@ import { createStackOwner } from "#runtime/native/modules/tracked/stack-owner.cj
 import { createTrackedBuiltins } from "#runtime/native/modules/tracked/tracked-builtins.cjs";
 import { createGenerationClock } from "#runtime/relay/generation-clock.cjs";
 import { createStore } from "#runtime/swap/kernel.cjs";
+
+const waitSchema = z.custom<(milliseconds: number, value: string) => Promise<string>>(
+  value => value instanceof Function
+);
+const isWait = createGuard(waitSchema);
 
 const SCOPE = "entry";
 const TICK_MS = 10;
@@ -41,11 +49,12 @@ function setup() {
     generationOf: () => 1,
     real: (_options: unknown, task: (progress: unknown, token: unknown) => unknown) => task({}, {})
   });
-  const swap = () =>
+  function swap() {
     handles.release({
       scope: SCOPE,
       generation: 1
     });
+  }
   return {
     handles,
     operations,
@@ -60,7 +69,7 @@ describe("invocations", () => {
     invoke({
       label: "quick",
       scope: SCOPE,
-      task: () => {
+      task() {
         inside = currentInvocation();
       }
     });
@@ -69,19 +78,17 @@ describe("invocations", () => {
   });
 
   it("an async call is pending, with an owner, until its promise settles", async () => {
-    let finish = () => {};
+    const gate = Promise.withResolvers<void>();
     const result = invoke({
       label: "slow",
       scope: SCOPE,
-      task: async () => {
+      async task() {
         const owner = currentOwner();
-        await new Promise<void>(resolve => {
-          finish = resolve;
-        });
+        await gate.promise;
         return owner;
       }
     });
-    finish();
+    gate.resolve();
     assert.equal((await result)?.lifetime, "operation");
   });
 });
@@ -91,19 +98,17 @@ describe("work inside a progress operation", () => {
     const { handles, withProgress, swap } = setup();
     const timers = createTimers({ handles });
     let ticks = 0;
-    let finish = () => {};
+    const gate = Promise.withResolvers<void>();
     const task = withProgress({ title: "poll" }, async () => {
       timers.setInterval(() => (ticks += 1), TICK_MS);
-      await new Promise<void>(resolve => {
-        finish = resolve;
-      });
+      await gate.promise;
     });
-    context.after(() => finish());
+    context.after(() => gate.resolve());
     swap();
     const before = ticks;
     await sleep(SETTLE_MS);
     assert.ok(ticks > before, "still ticking after the swap");
-    finish();
+    gate.resolve();
     await task;
     await sleep(TICK_MS * 2);
     const after = ticks;
@@ -114,7 +119,8 @@ describe("work inside a progress operation", () => {
   it("a backoff wait resolves after a swap inside it, and never outside", async () => {
     const { handles, withProgress, swap } = setup();
     const { modules } = createTrackedBuiltins(handles);
-    const wait = modules.get("timers/promises")?.["setTimeout"] as (ms: number, value: string) => Promise<string>;
+    const wait: unknown = modules.get("timers/promises")?.["setTimeout"];
+    assert.ok(isWait(wait));
     const inside = withProgress({ title: "retry" }, () => wait(SETTLE_MS, "retried"));
     const outside = wait(SETTLE_MS, "lost");
     swap();
@@ -130,23 +136,26 @@ describe("work inside a progress operation", () => {
       isDependency: () => true,
       fetch: undefined
     });
-    context.after(claimWith({ token: "child-test", claimant: stackOwner.claim }));
-    let finish = () => {};
+    context.after(
+      claimWith({
+        token: "child-test",
+        claimant: stackOwner.claim
+      })
+    );
+    const gate = Promise.withResolvers<void>();
     let exited: Promise<unknown> = Promise.resolve();
     const task = withProgress({ title: "tool" }, async () => {
       const child = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"]);
       exited = once(child, "exit");
       await once(child, "spawn");
-      await new Promise<void>(resolve => {
-        finish = resolve;
-      });
+      await gate.promise;
     });
-    context.after(() => finish());
+    context.after(() => gate.resolve());
     await sleep(SETTLE_MS);
     swap();
     const state = await Promise.race([exited.then(() => "exited"), sleep(SETTLE_MS, "alive")]);
     assert.equal(state, "alive");
-    finish();
+    gate.resolve();
     await task;
     await exited;
   });
@@ -158,7 +167,12 @@ describe("work inside a progress operation", () => {
       isDependency: () => true,
       fetch: undefined
     });
-    context.after(claimWith({ token: "plain-child-test", claimant: stackOwner.claim }));
+    context.after(
+      claimWith({
+        token: "plain-child-test",
+        claimant: stackOwner.claim
+      })
+    );
     const child = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"]);
     context.after(() => child.kill());
     await once(child, "spawn");
@@ -176,7 +190,12 @@ describe("sockets of a session", () => {
       isDependency: () => true,
       fetch: undefined
     });
-    context.after(claimWith({ token: "socket-test", claimant: stackOwner.claim }));
+    context.after(
+      claimWith({
+        token: "socket-test",
+        claimant: stackOwner.claim
+      })
+    );
     const plain = createServer().listen(0);
     const session = invoke({
       label: "startSession",

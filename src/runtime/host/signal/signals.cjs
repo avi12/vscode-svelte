@@ -1,13 +1,15 @@
 // @ts-check
 // What `dev` asks of the running loader for a change its file watcher does not see, such as new dependencies
 "use strict";
-const { readFileSync, unwatchFile, watchFile } = require("node:fs");
+const { appendFileSync, readFileSync, unwatchFile, watchFile } = require("node:fs");
 const path = require("node:path");
 const { POLL_MILLISECONDS } = require("../../companions/poll-file.cjs");
 const { announceReader } = require("./reader-announcement.cjs");
 
 /** Beside the installed entry, whose folder also holds this runtime. Must match `SIGNAL_FILE` of `protocol.ts`. */
 const SIGNAL_FILE = path.resolve(__dirname, "..", "..", "..", "vscode-svelte.signal");
+/** Where the host reports what a swap left running, beside the signal file. Must match `REPORT_FILE_SUFFIX` of `session/report.rs`. */
+const REPORT_FILE = `${SIGNAL_FILE}.report`;
 /** @param {string} file */
 function read(file) {
   try {
@@ -114,8 +116,30 @@ function listenForSignals({ onReconfigure, onReplace, log, file = SIGNAL_FILE, s
   };
 }
 
+/**
+ * What the host tells `dev` about a swap, one JSON object a line: which operations it left running, and when one ends.
+ * `dev` only reads it.
+ * @param {{ file: string }} parts Where the lines go
+ * @returns {(line: object) => void} Appends one line; never throws
+ */
+function createReporter({ file }) {
+  return line => {
+    try {
+      appendFileSync(
+        file,
+        `${JSON.stringify(line)}
+`
+      );
+    } catch {
+      // Reporting is for the dev's eyes; the swap does not depend on it
+    }
+  };
+}
+
 module.exports = {
+  createReporter,
   POLL_MILLISECONDS,
+  REPORT_FILE,
   parseSignal,
   listenForSignals
 };

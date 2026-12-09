@@ -15,12 +15,11 @@ const { disposeSubscriptions } = require("./teardown.cjs");
  * @param {() => void} parts.reportManifest Says what the manifest lacks.
  * @param {(parts: { entry: import("./generation-types.cjs").Running, name: string, operation: import("./operation-step.cjs").OperationInfo | undefined }) => void} [parts.watch]
  *   Listens for the operation to settle, and for its bound to run out.
- * @param {(parts: { name: string, operation: import("./operation-step.cjs").OperationInfo | undefined, minutes: number | undefined }) => void} [parts.abort]
- *   Aborts an operation that ran past its bound.
+ * @param {(operation: import("./operation-step.cjs").OperationInfo | undefined) => void} [parts.close] Ends a settled operation's registry entry.
  * @returns {(parts: { entry: import("./generation-types.cjs").Running, name: string }) => import("./shell.cjs").Handlers}
  *   The handlers for one entrypoint
  */
-function createHandlers({ live, log, deactivate, retire, publish, reportManifest, watch, abort }) {
+function createHandlers({ live, log, deactivate, retire, publish, reportManifest, watch, close }) {
   return ({ entry, name }) => ({
     [Effect.DEACTIVATE]: () =>
       live.runInScope({
@@ -48,13 +47,7 @@ function createHandlers({ live, log, deactivate, retire, publish, reportManifest
         name,
         operation
       }),
-    [Effect.OPERATION_CLOSE]: ({ operation }) => live.handles?.endOperation?.(operation),
-    [Effect.OPERATION_ABORT]: ({ operation, minutes }) =>
-      abort?.({
-        name,
-        operation,
-        minutes
-      }),
+    [Effect.OPERATION_CLOSE]: ({ operation }) => close?.(operation),
     [Effect.DEFER_DEACTIVATE]: () =>
       live.runInScope({
         scope: name,
