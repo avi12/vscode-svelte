@@ -41,7 +41,7 @@ const UNREAD: [&str; 27] = [
 const RESOLUTION: [&str; 3] = ["type", "imports", "exports"];
 /// The keys the running extension takes live: through its description, which the loader writes,
 /// the listing the loader refreshes, or the companions.
-const APPLIED: [&str; 14] = [
+const APPLIED: [&str; 15] = [
     key::DISPLAY_NAME,
     "description",
     key::ICON,
@@ -53,11 +53,12 @@ const APPLIED: [&str; 14] = [
     "extensionPack",
     "l10n",
     key::MAIN,
+    // A desktop window runs `main` and never reads it
+    "browser",
     key::NAME,
     key::PUBLISHER,
     key::METADATA,
 ];
-const BROWSER: &str = "browser";
 const EXTENSION_KIND: &str = "extensionKind";
 const TRUST: &str = "untrustedWorkspaces";
 const VIRTUAL: &str = "virtualWorkspaces";
@@ -93,22 +94,32 @@ fn is_support_changed(before: Option<&Value>, after: Option<&Value>) -> bool {
     read(before) != read(after)
 }
 
+/// How the window the installed copy runs in reads its manifest.
+#[derive(Debug, Clone, Copy, Default)]
+pub(super) struct Window {
+    /// Whether activation is left to the events.
+    pub(super) is_lazy: bool,
+    /// Whether the copy is installed on a VS Code server, which a remote window runs it on.
+    pub(super) is_remote: bool,
+}
+
 /// The line a change of `name` is told with, if it is told at all.
-fn notice(name: &str, before: &Manifest, after: &Manifest, is_lazy: bool) -> Option<String> {
+fn notice(name: &str, before: &Manifest, after: &Manifest, window: Window) -> Option<String> {
     match name {
-        EXTENSION_KIND => Some(format!(
-            "{name}: VS Code picks the extension host when it adds the extension; reload the window"
-        )),
-        BROWSER => (before.contains_key(name) != after.contains_key(name)).then(|| {
-            format!("{name}: the web extension host reads it when it adds the extension; restart dev and reload the window")
+        // A local window has one Node extension host, which runs it whatever it prefers
+        EXTENSION_KIND => window.is_remote.then(|| {
+            format!("{name}: VS Code picked this extension's host when it added it, and keeps it while it runs")
         }),
+        key::CONTRIBUTES => Some(
+            "contributes.chatSessions: VS Code reads it when the window loads; a status bar item opens a session of an added type".to_owned(),
+        ),
         key::API_PROPOSALS => after.contains_key(name).then(|| {
             format!("{name}: the extension's code can call it now; a contribution VS Code gates on it needs VS Code started with --enable-proposed-api")
         }),
         key::CAPABILITIES => is_support_changed(before.get(name), after.get(name)).then(|| {
             format!("{name}: dev emulates it; VS Code's own trust banner and enablement follow at the next window")
         }),
-        key::ACTIVATION_EVENTS => is_lazy.then(|| {
+        key::ACTIVATION_EVENTS => window.is_lazy.then(|| {
             format!("{name}: lazy activation reads them when the window loads; reload to try them")
         }),
         _ => {
@@ -123,17 +134,17 @@ fn notice(name: &str, before: &Manifest, after: &Manifest, is_lazy: bool) -> Opt
 }
 
 /// What differs between the installed manifest `before` and `after`.
-pub(super) fn compare(before: &Manifest, after: &Manifest, is_lazy: bool) -> Changes {
+pub(super) fn compare(before: &Manifest, after: &Manifest, window: Window) -> Changes {
     let names = changed_keys(before, after);
     Changes {
         is_read_changed: names.iter().any(|name| {
-            let is_activation = *name == key::ACTIVATION_EVENTS && !is_lazy;
+            let is_activation = *name == key::ACTIVATION_EVENTS && !window.is_lazy;
             !is_activation && !UNREAD.contains(name)
         }),
         is_resolution_changed: names.iter().any(|name| RESOLUTION.contains(name)),
         notices: names
             .iter()
-            .filter_map(|name| notice(name, before, after, is_lazy))
+            .filter_map(|name| notice(name, before, after, window))
             .collect(),
     }
 }
@@ -142,7 +153,7 @@ pub(super) fn compare(before: &Manifest, after: &Manifest, is_lazy: bool) -> Cha
 mod tests {
     use serde_json::{json, Value};
 
-    use super::{compare, Changes};
+    use super::{compare, Changes, Window};
     use crate::install::manifest::Manifest;
 
     fn manifest(value: Value) -> Manifest {
@@ -153,7 +164,11 @@ mod tests {
     }
 
     fn compared(before: Value, after: Value) -> Changes {
-        compare(&manifest(before), &manifest(after), false)
+        let window = Window {
+            is_lazy: false,
+            is_remote: true,
+        };
+        compare(&manifest(before), &manifest(after), window)
     }
 
     #[test]
@@ -178,9 +193,13 @@ mod tests {
             "capabilities": { "virtualWorkspaces": false },
             "somethingNew": 1
         });
-        assert_eq!(compared(json!({}), after).notices.len(), 4);
-        let moved = compared(json!({ "browser": "a" }), json!({ "browser": "b" }));
-        assert_eq!(moved.notices, Vec::<String>::new());
+        assert_eq!(compared(json!({}), after).notices.len(), 3);
+        let local = compare(
+            &manifest(json!({})),
+            &manifest(json!({ "extensionKind": ["ui"], "browser": "./web.cjs" })),
+            Window::default(),
+        );
+        assert_eq!(local.notices, Vec::<String>::new());
         let settings = json!({ "capabilities": { "untrustedWorkspaces": { "restrictedConfigurations": ["a"] } } });
         assert_eq!(compared(json!({}), settings).notices, Vec::<String>::new());
     }

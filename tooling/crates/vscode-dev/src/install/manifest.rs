@@ -105,6 +105,15 @@ fn dated_icon(folder: &Path, root: &Path, source: &Manifest) -> Result<Option<St
     Ok(Some(name))
 }
 
+/// Whether `folder` is among a VS Code server's extensions, such as `~/.vscode-server/extensions`.
+fn is_on_server(folder: &Path) -> bool {
+    folder.components().any(|part| {
+        part.as_os_str()
+            .to_string_lossy()
+            .starts_with(".vscode-server")
+    })
+}
+
 /// What [`sync`] writes besides the source.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Written<'a> {
@@ -156,5 +165,9 @@ pub(super) fn sync(folder: &Path, source: &Manifest, written: Written<'_>) -> Re
         text.push('\n');
         fs::write(&file, text).map_err(Error::on("cannot write", &file))?;
     }
-    Ok(changes::compare(&installed, &next, written.is_lazy))
+    let window = changes::Window {
+        is_lazy: written.is_lazy,
+        is_remote: is_on_server(folder),
+    };
+    Ok(changes::compare(&installed, &next, window))
 }

@@ -109,7 +109,8 @@ link needs `enableCommandUris` and `vscode-svelte/page`
 | `main`                                             | Nothing to apply: the running loader stays where it is                                                                    |
 | `name`, `publisher`                                | A new extension takes over once no view of the old one is open, with its state and storage folders; secrets do not follow |
 | `contributes.typescriptServerPlugins`              | Added and removed behind one proxy plugin, without restarting tsserver                                                    |
-| `extensionKind`, a new or removed `browser`        | Said in one line: VS Code reads them when it adds the extension                                                           |
+| `browser`                                          | Nothing to apply: a desktop window runs `main`                                                                            |
+| `extensionKind`                                    | Nothing to apply in a local window; a remote one keeps the host it picked, and `dev` says so                              |
 | `contributes.chatSessions` (proposed)              | Kept in the extension's own manifest, which VS Code reads when the window loads; said in one line                         |
 | A proposed API in `enabledApiProposals`            | Your code can call it at once; a contribution VS Code gates on it needs `--enable-proposed-api` at start                  |
 
