@@ -40,9 +40,19 @@ const ProxyRoute = Object.freeze(
   })
 );
 
+/** Why a request got no whole response: the `reason` of an error event. */
+const FailureReason = Object.freeze(
+  /** @type {const} */ ({
+    UPSTREAM: "upstream",
+    TAKEN_OVER: "taken-over",
+    STALLED: "stalled"
+  })
+);
+
 module.exports = {
   RelayCommand,
   RelayEvent,
   OnAbort,
-  ProxyRoute
+  ProxyRoute,
+  FailureReason
 };

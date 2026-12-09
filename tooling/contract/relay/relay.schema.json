@@ -324,6 +324,17 @@
               },
               "message": {
                 "type": "string"
+              },
+              "reason": {
+                "description": "Why, when a `Failure` is the cause; a refused line names none.",
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Reason"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             },
             "required": ["id", "message"]
@@ -339,6 +350,26 @@
         "type": "integer",
         "format": "uint64",
         "minimum": 0
+      },
+      "Reason": {
+        "description": "The kind of a `Failure`, which the wire carries beside the message.",
+        "oneOf": [
+          {
+            "description": "The connection failed.",
+            "type": "string",
+            "const": "upstream"
+          },
+          {
+            "description": "A newer generation reads the response.",
+            "type": "string",
+            "const": "taken-over"
+          },
+          {
+            "description": "The response sat unread too long.",
+            "type": "string",
+            "const": "stalled"
+          }
+        ]
       }
     }
   }

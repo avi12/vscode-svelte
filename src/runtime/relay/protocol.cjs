@@ -3,14 +3,14 @@
 // names come from `wire.generated.cjs`, which the schema `vscode-relay` derives from its types decides
 "use strict";
 
-const { OnAbort, ProxyRoute, RelayCommand, RelayEvent } = require("./wire.generated.cjs");
+const { FailureReason, OnAbort, ProxyRoute, RelayCommand, RelayEvent } = require("./wire.generated.cjs");
 
 /**
  * One answer of the relay.
  * @typedef {{ type: typeof RelayEvent.HEAD, id: number, status: number, statusText: string, url: string, redirected: boolean, headers: [string, string][] }} HeadEvent
  * @typedef {{ type: typeof RelayEvent.CHUNK, id: number, data: string }} ChunkEvent
  * @typedef {{ type: typeof RelayEvent.END, id: number }} EndEvent
- * @typedef {{ type: typeof RelayEvent.ERROR, id: number, message: string }} ErrorEvent
+ * @typedef {{ type: typeof RelayEvent.ERROR, id: number, message: string, reason?: import("./failure.cjs").RelayReason }} ErrorEvent
  * @typedef {HeadEvent | ChunkEvent | EndEvent | ErrorEvent} Answer
  */
 
@@ -41,7 +41,8 @@ function createAnswerSchema(z) {
     z.object({
       [RelayEvent.ERROR]: z.object({
         id,
-        message: z.string()
+        message: z.string(),
+        reason: z.optional(z.enum(Object.values(FailureReason)))
       })
     })
   ]);
@@ -58,6 +59,7 @@ function createAnswerSchema(z) {
 }
 
 module.exports = {
+  FailureReason,
   RelayCommand,
   RelayEvent,
   OnAbort,

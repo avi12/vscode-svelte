@@ -90,7 +90,11 @@ impl Relay {
         // A closed pipe ends the relay by itself
         if self
             .outbox
-            .send(Event::Error { id, message })
+            .send(Event::Error {
+                id,
+                message,
+                reason: None,
+            })
             .await
             .is_err()
         {}
@@ -220,9 +224,14 @@ impl Relay {
             if !is_stalled {
                 return true;
             }
-            let message = Failure::Stalled.to_string();
+            let failure = Failure::Stalled;
+            let event = Event::Error {
+                id,
+                message: failure.to_string(),
+                reason: Some(failure.reason()),
+            };
             // A full pipe tries again at the next sweep
-            outbox.try_send(Event::Error { id, message }).is_err()
+            outbox.try_send(event).is_err()
         });
     }
 }
