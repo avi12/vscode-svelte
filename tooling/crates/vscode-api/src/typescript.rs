@@ -157,7 +157,8 @@ fn emit_enum(name: &str, def: &Def) -> String {
 }
 
 fn emit_object(name: &str, def: &Def) -> Result<String> {
-    if def.additional != Some(false) {
+    let is_closed = def.additional == Some(false);
+    if !is_closed {
         return Err(unsupported(name));
     }
     let mut fields = Vec::new();
@@ -190,7 +191,8 @@ fn render(root: &Root) -> Result<String> {
             .defs
             .get(name)
             .ok_or_else(|| Error::Schema(format!("{name} is missing")))?;
-        sections.push(if def.words.is_empty() && def.variants.is_empty() {
+        let is_object = def.words.is_empty() && def.variants.is_empty();
+        sections.push(if is_object {
             emit_object(name, def)?
         } else {
             emit_enum(name, def)

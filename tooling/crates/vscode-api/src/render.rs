@@ -49,9 +49,14 @@ struct Part<'a> {
 }
 
 impl Part<'_> {
+    /// The first part of a table is named after it alone; later ones are numbered.
+    fn is_first(&self) -> bool {
+        self.number == 0
+    }
+
     fn constant(&self) -> String {
         let upper = self.table.stem.to_uppercase();
-        if self.number == 0 {
+        if self.is_first() {
             return upper;
         }
         format!("{upper}_{}", self.number + 1)
@@ -61,7 +66,7 @@ impl Part<'_> {
         let stem = &self.table.stem;
         let group = self.table.group.folder();
         let folder = generated!();
-        if self.number == 0 {
+        if self.is_first() {
             return format!("{folder}/{group}/{stem}.generated.ts");
         }
         format!("{folder}/{group}/{stem}-{}.generated.ts", self.number + 1)

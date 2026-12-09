@@ -109,7 +109,7 @@ fn member_of(
         kind: declared.kind,
         decision: entry.map_or(Decision::Vscode, |found| found.decision),
         parity: entry.map(|found| found.parity.clone()),
-        handle: entry.is_some_and(|found| found.handle),
+        is_handle: entry.is_some_and(|found| found.is_handle),
         proposal: proposal.map(str::to_owned),
     }
 }

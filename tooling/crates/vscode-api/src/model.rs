@@ -46,8 +46,8 @@ pub(crate) struct DecisionEntry {
     /// The parity table row it comes from, such as `web-3` or `chrome-6`.
     pub(crate) parity: String,
     /// The result is a live object that crosses the bridge as an opaque handle.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub(crate) handle: bool,
+    #[serde(rename = "handle", default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) is_handle: bool,
 }
 
 /// A member as the declaration files give it; `namespace` is empty at the top level.
@@ -77,8 +77,8 @@ pub(crate) struct Member {
     pub(crate) decision: Decision,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) parity: Option<String>,
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub(crate) handle: bool,
+    #[serde(rename = "handle", default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) is_handle: bool,
     /// The proposal that declares it, when no stable declaration does.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) proposal: Option<String>,
@@ -107,7 +107,7 @@ pub(crate) struct ApiModel {
 mod tests {
     use std::collections::BTreeMap;
 
-    use super::{Decision, DecisionEntry, Kind, Member};
+    use crate::model::{Decision, DecisionEntry, Kind, Member};
 
     #[test]
     fn a_decision_table_round_trips() {
@@ -116,7 +116,7 @@ mod tests {
             DecisionEntry {
                 decision: Decision::Web,
                 parity: "web-5".into(),
-                handle: true,
+                is_handle: true,
             },
         )]);
         let text = serde_json::to_string(&table).unwrap();
@@ -141,7 +141,7 @@ mod tests {
             kind: Kind::Function,
             decision: Decision::Vscode,
             parity: None,
-            handle: false,
+            is_handle: false,
             proposal: Some("demo".into()),
         };
         let text = serde_json::to_string(&member).unwrap();

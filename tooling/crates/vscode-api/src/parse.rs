@@ -120,7 +120,8 @@ pub(crate) fn declarations(name: &str, source: &str) -> Result<Vec<Declared>> {
         let Some(Declaration::TSExternalModuleDeclaration(root)) = declaration_of(statement) else {
             continue;
         };
-        if root.id.value != MODULE_NAME {
+        let is_vscode = root.id.value == MODULE_NAME;
+        if !is_vscode {
             continue;
         }
         let inner_statements = root.body.as_ref().map_or(&[][..], |block| &block.body[..]);
@@ -149,9 +150,9 @@ pub(crate) fn declarations(name: &str, source: &str) -> Result<Vec<Declared>> {
 
 #[cfg(test)]
 mod tests {
-    use super::declarations;
     use crate::error::Error;
     use crate::model::Kind;
+    use crate::parse::declarations;
 
     const FIXTURE: &str = "declare module 'vscode' {
         export class Thing {}

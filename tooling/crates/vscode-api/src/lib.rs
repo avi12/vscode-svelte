@@ -121,7 +121,8 @@ pub fn run(root: &Path, mode: Mode) -> Result<usize> {
         .into_iter()
         .filter(|path| !generated.contains(path))
         .collect();
-    if mode == Mode::Check {
+    let is_check = mode == Mode::Check;
+    if is_check {
         let mut problems: Vec<String> = wanted
             .par_iter()
             .filter(|output| {
