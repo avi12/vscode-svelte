@@ -114,7 +114,7 @@ function createSurfaces(parts) {
   const keepingShownPage = store.facading({
     name: "surfaces.page",
     get: {
-      html: (/** @type {import("vscode").Webview} */ webview) => webview.html,
+      html: (/** @type {import("vscode").Webview} */ webview) => pages.readHtml(webview),
       options: (/** @type {import("vscode").Webview} */ webview) => pages.readOptions(webview)
     },
     set: {

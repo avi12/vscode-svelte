@@ -234,9 +234,8 @@ showPage({
   not load, so name its folder to show it through `webview.asWebviewUri` or to `fetch` it
 - Under `dev` an edited `csp` applies to the open page at once: the page there allows any network source, and warns in
   its console of one `csp` does not declare, which the build blocks
-- So do `enableCommandUris` (in a page that imports `vscode-svelte/page`) and local roots inside the extension or the
-  workspace. VS Code loads a new document for any other option, so that one applies
-  once the page is hidden and not retained, or closed, and `dev` says what is pending
+- So do the other options: VS Code loads a new document for them, so the open page is served what its own lacks by the
+  extension host (see [State across hot swaps](#state-across-hot-swaps))
 
 ## Page imports and Vite plugins in `dev`
 
@@ -246,8 +245,17 @@ through `preprocess` in `svelte.config.js` alone. See [the dev server](API.md#th
 
 ## State across hot swaps
 
-A swap never loads a new document into a view, editor, panel or inset you see: a new version's different HTML or
-webview options wait until it is hidden and not retained, or closed, and `dev` says so. A remounted page gets back what was typed in it.
+A swap never loads a new document into a view, editor, panel or inset you see. A small script `dev` puts ahead of each
+page takes the open document to a new version's HTML and webview options, and VS Code is given them once the page is
+hidden and not retained. A remounted page gets back what was typed in it.
+
+- Changed texts and attributes are patched in place, and the page's listeners stay
+- New elements or scripts replace the body and run the scripts again, after ending their listeners and timers.
+  Typed values and the scroll position stay, and `getState` returns what the page last saved
+- `enableScripts` and `enableForms` switch in place: `dev` gives every webview both, and what the code leaves off the
+  page's policy and the script hold back
+- A file in a newly added `localResourceRoots` folder, a newly mapped port and a source a new policy names are read by
+  the extension host for `fetch`, images, media and stylesheets; `XMLHttpRequest` and `WebSocket` do not go that way
 
 An edited rune module (`*.svelte.ts` or `*.svelte.js`) keeps its `$state`: each value goes on in the new code, unless you
 edited its initial value, which then applies. State made after the module was evaluated is not carried.

@@ -175,6 +175,7 @@ async function start({ url, context, exports, log, replace, handed: released }) 
   const core = handed ?? createWebCore(hello);
   const { store, ports } = core;
   const live = createLiveApi({
+    hasPageClient: true,
     vscode,
     swapMessage: hello.swapMessage,
     ownerOf: () => ports.ownerOf(),

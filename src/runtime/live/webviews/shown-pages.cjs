@@ -1,6 +1,7 @@
 // @ts-check
 // VS Code loads a new document for any new HTML or webview options, so a swap writes neither into a webview that shows
-// a page: what the new version asks for waits until the page is hidden and not retained, or closed
+// a page: the page client takes the open document to what the new version asks for, which VS Code is given once the page
+// is hidden and not retained
 "use strict";
 const { createStore } = require("../../swap/kernel.cjs");
 const { documentOptions, needsNewDocument } = require("./document-options.cjs");
@@ -41,9 +42,10 @@ function declaredSources(name) {
  * @param {(webview: Webview, html: string) => string} [parts.links]  The page as the webview is to be given it
  * @param {(options: Options) => Options} [parts.widen]  The options as the webview is to be given them
  * @param {string} [parts.sources]  The name of the declared sources' `meta` and message
+ * @param {import("./page-client/clients.cjs").PageClients} [parts.client]  Without one, what is new waits
  */
 function createShownPages(parts = {}) {
-  const { note = () => {}, store = createStore(), links = (_, html) => html, sources } = parts;
+  const { note = () => {}, store = createStore(), links = (_, html) => html, sources, client } = parts;
   const { widen = (/** @type {Options} */ options) => options } = parts;
   const declared = declaredSources(sources);
   const state = store.state({
@@ -59,12 +61,14 @@ function createShownPages(parts = {}) {
       options: /** @type {WeakMap<Webview, Options>} */ (new WeakMap()),
       pages: /** @type {WeakMap<Webview, string>} */ (new WeakMap()),
       policies: /** @type {WeakMap<Webview, string>} */ (new WeakMap()),
+      /** The page each webview shows, as written before the client was put in it. */
+      shown: /** @type {WeakMap<Webview, string>} */ (new WeakMap()),
       discards: {
         count: 0
       }
     })
   });
-  const { first, held, wanted, options: asked, pages: next, policies, discards } = state;
+  const { first, held, wanted, options: asked, pages: next, policies, shown, discards } = state;
 
   /** @param {string} html */
   function pageOf(/** @type {string} */ html) {
@@ -73,6 +77,69 @@ function createShownPages(parts = {}) {
   /** Only a development page shell routes its command links through the host. @param {Webview} webview */
   function isShell(webview) {
     return declared.of(webview.html) !== undefined;
+  }
+
+  /** @param {Options} options */
+  function realOf(/** @type {Options} */ options) {
+    return client ? client.real(options) : options;
+  }
+  /** The page a webview is to be given. @param {{ webview: Webview, written: string, options: Options }} parts */
+  function pageFor({ webview, written, options }) {
+    return client
+      ? client.inject({
+          webview,
+          html: written,
+          options
+        })
+      : written;
+  }
+  /** The options the code last set. @param {Webview} webview */
+  function codeOptions(/** @type {Webview} */ webview) {
+    return wanted.get(webview) ?? webview.options;
+  }
+
+  /**
+   * Takes the open document to what the new version asks for.
+   * @param {{ webview: Webview, html: string }} parts
+   */
+  function morph({ webview, html }) {
+    const clients = /** @type {import("./page-client/clients.cjs").PageClients} */ (client);
+    const options = codeOptions(webview);
+    const real = realOf(asked.get(webview) ?? webview.options);
+    const isNewPage = pageOf(html) !== first.get(webview);
+    const written = links(webview, html);
+    const from = shown.get(webview) ?? written;
+    const to = isNewPage ? written : from;
+    sendSources({
+      webview,
+      html: written
+    });
+    clients.route({
+      webview,
+      next: real,
+      current: webview.options,
+      policies: [policyOf(webview.html), policyOf(written)]
+    });
+    clients.update({
+      webview,
+      options,
+      from,
+      to
+    });
+
+    const isNewDocument = isNewPage || asked.has(webview);
+    if (isNewDocument) {
+      shown.set(webview, to);
+      first.set(webview, pageOf(html));
+      next.set(
+        webview,
+        pageFor({
+          webview,
+          written: to,
+          options
+        })
+      );
+    }
   }
 
   /** Tells the open page the sources its new version declares. @param {{ webview: Webview, html: string }} parts */
@@ -90,6 +157,14 @@ function createShownPages(parts = {}) {
    * @param {{ webview: Webview, html: string, name: string }} parts
    */
   function compare({ webview, html, name }) {
+    if (client?.holds(webview)) {
+      morph({
+        webview,
+        html
+      });
+      return;
+    }
+
     const isNewPolicy = policyOf(html) !== policyOf(webview.html);
     if (isNewPolicy) {
       policies.set(webview, policyOf(html));
@@ -118,7 +193,7 @@ function createShownPages(parts = {}) {
     }
   }
 
-  const { hold, readOptions, writeOptions, writeHtml, discard } = store.escape({
+  const { hold, readOptions, readHtml, writeOptions, writeHtml, setFind, discard } = store.escape({
     prefix: "shownPages",
     functions: {
       /**
@@ -132,7 +207,23 @@ function createShownPages(parts = {}) {
         next.delete(webview);
       },
       /** @param {Webview} webview */
-      readOptions: (/** @type {Webview} */ webview) => wanted.get(webview) ?? webview.options,
+      readOptions: (/** @type {Webview} */ webview) => codeOptions(webview),
+      /** @param {Webview} webview */
+      readHtml: (/** @type {Webview} */ webview) => shown.get(webview) ?? webview.html,
+      /**
+       * Whether the code asks for the find widget, which VS Code is always given.
+       * @param {Webview} webview
+       * @param {boolean} isFind
+       */
+      setFind(/** @type {Webview} */ webview, /** @type {boolean} */ isFind) {
+        const isNews = client?.setFind(webview, isFind) && client.holds(webview);
+        if (isNews) {
+          client?.update({
+            webview,
+            options: codeOptions(webview)
+          });
+        }
+      },
       /**
        * @param {Webview} webview
        * @param {Options} options
@@ -154,15 +245,24 @@ function createShownPages(parts = {}) {
         }
 
         asked.delete(webview);
+        const real = realOf(widened);
         const isServed =
           isShowing &&
           isShell(webview) &&
           !needsNewDocument({
-            next: widened,
+            next: real,
             current: webview.options
           });
         if (!isServed) {
-          webview.options = widened;
+          webview.options = real;
+        }
+
+        const isTold = isShowing && client?.holds(webview);
+        if (isTold) {
+          client?.update({
+            webview,
+            options
+          });
         }
       },
       /**
@@ -170,6 +270,11 @@ function createShownPages(parts = {}) {
        * @param {string} html
        */
       writeHtml(/** @type {Webview} */ webview, /** @type {string} */ html) {
+        const isUnset = client !== undefined && !webview.html && !wanted.has(webview);
+        if (isUnset) {
+          writeOptions(webview, webview.options);
+        }
+
         const page = pageOf(html);
         const name = held.get(webview);
         held.delete(webview);
@@ -199,9 +304,24 @@ function createShownPages(parts = {}) {
           html: written
         });
 
-        if (declared.strip(webview.html) !== declared.strip(written)) {
+        if (declared.strip(shown.get(webview) ?? webview.html) !== declared.strip(written)) {
+          const options = asked.get(webview);
+          if (options) {
+            asked.delete(webview);
+            webview.options = realOf(options);
+          }
+
           next.delete(webview);
-          webview.html = written;
+
+          if (client) {
+            shown.set(webview, written);
+          }
+
+          webview.html = pageFor({
+            webview,
+            written,
+            options: codeOptions(webview)
+          });
         }
       },
       /**
@@ -216,7 +336,7 @@ function createShownPages(parts = {}) {
         const options = asked.get(webview);
         if (options) {
           asked.delete(webview);
-          webview.options = options;
+          webview.options = realOf(options);
         }
 
         const html = next.get(webview) ?? webview.html.replace(DISCARDED, "");
@@ -232,8 +352,10 @@ function createShownPages(parts = {}) {
   return {
     hold,
     readOptions,
+    readHtml,
     writeOptions,
     writeHtml,
+    setFind,
     discard
   };
 }

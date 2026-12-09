@@ -76,6 +76,7 @@ function bindCore({ core: { store, ports }, vscode, context, options }) {
     store
   });
   const live = createLiveApi({
+    hasPageClient: true,
     vscode,
     l10n: l10n?.api,
     swapMessage: options.swapMessage,

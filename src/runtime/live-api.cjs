@@ -19,6 +19,7 @@ const { createViewRegistrar } = require("./live/views.cjs");
 const { createCommandLinks, createLinkCommands } = require("./live/webviews/command-links.cjs");
 const { createRegistrationOptions } = require("./live/webviews/registration-options.cjs");
 const { createWidening } = require("./live/webviews/document-options.cjs");
+const { createPageClients } = require("./live/webviews/page-client/clients.cjs");
 const { createShownPages } = require("./live/webviews/shown-pages.cjs");
 const { createGenerationClock } = require("./relay/generation-clock.cjs");
 const { createStore } = require("./swap/kernel.cjs");
@@ -58,6 +59,7 @@ const SOURCES_SUFFIX = "/csp";
  * @param {(item: any) => any} [parts.treeItem]  What VS Code is given for a tree item
  * @param {() => unknown} [parts.manifest]  The extension's description now, which holds the views it contributes
  * @param {() => string | undefined} [parts.ownId]  The extension's id
+ * @param {boolean} [parts.hasPageClient]  Whether pages take their new versions in place
  */
 function createLiveApi(parts) {
   const { vscode, swapMessage, ownerOf, panelState, l10n, note, store = createStore(), treeItem } = parts;
@@ -80,6 +82,14 @@ function createLiveApi(parts) {
     note,
     store,
     sources,
+    ...(parts.hasPageClient && {
+      client: createPageClients({
+        vscode,
+        swapMessage,
+        note,
+        store
+      })
+    }),
     widen: createWidening({
       vscode,
       ownId

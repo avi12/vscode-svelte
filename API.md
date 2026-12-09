@@ -382,8 +382,7 @@ Also: `preview` (HTML until the page calls `removePreview`), `pageHtml`, `pageOp
 A page gets a strict Content Security Policy and the built pages as its local files. `csp` (`PageCsp`: `connect?`,
 `img?`, `font?`, `media?`, `frame?`, one source in each entry) adds sources, and `options` (`PageOptions`: VS Code's
 `WebviewOptions` without `enableScripts`) adds to the webview's own; further `localResourceRoots` join the pages'. Under
-`dev` an edit of either leaves an open page as it is, since it needs a new document: it applies once the page is closed
-and opened again, and `dev` says what is pending.
+`dev` an edit of either applies to an open page in its document (README, "State across hot swaps").
 
 | Type                 | Fields                                                                                                                   |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------ |
