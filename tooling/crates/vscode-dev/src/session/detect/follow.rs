@@ -1,49 +1,19 @@
 //! The changes beyond the sources the servers swap: public files, which open pages fetch again,
-//! those the pages' server takes by starting anew (its configs with what they import, the
-//! tsconfig's `paths`, preprocessors' partials), and the host modules' Vite config, whose
-//! aliases and `define` the host modules take by starting anew. And vscode-svelte itself,
-//! upgraded.
+//! the pages' Vite config with what it imports, which their server takes by starting anew, and the
+//! host modules' Vite config, whose aliases and `define` the host modules take by starting anew.
+//! And vscode-svelte itself, upgraded.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-
-use vscode_sources::Aliases;
 
 use crate::support::package::{self, Package};
 use crate::tasks::answer::Settings;
 use crate::watching::contents::{files_under, Contents};
 
-/// The files that shape how the pages compile, which their server reads once.
-const SVELTE_CONFIGS: [&str; 5] = [
-    "svelte.config.js",
-    "svelte.config.ts",
-    "svelte.config.mjs",
-    "svelte.config.mts",
-    "svelte.config.cjs",
-];
-/// The stylesheets only a preprocessor reads, whose partials the pages' server does not follow.
-const STYLE_EXTENSIONS: [&str; 4] = ["less", "sass", "scss", "styl"];
-
 /// A path with `/` separators, from `base` when it is below it.
 fn named(base: &Path, file: &Path) -> String {
     let relative = file.strip_prefix(base).unwrap_or(file);
     relative.to_string_lossy().replace('\\', "/")
-}
-
-fn page_setting_files(root: &Path, settings: &Settings) -> Vec<PathBuf> {
-    let beside_config = settings.pages_config_file.parent();
-    let folders = [
-        Some(root),
-        Some(&settings.entrypoints_folder),
-        beside_config,
-    ];
-    let mut files: Vec<PathBuf> = folders
-        .into_iter()
-        .flatten()
-        .flat_map(|folder| SVELTE_CONFIGS.map(|name| folder.join(name)))
-        .collect();
-    files.push(settings.pages_config_file.clone());
-    files
 }
 
 /// The fingerprint of what each of `files` takes its exports from, followed into what it imports.
@@ -102,9 +72,8 @@ pub(crate) struct Report {
 
 pub(crate) struct Follow {
     public: Contents,
-    page_settings: Configs,
+    pages_config: Configs,
     host_config: Configs,
-    aliases: Option<Aliases>,
     package: Option<Package>,
 }
 
@@ -112,19 +81,13 @@ impl Follow {
     pub(crate) fn new(root: &Path, settings: &Settings) -> Self {
         Self {
             public: Contents::snapshot(files_under(&settings.public_folder)),
-            page_settings: Configs::new(root, page_setting_files(root, settings)),
+            pages_config: Configs::new(root, vec![settings.pages_config_file.clone()]),
             host_config: Configs::new(root, settings.host_config_file.iter().cloned().collect()),
-            aliases: vscode_sources::chain(root).aliases,
             package: package::installed(root),
         }
     }
 
-    pub(crate) fn changes(
-        &mut self,
-        root: &Path,
-        settings: &Settings,
-        changed: &[PathBuf],
-    ) -> Report {
+    pub(crate) fn changes(&mut self, root: &Path, settings: &Settings) -> Report {
         let public_files = self
             .public
             .replace(files_under(&settings.public_folder))
@@ -140,21 +103,11 @@ impl Follow {
                 self.package = Some(found);
                 folder
             });
-        let is_config_change = self
-            .page_settings
-            .is_changed(root, page_setting_files(root, settings));
-        let aliases = vscode_sources::chain(root).aliases;
-        let is_alias_change = aliases != self.aliases;
-        self.aliases = aliases;
-        let is_partial_change = changed.iter().any(|file| {
-            !file.starts_with(&settings.public_folder)
-                && file
-                    .extension()
-                    .is_some_and(|found| STYLE_EXTENSIONS.iter().any(|style| found == *style))
-        });
+        let pages_files = vec![settings.pages_config_file.clone()];
+        let is_pages_settings_change = self.pages_config.is_changed(root, pages_files);
         Report {
             public_files,
-            is_pages_settings_change: is_config_change || is_alias_change || is_partial_change,
+            is_pages_settings_change,
             is_host_config_change,
             upgraded,
         }
@@ -180,17 +133,14 @@ mod tests {
         install("0.0.1")?;
         let settings = Settings::sample(root.path(), None);
         let mut follow = Follow::new(root.path(), &settings);
-        assert_eq!(follow.changes(root.path(), &settings, &[]).upgraded, None);
+        assert_eq!(follow.changes(root.path(), &settings).upgraded, None);
         install("0.0.2")?;
-        let upgraded = follow.changes(root.path(), &settings, &[]).upgraded;
+        let upgraded = follow.changes(root.path(), &settings).upgraded;
         assert_eq!(
             upgraded,
             Some(root.path().join("node_modules/vscode-svelte"))
         );
-        assert_eq!(
-            follow.changes(root.path(), &settings, &[]),
-            Report::default()
-        );
+        assert_eq!(follow.changes(root.path(), &settings), Report::default());
         Ok(())
     }
 
@@ -208,11 +158,8 @@ mod tests {
             is_host_config_change: false,
             upgraded: None,
         };
-        assert_eq!(follow.changes(root.path(), &settings, &[]), expected);
-        assert_eq!(
-            follow.changes(root.path(), &settings, &[]),
-            Report::default()
-        );
+        assert_eq!(follow.changes(root.path(), &settings), expected);
+        assert_eq!(follow.changes(root.path(), &settings), Report::default());
         Ok(())
     }
 
@@ -222,16 +169,8 @@ mod tests {
         let settings = Settings::sample(root.path(), Some("vite.host.ts"));
         let mut follow = Follow::new(root.path(), &settings);
         fs::write(root.path().join("vite.host.ts"), "export default {};")?;
-        assert!(
-            follow
-                .changes(root.path(), &settings, &[])
-                .is_host_config_change
-        );
-        assert!(
-            !follow
-                .changes(root.path(), &settings, &[])
-                .is_host_config_change
-        );
+        assert!(follow.changes(root.path(), &settings).is_host_config_change);
+        assert!(!follow.changes(root.path(), &settings).is_host_config_change);
         Ok(())
     }
 
@@ -242,76 +181,19 @@ mod tests {
         let write = |name: &str, text: &str| fs::write(root.path().join(name), text);
         write("pages.ts", "export const flag = 1;")?;
         write("host.ts", "export const flag = 1;")?;
-        write("svelte.ts", "export const flag = 1;")?;
         let config = |from: &str| {
             format!("import {{ flag }} from \"./{from}\";\nexport default {{ flag }};")
         };
         write("vite.config.ts", &config("pages.ts"))?;
         write("vite.host.ts", &config("host.ts"))?;
-        write("svelte.config.js", &config("svelte.ts"))?;
         let mut follow = Follow::new(root.path(), &settings);
         write("pages.ts", "export const flag = 2;")?;
-        let report = follow.changes(root.path(), &settings, &[]);
+        let report = follow.changes(root.path(), &settings);
         assert!(report.is_pages_settings_change && !report.is_host_config_change);
         write("host.ts", "export const flag = 2;")?;
-        let report = follow.changes(root.path(), &settings, &[]);
+        let report = follow.changes(root.path(), &settings);
         assert!(report.is_host_config_change && !report.is_pages_settings_change);
-        write("svelte.ts", "export const flag = 2;")?;
-        assert!(
-            follow
-                .changes(root.path(), &settings, &[])
-                .is_pages_settings_change
-        );
-        assert_eq!(
-            follow.changes(root.path(), &settings, &[]),
-            Report::default()
-        );
-        Ok(())
-    }
-
-    #[test]
-    fn the_pages_server_starts_anew_for_other_tsconfig_paths() -> std::io::Result<()> {
-        let root = tempfile::tempdir()?;
-        let settings = Settings::sample(root.path(), None);
-        let write = |text: &str| fs::write(root.path().join("tsconfig.json"), text);
-        let paths = |folder: &str, strict: bool| {
-            format!(
-                r#"{{ "compilerOptions": {{ "strict": {strict}, "paths": {{ "@x/*": ["./{folder}/*"] }} }} }}"#
-            )
-        };
-        write(&paths("a", false))?;
-        let mut follow = Follow::new(root.path(), &settings);
-        write(&paths("a", true))?;
-        assert_eq!(
-            follow.changes(root.path(), &settings, &[]),
-            Report::default()
-        );
-        write(&paths("b", true))?;
-        assert!(
-            follow
-                .changes(root.path(), &settings, &[])
-                .is_pages_settings_change
-        );
-        Ok(())
-    }
-
-    #[test]
-    fn the_pages_server_starts_anew_for_a_preprocessors_partial() -> std::io::Result<()> {
-        let root = tempfile::tempdir()?;
-        let settings = Settings::sample(root.path(), None);
-        let mut follow = Follow::new(root.path(), &settings);
-        let partial = [root.path().join("styles/_theme.scss")];
-        assert!(
-            follow
-                .changes(root.path(), &settings, &partial)
-                .is_pages_settings_change
-        );
-        let public = [settings.public_folder.join("a.scss")];
-        assert!(
-            !follow
-                .changes(root.path(), &settings, &public)
-                .is_pages_settings_change
-        );
+        assert_eq!(follow.changes(root.path(), &settings), Report::default());
         Ok(())
     }
 }
