@@ -22,7 +22,15 @@
     ]
   },
   // `src/commands/build/` is the build command's source, which the shared `**/build/**` ignore would hide
-  "ignorePatterns": ["node_modules/**", "examples/*/out/**", "!src/commands/build/**"],
+  // `src/shared/api/**/*.generated.ts` is written by `vscode-dev gen api` (and its `bun run gen:api:check` fails on any edit), and
+  // `scripts/api/proposed/` is VS Code's own proposed API files as one vendored snapshot, neither is ours to restyle
+  "ignorePatterns": [
+    "node_modules/**",
+    "examples/*/out/**",
+    "!src/commands/build/**",
+    "src/shared/api/**/*.generated.ts",
+    "scripts/api/proposed/**"
+  ],
   "overrides": [
     {
       "files": ["src/typescript-hook.mjs"],
