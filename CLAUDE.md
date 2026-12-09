@@ -6,6 +6,9 @@
   never the rules), `bun run fallow` dead-code audit; `bun run lint:fix` applies the fixers
 - `tooling/crates/vscode-dev`: the dev loop. What of it needs JavaScript is `src/commands/tasks/dev-task.ts`, a Node
   process that ends with its answer; names both sides need are defined in `src/` and sent in that answer
+- `vscode-dev gen api [--check]` (crate `tooling/crates/vscode-api`) writes the VS Code API tables and types under
+  `src/shared/api/` from `@types/vscode`, the vendored `scripts/api/proposed/` snapshot and `decisions.json`; `bun run
+  gen:api` writes, `bun run check` fails on drift; edit the Rust model or `decisions.json`, never a `*.generated.ts`
 - The installer and the manifest and i18n checks are Rust, in `vscode-dev` (`install`, `check manifest|i18n`); `src/`
   only calls them. `tooling/crates/vscode-sources` is the one scan of the folders outside an extension, for both servers
 - `tooling/`: the Rust server `vscode-hot`, which takes `hot-core` by path from `../intellij-svelte/tooling`, never a
@@ -39,6 +42,9 @@ Exemptions live in config with a reason, never as a disable comment:
   - `src/typescript-hook.mjs` turns `house/positional-parameters` off: Node's `load(url, context, next)` hook signature
   - `src/i18n/messages.ts` turns `house/positional-parameters` off: `getMessage(name, substitutions)` mirrors
     `chrome.i18n.getMessage`'s positional signature
+- `.oxlintrc.json`, `.oxfmtrc.json` ignore `src/shared/api/**/*.generated.ts` (written by `gen api`) and
+  `scripts/api/proposed/` (VS Code's own files, vendored); `.fallowrc.json` ignores the latter and lists the generated
+  types' exports as used
 - `.fallowrc.json`, `.oxlintrc.json` and `.oxfmtrc.json` re-include `src/commands/build/`: it is source, which the shared
   `**/build/**` ignore would hide
 - `.stylelintrc.json` lets `custom-property-pattern` accept `--vscode-*`: VS Code names its theme variables in

@@ -1,6 +1,6 @@
 # VS Code API surface plan
 
-Plan only; no code has landed. Audit baseline: `import "vscode"` already gives the real typed API in host modules; ~75 `define*` registrations cover ~90% of what an extension declares; raw `onDid*`/`register*` calls are not disposed on hot swap (leak, double fire); the page bridge (`src/webview/window`, `./window`) has 25 methods + 4 events (~3% of the surface); proposed API types are unused; `./web` exposes Chrome-style device APIs.
+Unit A (codegen) has landed; the rest is plan only. Audit baseline: `import "vscode"` already gives the real typed API in host modules; ~75 `define*` registrations cover ~90% of what an extension declares; raw `onDid*`/`register*` calls are not disposed on hot swap (leak, double fire); the page bridge (`src/webview/window`, `./window`) has 25 methods + 4 events (~3% of the surface); proposed API types are unused; `./web` exposes Chrome-style device APIs.
 
 ## Goals and non-goals
 
@@ -14,14 +14,16 @@ Plan only; no code has landed. Audit baseline: `import "vscode"` already gives t
 
 ## Layered design
 
-| Layer                   | What                                                                                                                                                                                                                                         | Home                                                  |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| 1. Host tracked proxy   | `import "vscode"` resolves to a `Proxy` per module generation; every `onDid*`/`register*`/`create*` result that is a `Disposable` is recorded and disposed when the generation swaps. Pure reads pass through                                | `src/runtime/host/vscode/`                            |
-| 2. Codegen              | Parses `vscode.d.ts` + proposed `.d.ts` (pinned version, see risks) into generated tables: member path, kind (`method`, `event`, `value`, `ctor`), serializability, proposal name, web-parity id. One table is the SSOT for names            | `scripts/api/`, output `src/shared/api/generated/`    |
-| 3. Typed page client    | Generated from the tables: `vscode.window.showInformationMessage(...)` in a page, typed like the host, over the existing bridge; non-serializable results become handles (opaque ids with `dispose`)                                         | `src/webview/api/` (replaces ad hoc `window/` growth) |
-| 4. Svelte 5 rune stores | Generated `$state`-backed readers for value+event pairs (`window.activeColorTheme`, `workspace.getConfiguration`, ...); subscribe in `$effect`, dispose on teardown, so lifetime is the component's                                          | `src/components/api/`                                 |
-| 5. Web-API parity layer | Page-side polyfills install the web API (e.g. `navigator.clipboard`) and route calls to the host bridge; host side is served by the vscode member from layer 1. Table below                                                                  | `src/web/parity/` (extends `src/web/`)                |
-| 6. Proposed-API gating  | Generated table marks each proposal; the page client and proxy expose a proposed member only if listed in the extension's `enabledApiProposals` (manifest check in Rust `vscode-dev check manifest`); else a typed error naming the proposal | `src/shared/api/proposals.ts` + `vscode-dev`          |
+| Layer                   | What                                                                                                                                                                                                                                                                                                   | Home                                                  |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------- |
+| 1. Host tracked proxy   | `import "vscode"` resolves to a `Proxy` per module generation; every `onDid*`/`register*`/`create*` result that is a `Disposable` is recorded and disposed when the generation swaps. Pure reads pass through                                                                                          | `src/runtime/host/vscode/`                            |
+| 2. Codegen (landed)     | The Rust crate `vscode-api` parses `@types/vscode` + the vendored proposed `.d.ts` snapshot with oxc into generated tables: member path, kind (`function`, `event`, `value`, `class`, `enum`, `interface`, `type`), proposal name, decision, parity id, `handle` mark. One table is the SSOT for names | `tooling/crates/vscode-api`, output `src/shared/api/` |
+| 3. Typed page client    | Generated from the tables: `vscode.window.showInformationMessage(...)` in a page, typed like the host, over the existing bridge; non-serializable results become handles (opaque ids with `dispose`)                                                                                                   | `src/webview/api/` (replaces ad hoc `window/` growth) |
+| 4. Svelte 5 rune stores | Generated `$state`-backed readers for value+event pairs (`window.activeColorTheme`, `workspace.getConfiguration`, ...); subscribe in `$effect`, dispose on teardown, so lifetime is the component's                                                                                                    | `src/components/api/`                                 |
+| 5. Web-API parity layer | Page-side polyfills install the web API (e.g. `navigator.clipboard`) and route calls to the host bridge; host side is served by the vscode member from layer 1. Table below                                                                                                                            | `src/web/parity/` (extends `src/web/`)                |
+| 6. Proposed-API gating  | Generated table marks each proposal; the page client and proxy expose a proposed member only if listed in the extension's `enabledApiProposals` (manifest check in Rust `vscode-dev check manifest`); else a typed error naming the proposal                                                           | `src/shared/api/proposals.ts` + `vscode-dev`          |
+
+Layers 3 to 6 and the proxy are TypeScript (they run in the extension host and pages); only the tooling is Rust.
 
 Flow for a page call: component -> typed client (layer 3) or web API (layer 5 polyfill) -> bridge message (zod schema generated from the table, allow-list generated too) -> host handler dispatching into the tracked proxy -> result or handle.
 
@@ -102,32 +104,36 @@ Summary: 21 rows: 0 web, 9 both, 12 vscode only (rows 1, 3, 6, 7, 8, 9, 10, 13, 
 
 Precedence for every member, first match wins: 1) faithful web-API parity -> the web API; 2) faithful `chrome.*` parity -> `chrome.*`; 3) otherwise the `vscode` member **as is**: same name, same shape, same semantics, typed, generated, with no curated renaming or reshaping (to pages only where serialisable, via handles for live objects). Rows marked "both" or "vscode" above still keep the vscode name available; the rule decides what a page is offered first.
 
-SSOT: the generator reads one decision table (`src/shared/api/decisions.ts`: member path -> `web` | `chrome` | `vscode`, plus the parity id). The tables above are its human summary; each member has exactly one exposure rule, and a member absent from the table defaults to `vscode`.
+SSOT: the Rust model (`tooling/crates/vscode-api/src/model.rs`: `Decision`, `Kind`, `DecisionEntry`, `Member`, `NamespaceTable`, all serde types) is the one definition of every shape. `schemars` derives its JSON Schema, committed as `tooling/contract/api/api.schema.json` (the relay contract's mechanism; `cargo test -p vscode-api` fails when it drifts, `UPDATE_CONTRACT=1` rewrites it), and the generator emits from that schema `src/shared/api/types.generated.ts`: the `Decision` and `Kind` `as const` enums, a zod schema, inferred type and `createGuard` guard per shape. The TS side never writes these twice. The decision table is the data file `src/shared/api/decisions.json` (member path -> `{decision: web|chrome|vscode, parity, handle?}`), read by the generator (`deny_unknown_fields`) and by `src/shared/api/decisions.ts` (zod, from the generated schema); a member absent from it defaults to `vscode`, and a path the API does not declare fails the run. Each member has exactly one exposure rule.
 
-Member counts in `@types/vscode` 1.105 (grep estimate; the generator emits exact numbers into its golden test):
+Exact member counts, from `@types/vscode` 1.105.0 and the proposed API snapshot of the same tag (golden test `cargo test -p vscode-api`; stable members unless marked):
 
-| Kind                        | Count          | Of which in a parity table (row groups)                                                | As is (`vscode`) |
-| --------------------------- | -------------- | -------------------------------------------------------------------------------------- | ---------------- |
-| Namespace functions         | ~154           | ~14                                                                                    | ~140             |
-| Events (`onDid*`/`onWill*`) | ~95            | ~6                                                                                     | ~89              |
-| Other namespace values      | ~(91 - events) | ~6                                                                                     | rest             |
-| Classes                     | ~121           | 4 (`Uri`, `Disposable`, `CancellationTokenSource`, `EventEmitter`: all kept as vscode) | ~121             |
-| Enums                       | ~63            | 0                                                                                      | ~63              |
-| Interfaces                  | ~301           | 0 (types only)                                                                         | ~301             |
+| Kind                        | Stable | Proposed only |
+| --------------------------- | ------ | ------------- |
+| Namespace functions         | 121    | 59            |
+| Events (`onDid*`/`onWill*`) | 55     | 14            |
+| Other namespace values      | 41     | 11            |
+| Classes                     | 121    | 56            |
+| Enums                       | 63     | 42            |
+| Interfaces                  | 301    | 213           |
+| Type aliases                | 20     | 14            |
+| **Total**                   | 722    | 409           |
 
-Counts per decision, across both parity tables (row groups, not members): web-only 6, web-first both-rows 12, chrome-first both-rows 9, vscode-only 16 + 12 = 28 (the vscode-only rows are exposed as is). Over 95% of members fall to rule 3.
+Stable members per namespace: window 57, workspace 45, languages 40, env 20, debug 18, tasks 8, lm 7, authentication 4, commands 4, extensions 3, l10n 3, notebooks 3, scm 2, chat 1, comments 1, tests 1; top level (classes, enums, interfaces, types) 505. Proposed-only per namespace: window 14, workspace 22, env 7, chat 9, lm 7, languages 5, tests 5, ai 4, debug 2, notebooks 2, tasks 2, authentication 1, commands 1, extensions 1, interactive 1, speech 1; top level 325.
+
+Members per decision (stable): **web 11** (`env.clipboard`, `env.openExternal`, `env.language`, `window.showOpenDialog`, `showSaveDialog`, `showWorkspaceFolderPick`, `activeColorTheme`, `onDidChangeActiveColorTheme`, `state`, `onDidChangeWindowState`, `workspace.fs`), **chrome 5** (`commands.registerCommand`, `executeCommand`, `l10n.t`, `extensions.getExtension`, `window.createStatusBarItem`), **vscode 706** (of which 24 are listed to carry their parity row, and 682 are the default). Proposed-only: web 0, chrome 0, vscode 409. Rows of the parity tables about instance members (`Memento`, `StatusBarItem.text`, `ExtensionContext`) name no top-level path and are not in the table. 98.6% of members fall to rule 3.
 
 ## Constraints
 
-| Constraint                                  | Consequence                                                                                     |
-| ------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `loader.cjs` untouchable                    | Proxy installs from `host/` modules that hot swap                                               |
-| Hot swap never reloads                      | Proxy disposal runs on swap; no window reload to apply any change                               |
-| Web worker host has no Node builtins        | Generated host code and `src/web/parity/` use only web globals                                  |
-| No file > ~400 lines, no folder > ~10 files | Generated tables split per namespace (`window`, `workspace`, `env`, ...)                        |
-| Bun only                                    | Codegen runs as `bun run gen:api`; generated files committed and checked by `bun run check`     |
-| SSOT                                        | One generated table owns names; schemas, allow-list, client, stores and parity ids read from it |
-| Lint                                        | Generated files are excluded from oxlint by config with a reason, never by comment              |
+| Constraint                                  | Consequence                                                                                                                                                      |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `loader.cjs` untouchable                    | Proxy installs from `host/` modules that hot swap                                                                                                                |
+| Hot swap never reloads                      | Proxy disposal runs on swap; no window reload to apply any change                                                                                                |
+| Web worker host has no Node builtins        | Generated host code and `src/web/parity/` use only web globals                                                                                                   |
+| No file > ~400 lines, no folder > ~10 files | Generated tables split per namespace (`window`, `workspace`, `env`, ...)                                                                                         |
+| Bun only, Rust tooling                      | `bun run gen:api` runs `vscode-dev gen api`; generated files committed; `bun run check` runs `gen:api:check` and fails on drift                                  |
+| SSOT                                        | One generated table owns names; schemas, allow-list, client, stores and parity ids read from it                                                                  |
+| Lint                                        | Generated files (`*.generated.ts`) and the vendored `scripts/api/proposed/` are excluded from oxlint, oxfmt and fallow by config with a reason, never by comment |
 
 ## Invariants
 
@@ -140,7 +146,7 @@ Hold for every unit, whatever the change.
 | Gates never weakened | `bun run check`, `test`, `lint`, `fallow`; `cargo fmt --check`, `clippy -D warnings`, `cargo test`; `bun run pack`; the 12 examples build and check. Fix the code, never the rule                                               |
 | Size                 | No file over ~400 lines, no folder over ~10 files                                                                                                                                                                               |
 | SSOT                 | One decision table drives the generator                                                                                                                                                                                         |
-| Types and lint       | Rust and TS house rules; strong types: no `any`, no type assertions                                                                                                                                                             |
+| Types and lint       | Rust and TS house rules; strong types: no `any`, no type assertions, no `typeof` checks: a runtime presence check is a guard built from a zod schema (`createGuard`, `src/shared/api/presence.ts`)                              |
 | Tests and docs       | Tests per change; docs updated in the same unit                                                                                                                                                                                 |
 | Delivery             | One digestible commit per concern; each unit is gated and merged separately, so main always keeps hot swapping                                                                                                                  |
 
@@ -156,14 +162,14 @@ Definition of done for every unit (A to F, E2 included), a checklist:
 
 Order: A -> B -> (C, D, E, E2 in parallel) -> F. Ownership is disjoint.
 
-| Unit | Scope                                                              | Owned paths                                                                  | Depends |
-| ---- | ------------------------------------------------------------------ | ---------------------------------------------------------------------------- | ------- |
-| A    | Codegen: parse `vscode.d.ts` + proposed, emit tables, golden tests | `scripts/api/`, `src/shared/api/`                                            | none    |
-| B    | Host tracked proxy, disposal per generation                        | `src/runtime/host/vscode/`, `src/testing/runtime/` proxy cases               | A       |
-| C    | Typed page client, handles, generated schemas and allow-list       | `src/webview/api/`, `src/webview/window/` (migrated, then removed)           | A       |
-| D    | Svelte 5 rune stores                                               | `src/components/api/`                                                        | A, C    |
-| E    | Web-API parity layer                                               | `src/web/parity/`                                                            | A, C    |
-| F    | Proposed-API gating, manifest check, docs                          | `src/shared/api/proposals.ts`, `tooling/crates/vscode-dev/` (check), `docs/` | A, B    |
+| Unit | Scope                                                                                              | Owned paths                                                                                       | Depends |
+| ---- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ------- |
+| A    | Codegen in Rust: parse `vscode.d.ts` + proposed, emit tables, types, schemas, guards; golden tests | `tooling/crates/vscode-api/`, `src/shared/api/`, `scripts/api/proposed/`, `tooling/contract/api/` | none    |
+| B    | Host tracked proxy, disposal per generation                                                        | `src/runtime/host/vscode/`, `src/testing/runtime/` proxy cases                                    | A       |
+| C    | Typed page client, handles, generated schemas and allow-list                                       | `src/webview/api/`, `src/webview/window/` (migrated, then removed)                                | A       |
+| D    | Svelte 5 rune stores                                                                               | `src/components/api/`                                                                             | A, C    |
+| E    | Web-API parity layer                                                                               | `src/web/parity/`                                                                                 | A, C    |
+| F    | Proposed-API gating, manifest check, docs                                                          | `src/shared/api/proposals.ts`, `tooling/crates/vscode-dev/` (check), `docs/`                      | A, B    |
 
 ## Test strategy
 
@@ -179,17 +185,33 @@ Order: A -> B -> (C, D, E, E2 in parallel) -> F. Ownership is disjoint.
 
 `docs/architecture.md` (this link, then a section per landed layer), `docs/architecture-plan.md` (status), the README API list (generated from the table), `CLAUDE.md` exemptions for generated paths.
 
+## Unit A as built
+
+- `vscode-dev gen api [--check]` (crate `vscode-api`, oxc parser pinned `=0.162.0`, licences pass `cargo deny`): reads `node_modules/@types/vscode/index.d.ts`, the vendored snapshot `scripts/api/proposed/bundle.d.ts` (the 148 `vscode.proposed.*.d.ts` files of tag 1.105.0, one section per proposal after a `//// proposal: <name>` line, with VS Code's `eslint-disable` comments dropped; refresh by re-concatenating the files of the new tag), and `decisions.json`.
+- Data-parallel: each declaration file is parsed on its own rayon task with its own oxc `Allocator`; results merge in source order into `BTreeMap`s, so output is byte-identical on any thread count (a test runs 1 and 8 threads); files are rendered, compared (`--check` lists every drift) and written in parallel. One run in a debug build takes about 80 ms, with 1 thread or all.
+- Output: `src/shared/api/types.generated.ts`, `tables.generated.ts`, and `generated/<ui|workspace|language|types>/*.generated.ts` (at most 250 members per file). Entry for consumers: `vscode-svelte/api` (`src/shared/api/api.ts`).
+- Gates: `cargo test -p vscode-api` (exact counts, schema contract, drift, thread determinism), `bun run gen:api:check` (part of `bun run check`), `src/testing/api/` (the tables agree with `decisions.json`; the presence guard).
+- Later units: Rust is for tooling and the dev server; what a developer imports or what runs in the extension host and pages stays TypeScript.
+
+## Publishing
+
+The generated TypeScript and `decisions.json` are committed and ship under `src` (`files`), with `./api` in `exports`; a consumer never needs cargo, the generator or `@types/vscode`. `bun run pack` requires them in the tarball. The generator is a subcommand of `vscode-dev`, already in the platform packages, so no new binary. Files that ship to the web host use only `#`-aliased and relative imports and no Node builtins. The version and changelog are not bumped here.
+
 ## Risks
 
-| Risk                                                                                                 | Mitigation                                                               |
-| ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| `@types/vscode` 1.146 in the store vs ~1.105 pin: the generated table may list APIs the engine lacks | Generate from the version in `engines.vscode`; runtime check by `typeof` |
-| Proposed APIs change without notice                                                                  | Gate + golden tests on the pinned proposal files                         |
-| Polyfills hide a real web API that works                                                             | Install only when the native one is missing or blocked                   |
-| Handle leaks across the bridge                                                                       | Handles tied to component or generation; disposed on teardown            |
-| Generated volume breaches size limits                                                                | Split per namespace; one table per file                                  |
+| Risk                                                                                                 | Mitigation                                                                                                                              |
+| ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `@types/vscode` 1.146 in the store vs ~1.105 pin: the generated table may list APIs the engine lacks | Generate from the pinned `@types/vscode`; a runtime presence check is a guard from a zod schema (`createPresenceGuard`), never `typeof` |
+| Proposed APIs change without notice                                                                  | Gate + golden tests on the pinned proposal files                                                                                        |
+| Polyfills hide a real web API that works                                                             | Install only when the native one is missing or blocked                                                                                  |
+| Handle leaks across the bridge                                                                       | Handles tied to component or generation; disposed on teardown                                                                           |
+| Generated volume breaches size limits                                                                | Split per namespace; one table per file                                                                                                 |
 
-## Open decisions
+## Decided
+
+1. Generate from the `@types/vscode` that matches the engine; newer members are guarded with a schema guard. 2) Pages get no `confirm()`/`prompt()`. 3) `chrome.storage` is the Memento-backed adapter, no separate `localStorage` adapter. 4) Live-object handles are opaque ids scoped per component, released on unmount; the table marks a member `handle`. 5) Proposed APIs are gated by the manifest's `enabledApiProposals` only. 6) `Notification`/`prompt` are not exposed. 7) `chrome.*` is an import (`vscode-svelte/chrome`), an opt-in global later. 8) `chrome.storage.sync` is omitted.
+
+## Open decisions (superseded by Decided above)
 
 1. Pin the generation source to `engines.vscode` or to the newest `@types/vscode` (with runtime `typeof` guards).
 2. Row 13: add async `confirm` helper, or leave `confirm()` unsupported in pages.
