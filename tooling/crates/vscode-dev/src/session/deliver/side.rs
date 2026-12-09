@@ -277,6 +277,7 @@ mod tests {
             extensions_dir: extensions_dir.clone(),
             entrypoints: None,
             is_web: true,
+            consent: crate::install::Consent::Withheld,
         };
         let settings = Settings::sample(&root, None);
         let mut side = SideBuilds::default();

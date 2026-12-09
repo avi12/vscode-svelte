@@ -298,6 +298,7 @@ mod tests {
             extensions_dir: PathBuf::from("installed"),
             entrypoints: None,
             is_web: true,
+            consent: crate::install::Consent::Withheld,
         };
         run(&Successor::Package(folder.path().to_path_buf()), &options)?;
         let ran = fs::read_to_string(folder.path().join("ran")).unwrap();

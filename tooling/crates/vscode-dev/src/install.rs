@@ -18,6 +18,7 @@ use crate::tasks::answer::{CompanionFiles, Loader};
 use crate::tasks::bundle::bundle;
 use crate::tasks::{self, Request};
 
+mod argv;
 mod companions;
 mod contributed;
 mod files;
@@ -29,6 +30,7 @@ mod runtime;
 mod tests;
 mod translations;
 
+pub(crate) use argv::{apply as enable_proposed_api, Consent};
 use folder::find_installed;
 pub(crate) use folder::{announce, place, running_folder, stage, withdraw, Shipped, IGNORE_FILE};
 use registry::{relist, rename};
@@ -299,6 +301,9 @@ pub(crate) fn install_once(options: &Options) -> Result<()> {
         let names = &answer.settings.companion_files;
         place(&options.root, &installed.folder, &bundled.outputs, names)?;
         place(&options.root, &installed.folder, &bundled.signals, names)?;
+    }
+    if let Some(notice) = enable_proposed_api(options, &installed)? {
+        println!("{notice}");
     }
     println!(
         "{} now runs the extension from {}. Reload the window once. Run `vscode-svelte dev` while you edit.",
