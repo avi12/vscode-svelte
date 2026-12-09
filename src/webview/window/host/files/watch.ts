@@ -2,8 +2,8 @@
 import * as vscode from "vscode";
 import type { Uri } from "vscode";
 
-import { folderUri } from "#webview/window/host/files.ts";
-import type { FileTarget } from "#webview/window/host/files.ts";
+import { folderUri } from "#webview/window/host/files/files.ts";
+import type { FileTarget } from "#webview/window/host/files/files.ts";
 import { FileChangeType } from "#webview/window/schema/names.ts";
 
 import { createBatcher } from "./batch.ts";

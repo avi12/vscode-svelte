@@ -11,9 +11,9 @@ import { WINDOW_METHOD } from "#webview/window/schema/names.ts";
 
 import { refusalOf, subscriptionRefusalOf } from "./allowance.ts";
 import type { WindowAllowance } from "./allowance.ts";
-import { perform } from "./perform.ts";
-import { showProgress } from "./progress.ts";
-import type { Running, ShownProgress } from "./progress.ts";
+import { perform } from "./perform/perform.ts";
+import { showProgress } from "./perform/progress.ts";
+import type { Running, ShownProgress } from "./perform/progress.ts";
 import { createSubscriptions } from "./subscriptions.ts";
 import { plainText } from "./values.ts";
 

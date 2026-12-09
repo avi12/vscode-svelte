@@ -2,10 +2,9 @@
 import { window } from "vscode";
 import type { CancellationToken, CancellationTokenSource, Progress } from "vscode";
 
+import { plainText, withoutUndefined } from "#webview/window/host/values.ts";
 import type { WindowCall } from "#webview/window/protocol.ts";
 import type { WINDOW_METHOD } from "#webview/window/schema/names.ts";
-
-import { plainText, withoutUndefined } from "./values.ts";
 
 /** A progress report as VS Code takes it. */
 interface ProgressValue {

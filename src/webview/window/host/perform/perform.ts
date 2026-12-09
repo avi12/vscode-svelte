@@ -2,18 +2,18 @@
 import { ThemeIcon, Uri, window } from "vscode";
 import type { CancellationToken } from "vscode";
 
+import type { WindowAllowance } from "#webview/window/host/allowance.ts";
+import { editorSnapshot, showTextDocument } from "#webview/window/host/editor.ts";
+import { plainText, withoutUndefined } from "#webview/window/host/values.ts";
 import type { WindowCall } from "#webview/window/protocol.ts";
 import { WINDOW_METHOD } from "#webview/window/schema/names.ts";
 
-import type { WindowAllowance } from "./allowance.ts";
-import { editorSnapshot, showTextDocument } from "./editor.ts";
-import { performBeyondWindow } from "./perform-beyond.ts";
-import { plainText, withoutUndefined } from "./values.ts";
+import { performBeyondWindow } from "./beyond.ts";
 
 type CallOf<Method extends WindowCall["method"]> = Extract<WindowCall, { method: Method }>;
 
 /** What {@link perform} works on. */
-export interface Performance {
+interface Performance {
   /** A call that finishes by itself; progress is driven by the page instead. */
   call: Exclude<WindowCall, { method: typeof WINDOW_METHOD.WITH_PROGRESS }>;
   allow: WindowAllowance;

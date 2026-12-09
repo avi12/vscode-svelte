@@ -1,9 +1,8 @@
 // The host's `fetch` for a page, within the origins its allowance names
 import type { z } from "zod/mini";
 
+import type { WindowAllowance } from "#webview/window/host/allowance.ts";
 import type { relayFetchSchema } from "#webview/window/schema/workspace.ts";
-
-import type { WindowAllowance } from "./allowance.ts";
 
 /** The largest answer a page is sent (5 MiB); a message holds it whole. */
 const MAX_RESPONSE_BYTES = 5_242_880;

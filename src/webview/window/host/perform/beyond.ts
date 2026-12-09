@@ -2,13 +2,13 @@
 import * as vscode from "vscode";
 import { commands, env, Uri } from "vscode";
 
+import { isSchemeAllowed } from "#webview/window/host/allowance.ts";
+import type { WindowAllowance } from "#webview/window/host/allowance.ts";
+import { copyTarget, createDirectory, deleteTarget, renameTarget } from "#webview/window/host/files/changes.ts";
+import { readDirectory, readTextFile, statTarget, writeTextFile } from "#webview/window/host/files/files.ts";
 import type { WindowCall } from "#webview/window/protocol.ts";
 import { WINDOW_METHOD } from "#webview/window/schema/names.ts";
 
-import { isSchemeAllowed } from "./allowance.ts";
-import type { WindowAllowance } from "./allowance.ts";
-import { copyTarget, createDirectory, deleteTarget, renameTarget } from "./file-changes.ts";
-import { readDirectory, readTextFile, statTarget, writeTextFile } from "./files.ts";
 import { relayFetch } from "./relay-fetch.ts";
 
 /** The calls outside the `window` namespace. */
