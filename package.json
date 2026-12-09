@@ -20,6 +20,7 @@
   "sideEffects": [
     "./src/launch.mjs",
     "./src/register-typescript.mjs",
+    "./src/commands/pages/runes/compiler-hook.mjs",
     "./src/cli.ts",
     "./scripts/start.ts",
     "./src/commands/tasks/dev-task.ts",

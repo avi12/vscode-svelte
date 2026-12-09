@@ -206,5 +206,8 @@ pub(crate) struct Pages {
 pub(crate) struct PagesCommand {
     pub(crate) program: PathBuf,
     pub(crate) arguments: Vec<String>,
+    /// What the server's processes get beside this one's environment.
+    #[serde(default)]
+    pub(crate) env: std::collections::BTreeMap<String, String>,
     pub(crate) port: u16,
 }

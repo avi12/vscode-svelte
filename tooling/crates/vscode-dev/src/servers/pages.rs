@@ -27,6 +27,7 @@ impl Server {
     fn start(command: PagesCommand) -> Result<Self> {
         let mut child = framework::background(&command.program)
             .args(&command.arguments)
+            .envs(&command.env)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()

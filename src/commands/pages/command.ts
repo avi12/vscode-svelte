@@ -68,8 +68,17 @@ export async function pagesCommand({ root, config }: ConfiguredExtension) {
       defines.flatMap(([name, value]) => ["--define", `${name}=${value}`]),
       remoteArguments(config.remote)
     ].flat(),
+    env: {
+      NODE_OPTIONS: withRuneHook(process.env["NODE_OPTIONS"])
+    },
     port: config.port
   };
+}
+
+/** Node's options with the hook that has `vscode-web`'s compiler keep the state of rune modules. */
+function withRuneHook(options: string | undefined) {
+  const hook = new URL("runes/compiler-hook.mjs", import.meta.url).href;
+  return [options, `--import=${hook}`].filter(Boolean).join(" ");
 }
 
 /** The flags that open the pages' server to other machines, or none while it stays on the loopback. */
