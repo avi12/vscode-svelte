@@ -8,7 +8,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::check::manifest;
 use crate::command::Options;
-use crate::install::{install, Install, Installed, LoaderChange};
+use crate::install::{enable_proposed_api, install, Install, Installed, LoaderChange};
 use crate::session::deliver::reader::format_for;
 use crate::session::deliver::signal::{Change, RestartReason, Signal};
 use crate::support::error::{Error, Result};
@@ -92,6 +92,9 @@ fn try_sync(options: &Options, answer: &Answer, sync: Sync) -> Result<bool> {
         companion_files: &answer.settings.companion_files,
         is_lazy_activation: answer.settings.is_lazy_activation,
     })?;
+    if let Some(notice) = enable_proposed_api(options, &installed)? {
+        println!("{notice}");
+    }
     let reason = if sync.is_restart_needed {
         Some(RestartReason::Requested)
     } else {

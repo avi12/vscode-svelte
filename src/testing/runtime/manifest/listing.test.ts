@@ -166,10 +166,8 @@ describe("a renamed extension", () => {
     assert.deepEqual(steps, [`release for ${successor.id}`, "hand over", "hand over"]);
   });
 
-  it("waits for the open views before it releases or hands over", async () => {
+  it("hands over at once, whatever views are open: they go to the successor with their pages", async () => {
     const steps: string[] = [];
-    const lines: string[] = [];
-    let open = ["hot.sidebar"];
     const plan = {
       prefix: "me.sample-hot-",
       overlapping: [],
@@ -185,8 +183,7 @@ describe("a renamed extension", () => {
       vscode: Object({}),
       context: {},
       visibleViews: () => [],
-      openViews: () => open,
-      log: line => lines.push(line),
+      log() {},
       onAdded() {},
       readPlan: () => JSON.stringify(plan),
       io: Object({
@@ -200,17 +197,63 @@ describe("a renamed extension", () => {
       release: async () => steps.push("release")
     });
     await reconcile();
-    await reconcile();
     await reconcile.handOver();
-    assert.deepEqual(steps, []);
-    assert.equal(reconcile.current(), undefined);
-    assert.equal(lines.length, 1);
-
-    open = [];
-    await reconcile();
-    await reconcile.handOver();
-    assert.equal(reconcile.isPending(), false);
     assert.deepEqual(steps, ["release", "hand over"]);
+    assert.notEqual(reconcile.current(), undefined);
+  });
+});
+
+describe("a rename of the extension", () => {
+  it("touches no companion: the plan keeps their ids, so no view closes", async () => {
+    const companion = {
+      id: "me.sample-hot-views-0001",
+      version: "0.0.1",
+      location: "hot/views",
+      views: ["hot.sidebar"]
+    };
+    const lists: string[] = [];
+    const plan = {
+      prefix: "me.sample-hot-",
+      overlapping: [],
+      contributes: {},
+      extensions: [companion],
+      successor: {
+        id: "me.renamed",
+        version: "1.0.0",
+        location: "renamed"
+      }
+    };
+    const reconcile = createPlanApplier({
+      vscode: Object({
+        extensions: {
+          getExtension: () => ({})
+        }
+      }),
+      context: {},
+      visibleViews: () => ["hot.sidebar"],
+      log() {},
+      onAdded: views => lists.push(`added ${views.join()}`),
+      readPlan: () => JSON.stringify(plan),
+      io: Object({
+        readList: async () => [
+          {
+            identifier: {
+              id: companion.id
+            }
+          }
+        ],
+        async changeList() {
+          lists.push("changed the list");
+        },
+        async handOver() {
+          return true;
+        }
+      }),
+      async release() {}
+    });
+    await reconcile();
+    await reconcile.handOver();
+    assert.deepEqual(lists, []);
   });
 });
 

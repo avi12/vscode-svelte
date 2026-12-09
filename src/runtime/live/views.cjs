@@ -1,6 +1,7 @@
 // @ts-check
 "use strict";
 const { createStore } = require("../swap/kernel.cjs");
+const { leaveViews, takeView } = require("./webviews/handoff.cjs");
 const { viewOptions, wantView } = require("./webviews/registration-options.cjs");
 
 /** Names how a view is resolved. */
@@ -52,12 +53,26 @@ function createViewRegistrar({ window, surfaces, store = createStore() }) {
     implementation: (/** @type {string} */ viewType) => viewTypes.delete(viewType)
   });
 
-  /** @param {string} viewType */
+  /**
+   * The kept type of a view type: the one a predecessor left, whose open views this version resolves again, or a new
+   * registration with VS Code. The stand-in forwards to `route`, which the loader that holds the type sets.
+   * @param {string} viewType
+   */
   function keepViewType(viewType) {
-    const kept = surfaces.keep((/** @type {KeptViewType} */ type) => {
-      const standIn = { resolveWebviewView: resolveView(type) };
-      return [window.registerWebviewViewProvider(viewType, standIn, viewOptions())];
-    });
+    const handed = takeView(viewType);
+    const kept = handed
+      ? surfaces.reclaim(handed)
+      : surfaces.keep((/** @type {KeptViewType} */ type) => {
+          const standIn = {
+            resolveWebviewView: (
+              /** @type {import("vscode").WebviewView} */ view,
+              /** @type {unknown} */ context,
+              /** @type {import("vscode").CancellationToken} */ token
+            ) => type.route?.(view, context, token)
+          };
+          return [window.registerWebviewViewProvider(viewType, standIn, viewOptions())];
+        });
+    kept.route = resolveView(kept);
     kept.onRetired = forgetting(viewType);
     viewTypes.set(viewType, kept);
     return kept;
@@ -71,8 +86,22 @@ function createViewRegistrar({ window, surfaces, store = createStore() }) {
         [...viewTypes].flatMap(([viewType, kept]) =>
           [...kept.surfaces].some(surface => Object(surface.real).visible === true) ? [viewType] : []
         ),
-      /** The ids of the views that hold a page, on screen or not. */
-      openViews: () => [...viewTypes].flatMap(([viewType, kept]) => (kept.surfaces.size > 0 ? [viewType] : [])),
+      /**
+       * Leaves the view types for the loader of the renamed extension, which takes them with their open views.
+       * @returns {number} How many pages stay open in them
+       */
+      handOff() {
+        const left = new Map(viewTypes);
+        let pages = 0;
+        for (const [viewType, kept] of left) {
+          pages += kept.surfaces.size;
+          surfaces.release(kept);
+          kept.onRetired = undefined;
+          viewTypes.delete(viewType);
+        }
+        leaveViews(left);
+        return pages;
+      },
       /**
        * Registers a view type with VS Code once for the loader's lifetime; each generation only rebinds the provider the
        * registration forwards to.

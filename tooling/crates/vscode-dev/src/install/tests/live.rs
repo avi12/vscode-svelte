@@ -29,6 +29,49 @@ fn companions(fixture: &Fixture) -> Result<Vec<Value>, Box<dyn std::error::Error
     Ok(found)
 }
 
+fn ids_of(plan: &Value) -> Vec<String> {
+    plan["extensions"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|companion| companion["id"].as_str().map(str::to_owned))
+        .collect()
+}
+
+#[test]
+fn the_companion_ids_stay_pinned_to_the_first_install_across_renames() -> Outcome {
+    let mut manifest = sample();
+    manifest["contributes"] = json!({ "commands": [{ "command": "a", "title": "A" }] });
+    let fixture = fixture(&manifest)?;
+    let mut options = loader(5173)?;
+    options.options["root"] = fixture.root.to_string_lossy().into_owned().into();
+    fixture.install_with(&options)?;
+    let first = plan(&fixture.installed)?;
+    assert_eq!(first["prefix"], "Me.sample-hot-");
+    assert_eq!(ids_of(&first).len(), 1);
+    manifest["name"] = "renamed".into();
+    fixture.write_source(&manifest)?;
+    let installed = fixture.install_with(&options)?;
+    let renamed = plan(&installed.folder)?;
+    assert_eq!(renamed["prefix"], first["prefix"]);
+    assert_eq!(ids_of(&renamed), ids_of(&first));
+    manifest["name"] = "again".into();
+    manifest["publisher"] = "other".into();
+    fixture.write_source(&manifest)?;
+    let installed = fixture.install_with(&options)?;
+    let again = plan(&installed.folder)?;
+    assert_eq!(again["prefix"], first["prefix"]);
+    assert_eq!(ids_of(&again), ids_of(&first));
+    let pinned: Value = serde_json::from_slice(&fs::read(
+        installed
+            .folder
+            .join(CompanionFiles::sample().folder)
+            .join("pinned.json"),
+    )?)?;
+    assert_eq!(pinned, json!({ "publisher": "Me", "name": "sample" }));
+    Ok(())
+}
+
 #[test]
 fn a_rename_installs_a_successor_and_a_rename_back_returns() -> Outcome {
     let fixture = fixture(&sample())?;
@@ -44,7 +87,8 @@ fn a_rename_installs_a_successor_and_a_rename_back_returns() -> Outcome {
     assert_eq!(installed.folder, successor);
     let retired = plan(&fixture.installed)?;
     assert_eq!(retired["successor"]["id"], "Me.renamed");
-    assert_eq!(retired["extensions"], json!([]));
+    // The companions stay as they are: the successor holds the same ones
+    assert_eq!(ids_of(&retired), ids_of(&plan(&successor)?));
     assert_eq!(fixture.manifest()?["name"], "sample");
     assert_eq!(plan(&successor)?.get("successor"), None);
     assert_eq!(fixture.install_with(&options)?.renamed, None);

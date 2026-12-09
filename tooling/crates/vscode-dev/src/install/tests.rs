@@ -174,10 +174,11 @@ fn leaves_the_contributions_to_companions_and_activates_the_extension(
 }
 
 #[test]
-fn always_holds_the_markdown_plugin_flag_so_only_chat_sessions_change_the_manifest(
+fn always_holds_the_markdown_plugin_flag_and_never_a_chat_session_a_companion_carries(
 ) -> Result<(), Box<dyn std::error::Error>> {
     let fixture = fixture(&sample())?;
     fixture.install()?;
+    let kept = json!({ "markdown.markdownItPlugins": true });
     let mut manifest = sample();
     manifest["contributes"] = json!({
         "markdown.markdownItPlugins": true,
@@ -185,21 +186,12 @@ fn always_holds_the_markdown_plugin_flag_so_only_chat_sessions_change_the_manife
         "commands": [{ "command": "sample.run" }]
     });
     fixture.write_source(&manifest)?;
-    assert!(fixture.install()?.is_manifest_changed);
-    assert_eq!(
-        fixture.manifest()?["contributes"],
-        json!({ "markdown.markdownItPlugins": true, "chatSessions": [{ "type": "sample" }] })
-    );
+    // The type lives in the carrier companion only, so a window started with
+    // `--enable-proposed-api` for the installed id does not register it twice
+    assert!(!fixture.install()?.is_manifest_changed);
+    assert_eq!(fixture.manifest()?["contributes"], kept);
     manifest["contributes"]["commands"] = json!([]);
     fixture.write_source(&manifest)?;
-    assert!(!fixture.install()?.is_manifest_changed);
-    fixture.write_source(&sample())?;
-    assert!(fixture.install()?.is_manifest_changed);
-    let kept = json!({ "markdown.markdownItPlugins": true });
-    assert_eq!(fixture.manifest()?["contributes"], kept);
-    let mut markdown_only = sample();
-    markdown_only["contributes"] = kept.clone();
-    fixture.write_source(&markdown_only)?;
     assert!(!fixture.install()?.is_manifest_changed);
     fixture.write_source(&sample())?;
     assert!(!fixture.install()?.is_manifest_changed);

@@ -22,12 +22,12 @@ const STALE_LOCK: Duration = Duration::from_secs(5);
 const LOCK_POLL: Duration = Duration::from_millis(25);
 
 /// Whether a window runs the extension's loader, by the file it keeps writing.
-pub(super) fn is_active(beat: &Path) -> bool {
+pub(in crate::install) fn is_active(beat: &Path) -> bool {
     age_of(beat).is_some_and(|age| age < BEAT_LASTS)
 }
 
 /// Removes `id` from the `list` and adds it again, which no window with it active must be asked.
-pub(super) fn relist(list: &Path, id: &str) -> Result<()> {
+pub(in crate::install) fn relist(list: &Path, id: &str) -> Result<()> {
     // With no list, VS Code has not read the folder yet
     if !list.is_file() {
         return Ok(());

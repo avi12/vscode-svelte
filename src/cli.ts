@@ -16,6 +16,7 @@ const USAGE = [
   "Usage: vscode-svelte <build|dev|install> [--extensions-dir <folder>]",
   "       vscode-svelte create <name>",
   "       vscode-svelte dev --web",
+  "       vscode-svelte <dev|install> [--enable-proposed-api]   (consent: list the extension in VS Code's argv.json)",
   `       vscode-svelte test [--tests <file, default ${DEFAULT_TESTS_FILE}>] [--vscode-version <version>]`,
   "                         [--workspace <folder or file>] [--web] [-- <runner arguments>]",
   "       vscode-svelte package [-- <vsce package arguments>]",
@@ -29,6 +30,7 @@ const { version: PACKAGE_VERSION } = z
 
 /** The options of the command line, all strings. */
 const OPTION = {
+  ENABLE_PROPOSED_API: "enable-proposed-api",
   EXTENSIONS_DIR: "extensions-dir",
   TESTS: "tests",
   VSCODE_VERSION: "vscode-version",
@@ -49,6 +51,8 @@ interface CommandOptions {
   workspace: string | undefined;
   /** Whether `dev` serves a web extension host. */
   isWeb: boolean;
+  /** Whether the user agreed to list the extension in VS Code's `argv.json`, which a restart reads. */
+  isProposedApiConsent: boolean;
   /** The arguments after the command, for a command that passes them on. */
   rest: string[];
 }
@@ -73,7 +77,7 @@ const COMMANDS = {
   },
   dev: {
     run: dev,
-    options: [OPTION.EXTENSIONS_DIR, OPTION.WEB]
+    options: [OPTION.EXTENSIONS_DIR, OPTION.WEB, OPTION.ENABLE_PROPOSED_API]
   },
   // What `dev --web` keeps running; not for the command line
   [WEB_BRIDGE_COMMAND]: {
@@ -82,7 +86,7 @@ const COMMANDS = {
   },
   install: {
     run: install,
-    options: [OPTION.EXTENSIONS_DIR]
+    options: [OPTION.EXTENSIONS_DIR, OPTION.ENABLE_PROPOSED_API]
   },
   test: {
     run: runTestCommand,
@@ -172,15 +176,25 @@ async function handOver(args: string[]) {
 }
 
 /** The dev loop. A package script can name `vscode-dev` itself, which keeps no Node process alive. */
-async function dev({ extensionsDir, isWeb }: CommandOptions) {
+async function dev({ extensionsDir, isWeb, isProposedApiConsent }: CommandOptions) {
   const { refreshServerBinaries } = await import("./shared/native/native-binary.ts");
   refreshServerBinaries();
-  await handOver([`--${OPTION.EXTENSIONS_DIR}`, extensionsDir, ...(isWeb ? [`--${OPTION.WEB}`] : [])]);
+  await handOver([
+    `--${OPTION.EXTENSIONS_DIR}`,
+    extensionsDir,
+    ...(isWeb ? [`--${OPTION.WEB}`] : []),
+    ...(isProposedApiConsent ? [`--${OPTION.ENABLE_PROPOSED_API}`] : [])
+  ]);
 }
 
 /** Points the installed copy at the sources once, which `vscode-dev` does in Rust. */
-async function install({ extensionsDir }: CommandOptions) {
-  await handOver(["install", `--${OPTION.EXTENSIONS_DIR}`, extensionsDir]);
+async function install({ extensionsDir, isProposedApiConsent }: CommandOptions) {
+  await handOver([
+    "install",
+    `--${OPTION.EXTENSIONS_DIR}`,
+    extensionsDir,
+    ...(isProposedApiConsent ? [`--${OPTION.ENABLE_PROPOSED_API}`] : [])
+  ]);
 }
 
 /** Runs the integration tests against a fresh build. */
@@ -271,6 +285,9 @@ function parseArguments() {
         },
         [OPTION.WEB]: {
           type: "boolean"
+        },
+        [OPTION.ENABLE_PROPOSED_API]: {
+          type: "boolean"
         }
       }
     });
@@ -311,6 +328,7 @@ function parseCommand() {
       workspace: values[OPTION.WORKSPACE],
       vscodeVersion: values[OPTION.VSCODE_VERSION],
       isWeb: values[OPTION.WEB] ?? false,
+      isProposedApiConsent: values[OPTION.ENABLE_PROPOSED_API] ?? false,
       rest
     }
   };

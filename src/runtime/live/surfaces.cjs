@@ -32,10 +32,11 @@ const { createShownPages } = require("./webviews/shown-pages.cjs");
  * @property {string | undefined} scope  The entrypoint that registered it
  * @property {Set<Surface<P>>} surfaces  Its webviews VS Code resolved and has not disposed yet
  * @property {Disposable[]} owned  The registration and what lives as long as it
- * @property {() => unknown} [onRetired]  Told when the registration ends, so the type is registered anew when asked
+ * @property {(() => unknown) | undefined} [onRetired]  Told when the registration ends, so the type is registered anew when asked
  * @property {boolean} [isDiscarding]  Whether the code registers it without `retainContextWhenHidden`
  * @property {boolean} [isFindOff]  Whether the code registers it without `enableFindWidget`
  * @property {boolean} [isSingle]  Whether the code allows one editor of each document
+ * @property {(...args: any[]) => any} [route]  What the registration forwards a webview to resolve to
  */
 /**
  * How a provider resolves one webview.
@@ -90,6 +91,31 @@ function createSurfaces(parts) {
       owned: []
     };
     kept.owned = register(kept);
+    types.add(kept);
+    return kept;
+  }
+
+  /**
+   * Lets go of a kept type without ending it: its registration and open webviews stay for another loader's `reclaim`.
+   * @param {KeptType<any>} kept
+   */
+  function release(kept) {
+    types.delete(kept);
+  }
+
+  /**
+   * Takes a type another loader released. Its open webviews are resolved again by `adopt` once a provider is bound,
+   * through this generation's own wrappers.
+   * @template P
+   * @param {KeptType<P>} kept
+   * @returns {KeptType<P>}
+   */
+  function reclaim(kept) {
+    kept.provider = undefined;
+    kept.scope = undefined;
+    for (const surface of kept.surfaces) {
+      surface.wrapped = wrapHost(surface.real);
+    }
     types.add(kept);
     return kept;
   }
@@ -339,6 +365,8 @@ function createSurfaces(parts) {
 
   return {
     keep,
+    release,
+    reclaim,
     bind,
     resolving,
     open,

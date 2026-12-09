@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use vscode_sources::{MANIFEST_FILE, WEB_FLAG};
 
 use crate::check::Kind;
+use crate::install::Consent;
 use crate::support::error::{Error, Result};
 use crate::support::framework;
 
@@ -14,6 +15,8 @@ const INSTALL: &str = "install";
 const CHECK: &str = "check";
 pub(crate) const EXTENSIONS_DIR: &str = "--extensions-dir";
 const ENTRYPOINTS: &str = "--entrypoints";
+/// Consents to listing the extension in VS Code's `argv.json`, which a restart reads.
+const ENABLE_PROPOSED_API: &str = "--enable-proposed-api";
 const EXAMPLES: &str = "examples";
 const SETUP_SCRIPT: &str = "scripts/start.ts";
 const HOME_VARIABLE: &str = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
@@ -42,6 +45,8 @@ pub(crate) struct Options {
     pub(crate) entrypoints: Option<PathBuf>,
     /// Whether to develop for a web extension host, which installs nothing.
     pub(crate) is_web: bool,
+    /// Whether the user agreed to have `argv.json` list the extension for its proposed APIs.
+    pub(crate) consent: Consent,
 }
 
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -52,6 +57,7 @@ struct Given {
     extensions_dir: Option<OsString>,
     entrypoints: Option<OsString>,
     is_web: bool,
+    consent: Consent,
 }
 
 fn given(arguments: impl IntoIterator<Item = OsString>) -> Result<Given> {
@@ -68,6 +74,11 @@ fn given(arguments: impl IntoIterator<Item = OsString>) -> Result<Given> {
     while let Some(argument) = arguments.next() {
         if argument == EXTENSIONS_DIR {
             given.extensions_dir = Some(arguments.next().ok_or(Error::Usage)?);
+            continue;
+        }
+        let is_installing = matches!(given.mode, Mode::Install | Mode::Develop);
+        if is_installing && argument == ENABLE_PROPOSED_API {
+            given.consent = Consent::Given;
             continue;
         }
         let is_develop = given.mode == Mode::Develop;
@@ -150,6 +161,7 @@ pub(crate) fn parse(arguments: impl IntoIterator<Item = OsString>) -> Result<Opt
         extensions_dir,
         entrypoints,
         is_web: given.is_web,
+        consent: given.consent,
     };
     // The setup installs into VS Code, which a web extension host takes nothing from
     let is_set_up_wanted = given.target.is_some() && !options.is_web;
@@ -168,6 +180,7 @@ mod tests {
 
     use crate::check::Kind;
     use crate::command::{given, Given, Mode};
+    use crate::install::Consent;
 
     fn parsed(arguments: &[&str]) -> Option<Given> {
         given(arguments.iter().map(OsString::from)).ok()
@@ -182,6 +195,7 @@ mod tests {
             extensions_dir: Some("x".into()),
             entrypoints: None,
             is_web: false,
+            consent: Consent::Withheld,
         };
         assert_eq!(found, Some(expected));
         let web = Given {
@@ -195,6 +209,20 @@ mod tests {
             ..Given::default()
         };
         assert_eq!(parsed(&["install"]), Some(install));
+        // Consent is asked for by name, on the commands that install, and by no other
+        let consented = Given {
+            mode: Mode::Install,
+            consent: Consent::Given,
+            ..Given::default()
+        };
+        assert_eq!(
+            parsed(&["install", "--enable-proposed-api"]),
+            Some(consented)
+        );
+        assert_eq!(
+            parsed(&["check", "manifest", "--enable-proposed-api"]),
+            None
+        );
         let check = Given {
             mode: Mode::Check(Kind::I18n),
             ..Given::default()

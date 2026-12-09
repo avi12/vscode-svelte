@@ -11,7 +11,7 @@ use xxhash_rust::xxh3::Xxh3;
 
 use crate::install::companions::assets::{assets, watch_themes, Assets, Reach};
 use crate::install::companions::links::{mentions, Links};
-use crate::install::companions::split::{view_ids, Part};
+use crate::install::companions::split::{view_ids, Part, GATED_PART};
 use crate::install::contributed::strings_in;
 use crate::install::files::{copy_if_different, write_if_different};
 use crate::install::manifest::{Identity, Manifest};
@@ -35,6 +35,12 @@ const RESTYLE_COLOR: &str = "vscodeSvelte";
 const CONFIGURATION_DEFAULTS: &str = "configurationDefaults";
 const SETTING_KINDS: [&str; 2] = ["configuration", CONFIGURATION_DEFAULTS];
 const COLOR_CUSTOMIZATIONS: &str = "workbench.colorCustomizations";
+/// The top-level manifest key that makes VS Code treat an extension as built in, which keeps its
+/// `enabledApiProposals` (and the contributions gated on them) with no flag and no restart. Only
+/// the carrier companion of an extension that declares proposals has it, so no other companion
+/// changes its name for it. The cost (`--disable-extensions` spares it) is in
+/// `docs/architecture.md`.
+pub(super) const IS_BUILTIN: &str = "isBuiltin";
 
 /// One companion, as the loader reads it.
 #[derive(Debug, Clone, Serialize)]
@@ -70,7 +76,10 @@ pub(super) struct Draft {
 pub(super) struct Source<'a> {
     pub(super) root: &'a Path,
     pub(super) hot: PathBuf,
+    /// The identity the companions are named by: pinned to the first install, so a rename keeps it.
     pub(super) identity: &'a Identity,
+    /// The extension's own identity now, which a link in the docs names it by.
+    pub(super) current: &'a Identity,
     pub(super) manifest: &'a Manifest,
     /// The manifest's translation files, read once for every part that names one.
     pub(super) translations: OnceLock<Vec<PathBuf>>,
@@ -171,6 +180,11 @@ fn fingerprint(
     Ok((hasher.digest(), read))
 }
 
+/// Whether `proposals`, an `enabledApiProposals`, names any.
+fn declares_proposals(proposals: &Value) -> bool {
+    proposals.as_array().is_some_and(|names| !names.is_empty())
+}
+
 /// Whether any key or string in `contributes` holds a `%`, as a `%key%` to translate does.
 fn mentions_translation(contributes: &Map<String, Value>) -> bool {
     let mut pending: Vec<&Value> = Vec::new();
@@ -222,6 +236,11 @@ impl Source<'_> {
         manifest.insert("engines".into(), json!({ "vscode": ENGINE }));
         if let Some(proposals) = self.manifest.get(key::API_PROPOSALS) {
             manifest.insert(key::API_PROPOSALS.into(), proposals.clone());
+            // Only the carrier: a companion that gates nothing gains nothing from ranking as
+            // built in, and its hash, so its name, would change once for every existing install
+            if part == GATED_PART && declares_proposals(proposals) {
+                manifest.insert(IS_BUILTIN.into(), true.into());
+            }
         }
         // VS Code reads the restricted settings off whoever contributes them
         let is_setting = SETTING_KINDS
@@ -298,7 +317,7 @@ impl Source<'_> {
         Links {
             commands: self.commands,
             sources,
-            own: format!("{}.{}", self.identity.publisher, self.identity.name),
+            own: format!("{}.{}", self.current.publisher, self.current.name),
             walkthroughs,
             settings,
         }

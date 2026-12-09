@@ -112,11 +112,8 @@ fn notice(name: &str, before: &Manifest, after: &Manifest, window: Window) -> Op
         EXTENSION_KIND => window.is_remote.then(|| {
             format!("{name}: VS Code picked this extension's host when it added it, and keeps it while it runs")
         }),
-        key::CONTRIBUTES => Some(
-            "contributes.chatSessions: VS Code reads it when the window loads; a status bar item opens a session of an added type".to_owned(),
-        ),
         key::API_PROPOSALS => after.contains_key(name).then(|| {
-            format!("{name}: the extension's code can call it now; a contribution VS Code gates on it needs VS Code started with --enable-proposed-api")
+            format!("{name}: the extension's code can call it now; a contribution VS Code gates on it is carried by a built-in companion; the code itself needs VS Code started with --enable-proposed-api, which dev --enable-proposed-api writes to argv.json")
         }),
         key::CAPABILITIES => is_support_changed(before.get(name), after.get(name)).then(|| {
             format!("{name}: dev emulates it; VS Code's own trust banner and enablement follow at the next window")

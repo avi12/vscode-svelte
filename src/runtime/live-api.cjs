@@ -207,10 +207,13 @@ function createLiveApi(parts) {
   }
 
   /**
-   * Gives up every registration, for another extension to make the same ones. Open panels and pages stay.
+   * Gives up every registration, for another extension to make the same ones. Open panels and pages stay; the webview
+   * views go to the successor with their pages.
    * @returns {{ errors: unknown[], openPages: number }} What the disposes threw, and how many pages stay behind
    */
   function releaseRegistrations() {
+    // The views go to the successor with their pages; the rest of what stays open is told
+    views.get().handOff();
     const openPages = surfaces.openCount() + kept.openPanelCount();
     linkCommands.dispose();
     handles.dispose();
@@ -241,7 +244,6 @@ function createLiveApi(parts) {
     handles,
     beginSwap: () => insets.get().beginSwap(),
     visibleViews: () => views.get().visibleViews(),
-    openViews: () => views.get().openViews(),
     forgetViews: (/** @type {Parameters<typeof kept.forgetViews>} */ ...args) => kept.forgetViews(...args),
     adoptViews,
     closeOrphanPanels: () => panels.close(),

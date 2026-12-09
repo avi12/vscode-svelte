@@ -23,6 +23,7 @@ use crate::tasks::answer::CompanionFiles;
 mod assets;
 mod includes;
 mod links;
+mod pinned;
 mod proxy;
 mod source;
 mod split;
@@ -30,11 +31,13 @@ mod split;
 mod tests;
 mod uri;
 
+pub(super) use pinned::carry;
 use source::{follow_commands, slug, Companion, Source, NAME_MARK};
 use split::split;
 
-/// What every companion's id of the extension `identity` begins with.
-pub(super) fn id_prefix(identity: &Identity) -> String {
+/// What every companion's id of the extension `identity` begins with. The identity is the one the
+/// companions are pinned to, not necessarily the extension's own now.
+fn id_prefix(identity: &Identity) -> String {
     format!("{}.{}{NAME_MARK}", identity.publisher, identity.name)
 }
 
@@ -88,10 +91,14 @@ pub(crate) fn sync(
         .get(key::CONTRIBUTES)
         .and_then(Value::as_object)
         .unwrap_or(&empty);
+    let hot = folder.join(&files.folder);
+    // Named by the first identity installed, so a rename touches no companion
+    let pinned = pinned::resolve(&hot, identity)?;
     let source = Source {
         root,
-        hot: folder.join(&files.folder),
-        identity,
+        hot,
+        identity: &pinned,
+        current: identity,
         manifest,
         translations: OnceLock::new(),
         messages: translations::read(root),
@@ -117,7 +124,7 @@ pub(crate) fn sync(
     }
     let colors = ContributionKind::Colors.key();
     if contributes.contains_key(colors) {
-        let own = format!("{}{NAME_MARK}{colors}-", identity.name);
+        let own = format!("{}{NAME_MARK}{colors}-", pinned.name);
         let found = extensions
             .iter()
             .find(|companion| companion.id.contains(&own))
@@ -126,7 +133,7 @@ pub(crate) fn sync(
             extensions.push(source.restyle(&found)?);
         }
     }
-    let prefix = id_prefix(identity);
+    let prefix = id_prefix(&pinned);
     let overlapping = ThemeContribution::ALL
         .into_iter()
         .map(|theme| format!("{prefix}{}-", slug(theme.key())))

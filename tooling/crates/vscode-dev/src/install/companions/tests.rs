@@ -119,6 +119,61 @@ fn a_link_that_names_the_extension_names_the_companion_that_holds_its_target(
 }
 
 #[test]
+fn after_a_rename_a_link_naming_the_new_id_still_names_the_pinned_companion(
+) -> Result<(), Box<dyn std::error::Error>> {
+    let root = tempfile::tempdir()?;
+    let installed = tempfile::tempdir()?;
+    let link = "[Open](command:workbench.action.openWalkthrough?%22me.renamed%23intro%22)";
+    let source = |name: &str| {
+        json!({
+            "publisher": "me",
+            "name": name,
+            "version": "1.0.0",
+            "contributes": {
+                "viewsWelcome": [{ "view": "v", "contents": "%welcome%" }],
+                "walkthroughs": [{ "id": "intro", "steps": [{ "id": "s", "title": "t" }] }]
+            }
+        })
+    };
+    fs::write(
+        root.path().join("package.nls.json"),
+        json!({ "welcome": link }).to_string(),
+    )?;
+    let names = CompanionFiles::sample();
+    for name in ["sample", "renamed"] {
+        fs::write(root.path().join("package.json"), source(name).to_string())?;
+        let manifest = manifest::read(root.path())?;
+        let identity = manifest::identity(&manifest, root.path())?;
+        sync(installed.path(), root.path(), &identity, &manifest, &names)?;
+    }
+    let found = written(installed.path(), &names)?;
+    let ids = ids(installed.path())?;
+    // Pinned to the first install, so a rename made no companion of its own
+    assert!(
+        ids.iter().all(|id| id.starts_with("me.sample-hot-")),
+        "{ids:?}"
+    );
+    let walkthroughs = ids
+        .iter()
+        .find(|id| id.contains("-hot-walkthroughs-"))
+        .ok_or("no walkthroughs")?;
+    let welcome = found
+        .iter()
+        .find(|(folder, _)| folder.starts_with("viewswelcome"))
+        .ok_or("no welcome")?;
+    let text = fs::read_to_string(
+        installed
+            .path()
+            .join(&names.folder)
+            .join(&welcome.0)
+            .join("package.nls.json"),
+    )?;
+    assert!(text.contains(walkthroughs.as_str()), "{text}");
+    assert!(!text.to_ascii_lowercase().contains("me.renamed"));
+    Ok(())
+}
+
+#[test]
 fn an_edited_command_title_renews_the_menus_too() -> Result<(), Box<dyn std::error::Error>> {
     let root = tempfile::tempdir()?;
     let installed = tempfile::tempdir()?;
@@ -148,5 +203,90 @@ fn an_edited_command_title_renews_the_menus_too() -> Result<(), Box<dyn std::err
     let renewed: Vec<_> = second.iter().filter(|id| !first.contains(id)).collect();
     assert_eq!(renewed.len(), 2, "{renewed:?}");
     assert!(renewed.iter().any(|id| id.contains("-hot-menus-")));
+    Ok(())
+}
+
+/// The manifests of the companions `sync` wrote, by the part their folder is named for.
+fn written(
+    installed: &Path,
+    names: &CompanionFiles,
+) -> Result<Vec<(String, Value)>, Box<dyn std::error::Error>> {
+    let mut found = Vec::new();
+    for entry in fs::read_dir(installed.join(&names.folder))? {
+        let path = entry?.path();
+        let Ok(text) = fs::read_to_string(path.join("package.json")) else {
+            continue;
+        };
+        let name = path
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned());
+        found.push((name.unwrap_or_default(), serde_json::from_str(&text)?));
+    }
+    Ok(found)
+}
+
+fn sync_sample(source: &Value) -> Result<Vec<(String, Value)>, Box<dyn std::error::Error>> {
+    let root = tempfile::tempdir()?;
+    let installed = tempfile::tempdir()?;
+    fs::write(root.path().join("package.json"), source.to_string())?;
+    let manifest = manifest::read(root.path())?;
+    let identity = manifest::identity(&manifest, root.path())?;
+    let names = CompanionFiles::sample();
+    sync(installed.path(), root.path(), &identity, &manifest, &names)?;
+    written(installed.path(), &names)
+}
+
+#[test]
+fn only_the_carrier_of_an_extension_with_proposals_is_built_in_and_the_rest_keep_their_names(
+) -> Result<(), Box<dyn std::error::Error>> {
+    let source = json!({
+        "publisher": "me",
+        "name": "sample",
+        "version": "1.0.0",
+        "enabledApiProposals": ["chatSessionsProvider"],
+        "contributes": {
+            "commands": [{ "command": "a", "title": "A" }],
+            "chatSessions": [{ "type": "agent" }]
+        }
+    });
+    let companions = sync_sample(&source)?;
+    assert_eq!(companions.len(), 2);
+    for (folder, manifest) in &companions {
+        // Only the carrier ranks as built in: the others keep the names they always had
+        let is_carrier = folder.starts_with("gated-");
+        assert_eq!(manifest.get("isBuiltin").is_some(), is_carrier, "{folder}");
+        assert_eq!(
+            manifest["enabledApiProposals"],
+            json!(["chatSessionsProvider"])
+        );
+    }
+    // The gated contribution travels in one companion of its own, off the others'
+    let carrier: Vec<_> = companions
+        .iter()
+        .filter(|(_, manifest)| manifest["contributes"].get("chatSessions").is_some())
+        .collect();
+    assert_eq!(carrier.len(), 1);
+    assert!(carrier[0].0.starts_with("gated-"));
+    Ok(())
+}
+
+#[test]
+fn nothing_is_built_in_without_proposals() -> Result<(), Box<dyn std::error::Error>> {
+    for proposals in [None, Some(json!([]))] {
+        let mut source = json!({
+            "publisher": "me",
+            "name": "sample",
+            "version": "1.0.0",
+            "contributes": { "commands": [{ "command": "a", "title": "A" }] }
+        });
+        if let Some(proposals) = proposals {
+            source["enabledApiProposals"] = proposals;
+        }
+        let companions = sync_sample(&source)?;
+        assert_eq!(companions.len(), 1);
+        assert!(companions
+            .iter()
+            .all(|(_, manifest)| manifest.get("isBuiltin").is_none()));
+    }
     Ok(())
 }

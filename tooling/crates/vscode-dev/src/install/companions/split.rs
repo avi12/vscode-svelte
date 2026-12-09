@@ -18,6 +18,19 @@ pub(super) struct Part {
 
 /// What the name of a view container's part begins with.
 const CONTAINER_PART: &str = "container-";
+/// The one part that carries the contributions VS Code reads only off an extension whose proposed
+/// API it enables. Its companion is written as a built-in one (see `source.rs`), which VS Code
+/// enables them for without `--enable-proposed-api`. The installed manifest holds none, so a type is
+/// never registered twice; the runtime stands in for it when the probe finds the proposals filtered
+/// out.
+pub(super) const GATED_PART: &str = "gated";
+/// The contributions that part carries, whatever else the manifest holds.
+const GATED_CONTRIBUTIONS: [&str; 2] = ["chatSessions", "languageModelChatProviders"];
+
+/// Whether a companion carries the contribution `key`: all but what only the extension can hold.
+fn is_carried(key: &str) -> bool {
+    !OWN_CONTRIBUTIONS.contains(&key)
+}
 
 /// The field that names an entry of a list that is split by entry.
 fn entry_name(entry: &Value) -> Option<&str> {
@@ -116,10 +129,14 @@ pub(super) fn split(contributes: &Map<String, Value>) -> Vec<Part> {
     if let Some(value) = contributes.get(ContributionKind::ViewsContainers.key()) {
         parts.containers(value);
     }
-    let held_by_companions = contributes
-        .iter()
-        .filter(|(key, _)| !OWN_CONTRIBUTIONS.contains(&key.as_str()));
+    let held_by_companions = contributes.iter().filter(|(key, _)| is_carried(key));
     for (key, value) in held_by_companions {
+        if GATED_CONTRIBUTIONS.contains(&key.as_str()) {
+            parts
+                .contributes(GATED_PART.to_owned())
+                .insert(key.clone(), value.clone());
+            continue;
+        }
         match ContributionKind::named(key) {
             Some(ContributionKind::ViewsContainers) => {}
             Some(ContributionKind::Views) => parts.views(value),
@@ -161,7 +178,26 @@ pub(super) fn view_ids(contributes: &Map<String, Value>) -> Vec<String> {
 mod tests {
     use serde_json::{json, Value};
 
-    use crate::install::companions::split::{split, view_ids};
+    use crate::install::companions::split::{split, view_ids, GATED_PART};
+
+    #[test]
+    fn the_gated_contributions_share_one_part_and_the_markdown_hook_has_none() {
+        let contributes = json!({
+            "commands": [{ "command": "a" }],
+            "chatSessions": [{ "type": "agent" }],
+            "languageModelChatProviders": [{ "vendor": "v" }],
+            "markdown.markdownItPlugins": true
+        });
+        let Value::Object(contributes) = contributes else {
+            return;
+        };
+        let parts = split(&contributes);
+        let names: Vec<&str> = parts.iter().map(|part| part.name.as_str()).collect();
+        assert_eq!(names, ["commands", GATED_PART]);
+        let carrier = parts.iter().find(|part| part.name == GATED_PART);
+        let held: Vec<&String> = carrier.map_or_default(|part| part.contributes.keys().collect());
+        assert_eq!(held, ["chatSessions", "languageModelChatProviders"]);
+    }
 
     #[test]
     fn a_container_takes_its_views_and_themes_and_other_views_stand_alone() {
