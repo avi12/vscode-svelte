@@ -62,6 +62,14 @@ export async function createWritable({
   let content = new Uint8Array(initial);
   let position = 0;
   let isClosed = false;
+  /** Settles when every operation asked for so far has: each runs after the one before, as in a stream. */
+  let settled: Promise<unknown> = Promise.resolve();
+
+  function enqueue(task: () => unknown) {
+    const done = settled.then(task);
+    settled = done.catch(() => undefined);
+    return done;
+  }
 
   function assertOpen() {
     if (isClosed) {
@@ -88,9 +96,7 @@ export async function createWritable({
     position += bytes.length;
   }
 
-  async function write(chunk: WriteChunk) {
-    assertOpen();
-
+  async function apply(chunk: WriteChunk) {
     if (!isCommand(chunk)) {
       await writeBytes({ data: chunk });
       return;
@@ -113,6 +119,11 @@ export async function createWritable({
     });
   }
 
+  async function write(chunk: WriteChunk) {
+    assertOpen();
+    await enqueue(() => apply(chunk));
+  }
+
   return {
     write,
     seek: (to: number) =>
@@ -128,7 +139,7 @@ export async function createWritable({
     async close() {
       assertOpen();
       isClosed = true;
-      await commit(content);
+      await enqueue(() => commit(content));
     },
     async abort() {
       isClosed = true;
