@@ -79,18 +79,21 @@ fn watch(root: PathBuf, line: OsString) -> notify::Result<RecommendedWatcher> {
             }
         }
     });
+    let changed = sender.clone();
     let mut watcher = notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
         let is_candidate = event.is_ok_and(|event| {
             !event.kind.is_access() && event.paths.iter().any(|path| may_be_settings(path))
         });
         if is_candidate {
             // The receiver is gone only while the program ends
-            let _ = sender.send(());
+            let _ = changed.send(());
         }
     })?;
     for folder in folders {
         watcher.watch(&folder, RecursiveMode::NonRecursive)?;
     }
+    // A save after the first digest but before its folder was watched has no event of its own
+    let _ = sender.send(());
     Ok(watcher)
 }
 
