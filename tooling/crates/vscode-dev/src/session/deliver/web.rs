@@ -130,7 +130,7 @@ mod tests {
 
     use serde_json::Value;
 
-    use super::{Line, Stage};
+    use crate::session::deliver::web::{Line, Stage};
     use crate::tasks::contract_file;
 
     /// Each line the bridge's `TypeScript` side reads, as the fixtures hold it.

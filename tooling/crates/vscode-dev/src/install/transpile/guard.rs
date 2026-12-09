@@ -7,7 +7,7 @@ use oxc_ast_visit::{walk, Visit};
 use oxc_semantic::ScopeFlags;
 use oxc_span::Span;
 
-use super::diagnostic::Diagnostic;
+use crate::install::transpile::diagnostic::Diagnostic;
 
 const TOP_LEVEL_AWAIT: &str =
     "top-level await cannot be written as CommonJS; wrap it in an async function";

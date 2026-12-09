@@ -4,8 +4,8 @@ use crate::session::deliver::signal::{Change, RestartReason};
 use crate::session::deliver::sync::restart_reason;
 use crate::tasks::contract_file;
 
-use super::model::{Operation, OperationKind, Report};
-use super::tail::Tail;
+use crate::session::report::model::{Operation, OperationKind, Report};
+use crate::session::report::tail::Tail;
 
 const KINDS: [OperationKind; 5] = [
     OperationKind::Invocation,

@@ -14,7 +14,9 @@ use std::path::{Path, PathBuf};
 use serde_json::{json, Map, Value};
 use tempfile::TempDir;
 
-use super::{sync, Manifest, Written, MARKDOWN_PLUGINS as MARKDOWN_FLAG, OWN_CONTRIBUTIONS};
+use crate::install::manifest::{
+    sync, Manifest, Written, MARKDOWN_PLUGINS as MARKDOWN_FLAG, OWN_CONTRIBUTIONS,
+};
 use crate::support::names::key;
 
 const FIXTURES: &str = "../../contract/manifest";

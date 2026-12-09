@@ -155,7 +155,7 @@ pub(super) fn compare(before: &Manifest, after: &Manifest, window: Window) -> Ch
 mod tests {
     use serde_json::{json, Value};
 
-    use super::{compare, Changes, Window};
+    use crate::install::manifest::changes::{compare, Changes, Window};
     use crate::install::manifest::Manifest;
 
     fn manifest(value: Value) -> Manifest {

@@ -8,7 +8,7 @@ use std::process::Command;
 use rayon::prelude::*;
 use tempfile::TempDir;
 
-use super::{compile_beside, copy, is_module_source, remove_compiled_beside};
+use crate::install::runtime::{compile_beside, copy, is_module_source, remove_compiled_beside};
 use crate::install::transpile::transpile;
 use crate::support::error::Error;
 use crate::support::framework;

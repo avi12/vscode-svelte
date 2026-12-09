@@ -106,7 +106,7 @@ mod tests {
 
     use serde_json::{json, Value};
 
-    use super::{is_active, relist};
+    use crate::install::registry::relist::{is_active, relist};
 
     #[test]
     fn the_extension_leaves_the_list_and_comes_back() {

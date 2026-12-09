@@ -307,7 +307,7 @@ mod tests {
         fs::write(&source, "one")?;
         let mut side = SideBuilds::default();
         side.inputs.insert(source.clone());
-        side.hashes = super::hash_all(side.inputs.iter());
+        side.hashes = crate::session::deliver::side::hash_all(side.inputs.iter());
         assert!(!side.is_edited_input(&source));
         fs::write(&source, "one")?;
         assert!(!side.is_edited_input(&source));

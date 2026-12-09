@@ -24,8 +24,8 @@ use oxc_ast_visit::{walk, Visit};
 use oxc_parser::Parser;
 use oxc_span::{GetSpan, SourceType, Span};
 
-use super::diagnostic::{Diagnostic, Failure};
-use super::names::{access, is_default, key};
+use crate::install::transpile::diagnostic::{Diagnostic, Failure};
+use crate::install::transpile::names::{access, is_default, key};
 
 const HEADER: &str =
     "\"use strict\";\nObject.defineProperty(exports, \"__esModule\", { value: true });\n";
@@ -367,7 +367,7 @@ pub(super) fn to_commonjs(source: &str, file: &Path) -> Result<String, Failure> 
 
 #[cfg(test)]
 mod tests {
-    use super::compiled;
+    use crate::install::transpile::cjs::compiled;
 
     #[test]
     fn a_relative_ts_specifier_names_its_cjs() {

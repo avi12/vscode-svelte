@@ -144,7 +144,7 @@ impl Session {
 mod tests {
     use std::fs;
 
-    use super::outside_folders;
+    use crate::session::task::outside_folders;
     use crate::tasks::answer::Settings;
 
     #[test]

@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use super::transpile;
+use crate::install::transpile::transpile;
 
 const HEADER: &str =
     "\"use strict\";\nObject.defineProperty(exports, \"__esModule\", { value: true });\n";

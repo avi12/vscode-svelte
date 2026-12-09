@@ -104,7 +104,7 @@ impl fmt::Display for Failures {
 
 #[cfg(test)]
 mod tests {
-    use super::position;
+    use crate::install::transpile::diagnostic::position;
 
     #[test]
     fn lines_and_columns_count_from_one() {

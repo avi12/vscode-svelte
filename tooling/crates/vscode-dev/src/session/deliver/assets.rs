@@ -97,7 +97,7 @@ fn summary(files: &[String]) -> String {
 mod tests {
     use std::path::PathBuf;
 
-    use super::take;
+    use crate::session::deliver::assets::take;
     use crate::session::deliver::delivery::Pending;
     use crate::support::error::Error;
 

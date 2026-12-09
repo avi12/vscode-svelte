@@ -13,6 +13,7 @@ use rayon::prelude::*;
 use crate::command::CompileRuntime;
 use crate::install::files::{replace_bytes_if_different, replace_if_different, write_if_different};
 use crate::install::transpile::{transpile, Failure, Failures};
+use crate::install::RUNTIME_SOURCE;
 use crate::support::error::{Error, Result};
 use crate::support::framework;
 use crate::support::names::{COMMON_JS_EXTENSION, TYPESCRIPT_EXTENSION};
@@ -61,7 +62,7 @@ fn is_module_source(name: &Path) -> bool {
 /// Whether `file` is a `TypeScript` module of vscode-svelte's runtime, an edit of which changes the
 /// installed copy.
 pub(crate) fn is_source(file: &Path) -> bool {
-    let runtime = framework::folder().join(super::RUNTIME_SOURCE);
+    let runtime = framework::folder().join(RUNTIME_SOURCE);
     file.strip_prefix(runtime).is_ok_and(is_module_source)
 }
 
@@ -212,7 +213,7 @@ fn remove_compiled_beside(source: &Path) -> Result<Vec<PathBuf>> {
 
 /// `vscode-dev compile runtime [--clean]`.
 pub(crate) fn compile_command(mode: CompileRuntime) -> Result<()> {
-    let source = framework::folder().join(super::RUNTIME_SOURCE);
+    let source = framework::folder().join(RUNTIME_SOURCE);
     let (count, verb) = match mode {
         CompileRuntime::Write => (compile_beside(&source)?.len(), "written"),
         CompileRuntime::Clean => (remove_compiled_beside(&source)?.len(), "removed"),

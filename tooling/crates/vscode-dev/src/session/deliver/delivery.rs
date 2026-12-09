@@ -133,7 +133,9 @@ impl Pending {
 mod tests {
     use std::path::{Path, PathBuf};
 
-    use super::{plan_delivery, Delivery, Installed, Observed, Pending};
+    use crate::session::deliver::delivery::{
+        plan_delivery, Delivery, Installed, Observed, Pending,
+    };
 
     fn seen(path: &str, hash: Option<u64>) -> Observed<'_> {
         Observed {

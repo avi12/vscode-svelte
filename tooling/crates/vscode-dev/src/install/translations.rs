@@ -51,7 +51,7 @@ pub(super) fn resolve<'a>(translations: &'a Translations, text: &'a str) -> Opti
 mod tests {
     use serde_json::{json, Value};
 
-    use super::{locale, resolve, Translations};
+    use crate::install::translations::{locale, resolve, Translations};
 
     #[test]
     fn a_placeholder_takes_the_default_message() {

@@ -4,7 +4,7 @@ use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
 
-use super::model::Report;
+use crate::session::report::model::Report;
 
 /// Where the last look ended. The first look at a report that is there starts at its end, so one
 /// left by an earlier run is not printed again; one made after the first look is read whole.

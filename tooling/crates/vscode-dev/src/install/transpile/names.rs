@@ -37,7 +37,7 @@ pub(super) fn access(name: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{access, key};
+    use crate::install::transpile::names::{access, key};
 
     #[test]
     fn names_that_are_not_identifiers_are_quoted() {

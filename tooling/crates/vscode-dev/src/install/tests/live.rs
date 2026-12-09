@@ -4,7 +4,7 @@ use std::fs;
 
 use serde_json::{json, Value};
 
-use super::{fixture, loader, sample, Fixture};
+use crate::install::tests::{fixture, loader, sample, Fixture};
 use crate::tasks::answer::CompanionFiles;
 
 type Outcome = Result<(), Box<dyn std::error::Error>>;
@@ -223,7 +223,7 @@ fn lazy_activation_starts_once_the_companions_were_listed() -> Outcome {
             root: &fixture.root,
             extensions_dir: &fixture.extensions_dir,
             loader: &options,
-            runtime_folder: super::RUNTIME_FOLDER,
+            runtime_folder: crate::install::tests::RUNTIME_FOLDER,
             companion_files: &names,
             is_lazy_activation: true,
         })
