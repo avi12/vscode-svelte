@@ -3,35 +3,21 @@
 // `activate` as a new generation, so this records each disposable that creates and disposes them when its next
 // generation takes over. What is on screen is kept instead: webview views and custom editors stay registered once and
 // are resolved again by the new generation's provider (their pages keep their state), and `live/kept/` keeps the rest.
+// Making the API loads none of those modules (`live/lazy/parts.cjs`): each is required, so at its current version,
+// when first touched.
 "use strict";
-const { entriesAt } = require("./entrypoints/contributions.cjs");
-const { createExtensionLookups, developmentMode } = require("./live/extensions/own.cjs");
-const { createForward, isNamespace } = require("./live/forward.cjs");
-const { createGeneration } = require("./live/generation.cjs");
-const { createHandles, SET_CONTEXT } = require("./live/handles/registry.cjs");
-const { createKept } = require("./live/kept/index.cjs");
-const { backupDestination, backupStorage } = require("./live/custom/backups.cjs");
-const { lazily } = require("./live/lazy.cjs");
-const { createOrphanPanels } = require("./live/orphan-panels.cjs");
-const { createSurfaces } = require("./live/surfaces.cjs");
-const { createCommandLinks, createLinkCommands } = require("./live/webviews/command-links.cjs");
-const { createWidening } = require("./live/webviews/document-options.cjs");
-const { createPageClients } = require("./live/webviews/page-client/clients.cjs");
-const { createShownPages } = require("./live/webviews/shown-pages.cjs");
-const { createGenerationClock } = require("./relay/generation-clock.cjs");
+const { deferred, lazily } = require("./live/lazy/lazy.cjs");
+const { createLazyParts } = require("./live/lazy/parts.cjs");
 const { createStore } = require("./swap/kernel.cjs");
 
 /** @typedef {import("./live/disposables.cjs").Disposable} Disposable */
-/** What the swap message's key takes for the declared sources of a development page. */
-const SOURCES_SUFFIX = "/csp";
-
 /**
  * What the live API calls on the `vscode` module itself; every other property is forwarded untouched.
  * @typedef {object} VscodeModule
  * @property {new (callOnDispose: () => unknown) => Disposable} Disposable  VS Code's disposable class
  * @property {new () => import("vscode").EventEmitter<any>} EventEmitter  VS Code's event emitter class
  * @property {typeof import("vscode").ExtensionMode} [ExtensionMode]  VS Code's modes, which the context is given in
- * @property {Parameters<typeof createExtensionLookups>[0]["extensions"]} [extensions]  Whose lookups answer for the source
+ * @property {{ getExtension: (...args: any[]) => any, all: readonly any[] }} [extensions]  Whose lookups answer for the source
  * @property {{ executeCommand?: (...args: any[]) => unknown, [name: string]: unknown }} [commands]  Whose `setContext` is noted
  * @property {{
  *   registerWebviewViewProvider: import("./live/views.cjs").Register,
@@ -39,7 +25,6 @@ const SOURCES_SUFFIX = "/csp";
  * } & import("./live/kept/index.cjs").KeptWindow & Partial<import("./live/orphan-panels.cjs").PanelWindow>} window  The
  *   namespace whose views, editors and kept resources outlive generations
  */
-
 /**
  * Wraps the `vscode` module so each generation of a live-developed extension can be disposed as a whole, while its
  * webview views, custom editors and on-screen resources live on into the next one.
@@ -48,7 +33,8 @@ const SOURCES_SUFFIX = "/csp";
  * @param {M} parts.vscode  The real module
  * @param {string} parts.swapMessage  Keys the message posted to a kept webview's page once the new generation has
  *   adopted it
- * @param {Parameters<typeof createOrphanPanels>[0]["state"]} [parts.panelState]  Remembers the opened panels
+ * @param {Parameters<typeof import("./live/orphan-panels.cjs").createOrphanPanels>[0]["state"]} [parts.panelState]
+ *   Remembers the opened panels
  * @param {() => string | undefined} [parts.ownerOf]  The entrypoint the running code serves, outside its async context
  * @param {object} [parts.l10n]  Answers `vscode.l10n` in place of VS Code's, which never rereads its bundle
  * @param {(line: string) => void} [parts.note]  Says what a swap left pending
@@ -61,212 +47,36 @@ const SOURCES_SUFFIX = "/csp";
 function createLiveApi(parts) {
   const { vscode, swapMessage, ownerOf, panelState, l10n, note, store = createStore(), treeItem } = parts;
   const { manifest = () => undefined, ownId = () => undefined } = parts;
-  const generation = createGeneration({
-    ...(ownerOf && {
-      ownerOf
-    }),
-    store
-  });
-  const handles = createHandles({
-    store,
-    clock: createGenerationClock(store),
-    currentScope: generation.currentScope,
-    isEntered: generation.isEntered,
-    resetContext: key => vscode.commands?.executeCommand?.(SET_CONTEXT, key, undefined)
-  });
-  const sources = `${swapMessage}${SOURCES_SUFFIX}`;
-  const pages = createShownPages({
-    note,
-    store,
-    sources,
-    ...(parts.hasPageClient && {
-      client: createPageClients({
-        vscode,
-        swapMessage,
-        note,
-        store
-      })
-    }),
-    widen: createWidening({
-      vscode,
-      ownId
-    }),
-    links: createCommandLinks({
+  const { generation, handles, surfaces, storage, panels, linkCommands, kept, views, customEditors, insets } =
+    createLazyParts({
       vscode,
       swapMessage,
-      note,
       store,
-      shell: `<meta name="${sources}"`,
-      optionsOf: webview => pages.readOptions(webview)
-    })
-  });
-  const surfaces = createSurfaces({
-    vscode,
-    generation,
-    swapMessage,
-    store,
-    pages
-  });
-  const views = lazily(() =>
-    require("./live/views.cjs").createViewRegistrar({
-      window: vscode.window,
-      surfaces,
-      store
-    })
-  );
-  const storage = backupStorage(store);
-  const customEditors = lazily(() =>
-    require("./live/custom/custom-editors.cjs").createCustomEditorRegistrar({
-      destination: backupDestination({
-        vscode,
-        storage
-      }),
-      vscode,
-      generation,
-      surfaces,
-      owners: handles,
+      ownerOf,
+      panelState,
       note,
-      store
-    })
-  );
-  const insets = lazily(() =>
-    require("./live/insets.cjs").createInsetKeeper({
-      window: vscode.window,
-      store,
-      pages
-    })
-  );
-
-  const panels = createOrphanPanels({
-    window: vscode.window,
-    state: panelState,
-    store
-  });
-
-  const kept = createKept({
-    vscode,
-    generation,
-    surfaces,
-    createPanel: panels.overrides.createWebviewPanel,
-    registerSerializer: panels.overrides.registerWebviewPanelSerializer,
-    swapMessage,
-    store,
-    lasting: handles.lasting,
-    ...(treeItem && {
-      treeItem
-    }),
-    isContributed(viewId) {
-      const description = Object(manifest());
-      // With no description there is nothing to tell by
-      return (
-        description.contributes === undefined ||
-        entriesAt({
-          contributes: description.contributes,
-          key: "views"
-        }).some(view => view["id"] === viewId)
-      );
-    }
-  });
-
-  // Wrapped first, so the cached `window` wrapper is the one carrying the overrides. They take VS Code's own
-  // parameters, since host modules call them as `window`'s functions
-  generation.wrap({
-    real: vscode.window,
-    overrides: {
-      registerWebviewViewProvider: (/** @type {Parameters<import("./live/views.cjs").Register>} */ ...args) =>
-        views.get().registerWebviewViewProvider(...args),
-      registerCustomEditorProvider: (
-        /** @type {Parameters<import("./live/custom/custom-editors.cjs").Register>} */ ...args
-      ) => customEditors.get().register(...args),
-      ...kept.namespaces.window,
-      ...store.escape({
-        prefix: "api.window",
-        functions: {
-          /**
-           * @param {any} editor
-           * @param {...any} rest
-           */
-          createWebviewTextEditorInset: (editor, ...rest) => generation.adopt(insets.get().create(editor, ...rest))
-        }
-      })
-    }
-  });
+      treeItem,
+      manifest,
+      ownId,
+      hasPageClient: parts.hasPageClient
+    });
 
   const modules = /** @type {Record<string, object | undefined>} */ (/** @type {unknown} */ (vscode));
-  const { commands } = vscode;
-  const execute =
-    commands?.executeCommand &&
-    generation.caller({
-      real: commands,
-      method: commands.executeCommand
+  /** Built at the first touch, with the forward and answers of the version then current. */
+  const forwarding = lazily(() => {
+    const { createForward, isNamespace } = require("./live/forward.cjs");
+    const answers = store.escape({
+      prefix: "api",
+      functions: {
+        // Classes, enums and `version` pass through untouched, so `new api.EventEmitter()` stays VS Code's own
+        namespaced: (/** @type {unknown} */ value) => (isNamespace(value) ? generation.wrap({ real: value }) : value),
+        untouched: (/** @type {unknown} */ value) => value
+      }
     });
-  const namespaces = {
-    ...kept.namespaces,
-    commands: {
-      ...kept.namespaces.commands,
-      ...(execute &&
-        store.escape({
-          prefix: "api.commands",
-          functions: {
-            /** @param {...unknown} args */
-            executeCommand(...args) {
-              handles.noteCommand(args);
-              // Required at the call, so it is the one the plan was noted in
-              return execute(...require("./companions/manifest/documented-ids.cjs").rewriteArguments(args));
-            }
-          }
-        }))
-    },
-    ...(vscode.extensions && {
-      extensions: createExtensionLookups({
-        extensions: vscode.extensions,
-        generation,
-        store,
-        manifest,
-        ownId
-      })
-    })
-  };
-  for (const [name, overrides] of Object.entries(namespaces)) {
-    const real = modules[name];
-    if (real && name !== "window") {
-      generation.wrap({
-        real,
-        overrides
-      });
-    }
-  }
-
-  const forward = createForward(store);
-  const answers = store.escape({
-    prefix: "api",
-    functions: {
-      // Classes, enums and `version` pass through untouched, so `new api.EventEmitter()` stays VS Code's own
-      namespaced: (/** @type {unknown} */ value) => (isNamespace(value) ? generation.wrap({ real: value }) : value),
-      untouched: (/** @type {unknown} */ value) => value
-    }
-  });
-  const root = store.state({
-    name: "api",
-    create() {
-      /** @type {import("./live/forward.cjs").Forwarded} */
-      const record = {
-        real: vscode,
-        extra: {},
-        answer: answers.namespaced
-      };
-      return {
-        record,
-        proxy: forward(record)
-      };
-    }
-  });
-  /** @type {M & { readonly default: M }} */
-  const api = root.proxy;
-  const linkCommands = createLinkCommands({
-    vscode,
-    ownId,
-    store
+    return {
+      forward: createForward(store),
+      answers
+    };
   });
   const markdown = /** @type {{ MarkdownString?: new (...args: any[]) => any }} */ (modules).MarkdownString;
   const markdownString = lazily(() =>
@@ -275,22 +85,60 @@ function createLiveApi(parts) {
       links: linkCommands
     })
   );
-  root.record.extra = {
-    ...(l10n && {
-      l10n
-    }),
-    // `import vscode from "vscode"` reads `default`, which the CommonJS module itself lacks
-    default: api
-  };
 
-  if (markdown) {
-    // Read, and so built, when an extension first uses it
-    Object.defineProperty(root.record.extra, "MarkdownString", {
-      enumerable: true,
-      configurable: true,
-      get: markdownString.get
+  /** The one `api` object of the store, which every version's shell resolves to. */
+  const shell = store.state({
+    name: "api.shell",
+    create() {
+      const holder = {
+        resolve: /** @type {() => any} */ (() => undefined)
+      };
+      return {
+        holder,
+        proxy: deferred({
+          get: () => holder.resolve()
+        })
+      };
+    }
+  });
+  /** @type {M & { readonly default: M }} */
+  const api = shell.proxy;
+  shell.holder.resolve = lazily(() => {
+    const { forward, answers } = forwarding.get();
+    const root = store.state({
+      name: "api",
+      create() {
+        /** @type {import("./live/forward.cjs").Forwarded} */
+        const record = {
+          real: vscode,
+          extra: {},
+          answer: answers.namespaced
+        };
+        return {
+          record,
+          proxy: forward(record)
+        };
+      }
     });
-  }
+    root.record.extra = {
+      ...(l10n && {
+        l10n
+      }),
+      // `import vscode from "vscode"` reads `default`, which the CommonJS module itself lacks
+      default: api
+    };
+
+    if (markdown) {
+      // Read, and so built, when an extension first uses it
+      Object.defineProperty(root.record.extra, "MarkdownString", {
+        enumerable: true,
+        configurable: true,
+        get: markdownString.get
+      });
+    }
+
+    return root.proxy;
+  }).get;
 
   /**
    * The extension context as an entrypoint's `activate` gets it: subscriptions to its events, such as
@@ -303,7 +151,7 @@ function createLiveApi(parts) {
     storage.uri = Object(context).globalStorageUri ?? storage.uri;
     const wrapped = generation.wrap({ real: context });
     const extra = {
-      ...developmentMode({
+      ...require("./live/extensions/own.cjs").developmentMode({
         vscode,
         context
       }),
@@ -313,10 +161,10 @@ function createLiveApi(parts) {
     };
     return Object.keys(extra).length === 0
       ? wrapped
-      : forward({
+      : forwarding.get().forward({
           real: wrapped,
           extra,
-          answer: answers.untouched
+          answer: forwarding.get().answers.untouched
         });
   }
 
@@ -372,23 +220,31 @@ function createLiveApi(parts) {
     };
   }
 
+  // The same stand-ins for every version, as the entrypoints and the require hook hold them
+  const scoping = store.escape({
+    prefix: "api.scope",
+    functions: {
+      runInScope: /** @type {typeof generation.run} */ (parts => generation.run(parts)),
+      currentScope: () => generation.currentScope()
+    }
+  });
+
   return {
     releaseRegistrations,
-    refreshTrees: kept.refreshTrees,
+    refreshTrees: () => kept.refreshTrees(),
     api,
     /** VS Code's own, whose `Extension` class every extension reads `exports` through. */
     extensions: vscode.extensions,
     wrapContext,
-    runInScope: generation.run,
-    currentScope: generation.currentScope,
+    ...scoping,
     disposeGeneration,
     handles,
     beginSwap: () => insets.get().beginSwap(),
     visibleViews: () => views.get().visibleViews(),
     openViews: () => views.get().openViews(),
-    forgetViews: kept.forgetViews,
+    forgetViews: (/** @type {Parameters<typeof kept.forgetViews>} */ ...args) => kept.forgetViews(...args),
     adoptViews,
-    closeOrphanPanels: panels.close,
+    closeOrphanPanels: () => panels.close(),
     dispose
   };
 }
