@@ -1,15 +1,15 @@
 // @ts-check
 // `vscode-web`'s transform: what it cannot make of a file by itself is made with the pages' own Vite config, as `build`
 // makes it. Its plugins, preprocessors and PostCSS run over stylesheets and other files, a `?worker` is bundled and
-// `?inline`, `?init` and what a plugin answers are the file's module. Components are Svelte's, not this hook's. Vite
-// runs in the plugins' own process: the server's compiler checks every module its thread loaded at each request.
+// `?inline`, `?init` and what a plugin answers are the file's module. Components are Svelte's, not this hook's. It all
+// runs in the server compiler's thread for project settings, which is replaced once a module it loaded changes.
 // Plain JavaScript, as the compiler's process loads it from under `node_modules`
 import { createHash } from "node:crypto";
 import { mkdirSync, realpathSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { startPluginSidecar } from "#runtime/native/plugins/link.cjs";
+import { createPluginCompiler } from "#runtime/native/plugins/compiler.cjs";
 
 /** The variable the pages' server is started with, which holds {@link PagesSettings} as JSON. */
 export const PAGES_SETTINGS = "VSCODE_SVELTE_PAGES";
@@ -68,39 +68,35 @@ function configs() {
   });
 }
 
-/** @type {{ plugins: ReturnType<typeof startPluginSidecar>, stamp: string } | undefined} */
+/** @type {{ compiling: ReturnType<typeof createPluginCompiler>, stamp: string } | undefined} */
 let running;
 
-/** The plugins' process, started anew once a config differs, which it reads once. */
-function pluginsFor(/** @type {string} */ stamp) {
+/** The plugins' compiler, made anew once a config differs, which it reads once. */
+function compilerFor(/** @type {string} */ stamp) {
   if (running?.stamp === stamp) {
-    return running.plugins;
+    return running.compiling;
   }
 
-  running?.plugins.close().catch(error => console.error(String(error)));
+  running?.compiling.then(({ close }) => close()).catch(error => console.error(String(error)));
   const { root, folder, packageFolder, configFile } = settings();
   const key = createHash("sha256").update(folder).digest("hex").slice(0, KEY_LENGTH);
   // One folder per extension, as a stub's content is its name's
   const stubFolder = path.join(realpathSync.native(tmpdir()), STUBS_FOLDER, key);
   mkdirSync(stubFolder, { recursive: true });
-  const plugins = startPluginSidecar({
+  const compiling = createPluginCompiler({
     root: folder,
     packageFolder,
     viteFolder: root,
     sourceRoot: root,
     configFile,
     stubFolder,
-    isPages: true,
-    log: message => console.error(message),
-    // The stamp tells at the next request, and the pages' server starts anew for what the config imports
-    onReconfigured() {},
-    onHot() {}
+    isPages: true
   });
   running = {
-    plugins,
+    compiling,
     stamp
   };
-  return plugins;
+  return compiling;
 }
 
 /** @param {{ id: string, source: string }} module */
@@ -113,7 +109,8 @@ export async function transform({ id, source }) {
   }
 
   const read = configs();
-  const { code, isStylesheet, inputs, error } = await pluginsFor(JSON.stringify(read)).compile({
+  const { compile } = await compilerFor(JSON.stringify(read));
+  const { code, isStylesheet, inputs, error } = await compile({
     id,
     source
   });

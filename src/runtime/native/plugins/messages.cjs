@@ -21,13 +21,10 @@
 /** @typedef {Compile | { hot: HotPayload } | { isClosing: true }} LoaderMessage */
 /**
  * @typedef {object} SidecarParts What the sidecar is started with.
- * @property {string} root The extension folder, or the pages' with `isPages`.
+ * @property {string} root The extension folder, or the pages' for their compiler.
  * @property {string} packageFolder vscode-svelte's folder, whose Vite and lexer run.
  * @property {string | undefined} configFile The Vite config, where there is one.
  * @property {string} stubFolder Where the modules that are no file get one.
- * @property {boolean} [isPages] Whether the modules are the pages', whose stylesheets and workers it compiles too.
- * @property {string} [viteFolder] Where Vite is installed, if not in `packageFolder`.
- * @property {string} [sourceRoot] The folder whose sources a virtual stylesheet is made of, if not `root`.
  */
 
 module.exports = {};
