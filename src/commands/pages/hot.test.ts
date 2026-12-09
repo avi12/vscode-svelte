@@ -83,6 +83,8 @@ export const said: string = word + __SHOUT__;`
 };
 
 const VIRTUAL_STYLE = "virtual:classes";
+const UPDATE = /^update$/u;
+const UPDATE_OR_RESTART = /^(?:update|restart)$/u;
 const IMPORT = /(?:from|import)\s*\(?\s*"(\/@(?:m|dep)\/[^"]+)"/gu;
 const MODULE_NAME = /\/([^/?]+)\?v=[^&]*(?:&q=([^&]*))?$/u;
 
@@ -226,10 +228,13 @@ async function openPage({ root, running }: { root: string; running: (() => Promi
     return response.text();
   }
 
-  /** Takes the next command, an update of boundaries or a run of the entry in the page as it is, and says it ran. */
-  async function takeUpdate() {
+  /**
+   * Takes the next command and says it ran: an update of boundaries, or where `allowed` has it a run of the entry in
+   * the page as it is.
+   */
+  async function takeUpdate(allowed: RegExp) {
     const event = await nextEvent();
-    assert.match(event.type, /^(?:update|restart)$/u, JSON.stringify(event));
+    assert.match(event.type, allowed, JSON.stringify(event));
     await fetch(`${origin}/@web-hot/message`, {
       method: "POST",
       body: JSON.stringify({
@@ -277,7 +282,8 @@ test("serves what the Vite config and installed packages add, and swaps each edi
       file: "entrypoints/panel/plain.css",
       content: "p { margin: 1px; color: tomato }",
       module: "plain.css",
-      expected: /margin: 1px/u
+      expected: /margin: 1px/u,
+      allowed: UPDATE
     },
     {
       file: "entrypoints/panel/pong.js",
@@ -304,12 +310,12 @@ test("serves what the Vite config and installed packages add, and swaps each edi
       expected: /\.second/u
     }
   ];
-  for (const { file, content, module, expected } of edits) {
+  for (const { file, content, module, expected, allowed = UPDATE_OR_RESTART } of edits) {
     write({
       file,
       content
     });
-    await takeUpdate();
+    await takeUpdate(allowed);
     assert.match(await codeOf(module), expected, file);
   }
 });
