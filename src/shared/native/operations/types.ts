@@ -8,8 +8,6 @@ export const AbortCause = {
   SHUTDOWN: "shutdown",
   MAX_HOLD: "max-hold"
 } as const;
-/** One of the {@link AbortCause} values. */
-export type AbortCauseValue = (typeof AbortCause)[keyof typeof AbortCause];
 
 /** What `reuse` can be. */
 export const Reuse = { BY_NAME: "name" } as const;

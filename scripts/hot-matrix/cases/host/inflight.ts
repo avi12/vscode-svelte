@@ -129,6 +129,30 @@ async function finished({ context, index }: { context: Context; index: number })
   });
 }
 
+/** Throws unless the run went as one with no edit would: the same bytes, no gap in its progress, its usual pace. */
+function checkUninterrupted({ run, bytes }: { run: z.infer<typeof runSchema> | undefined; bytes: Buffer }) {
+  if (createHash("sha256").update(bytes).digest("hex") !== expectedHash()) {
+    throw new Error(`the streamed bytes differ from the server's (${bytes.byteLength} bytes)`);
+  }
+
+  if (!run || run.error) {
+    throw new Error(`the download failed: ${run?.error}`);
+  }
+
+  const { ticks } = run;
+  const gaps = ticks.slice(1).map((tick, index) => tick - (ticks[index] ?? tick));
+  const widest = Math.max(0, ...gaps);
+  if (widest > MAX_GAP_MS) {
+    throw new Error(`the progress timer stopped for ${widest} ms (limit ${MAX_GAP_MS})`);
+  }
+
+  const took = run.finishedAt - run.startedAt;
+  const isOffPace = took < STREAM_MS * FASTEST_STREAMS || took > STREAM_MS * SLOWEST_STREAMS;
+  if (isOffPace) {
+    throw new Error(`the download took ${took} ms for a ${STREAM_MS} ms stream`);
+  }
+}
+
 export const inflightCases: Case[] = [
   {
     change: "inflight-survives: a streamed download over edits of its utility, its module and an unrelated one",
@@ -185,27 +209,10 @@ export const inflightCases: Case[] = [
         context,
         index: 0
       });
-      const bytes = await readFile(file);
-      if (createHash("sha256").update(bytes).digest("hex") !== expectedHash()) {
-        throw new Error(`the streamed bytes differ from the server's (${bytes.byteLength} bytes)`);
-      }
-
-      if (first?.error) {
-        throw new Error(`the download failed: ${first.error}`);
-      }
-
-      const ticks = first?.ticks ?? [];
-      const gaps = ticks.slice(1).map((tick, index) => tick - (ticks[index] ?? tick));
-      const widest = Math.max(0, ...gaps);
-      if (widest > MAX_GAP_MS) {
-        throw new Error(`the progress timer stopped for ${widest} ms (limit ${MAX_GAP_MS})`);
-      }
-
-      const took = (first?.finishedAt ?? 0) - (first?.startedAt ?? 0);
-      const isOffPace = took < STREAM_MS * FASTEST_STREAMS || took > STREAM_MS * SLOWEST_STREAMS;
-      if (isOffPace) {
-        throw new Error(`the download took ${took} ms for a ${STREAM_MS} ms stream`);
-      }
+      checkUninterrupted({
+        run: first,
+        bytes: await readFile(file)
+      });
 
       // The second run is the new code
       await start({

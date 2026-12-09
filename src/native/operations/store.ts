@@ -10,7 +10,7 @@ import type { OperationPort, PortListener } from "#shared/native/operations/type
 import { createUnswappedRegistry } from "./unswapped.ts";
 import type { Operation, OperationsHost } from "./unswapped.ts";
 
-export type { Operation, OperationsHost };
+export type { Operation };
 
 /** Tells a promise. */
 export const isPromise = createGuard(z.instanceof(Promise));

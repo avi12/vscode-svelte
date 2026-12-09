@@ -6,7 +6,7 @@ import type { ContinuityValue, PortListener } from "#shared/native/operations/ty
 const MS_PER_MINUTE = 60_000;
 
 /** The channel an operation reports through. */
-export interface RegistryPort<Value> {
+interface RegistryPort<Value> {
   send(value: Value): void;
   latest(): Value | undefined;
   listen(listener: PortListener<Value>): () => unknown;
