@@ -113,8 +113,11 @@ fn notice(name: &str, before: &Manifest, after: &Manifest, window: Window) -> Op
             format!("{name}: VS Code picked this extension's host when it added it, and keeps it while it runs")
         }),
         key::API_PROPOSALS => after.contains_key(name).then(|| {
-            format!("{name}: the extension's code can call it now; a contribution VS Code gates on it is carried by a built-in companion; the code itself needs VS Code started with --enable-proposed-api, which dev --enable-proposed-api writes to argv.json")
+            format!("{name}: the extension's code can call it only in a window started with --enable-proposed-api, which dev --enable-proposed-api writes to argv.json; the contributions it gates are registered by the installed manifest in such a window, and otherwise by a built-in companion that VS Code drops at every window load until the loader adds it again")
         }),
+        key::CONTRIBUTES => Some(
+            "contributes.chatSessions: a window started with the extension in argv.json registers what the installed manifest holds as it loads; otherwise a built-in companion carries it, which VS Code drops at every window load until the loader adds it again; until then a status bar item opens a session of an added type".to_owned(),
+        ),
         key::CAPABILITIES => is_support_changed(before.get(name), after.get(name)).then(|| {
             format!("{name}: dev emulates it; VS Code's own trust banner and enablement follow at the next window")
         }),

@@ -57,6 +57,9 @@ pub(super) struct Companion {
     touch: Vec<PathBuf>,
     /// Whether it is added only after the others took effect.
     is_after_others: bool,
+    /// Whether VS Code ranks it as built in, which drops it as a window loads: the loader adds it
+    /// again where the window did not load what it carries from the installed manifest.
+    is_builtin: bool,
 }
 
 /// A companion as its sources have it, before its links name the companions they ask for: what
@@ -360,6 +363,7 @@ impl Source<'_> {
         let touch = watch_themes(&mut contributes, self.root, &folder);
         let name = self.name(&part, hash);
         let mut manifest = self.manifest_of(&part, contributes);
+        let is_builtin = manifest.contains_key(IS_BUILTIN);
         manifest.insert(key::NAME.into(), name.clone().into());
         let mut text = serde_json::to_string_pretty(&manifest).map_err(Error::Encode)?;
         text.push('\n');
@@ -372,6 +376,7 @@ impl Source<'_> {
             views,
             touch,
             is_after_others: false,
+            is_builtin,
         })
     }
 

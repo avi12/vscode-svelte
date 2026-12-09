@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use serde_json::{Map, Value};
 
-use crate::install::manifest::OWN_CONTRIBUTIONS;
+use crate::install::manifest::{GATED_CONTRIBUTIONS, OWN_CONTRIBUTIONS};
 use crate::support::contributions::ContributionKind;
 use crate::support::names::key;
 
@@ -20,12 +20,10 @@ pub(super) struct Part {
 const CONTAINER_PART: &str = "container-";
 /// The one part that carries the contributions VS Code reads only off an extension whose proposed
 /// API it enables. Its companion is written as a built-in one (see `source.rs`), which VS Code
-/// enables them for without `--enable-proposed-api`. The installed manifest holds none, so a type is
-/// never registered twice; the runtime stands in for it when the probe finds the proposals filtered
-/// out.
+/// enables them for while a window runs, without `--enable-proposed-api`, but drops as a window
+/// loads. The installed manifest holds them too (see `GATED_CONTRIBUTIONS`); the loader lists the
+/// carrier only where the window did not load them from there.
 pub(super) const GATED_PART: &str = "gated";
-/// The contributions that part carries, whatever else the manifest holds.
-const GATED_CONTRIBUTIONS: [&str; 2] = ["chatSessions", "languageModelChatProviders"];
 
 /// Whether a companion carries the contribution `key`: all but what only the extension can hold.
 fn is_carried(key: &str) -> bool {

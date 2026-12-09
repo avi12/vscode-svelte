@@ -26,11 +26,15 @@ pub(crate) type Manifest = Map<String, Value>;
 const IDENTITY_KEYS: [&str; 2] = [key::PUBLISHER, key::NAME];
 /// The contributions a companion cannot hold, which the installed manifest keeps itself. Markdown
 /// calls `extendMarkdownIt` of whoever contributes it, which a companion, having no code, cannot
-/// answer. `chatSessions` is not among them: the one built-in carrier companion holds it (see
-/// `companions/split.rs`), so that a window started with `--enable-proposed-api` for the installed
-/// id does not register the same type twice, and the runtime stands in for it when the carrier
-/// does not keep its proposals.
+/// answer.
 pub(super) const OWN_CONTRIBUTIONS: [&str; 1] = [MARKDOWN_PLUGINS];
+/// The contributions VS Code reads only off an extension whose proposed API it enables, which a
+/// window does for the ids `argv.json` lists, at its start. The installed manifest holds them, so a
+/// window started with the extension listed registers them as it loads; the built-in carrier
+/// companion (see `companions/split.rs`) holds them too, for a window started without. Which of
+/// the two registers is the running loader's to decide (see `reconcile.cjs`): it lists the carrier
+/// only where the window did not load them from the manifest, so a type is never registered twice.
+pub(super) const GATED_CONTRIBUTIONS: [&str; 2] = ["chatSessions", "languageModelChatProviders"];
 /// The own contribution the installed manifest always holds, so adding or removing it takes no
 /// reload: the runtime keeps the parser as it is while the sources do not contribute it.
 const MARKDOWN_PLUGINS: &str = "markdown.markdownItPlugins";
@@ -81,6 +85,7 @@ fn own_contributions(source: &Manifest) -> Manifest {
     let contributes = source.get(key::CONTRIBUTES).and_then(Value::as_object);
     let mut own: Manifest = OWN_CONTRIBUTIONS
         .into_iter()
+        .chain(GATED_CONTRIBUTIONS)
         .filter_map(|name| Some((name.to_owned(), contributes?.get(name)?.clone())))
         .collect();
     own.insert(MARKDOWN_PLUGINS.into(), Value::Bool(true));
