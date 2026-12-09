@@ -1,10 +1,14 @@
 // @ts-check
 // VS Code reads `contributes.chatSessions` off an extension's manifest as it adds the extension, and takes the proposal
-// it needs only for the ids the window was started with, or of a built-in extension. A dev companion that carries the
-// contribution is written as a built-in one, so it registers the type live: the probe checks that it kept the proposals.
+// it needs only for the ids the window was started with (`argv.json`), or of a built-in extension. A window started
+// with the extension's id loads the contributions from its installed manifest, which holds them: nothing carries them
+// then, and the loader lists no carrier. Otherwise a dev companion that carries them is written as a built-in one, so it
+// registers the type live; VS Code drops a built-in extension that no system extension matches as a window loads, so
+// the loader adds the carrier again once it runs, and the probe checks that it kept the proposals.
 // Where it did not (or cannot be seen), a content provider still opens a session of any type, contributed or not, so
 // each type added since the window loaded gets a status bar item that opens one until the probe passes
 "use strict";
+const { declaresGated } = require("./gated.cjs");
 const { probeProposals, proposalsOf } = require("./proposals-probe.cjs");
 
 /** What the window loaded and what stands in for the rest, on the description, which outlives every session. */
@@ -14,6 +18,8 @@ const STAND_INS = Symbol.for("vscode-svelte.chat-session-stand-ins");
 /**
  * @typedef {object} StandIns
  * @property {Set<string>} loaded  The types the window loaded with
+ * @property {boolean} isLoadedEnabled  Whether the window loaded the gated contributions off the installed manifest
+ *   with their proposals enabled, so the manifest registers them and no carrier may
  * @property {Map<string, import("vscode").StatusBarItem>} items  The stand-ins shown
  * @property {Set<string>} carried  The types a built-in companion carries, which need none
  * @property {number} generation  Counts the looks, so that an older probe's answer is dropped
@@ -39,6 +45,9 @@ function loadedSessions(description) {
     Object.defineProperty(description, STAND_INS, {
       value: {
         loaded: new Set(sessionsOf(description["contributes"]).map(({ type }) => type)),
+        // VS Code clears the proposals of an extension it does not enable them for, so they survive only where they
+        // were enabled
+        isLoadedEnabled: declaresGated(description["contributes"]) && proposalsOf(description).length > 0,
         items: new Map(),
         carried: new Set(),
         generation: 0,

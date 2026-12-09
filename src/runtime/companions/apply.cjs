@@ -8,6 +8,7 @@ const { createRequirements } = require("./manifest/requirements.cjs");
 const { messagesFor, translate } = require("./manifest/translate.cjs");
 const { adoptMarkdown, reloadMarkdown } = require("../swap/public-api.cjs");
 const { createReconciler } = require("./extensions/reconcile.cjs");
+const { declaresGated } = require("./gated.cjs");
 const { formatRouteFailure, Route, RouteError } = require("./route-failure.cjs");
 
 /** @typedef {import("./extensions/reconcile.cjs").Plan} Plan */
@@ -15,22 +16,28 @@ const { formatRouteFailure, Route, RouteError } = require("./route-failure.cjs")
 /** Loaded once an extension declares chat sessions. @type {typeof import("./chat-sessions.cjs") | undefined} */
 let sessionsModule;
 
-/** Whether any of the contributions name a chat session type. @param {unknown[]} contributions */
-function declaresSessions(contributions) {
-  return contributions.some(contributes => {
-    const sessions = Object(contributes).chatSessions;
-    return Array.isArray(sessions) && sessions.length > 0;
-  });
+/**
+ * The carriers, which VS Code drops as a window loads, are wanted only where the window did not register the types off
+ * the installed manifest.
+ * @param {Plan} plan
+ * @returns {Plan} The plan without its carrier companions
+ */
+function withoutCarriers(plan) {
+  return {
+    ...plan,
+    extensions: plan.extensions.filter(({ isBuiltin }) => !isBuiltin)
+  };
 }
 
 /**
- * The chat session stand-ins, which load only for an extension that declares chat sessions; one that did keeps them, so
- * a type removed later is taken down.
+ * The chat session stand-ins, which load only for an extension that declares gated contributions; one that did keeps
+ * them, so a type removed later is taken down.
  * @param {{ vscode: any, own: Record<PropertyKey, any> | undefined, plan: Plan }} parts
- * @returns {(() => void) | undefined} Puts the stand-ins right for the plan, once its contributions are adopted
+ * @returns {{ put: () => void, isLoadedEnabled: boolean } | undefined} What puts the stand-ins right for the plan, once
+ *   its contributions are adopted, and whether the window registered the gated contributions off the installed manifest
  */
 function chatSessionsFor({ vscode, own, plan }) {
-  const isDeclared = declaresSessions([own?.["contributes"], plan.contributes]);
+  const isDeclared = [own?.["contributes"], plan.contributes].some(declaresGated);
   const isNeeded = sessionsModule !== undefined || isDeclared;
   if (!own || !isNeeded) {
     return undefined;
@@ -40,13 +47,15 @@ function chatSessionsFor({ vscode, own, plan }) {
   const { loadedSessions, standInForSessions } = sessionsModule;
   const standIns = loadedSessions(own);
   return (
-    standIns &&
-    (() =>
-      standInForSessions({
-        vscode,
-        standIns,
-        contributes: plan.contributes
-      }))
+    standIns && {
+      isLoadedEnabled: standIns.isLoadedEnabled === true,
+      put: () =>
+        standInForSessions({
+          vscode,
+          standIns,
+          contributes: plan.contributes
+        })
+    }
   );
 }
 
@@ -219,7 +228,7 @@ function createPlanApplier(parts) {
           language: vscode.env?.language
         })
       );
-      standInSessions?.();
+      standInSessions?.put();
 
       if (toggles.includes(true)) {
         reloadMarkdown({
@@ -235,7 +244,7 @@ function createPlanApplier(parts) {
         ...(timeout !== undefined && {
           timeout
         })
-      })).reconcile(plan);
+      })).reconcile(standInSessions?.isLoadedEnabled ? withoutCarriers(plan) : plan);
       await io.markSeeded?.(plan);
       const isDependencyAdded = io.isInstalling !== false && (await meet(plan.manifest ?? {}));
       await refreshShown(plan);
