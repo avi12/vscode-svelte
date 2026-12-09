@@ -7,7 +7,7 @@ const { readFile, writeFile } = require("node:fs/promises");
 const path = require("node:path");
 const { setTimeout: delay } = require("node:timers/promises");
 const { changeList, readList } = require("./extensions-list.cjs");
-const { REFRESH_SUFFIX } = require("./files.cjs");
+const { REFRESH_SUFFIX } = require("../files.cjs");
 
 /** How long VS Code is given to see one write of its list before the next. */
 const SETTLE_MILLISECONDS = 1000;

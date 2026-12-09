@@ -1,16 +1,17 @@
-//! Debounce: what arrives in one burst is taken together.
+//! Debounce: what arrives in one burst is taken together, by both dev servers and the settings
+//! watcher.
 
 use std::sync::mpsc::Receiver;
 use std::time::{Duration, Instant};
 
 /// How long changes are gathered before they are applied: a save or an install writes several times.
-pub(crate) const SETTLE: Duration = Duration::from_millis(400);
+pub const SETTLE: Duration = Duration::from_millis(400);
 /// A burst waits at most this many windows, however steadily more keeps arriving.
 const MAX_WAIT_WINDOWS: u32 = 10;
 
 /// Blocks for the next message, then gathers until `quiet` passed without another, or the longest
 /// wait did. `None` once no sender is left.
-pub(crate) fn gather<T>(messages: &Receiver<T>, quiet: Duration) -> Option<Vec<T>> {
+pub fn gather<T>(messages: &Receiver<T>, quiet: Duration) -> Option<Vec<T>> {
     let mut gathered = vec![messages.recv().ok()?];
     let latest = Instant::now() + quiet * MAX_WAIT_WINDOWS;
     loop {
@@ -31,7 +32,7 @@ mod tests {
     use std::thread;
     use std::time::Duration;
 
-    use crate::watching::debounce::gather;
+    use crate::debounce::gather;
 
     const QUIET: Duration = Duration::from_millis(40);
 

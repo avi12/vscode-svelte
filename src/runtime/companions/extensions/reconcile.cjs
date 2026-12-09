@@ -3,7 +3,7 @@
 // then adds the new ones, each step verified by what VS Code then lists. No window reloads, and the running
 // extension is not touched.
 "use strict";
-const { Route, RouteError } = require("./route-failure.cjs");
+const { Route, RouteError } = require("../route-failure.cjs");
 
 /** How long VS Code may take to follow its list, and how often it is asked. */
 const TIMEOUT_MILLISECONDS = 15_000;
@@ -71,7 +71,7 @@ function createReconciler({ vscode, io, visibleViews, timeout = TIMEOUT_MILLISEC
   /**
    * Waits for VS Code to do what is expected, doing `again` meanwhile, which VS Code's own writes may have undone.
    * @param {object} parts
-   * @param {import("./route-failure.cjs").RouteName} parts.route
+   * @param {import("../route-failure.cjs").RouteName} parts.route
    * @param {string} parts.expected
    * @param {() => boolean} parts.isDone
    * @param {() => Promise<void>} [parts.again]

@@ -2,10 +2,11 @@
 import * as vscode from "vscode";
 import type { Uri } from "vscode";
 
+import { folderUri } from "#webview/window/host/files.ts";
+import type { FileTarget } from "#webview/window/host/files.ts";
 import { FileChangeType } from "#webview/window/schema/names.ts";
 
-import { folderUri } from "./files.ts";
-import type { FileTarget } from "./files.ts";
+import { createBatcher } from "./batch.ts";
 
 /**
  * Watches `target` and below. The pattern is the whole folder, never built from the page's path, whose characters a
@@ -15,6 +16,14 @@ export function watchFiles({ target, emit }: { target: FileTarget; emit(value: u
   const folder = folderUri(target.folder);
   const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(folder, "**"));
   const prefix = `${folder.path}/`;
+  // A save is several events of one file, and a rename a deletion and a creation: the page hears each once, together
+  const batcher = createBatcher({
+    flush(events: unknown[]) {
+      for (const event of events) {
+        emit(event);
+      }
+    }
+  });
 
   function report(type: (typeof FileChangeType)[keyof typeof FileChangeType]) {
     return ({ path }: Uri) => {
@@ -23,9 +32,12 @@ export function watchFiles({ target, emit }: { target: FileTarget; emit(value: u
         relative !== undefined &&
         (target.path === "" || relative === target.path || relative.startsWith(`${target.path}/`));
       if (isBelow) {
-        emit({
-          type,
-          path: relative
+        batcher.add({
+          key: `${type}:${relative}`,
+          event: {
+            type,
+            path: relative
+          }
         });
       }
     };
@@ -36,5 +48,5 @@ export function watchFiles({ target, emit }: { target: FileTarget; emit(value: u
     watcher.onDidChange(report(FileChangeType.Changed)),
     watcher.onDidDelete(report(FileChangeType.Deleted))
   ];
-  return vscode.Disposable.from(...listeners, watcher);
+  return vscode.Disposable.from(...listeners, watcher, batcher);
 }

@@ -9,7 +9,7 @@ import { ProgressLocation, WINDOW_EVENT, WINDOW_METHOD } from "#webview/window/s
 import type { WindowEvent, WindowMethod } from "#webview/window/schema/names.ts";
 import type { Subscription } from "#webview/window/window.ts";
 
-import { createFakeHost, EDITOR } from "./fake-host.ts";
+import { afterBurst, createFakeHost, EDITOR } from "./fake-host.ts";
 
 const {
   announceSwap,
@@ -191,7 +191,7 @@ for (const [event, { subscribe, fire }] of Object.entries(EVENTS)) {
     announceSwap();
     assert.equal(listenerCount(), 2);
     fire();
-    await setImmediate();
+    await afterBurst();
     assert.deepEqual([first, second], [1, 1]);
     before.dispose();
     during.dispose();
@@ -220,7 +220,7 @@ for (const [event, { subscribe, fire }] of Object.entries(EVENTS)) {
     await mounted.ready;
     assert.equal(listenerCount(), 1);
     fire();
-    await setImmediate();
+    await afterBurst();
     assert.deepEqual(heard, [4]);
     mounted.dispose();
     assert.equal(listenerCount(), 0);

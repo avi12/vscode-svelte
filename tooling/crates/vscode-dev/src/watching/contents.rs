@@ -1,5 +1,6 @@
 //! Hashes of files' contents: Windows reports a change for a file a tool only read.
 
+use std::collections::btree_map::Entry;
 use std::collections::BTreeMap;
 use std::fs::File;
 use std::io::{self, Write};
@@ -130,11 +131,18 @@ impl Contents {
     }
 
     fn take(&mut self, file: PathBuf, found: u64) -> Option<PathBuf> {
-        if self.0.get(&file) == Some(&found) {
-            return None;
+        match self.0.entry(file) {
+            Entry::Occupied(seen) if *seen.get() == found => None,
+            Entry::Occupied(mut seen) => {
+                seen.insert(found);
+                Some(seen.key().clone())
+            }
+            Entry::Vacant(unseen) => {
+                let file = unseen.key().clone();
+                unseen.insert(found);
+                Some(file)
+            }
         }
-        self.0.insert(file.clone(), found);
-        Some(file)
     }
 
     /// Looks at the paths events named; returns the files whose contents differ from what was seen.

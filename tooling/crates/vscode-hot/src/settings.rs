@@ -5,8 +5,11 @@ use std::collections::hash_map::DefaultHasher;
 use std::ffi::{OsStr, OsString};
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
+use std::sync::mpsc;
+use std::thread;
 
 use notify::{RecommendedWatcher, RecursiveMode, Watcher};
+use vscode_sources::debounce::{gather, SETTLE};
 
 const SIGNAL: &str = "--settings-changed";
 const TSCONFIG_STEM: &str = "tsconfig";
@@ -64,18 +67,25 @@ fn watch(root: PathBuf, line: OsString) -> notify::Result<RecommendedWatcher> {
         .collect();
     folders.sort();
     folders.dedup();
+    let (sender, candidates) = mpsc::channel();
     let mut seen = digest(&root);
+    // One look at the contents for a burst of events, which ends with the watcher
+    thread::spawn(move || {
+        while gather(&candidates, SETTLE).is_some() {
+            let next = digest(&root);
+            if next != seen {
+                seen = next;
+                eprintln!("{}", line.to_string_lossy());
+            }
+        }
+    });
     let mut watcher = notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
         let is_candidate = event.is_ok_and(|event| {
             !event.kind.is_access() && event.paths.iter().any(|path| may_be_settings(path))
         });
-        if !is_candidate {
-            return;
-        }
-        let next = digest(&root);
-        if next != seen {
-            seen = next;
-            eprintln!("{}", line.to_string_lossy());
+        if is_candidate {
+            // The receiver is gone only while the program ends
+            let _ = sender.send(());
         }
     })?;
     for folder in folders {

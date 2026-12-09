@@ -1,13 +1,12 @@
 // @ts-check
 // The TypeScript server plugin `dev` contributes in place of the extension's own, which tsserver would restart for as
 // they come and go. It loads those its package.json lists, and on a change of the list wraps each project's language
-// service anew. `vscode-dev` copies this file alone, so it requires nothing of the runtime
+// service anew. `vscode-dev` copies this file and `poll-file.cjs` beside it, so it requires nothing else of
+// the runtime
 "use strict";
-const { readFileSync, watchFile } = require("node:fs");
+const { readFileSync } = require("node:fs");
 const path = require("node:path");
-
-/** How often the list is looked at: tsserver's own file watching is not a plugin's to use. */
-const POLL_MILLISECONDS = 300;
+const { pollContents } = require("./poll-file.cjs");
 
 /** @typedef {import("../../shared/hot/typescript-plugin-shell.ts").HotPluginModule} PluginModule */
 /** @typedef {import("typescript").server.PluginCreateInfo} CreateInfo */
@@ -117,14 +116,12 @@ function createProxy(modules) {
     }
   }
   // tsserver makes a proxy per project, so each adds a watcher and removes none of the others'
-  watchFile(
+  // Looked at by polling: tsserver's own file watching is not a plugin's to use
+  pollContents({
     file,
-    {
-      interval: POLL_MILLISECONDS,
-      persistent: false
-    },
-    reload
-  );
+    onChange: reload,
+    isPersistent: false
+  });
 
   return {
     create(info) {

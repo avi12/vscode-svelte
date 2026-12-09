@@ -8,8 +8,9 @@ const { createPlanApplier } = require("../companions/apply.cjs");
 const { createGenerations } = require("../host/generations.cjs");
 const { describeError, logDisposeErrors } = require("../host/log.cjs");
 const { createOwnerLookup } = require("../host/module-graph.cjs");
+const { createSwapperState } = require("../host/state/states.cjs");
 const { createSwapper } = require("../host/swapper.cjs");
-const { staleUnits } = require("../host/units.cjs");
+const { staleUnits } = require("../host/changes/units.cjs");
 const { createLiveApi } = require("../live-api.cjs");
 const { isImageFile } = require("../live/kept/views/icon-files.cjs");
 const { createGenerationClock } = require("../relay/generation-clock.cjs");
@@ -79,7 +80,7 @@ function createBridge(url) {
       }),
     /** @returns {Promise<{ text: string }>} */
     plan: () => ask({ route: ROUTE.PLAN }),
-    /** @type {import("../companions/reconcile.cjs").CompanionIo} */
+    /** @type {import("../companions/extensions/reconcile.cjs").CompanionIo} */
     companions: {
       readList: () => ask({ route: ROUTE.LIST }),
       changeList: async change =>
@@ -148,12 +149,7 @@ function createWebCore(hello) {
       reported: new Set()
     },
     /** @type {import("../host/swapper.cjs").SwapperState} */
-    swapper: {
-      editedIds: new Set(),
-      failedNames: new Set(),
-      failedIds: new Set(),
-      isReconfigureNeeded: false
-    },
+    swapper: createSwapperState(),
     /** The server's start the loaded modules are of. */
     epoch: hello.epoch
   };

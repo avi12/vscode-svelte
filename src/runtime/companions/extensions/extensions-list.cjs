@@ -5,8 +5,8 @@
 const { readFile, rename, rm, stat, writeFile } = require("node:fs/promises");
 const path = require("node:path");
 const { setTimeout: delay } = require("node:timers/promises");
-const { Route, RouteError } = require("./route-failure.cjs");
-const { LIST_FILE } = require("./files.cjs");
+const { Route, RouteError } = require("../route-failure.cjs");
+const { LIST_FILE } = require("../files.cjs");
 
 /** The folder of the profiles other than the default one, which the profile's global storage is under. */
 const PROFILES_FOLDER = "profiles";
