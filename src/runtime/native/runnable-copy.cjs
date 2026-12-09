@@ -37,9 +37,9 @@ function removeUnlessRunning(file) {
 
 /**
  * The copy of `binary` as it is now, made when missing; older copies nothing runs are removed.
- * @param {{ binary: string, folder?: string }} parts
+ * @param {{ binary: string, folder?: string, rename?: typeof renameSync }} parts
  */
-function runnableCopy({ binary, folder = FOLDER }) {
+function runnableCopy({ binary, folder = FOLDER, rename = renameSync }) {
   const { size, mtimeMs } = statSync(binary);
   const { name, ext } = path.parse(binary);
   const copy = path.join(folder, `${name}-${Math.trunc(mtimeMs)}-${size}${ext}`);
@@ -57,7 +57,16 @@ function runnableCopy({ binary, folder = FOLDER }) {
   // Renamed into place, so no one runs a half written copy
   const partial = `${copy}.${process.pid}`;
   copyFileSync(binary, partial);
-  renameSync(partial, copy);
+  try {
+    rename(partial, copy);
+  } catch (error) {
+    // Another process made the same copy first and a server already runs it, which Windows will not replace
+    removeUnlessRunning(partial);
+
+    if (!existsSync(copy)) {
+      throw error;
+    }
+  }
   return copy;
 }
 
