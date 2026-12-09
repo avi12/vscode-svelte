@@ -1,11 +1,12 @@
 // @ts-check
 // The custom documents VS Code holds. VS Code keeps one document object per open file for as long as it is open, so
 // it gets a stable handle, and the handle stands for the document of whichever generation opened it last. A document
-// that was never edited is opened again by the new code. An edited one moves to the new code only when both providers
-// agree on a handoff and every edit is data the new code can undo; otherwise it is kept as it is, since its unsaved
-// changes and the undo history VS Code holds live in it.
+// that was never edited is opened again by the new code. An edited one moves by the handoff both providers agree on,
+// when every edit is data the new code can undo, or else through its backup (`document-restore.cjs`); it is kept as it
+// is only when neither can carry its unsaved changes.
 "use strict";
 const { createStore } = require("../swap/kernel.cjs");
+const { canRestore, createRestorer, handoffBetween } = require("./document-restore.cjs");
 
 /** @typedef {import("vscode").CustomDocument} CustomDocument */
 /** @typedef {import("./handles/registry.cjs").OwningModule} Owner */
@@ -27,6 +28,9 @@ const { createStore } = require("../swap/kernel.cjs");
  * @property {boolean} isAdopted  Whether `real` was made from another document's handoff
  * @property {Provider | undefined} refusedBy  The provider the document was already found not to move to
  * @property {Owner[]} owners  Own what the document's code starts; the last one is the newest code's
+ * @property {Map<CustomDocument, any>} openers  The provider of each document opened
+ * @property {Set<CustomDocument>} authored  The documents the undo history runs
+ * @property {Set<CustomDocument>} shadows  Replaced documents kept open for the history
  */
 
 /** A document opened again reads the file: it has no backup and no untitled content. @type {OpenContext} */
@@ -34,35 +38,6 @@ const FROM_FILE = Object.freeze({
   backupId: undefined,
   untitledDocumentData: undefined
 });
-
-/**
- * @param {Provider} provider
- * @returns {provider is HandoffProvider}
- */
-function canHandOff(provider) {
-  const { handoffVersion, handoff, adopt, undoEdit, redoEdit } = /** @type {Partial<HandoffProvider>} */ (provider);
-  const hasVersion = typeof handoffVersion === "number";
-  return hasVersion && [handoff, adopt, undoEdit, redoEdit].every(member => typeof member === "function");
-}
-
-/**
- * Both providers when the record's edited document can move from one to the other.
- * @param {{ record: DocumentRecord, previous: Provider, next: Provider }} parts
- * @returns {{ from: HandoffProvider, to: HandoffProvider } | undefined}
- */
-function handoffBetween({ record, previous, next }) {
-  const canBothHandOff = canHandOff(previous) && canHandOff(next);
-  if (!record.isPortable || !canBothHandOff) {
-    return undefined;
-  }
-
-  return previous.handoffVersion === next.handoffVersion
-    ? {
-        from: previous,
-        to: next
-      }
-    : undefined;
-}
 
 /** @returns {Owner} */
 function newOwner() {
@@ -78,8 +53,12 @@ function newOwner() {
  * @param {(error: unknown) => void} parts.onError  Told when a handoff or disposing a replaced document throws
  * @param {(line: string) => void} [parts.note]  Says what a swap left pending
  * @param {import("../swap/kernel.cjs").Store} [parts.store]
+ * @param {import("./document-restore.cjs").Destination} [parts.destination]  Where a backup may be written
+ * @param {(record: DocumentRecord) => unknown} [parts.onReplaced]  The shown document was opened again
  */
-function createCustomDocuments({ owners, onError, note = () => {}, store = createStore() }) {
+function createCustomDocuments(parts) {
+  const { owners, onError, note = () => {}, store = createStore() } = parts;
+  const { destination = () => undefined, onReplaced = () => {} } = parts;
   const { byHandle, byReal } = store.state({
     name: "documents",
     create: () => ({
@@ -93,6 +72,9 @@ function createCustomDocuments({ owners, onError, note = () => {}, store = creat
       try {
         const document = await record.real;
         document?.dispose();
+        for (const shadow of record.shadows) {
+          shadow.dispose();
+        }
       } finally {
         end(record.owners.splice(0));
       }
@@ -115,6 +97,18 @@ function createCustomDocuments({ owners, onError, note = () => {}, store = creat
         own: () => event.redo(),
         handedOff: ({ provider, document }) => provider.redoEdit(document, event.edit)
       })
+  });
+
+  const { restore, replayRestored, moveDocument } = createRestorer({
+    byReal,
+    destination,
+    onError,
+    onReplaced,
+    within,
+    newOwner,
+    end,
+    keepFrom,
+    disposeReplaced
   });
 
   /** @param {Owner[]} ended */
@@ -157,6 +151,15 @@ function createCustomDocuments({ owners, onError, note = () => {}, store = creat
       return own();
     }
 
+    const isRestorable = !isMoved && record.openers.size > 1;
+    if (isRestorable) {
+      return replayRestored({
+        record,
+        source: event.document,
+        own
+      });
+    }
+
     if (!isMoved) {
       return within({
         record,
@@ -194,7 +197,10 @@ function createCustomDocuments({ owners, onError, note = () => {}, store = creat
       isAdopting: false,
       isAdopted: false,
       refusedBy: undefined,
-      owners: []
+      owners: [],
+      openers: new Map(),
+      authored: new Set(),
+      shadows: new Set()
     };
     record.handle.dispose = disposeReal(record);
     byHandle.set(record.handle, record);
@@ -215,61 +221,6 @@ function createCustomDocuments({ owners, onError, note = () => {}, store = creat
   function keepFrom(/** @type {{ record: DocumentRecord, provider: Provider }} */ { record, provider }) {
     record.refusedBy = provider;
     note(`Pending: ${record.handle.uri} has edits, so its document keeps the old code until you close it`);
-  }
-
-  /**
-   * Moves an edited document to `provider`; on a failure the old document stays, untouched.
-   * @param {object} parts
-   * @param {DocumentRecord} parts.record
-   * @param {{ from: HandoffProvider, to: HandoffProvider }} parts.handoff
-   * @param {import("vscode").CancellationToken} parts.token
-   */
-  function moveDocument({ record, handoff: { from, to }, token }) {
-    const current = /** @type {Promise<CustomDocument>} */ (record.real);
-
-    async function move() {
-      const previous = await current;
-      // What the old document started may be handed on, so its owners stay beside the new one
-      const owner = newOwner();
-      record.owners.push(owner);
-      try {
-        const state = within({
-          record,
-          task: () => from.handoff(previous)
-        });
-        const document = await within({
-          record,
-          task: () => to.adopt(record.handle.uri, state, token)
-        });
-        byReal.set(document, record);
-        record.isAdopted = true;
-        await disposeReplaced({
-          record,
-          previous: current,
-          next: document,
-          stale: []
-        });
-        return document;
-      } catch (error) {
-        onError(error);
-        record.owners = record.owners.filter(each => each !== owner);
-        end([owner]);
-        record.openedBy = from;
-        record.real = current;
-        keepFrom({
-          record,
-          provider: to
-        });
-        return previous;
-      } finally {
-        record.isAdopting = false;
-      }
-    }
-
-    record.isAdopting = true;
-    record.openedBy = to;
-    record.real = move();
-    return record.real;
   }
 
   /**
@@ -295,6 +246,20 @@ function createCustomDocuments({ owners, onError, note = () => {}, store = creat
           return moveDocument({
             record,
             handoff,
+            token
+          });
+        }
+
+        const isRestorable = canRestore({
+          previous: openedBy,
+          next: provider,
+          destination
+        });
+        if (isRestorable) {
+          return restore({
+            record,
+            source: undefined,
+            provider,
             token
           });
         }
@@ -334,6 +299,7 @@ function createCustomDocuments({ owners, onError, note = () => {}, store = creat
       }
 
       byReal.set(document, record);
+      record.openers.set(document, provider);
       await disposeReplaced({
         record,
         previous: current,
@@ -388,6 +354,7 @@ function createCustomDocuments({ owners, onError, note = () => {}, store = creat
       return { document };
     }
 
+    record.authored.add(event.document);
     record.isPortable &&= "edit" in event;
     const { label } = event;
     return {

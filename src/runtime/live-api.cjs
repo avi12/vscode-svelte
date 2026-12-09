@@ -98,7 +98,20 @@ function createLiveApi(parts) {
     registrations,
     store
   });
+  /** Where the extension may write, noted from its context. */
+  const storage = store.state({
+    name: "storage",
+    create: () => ({
+      uri: /** @type {any} */ (undefined),
+      backups: 0
+    })
+  });
   const customEditors = createCustomEditorRegistrar({
+    destination() {
+      const { Uri: uris } = /** @type {{ Uri?: typeof import("vscode").Uri }} */ (/** @type {unknown} */ (vscode));
+      storage.backups += 1;
+      return storage.uri && uris?.joinPath(storage.uri, "swap-backups", `${Date.now()}-${storage.backups}`);
+    },
     vscode,
     generation,
     surfaces,
@@ -256,6 +269,7 @@ function createLiveApi(parts) {
    * @returns {C}
    */
   function wrapContext({ context, subscriptions }) {
+    storage.uri = Object(context).globalStorageUri ?? storage.uri;
     const wrapped = generation.wrap({ real: context });
     const extra = {
       ...developmentMode({

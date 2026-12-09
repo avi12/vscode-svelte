@@ -269,6 +269,21 @@ function createSurfaces(parts) {
     await surface.webview.postMessage({ [swapMessage]: true });
   }
 
+  /** Resolves again the webviews that show `request`. @param {unknown} request */
+  async function refresh(request) {
+    const shown = [...types].flatMap(kept =>
+      [...kept.surfaces].filter(surface => surface.request === request && kept.provider !== undefined)
+    );
+    await Promise.all(
+      shown.map(surface =>
+        resolveAgain({
+          surface,
+          provider: surface.kept.provider
+        })
+      )
+    );
+  }
+
   /**
    * Unregisters a view type.
    * @template P
@@ -305,6 +320,7 @@ function createSurfaces(parts) {
     wrapHost,
     hold,
     adopt,
+    refresh,
     retire,
     dispose,
     openCount
