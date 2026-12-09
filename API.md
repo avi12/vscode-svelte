@@ -785,7 +785,7 @@ read from it
 - Other keys apply live where VS Code allows, and `dev` says in one line what does not (README, "Manifest"). The limits:
   a remote window keeps the extension host VS Code picked by `extensionKind` when it added the extension; your code can call a new
   proposed API at once, while a contribution VS Code gates on one needs it started with `--enable-proposed-api`; the window's own copy of the manifest (Running Extensions, the trust
-  banner) stays until a window reload; with `lazyActivation`, changed events apply at the next window; a new `name` or
+  banner) stays until a window reload; with `lazyActivation`, changed events add an extension that no window has activated anew; a new `name` or
   `publisher` installs another extension that takes over with the old one's global state and storage folders, and the open
   workspace's state, but without its secrets (settings are kept by their own names)
 

@@ -70,6 +70,8 @@ pub(crate) struct Changes {
     pub(crate) is_read_changed: bool,
     /// Whether the host modules resolve differently, so they start anew.
     pub(crate) is_resolution_changed: bool,
+    /// Whether the events a lazy extension waits for differ.
+    pub(crate) is_activation_changed: bool,
     /// What the developer is told, one line each.
     pub(crate) notices: Vec<String>,
 }
@@ -119,9 +121,8 @@ fn notice(name: &str, before: &Manifest, after: &Manifest, window: Window) -> Op
         key::CAPABILITIES => is_support_changed(before.get(name), after.get(name)).then(|| {
             format!("{name}: dev emulates it; VS Code's own trust banner and enablement follow at the next window")
         }),
-        key::ACTIVATION_EVENTS => window.is_lazy.then(|| {
-            format!("{name}: lazy activation reads them when the window loads; reload to try them")
-        }),
+        // An extension that waits for them is added again; one that runs needs them no more
+        key::ACTIVATION_EVENTS => None,
         _ => {
             let is_quiet = UNREAD.contains(&name)
                 || RESOLUTION.contains(&name)
@@ -141,6 +142,7 @@ pub(super) fn compare(before: &Manifest, after: &Manifest, window: Window) -> Ch
             let is_activation = *name == key::ACTIVATION_EVENTS && !window.is_lazy;
             !is_activation && !UNREAD.contains(name)
         }),
+        is_activation_changed: window.is_lazy && names.contains(&key::ACTIVATION_EVENTS),
         is_resolution_changed: names.iter().any(|name| RESOLUTION.contains(name)),
         notices: names
             .iter()

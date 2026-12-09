@@ -14,6 +14,7 @@ import { pagesCommand } from "#commands/pages/command.ts";
 import { loaderFor } from "#commands/tasks/loader-options.ts";
 import { syncManifestTranslations } from "#i18n/catalog.ts";
 import {
+  ACTIVE_FILE,
   ASSETS_FILE,
   BUNDLES_FILE,
   HOT_FOLDER,
@@ -86,6 +87,7 @@ function settingsOf({ root, config }: ConfiguredExtension) {
       assets: ASSETS_FILE,
       list: LIST_FILE,
       seeded: SEEDED_FILE,
+      active: ACTIVE_FILE,
       refreshSuffix: REFRESH_SUFFIX,
       proxyModule: PROXY_MODULE,
       idCommands: ID_COMMANDS

@@ -121,7 +121,8 @@ adding or removing one restarts tsserver
 
 `dev` activates your extension in every window. With `lazyActivation: true` in `vscode-svelte.config.ts` it activates by
 its events, as the published one does, from the second window after installing (the first lists the companions). VS Code
-reads the events when a window loads, and edits apply once the extension has activated
+reads the events as it adds the extension, so while no window has activated it, a change takes it off the list of
+installed extensions for two seconds and adds it again, with the new ones
 
 In a display language other than English, `vscode.l10n` answers from your source bundle,
 `<l10n>/bundle.l10n.<env.language>.json`, as VS Code does (no parent locale). An edit of it starts the entrypoints anew

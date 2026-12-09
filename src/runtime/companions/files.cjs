@@ -16,6 +16,8 @@ const ASSETS_FILE = "assets.json";
 const LIST_FILE = "extensions.json";
 /** Beside the plan: written once the companions are listed, so activation may be left to its events. */
 const SEEDED_FILE = "seeded";
+/** Beside the plan: written again and again while a window runs the loader. */
+const ACTIVE_FILE = "active";
 /** What the version takes on for the moment the Extensions view is refreshed. */
 const REFRESH_SUFFIX = "-vscodesvelte";
 /** The TypeScript proxy plugin, from vscode-svelte's folder. */
@@ -29,6 +31,7 @@ module.exports = {
   ASSETS_FILE,
   LIST_FILE,
   SEEDED_FILE,
+  ACTIVE_FILE,
   REFRESH_SUFFIX,
   PROXY_MODULE
 };

@@ -111,6 +111,8 @@ pub(crate) struct CompanionFiles {
     pub(crate) list: String,
     /// Among the companions, written by the loader once they are listed.
     pub(crate) seeded: String,
+    /// Among the companions, written again and again while a window runs the loader.
+    pub(crate) active: String,
     /// What the loader appends to the version for a moment to refresh the Extensions view.
     pub(crate) refresh_suffix: String,
     /// The TypeScript proxy plugin, from vscode-svelte's folder.
@@ -146,6 +148,7 @@ impl CompanionFiles {
             assets: "assets".to_owned(),
             list: "list".to_owned(),
             seeded: "seeded".to_owned(),
+            active: "active".to_owned(),
             refresh_suffix: "-refresh".to_owned(),
             proxy_module: "src/runtime/companions/typescript-proxy.cjs".to_owned(),
             id_commands: IdCommands::sample(),

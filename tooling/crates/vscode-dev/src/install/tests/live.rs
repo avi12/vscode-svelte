@@ -188,12 +188,19 @@ fn lazy_activation_starts_once_the_companions_were_listed() -> Outcome {
         fixture.installed.join(&names.folder).join(&names.seeded),
         "",
     )?;
+    let list = fixture.extensions_dir.join(&names.list);
+    let own = json!({ "identifier": { "id": "me.sample" } });
+    let other = json!({ "identifier": { "id": "other.one" } });
+    fs::write(&list, json!([own, other]).to_string())?;
     let installed = lazy()?;
     assert_eq!(
         fixture.manifest()?["activationEvents"],
         json!(["onCommand:sample.run"])
     );
-    assert_eq!(installed.notices.len(), 1);
+    assert_eq!(installed.notices, Vec::<String>::new());
+    // Not activated by any window, it left the list and came back with its new events
+    let listed: Value = serde_json::from_str(&fs::read_to_string(&list)?)?;
+    assert_eq!(listed, json!([other, own]));
     Ok(())
 }
 

@@ -23,6 +23,7 @@ mod contributed;
 mod files;
 mod folder;
 mod manifest;
+mod relist;
 mod rename;
 mod runtime;
 #[cfg(test)]
@@ -236,6 +237,12 @@ pub(crate) fn install(request: &Install<'_>) -> Result<Installed> {
     rename::retire(&copies, &folder, &identity, files)?;
     if is_manifest_changed {
         expire_manifest_cache(&request.extensions_dir.join(&request.companion_files.list))?;
+    }
+    let is_waiting = changes.is_activation_changed
+        && !relist::is_active(&folder.join(&files.folder).join(&files.active));
+    if is_waiting {
+        let list = request.extensions_dir.join(&files.list);
+        relist::relist(&list, &format!("{}.{}", identity.publisher, identity.name))?;
     }
     // An entry that was not this loader, such as a packaged build's, is not running it
     let is_already_loader = before.starts_with(&prefix);

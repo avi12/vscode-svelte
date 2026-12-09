@@ -9,9 +9,12 @@ const { POLL_MILLISECONDS } = require("../host/signals.cjs");
 const { createPlanApplier } = require("./apply.cjs");
 const { leave, receive } = require("./carryover.cjs");
 const { changeList, listFile, readList } = require("./extensions-list.cjs");
-const { ASSETS_FILE, BUNDLES_FILE, PLAN_PATH, SEEDED_FILE } = require("./files.cjs");
+const { ACTIVE_FILE, ASSETS_FILE, BUNDLES_FILE, PLAN_PATH, SEEDED_FILE } = require("./files.cjs");
 const { handOver, refreshListing, refreshView } = require("./listing.cjs");
 const { blockedReason } = require("./manifest/support.cjs");
+
+/** How often the running loader says so. */
+const BEAT_MILLISECONDS = 2000;
 
 /** Where `vscode-dev` writes the packages of TypeScript server plugins. */
 const PLUGIN_ENTRIES = "node_modules/";
@@ -219,6 +222,12 @@ function followCompanions(parts) {
         return onChange();
       }
       watchFile(file, { interval: POLL_MILLISECONDS }, listener);
+      // Tells `vscode-dev` that the extension runs, so that it is not taken off the list for new activation events
+      function beat() {
+        writeFile(path.join(file, "..", ACTIVE_FILE), "").catch(() => {});
+      }
+      beat();
+      const beating = setInterval(beat, BEAT_MILLISECONDS);
       const waiting = setInterval(() => {
         if (reconcile.isPending()) {
           onChange();
@@ -226,6 +235,7 @@ function followCompanions(parts) {
       }, POLL_MILLISECONDS);
       return () => {
         clearInterval(waiting);
+        clearInterval(beating);
         unwatchFile(file, listener);
       };
     }
