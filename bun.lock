@@ -47,10 +47,12 @@
         "@vscode-svelte/bin-win32-x64": "0.0.1",
       },
       "peerDependencies": {
+        "@types/chrome": "0.3.10",
         "svelte": "^5.0.0",
         "typescript": "^5.0.0 || ^6.0.0",
       },
       "optionalPeers": [
+        "@types/chrome",
         "svelte",
         "typescript",
       ],
