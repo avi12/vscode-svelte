@@ -8,17 +8,6 @@
     "id-length": [
       "error",
       { "min": 3, "exceptions": ["_", "i", "j", "x", "y", "z", "id", "to", "on", "ok", "T"], "properties": "never" }
-    ],
-    "naming/convention": [
-      "error",
-      {
-        "allowedNames": [
-          {
-            "reason": "VS Code's undocumented flag on a contributed theme that makes it watch the theme file",
-            "names": ["_watch"]
-          }
-        ]
-      }
     ]
   },
   // `src/commands/build/` is the build command's source, which the shared `**/build/**` ignore would hide
@@ -69,13 +58,7 @@
       }
     },
     {
-      "files": [
-        "src/cli.ts",
-        "scripts/start.ts",
-        "scripts/hot-matrix/main.ts",
-        "scripts/hot-matrix/suite.ts",
-        "src/commands/tasks/dev-task.ts"
-      ],
+      "files": ["src/cli.ts", "src/commands/tasks/dev-task.ts"],
       "rules": {
         "house/tree-shaking": "off"
       }
