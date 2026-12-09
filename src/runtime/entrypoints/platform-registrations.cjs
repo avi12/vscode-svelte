@@ -4,7 +4,7 @@
 "use strict";
 const { assignDefined } = require("./ui-registrations.cjs");
 
-/** @typedef {import("../../entrypoint/platform-registrations.ts").PlatformEntrypoint["kind"]} PlatformKind */
+/** @typedef {import("../../entrypoint/registrations/platform.ts").PlatformEntrypoint["kind"]} PlatformKind */
 /**
  * @template {PlatformKind} K
  * @typedef {import("./registrations.cjs").Register<K>} Register

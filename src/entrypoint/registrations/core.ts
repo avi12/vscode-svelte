@@ -12,9 +12,9 @@ import type {
   workspace
 } from "vscode";
 
-import type { EditorContribution } from "./declared/editors.ts";
-import type { View } from "./declared/views.ts";
-import { EntrypointKind } from "./kinds.ts";
+import type { EditorContribution } from "#entrypoint/declared/editors.ts";
+import type { View } from "#entrypoint/declared/views.ts";
+import { EntrypointKind } from "#entrypoint/kinds.ts";
 
 /** The arguments of `window.createTreeView`. */
 export interface TreeDataRegistration<Element> {

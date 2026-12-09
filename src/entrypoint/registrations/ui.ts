@@ -18,7 +18,7 @@ import type {
   TerminalOptions
 } from "vscode";
 
-import { EntrypointKind } from "./kinds.ts";
+import { EntrypointKind } from "#entrypoint/kinds.ts";
 
 /** The arguments of `commands.registerTextEditorCommand`. */
 export interface TextEditorCommandRegistration {

@@ -4,7 +4,7 @@
 "use strict";
 const { openDefinedBox } = require("../live/kept/opened/defined-box.cjs");
 
-/** @typedef {import("../../entrypoint/ui-registrations.ts").UiEntrypoint["kind"]} UiKind */
+/** @typedef {import("../../entrypoint/registrations/ui.ts").UiEntrypoint["kind"]} UiKind */
 /**
  * @template {UiKind} K
  * @typedef {import("./registrations.cjs").Register<K>} Register

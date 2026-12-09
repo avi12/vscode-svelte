@@ -14,7 +14,7 @@ import type {
   Uri
 } from "vscode";
 
-import { EntrypointKind } from "./kinds.ts";
+import { EntrypointKind } from "#entrypoint/kinds.ts";
 
 /** One listener on one event, such as `workspace.onDidSaveTextDocument`. */
 export interface EventListenerRegistration<Value> {

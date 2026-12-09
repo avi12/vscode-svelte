@@ -3,7 +3,7 @@
 // renderer messages
 "use strict";
 
-/** @typedef {import("../../entrypoint/listener-registrations.ts").ListenerEntrypoint["kind"]} ListenerKind */
+/** @typedef {import("../../entrypoint/registrations/listeners.ts").ListenerEntrypoint["kind"]} ListenerKind */
 /**
  * @template {ListenerKind} K
  * @typedef {import("./registrations.cjs").Register<K>} Register

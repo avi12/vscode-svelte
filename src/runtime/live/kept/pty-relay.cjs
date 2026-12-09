@@ -6,7 +6,7 @@
 /** @typedef {import("vscode").Pseudoterminal} Pty */
 /** @typedef {import("vscode").TerminalDimensions} Dimensions */
 /** @typedef {import("vscode").EventEmitter<any>} Emitter */
-/** @typedef {import("#entrypoint/ui-registrations.ts").HandoffPseudoterminal} HandoffPty */
+/** @typedef {import("#entrypoint/registrations/ui.ts").HandoffPseudoterminal} HandoffPty */
 /** @typedef {(task: () => unknown) => unknown} Lasting */
 
 const EVENTS = /** @type {const} */ (["onDidWrite", "onDidOverrideDimensions", "onDidClose", "onDidChangeName"]);

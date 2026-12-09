@@ -4,7 +4,7 @@ import { test } from "node:test";
 
 import type * as vscode from "vscode";
 
-import type { HandoffPseudoterminal } from "#entrypoint/ui-registrations.ts";
+import type { HandoffPseudoterminal } from "#entrypoint/registrations/ui.ts";
 import { createEventEmitter } from "#testing/runtime/fake-vscode.ts";
 import { setUpLive } from "#testing/runtime/live/fakes/set-up.ts";
 

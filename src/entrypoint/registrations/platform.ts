@@ -19,7 +19,7 @@ import type {
   window
 } from "vscode";
 
-import { EntrypointKind } from "./kinds.ts";
+import { EntrypointKind } from "#entrypoint/kinds.ts";
 
 /** The arguments of `window.registerTerminalLinkProvider`. */
 export interface TerminalLinkRegistration {

@@ -2,7 +2,7 @@
 // provider and whatever else that function takes
 import type { DocumentSelector, ExtensionContext, languages } from "vscode";
 
-import { EntrypointKind } from "./kinds.ts";
+import { EntrypointKind } from "#entrypoint/kinds.ts";
 
 /** The `languages` functions that take a document selector first and a provider second. */
 export const LANGUAGE_FEATURES = [
