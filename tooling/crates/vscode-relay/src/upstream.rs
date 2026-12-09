@@ -1,5 +1,6 @@
 //! The connection to the server asked, which outlives the code that asked for it.
 
+use std::collections::hash_map::Entry;
 use std::collections::HashMap;
 use std::error::Error as _;
 use std::ffi::OsStr;
@@ -71,13 +72,14 @@ fn client(route: &Route) -> Result<Client, Failure> {
 pub(crate) struct Clients(HashMap<Route, Client>);
 
 impl Clients {
-    pub(crate) fn get(&mut self, route: &Route) -> Result<Client, Failure> {
-        if let Some(known) = self.0.get(route) {
-            return Ok(known.clone());
+    pub(crate) fn get(&mut self, route: Route) -> Result<Client, Failure> {
+        match self.0.entry(route) {
+            Entry::Occupied(known) => Ok(known.get().clone()),
+            Entry::Vacant(vacant) => {
+                let made = client(vacant.key())?;
+                Ok(vacant.insert(made).clone())
+            }
         }
-        let made = client(route)?;
-        self.0.insert(route.clone(), made.clone());
-        Ok(made)
     }
 }
 

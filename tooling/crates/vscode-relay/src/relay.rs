@@ -30,7 +30,7 @@ const STALLED: Duration = Duration::from_secs(600);
 /// A response a later generation may take over.
 struct Entry {
     identity: Identity,
-    scope: Option<String>,
+    scope: Option<Arc<str>>,
     /// The latest generation that asked for it.
     claimed: u64,
     hold: Hold,
@@ -97,7 +97,7 @@ impl Relay {
     }
 
     /// The response `request` takes over, else a new one it is sent for.
-    fn body_for(&mut self, request: Request) -> Arc<Body> {
+    fn body_for(&mut self, mut request: Request) -> Arc<Body> {
         let wanted = identity(&request);
         let generation = request.generation;
         let found = self.entries.iter_mut().find(|entry| {
@@ -114,12 +114,12 @@ impl Relay {
         let body = Body::new(Arc::clone(&self.budget));
         self.entries.push(Entry {
             identity: wanted,
-            scope: request.scope.clone(),
+            scope: request.scope.as_ref().map(Arc::clone),
             claimed: generation,
             hold: Hold::new(Arc::clone(&body)),
             unread_since: None,
         });
-        match self.clients.get(&request.route) {
+        match self.clients.get(std::mem::take(&mut request.route)) {
             Ok(client) => {
                 let outgoing = upstream::outgoing(&client, request);
                 tokio::spawn(upstream::fetch(outgoing, Arc::clone(&body)));

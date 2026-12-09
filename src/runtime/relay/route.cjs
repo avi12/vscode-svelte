@@ -3,15 +3,7 @@
 // settings, then the environment's proxy variables, then the system's proxy. Read for every request, so a changed
 // setting applies to the next one
 "use strict";
-
-/** How the relay sends a request. The names match `tooling/crates/vscode-relay/src/protocol.rs` */
-const ProxyRoute = Object.freeze(
-  /** @type {const} */ ({
-    DIRECT: "direct",
-    SYSTEM: "system",
-    THROUGH: "through"
-  })
-);
+const { ProxyRoute } = require("./wire.generated.cjs");
 
 /** @typedef {"direct" | "system" | { through: { url: string, authorization: string | null } }} Route */
 /** @typedef {{ get(key: string): unknown }} HttpSettings The `http` section of VS Code's configuration */

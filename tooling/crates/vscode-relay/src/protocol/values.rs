@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 
 /// A request's number, unique on its pipe.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 pub(crate) struct RequestId(pub(crate) u64);
 
 #[derive(Debug, thiserror::Error)]
@@ -26,6 +27,7 @@ pub(crate) enum Invalid {
 
 #[derive(Deserialize)]
 #[serde(try_from = "String")]
+#[cfg_attr(test, derive(schemars::JsonSchema), schemars(with = "String"))]
 pub(crate) struct HttpMethod(pub(crate) Method);
 
 impl TryFrom<String> for HttpMethod {
@@ -40,6 +42,7 @@ impl TryFrom<String> for HttpMethod {
 
 #[derive(Deserialize)]
 #[serde(try_from = "String")]
+#[cfg_attr(test, derive(schemars::JsonSchema), schemars(with = "String"))]
 pub(crate) struct HttpUrl(pub(crate) Url);
 
 impl TryFrom<String> for HttpUrl {
@@ -56,6 +59,11 @@ impl TryFrom<String> for HttpUrl {
 
 #[derive(Deserialize)]
 #[serde(try_from = "(String, String)")]
+#[cfg_attr(
+    test,
+    derive(schemars::JsonSchema),
+    schemars(with = "(String, String)")
+)]
 pub(crate) struct Header {
     pub(crate) name: HeaderName,
     pub(crate) value: HeaderValue,
@@ -82,6 +90,7 @@ impl TryFrom<(String, String)> for Header {
 
 #[derive(Deserialize)]
 #[serde(try_from = "String")]
+#[cfg_attr(test, derive(schemars::JsonSchema), schemars(with = "String"))]
 pub(crate) struct Base64Body(pub(crate) Bytes);
 
 impl TryFrom<String> for Base64Body {

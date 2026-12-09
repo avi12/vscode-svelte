@@ -34,6 +34,8 @@ globset = "=0.4.22"
 rayon = "=1.12.0"
 # Schema errors that name the field at fault
 serde_path_to_error = "=0.1.20"
+# The relay's wire schema, derived from its types and committed under `contract/relay/`
+schemars = "=1.2.3"
 serde = { version = "=1.0.230", features = ["derive"] }
 # The installed manifest keeps the key order of the source one
 serde_json = { version = "=1.0.157", features = ["preserve_order"] }

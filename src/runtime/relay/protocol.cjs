@@ -1,35 +1,9 @@
 // @ts-check
 // The messages on `vscode-relay`'s pipes, one JSON object per line, tagged by their kind: `{"request":{...}}`. The
-// names match `tooling/crates/vscode-relay/src/protocol.rs`
+// names come from `wire.generated.cjs`, which the schema `vscode-relay` derives from its types decides
 "use strict";
 
-/** What the loader asks. */
-const RelayCommand = Object.freeze(
-  /** @type {const} */ ({
-    REQUEST: "request",
-    ABORT: "abort",
-    DELIVERED: "delivered",
-    PULL: "pull"
-  })
-);
-
-/** What the relay answers. */
-const RelayEvent = Object.freeze(
-  /** @type {const} */ ({
-    HEAD: "head",
-    CHUNK: "chunk",
-    END: "end",
-    ERROR: "error"
-  })
-);
-
-/** What becomes of the request an abort stops reading. */
-const OnAbort = Object.freeze(
-  /** @type {const} */ ({
-    CANCEL: "cancel",
-    KEEP: "keep"
-  })
-);
+const { OnAbort, ProxyRoute, RelayCommand, RelayEvent } = require("./wire.generated.cjs");
 
 /**
  * One answer of the relay.
@@ -87,5 +61,6 @@ module.exports = {
   RelayCommand,
   RelayEvent,
   OnAbort,
+  ProxyRoute,
   createAnswerSchema
 };

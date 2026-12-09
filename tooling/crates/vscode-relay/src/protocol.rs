@@ -1,13 +1,19 @@
 //! The messages on the pipe, one JSON object per line, tagged by their kind:
 //! `{"request":{...}}`.
 
+use std::sync::Arc;
+
 use serde::{Deserialize, Serialize};
 
 pub(crate) use self::values::{Base64Body, Header, HttpMethod, HttpUrl, RequestId};
 
 mod values;
 
+#[cfg(test)]
+mod contract;
+
 /// What the loader asks.
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) enum Command {
@@ -22,6 +28,7 @@ pub(crate) enum Command {
 }
 
 /// One request of the host modules. It has no `Debug`, which could print a secret.
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Request {
@@ -29,7 +36,7 @@ pub(crate) struct Request {
     /// The generation of the code that asks; a later one has a greater number.
     pub(crate) generation: u64,
     /// The entrypoint the code serves; requests of different ones are never shared.
-    pub(crate) scope: Option<String>,
+    pub(crate) scope: Option<Arc<str>>,
     pub(crate) method: HttpMethod,
     pub(crate) url: HttpUrl,
     pub(crate) headers: Vec<Header>,
@@ -41,6 +48,7 @@ pub(crate) struct Request {
 
 /// Which way a request goes out, as the loader read it from VS Code's settings. It has no `Debug`,
 /// which could print a proxy's password.
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Clone, Default, PartialEq, Eq, Hash, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) enum Route {
@@ -58,6 +66,7 @@ pub(crate) enum Route {
 }
 
 /// What a caller says identifies a request, where its parts do not.
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct IdentityOverride {
@@ -67,6 +76,7 @@ pub(crate) struct IdentityOverride {
     pub(crate) principal: Option<String>,
 }
 
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Abort {
@@ -75,6 +85,7 @@ pub(crate) struct Abort {
 }
 
 /// What becomes of the request an abort stops reading.
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum OnAbort {
@@ -85,7 +96,7 @@ pub(crate) enum OnAbort {
 }
 
 /// Why a request got no whole response.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[derive(Debug, PartialEq, Eq, thiserror::Error)]
 pub(crate) enum Failure {
     /// What the connection reported, without the URL.
     #[error("{0}")]
@@ -98,12 +109,14 @@ pub(crate) enum Failure {
     Stalled,
 }
 
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Delivered {
     pub(crate) id: RequestId,
 }
 
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Pull {
@@ -112,7 +125,8 @@ pub(crate) struct Pull {
 }
 
 /// The status line and headers of a response.
-#[derive(Clone, Serialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
+#[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Head {
     pub(crate) status: u16,
@@ -125,13 +139,14 @@ pub(crate) struct Head {
 }
 
 /// What the relay answers.
+#[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum Event {
     Head {
         id: RequestId,
         #[serde(flatten)]
-        head: Head,
+        head: Arc<Head>,
     },
     Chunk {
         id: RequestId,
