@@ -5,6 +5,18 @@ const path = require("node:path");
 const { performance } = require("node:perf_hooks");
 const { describeError } = require("./log.cjs");
 const { collectStaleModules } = require("./module-graph.cjs");
+const { planSwap } = require("./changes/plan.cjs");
+const { fail, ok, Reason } = require("./state/result.cjs");
+const {
+  adoptSwapperState,
+  createSwapperState,
+  EditStatus,
+  EntryStatus,
+  failedEdits,
+  failedNames,
+  moveEdit,
+  moveEntry
+} = require("./state/states.cjs");
 const { modulesNaming, modulesReading } = require("./changes/named-files.cjs");
 
 /** @typedef {import("./module-graph.cjs").HostModule} HostModule */
@@ -32,12 +44,9 @@ const { modulesNaming, modulesReading } = require("./changes/named-files.cjs");
  * @property {SwapperState} [state] What an earlier session's left.
  */
 /**
- * What a later session's swapper takes over.
- * @typedef {object} SwapperState
- * @property {Set<string>} editedIds The edits not applied yet.
- * @property {Set<string>} failedNames What failed to load or activate, retried with the next edit.
- * @property {Set<string>} failedIds The edits behind those failures.
- * @property {boolean} isReconfigureNeeded Whether the configuration changed with no swapper left to apply it.
+ * What a later session's swapper takes over: the tables, or the sets an earlier version of the runtime left.
+ * @typedef {import("./state/states.cjs").SwapperState | import("./state/states.cjs").LegacySwapperState} SwapperState
+ */
 
 /**
  * Re-evaluates edited modules one batch at a time: edits that arrive mid-swap wait for the next batch, so
@@ -54,14 +63,15 @@ function createSwapper({
   root,
   discover,
   beforeStart,
-  state = {
-    editedIds: new Set(),
-    failedNames: new Set(),
-    failedIds: new Set(),
-    isReconfigureNeeded: false
-  }
+  state: handed = createSwapperState()
 }) {
-  const { editedIds, failedNames, failedIds } = state;
+  const state = adoptSwapperState(handed);
+  // Rebuilt from what runs, so a new version of this module takes over a machine that is whole
+  for (const name of generations.names()) {
+    if (!state.entries.has(name)) {
+      state.entries.set(name, EntryStatus.RUNNING);
+    }
+  }
   let queue = Promise.resolve();
   let isFlushQueued = false;
   let isClosed = false;
@@ -78,7 +88,13 @@ function createSwapper({
    */
   function record(ids) {
     for (const id of ids) {
-      editedIds.add(id);
+      if (state.edits.get(id) !== EditStatus.PENDING) {
+        moveEdit({
+          state,
+          id,
+          to: EditStatus.PENDING
+        });
+      }
     }
 
     if (isFlushQueued || isClosed) {
@@ -92,51 +108,107 @@ function createSwapper({
     });
   }
 
+  /** @param {{ name: string, to: import("./state/states.cjs").Status }} parts */
+  function setStatus({ name, to }) {
+    const moved = moveEntry({
+      state,
+      name,
+      to
+    });
+    if (!moved.ok) {
+      log(moved.error.message);
+    }
+  }
+
+  /** @returns {string[]} The edits taken in since the last batch, now this batch's */
+  function takePending() {
+    const ids = [...state.edits].filter(([, status]) => status === EditStatus.PENDING).map(([id]) => id);
+    for (const id of ids) {
+      state.edits.delete(id);
+    }
+
+    return ids;
+  }
+
+  /** @param {string[]} names */
+  async function stopRemoved(names) {
+    for (const name of names) {
+      await generations.stop(name);
+      state.entries.delete(name);
+      log(`Removed the entrypoint ${name}`);
+    }
+  }
+
+  /** @param {{ name: string }[]} entrypoints What is about to start anew */
+  function markStale(entrypoints) {
+    for (const { name } of entrypoints) {
+      if (state.entries.has(name) && state.entries.get(name) !== EntryStatus.STALE) {
+        setStatus({
+          name,
+          to: EntryStatus.STALE
+        });
+      }
+    }
+  }
+
+  /**
+   * What a batch leaves of its edits: all of them applied clears every failure, else its own are held to retry.
+   * @param {{ ids: string[], isStarted: boolean }} parts
+   */
+  function settleEdits({ ids, isStarted }) {
+    if (isStarted) {
+      for (const id of failedEdits(state)) {
+        state.edits.delete(id);
+      }
+      return;
+    }
+
+    for (const id of ids) {
+      state.edits.set(id, EditStatus.FAILED);
+    }
+  }
+
   async function flush() {
     const startedAt = performance.now();
-    const ids = [...editedIds];
-    editedIds.clear();
+    const ids = takePending();
     const { evaluatedModules } = runner();
     const staleModules = collectStaleModules({
       evaluatedModules,
       ids
     });
-    const staleFiles = new Set([...staleModules].map(module => path.resolve(module.file)));
-    const entrypoints = discover();
-    const removed = generations.names().filter(name => !entrypoints.some(entrypoint => entrypoint.name === name));
-    // A failed one is retried with an edit, not just because another file came or went
-    const affected = entrypoints.filter(({ name, file }) =>
-      failedNames.has(name) ? ids.length > 0 : staleFiles.has(file) || generations.fileOf(name) !== file
-    );
-    const isUntouched = staleModules.size === 0 && removed.length === 0 && affected.length === 0;
-    if (isUntouched) {
+    const plan = planSwap({
+      state: {
+        discovered: discover(),
+        running: new Map(generations.names().map(name => [name, generations.fileOf(name) ?? ""])),
+        failed: failedNames(state),
+        failedEdits: failedEdits(state),
+        staleFiles: [...staleModules].map(module => path.resolve(module.file))
+      },
+      changes: {
+        ids
+      }
+    });
+    if (plan.kind !== "swap" || plan.isNoop) {
       return;
     }
 
     const invalidated = collectStaleModules({
       evaluatedModules,
-      ids: [...ids, ...failedIds]
+      ids: plan.invalidate
     });
     for (const module of invalidated) {
       evaluatedModules.invalidateModule(module);
     }
-    for (const name of removed) {
-      await generations.stop(name);
-      failedNames.delete(name);
-      log(`Removed the entrypoint ${name}`);
-    }
-
-    const isEveryOneRunning = await startAll(affected);
-    if (isEveryOneRunning) {
-      failedIds.clear();
-    } else {
-      for (const id of ids) {
-        failedIds.add(id);
-      }
-    }
+    await stopRemoved(plan.stop);
+    markStale(plan.start);
+    const started = await startAll(plan.start);
+    settleEdits({
+      ids,
+      isStarted: started.ok
+    });
 
     await generations.adoptViews();
-    const isSwap = staleModules.size > 0 && isEveryOneRunning;
+    const isSwap = staleModules.size > 0 && started.ok;
     if (isSwap) {
       log(
         `Swapped ${describeModules({
@@ -149,25 +221,45 @@ function createSwapper({
 
   /**
    * @param {HostEntrypoint[]} entrypoints
-   * @returns {Promise<boolean>} whether every one of them now runs its latest version
+   * @returns {Promise<import("./state/result.cjs").Result<{ names: string[] }>>} Every one of them now runs its latest
+   *   version; else the ones that do not
    */
   async function startAll(entrypoints) {
     // What they register must be contributed first
     await beforeStart?.();
-    let isEveryOneRunning = true;
+    /** @type {string[]} */
+    const lost = [];
     for (const entrypoint of entrypoints) {
-      if (await start(entrypoint)) {
-        failedNames.delete(entrypoint.name);
-      } else {
-        failedNames.add(entrypoint.name);
-        isEveryOneRunning = false;
+      setStatus({
+        name: entrypoint.name,
+        to: EntryStatus.LOADING
+      });
+      const started = await start(entrypoint);
+      setStatus({
+        name: entrypoint.name,
+        to: started.ok ? EntryStatus.RUNNING : EntryStatus.FAILED
+      });
+
+      if (!started.ok) {
+        lost.push(entrypoint.name);
       }
     }
-    return isEveryOneRunning;
+
+    if (lost.length > 0) {
+      return fail({
+        kind: Reason.ACTIVATE_FAILED,
+        message: `${lost.join(", ")} did not start`
+      });
+    }
+
+    return ok({ names: entrypoints.map(({ name }) => name) });
   }
 
   // A broken edit, whether it fails to transform or to evaluate, leaves the running generation up
-  /** @param {HostEntrypoint} entrypoint */
+  /**
+   * @param {HostEntrypoint} entrypoint
+   * @returns {Promise<import("./state/result.cjs").Result<{ generation: number }>>}
+   */
   async function start(entrypoint) {
     const { name, file } = entrypoint;
     let exported;
@@ -187,7 +279,10 @@ function createSwapper({
       });
     } catch (error) {
       log(`Kept the running version of ${name}: the edit failed to load\n${describeError(error)}`);
-      return false;
+      return fail({
+        kind: Reason.LOAD_FAILED,
+        cause: error
+      });
     }
 
     return generations.switchTo({
@@ -208,8 +303,7 @@ function createSwapper({
     return enqueue(async () => {
       const startedAt = performance.now();
       await replaceRunner();
-      editedIds.clear();
-      failedIds.clear();
+      state.edits.clear();
       await startAll(discover());
       await generations.adoptViews();
       log(`Applied the changed configuration in ${elapsedMilliseconds(startedAt)} ms`);
@@ -222,7 +316,7 @@ function createSwapper({
    */
   function restart(owners) {
     return enqueue(async () => {
-      const names = new Set([...owners(), ...failedNames]);
+      const names = new Set([...owners(), ...failedNames(state)]);
       if (names.size > 0) {
         await startAll(discover().filter(({ name }) => names.has(name)));
         await generations.adoptViews();

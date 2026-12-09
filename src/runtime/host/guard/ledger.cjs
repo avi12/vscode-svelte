@@ -17,7 +17,9 @@ const KEPT_OPEN = new Set(["createTerminal", "createWebviewPanel"]);
  * @property {(() => Promise<void>) | undefined} end  Ends the core that runs now
  * @property {string[]} expected  The entrypoints that ran when the runtime was last handed over
  * @property {Set<string>} pending  The runtime modules changed since the last takeover that held
- * @property {boolean} isRestartPending  Whether one of those changes needs the host modules started anew
+ * @property {boolean} isRestartPending  Whether one of those changes needs the host modules started anew; kept beside
+ *   `restart` for a session of the runtime from before it
+ * @property {import("../changes/plan.cjs").RestartRequest | undefined} [restart]  The same, with its reason
  * @property {string | undefined} seenSignal  The signal obeyed last
  * @property {string | undefined} notice  What the next session that runs is to say
  */

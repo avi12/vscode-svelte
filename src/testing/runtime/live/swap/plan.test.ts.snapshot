@@ -1,0 +1,240 @@
+exports[`planSwap of edits > golden plan: a file coming or going does not retry a failed one 1`] = `
+{
+  "kind": "swap",
+  "stop": [],
+  "start": [],
+  "invalidate": [
+    "/ext/lib/bad.ts"
+  ],
+  "isNoop": true,
+  "closesRelay": false
+}
+`;
+
+exports[`planSwap of edits > golden plan: a new entrypoint file 1`] = `
+{
+  "kind": "swap",
+  "stop": [],
+  "start": [
+    {
+      "name": "extra",
+      "file": "/ext/entrypoints/extra.ts"
+    }
+  ],
+  "invalidate": [],
+  "isNoop": false,
+  "closesRelay": false
+}
+`;
+
+exports[`planSwap of edits > golden plan: a removed entrypoint file 1`] = `
+{
+  "kind": "swap",
+  "stop": [
+    "worker"
+  ],
+  "start": [],
+  "invalidate": [],
+  "isNoop": false,
+  "closesRelay": false
+}
+`;
+
+exports[`planSwap of edits > golden plan: an edit after a failed start retries the failed one 1`] = `
+{
+  "kind": "swap",
+  "stop": [],
+  "start": [
+    {
+      "name": "main",
+      "file": "/ext/entrypoints/main.ts"
+    }
+  ],
+  "invalidate": [
+    "/ext/readme.md",
+    "/ext/lib/bad.ts"
+  ],
+  "isNoop": false,
+  "closesRelay": false
+}
+`;
+
+exports[`planSwap of edits > golden plan: an edit no host module imports 1`] = `
+{
+  "kind": "swap",
+  "stop": [],
+  "start": [],
+  "invalidate": [
+    "/ext/readme.md"
+  ],
+  "isNoop": true,
+  "closesRelay": false
+}
+`;
+
+exports[`planSwap of edits > golden plan: an edit of a leaf both entrypoints import 1`] = `
+{
+  "kind": "swap",
+  "stop": [],
+  "start": [
+    {
+      "name": "main",
+      "file": "/ext/entrypoints/main.ts"
+    },
+    {
+      "name": "worker",
+      "file": "/ext/entrypoints/worker.ts"
+    }
+  ],
+  "invalidate": [
+    "/ext/lib/leaf.ts"
+  ],
+  "isNoop": false,
+  "closesRelay": false
+}
+`;
+
+exports[`planSwap of edits > golden plan: an edit of one entrypoint 1`] = `
+{
+  "kind": "swap",
+  "stop": [],
+  "start": [
+    {
+      "name": "worker",
+      "file": "/ext/entrypoints/worker.ts"
+    }
+  ],
+  "invalidate": [
+    "/ext/entrypoints/worker.ts"
+  ],
+  "isNoop": false,
+  "closesRelay": false
+}
+`;
+
+exports[`planSwap of edits > golden plan: an entrypoint whose file was renamed 1`] = `
+{
+  "kind": "swap",
+  "stop": [],
+  "start": [
+    {
+      "name": "worker",
+      "file": "/ext/entrypoints/job.ts"
+    }
+  ],
+  "invalidate": [],
+  "isNoop": false,
+  "closesRelay": false
+}
+`;
+
+exports[`planSwap of the runtime's modules > golden plan: a module no unit holds 1`] = `
+{
+  "kind": "swap",
+  "stop": [],
+  "start": [],
+  "invalidate": [],
+  "isNoop": true,
+  "closesRelay": false
+}
+`;
+
+exports[`planSwap of the runtime's modules > golden plan: a restart the signal asked for 1`] = `
+{
+  "kind": "restart-host",
+  "scope": "runner",
+  "restart": {
+    "kind": "restart",
+    "reason": "requested"
+  },
+  "closesRelay": false
+}
+`;
+
+exports[`planSwap of the runtime's modules > golden plan: a restart with the loader alone 1`] = `
+{
+  "kind": "restart-host",
+  "scope": "runner",
+  "restart": {
+    "kind": "restart",
+    "reason": "options-changed"
+  },
+  "closesRelay": false
+}
+`;
+
+exports[`planSwap of the runtime's modules > golden plan: nothing changed 1`] = `
+{
+  "kind": "swap",
+  "stop": [],
+  "start": [],
+  "invalidate": [],
+  "isNoop": true,
+  "closesRelay": false
+}
+`;
+
+exports[`planSwap of the runtime's modules > golden plan: the kernel the entrypoints hold 1`] = `
+{
+  "kind": "restart-host",
+  "scope": "everything",
+  "restart": {
+    "kind": "restart",
+    "reason": "held-by-entrypoints"
+  },
+  "closesRelay": false
+}
+`;
+
+exports[`planSwap of the runtime's modules > golden plan: the loader alone 1`] = `
+{
+  "kind": "pending-reload",
+  "reason": "loader.cjs only applies with a window reload"
+}
+`;
+
+exports[`planSwap of the runtime's modules > golden plan: the loader beside another module 1`] = `
+{
+  "kind": "swap",
+  "stop": [],
+  "start": [],
+  "invalidate": [],
+  "isNoop": true,
+  "closesRelay": false
+}
+`;
+
+exports[`planSwap of the runtime's modules > golden plan: the module runner 1`] = `
+{
+  "kind": "restart-host",
+  "scope": "runner",
+  "restart": {
+    "kind": "restart",
+    "reason": "runner-changed"
+  },
+  "closesRelay": false
+}
+`;
+
+exports[`planSwap of the runtime's modules > golden plan: the relay 1`] = `
+{
+  "kind": "swap",
+  "stop": [],
+  "start": [],
+  "invalidate": [],
+  "isNoop": false,
+  "closesRelay": true
+}
+`;
+
+exports[`planSwap of the runtime's modules > golden plan: the relay and the runner 1`] = `
+{
+  "kind": "restart-host",
+  "scope": "runner",
+  "restart": {
+    "kind": "restart",
+    "reason": "runner-changed"
+  },
+  "closesRelay": true
+}
+`;
