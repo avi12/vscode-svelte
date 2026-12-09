@@ -9,16 +9,17 @@
 //!   so a `.cjs` module that sets `module.exports` to one thing imports as that thing
 //! - `export` becomes `exports.name = name`, after the declaration, but for a function, which is
 //!   assigned at the top, as the language hoists it
-//! - a relative `.ts` specifier names the `.cjs` it is compiled to
+//! - a relative `.ts` specifier names the `.cjs` it is compiled to, also in a `require` call, which
+//!   a module makes where it loads another one only when first used
 
 use std::path::Path;
 
 use oxc_allocator::Allocator;
 use oxc_ast::ast::{
-    Declaration, ExportAllDeclaration, ExportDeclaration, ExportDefaultDeclaration,
-    ExportDefaultDeclarationKind, ExportFromDeclaration, ExportNamedDeclaration, ExportSpecifier,
-    Expression, ImportDeclaration, ImportDeclarationSpecifier, ImportExpression, Program,
-    Statement,
+    Argument, CallExpression, Declaration, ExportAllDeclaration, ExportDeclaration,
+    ExportDefaultDeclaration, ExportDefaultDeclarationKind, ExportFromDeclaration,
+    ExportNamedDeclaration, ExportSpecifier, Expression, ImportDeclaration,
+    ImportDeclarationSpecifier, ImportExpression, Program, Statement,
 };
 use oxc_ast_visit::{walk, Visit};
 use oxc_parser::Parser;
@@ -33,6 +34,12 @@ const INTEROP_DEFAULT: &str =
     "const __interopDefault = (found) => (found && found.__esModule ? found.default : found);\n";
 const EXPORT_STAR: &str = "const __exportStar = (found, target) => { for (const name of Object.keys(found)) { if (name !== \"default\" && name !== \"__esModule\" && !Object.hasOwn(target, name)) { Object.defineProperty(target, name, { enumerable: true, get: () => found[name] }); } } };\n";
 const SOURCE_EXTENSION: &str = ".ts";
+const REQUIRE: &str = "require";
+/// The last line of every compiled module, by which the loader tells one that was cut short
+/// (`host/guard/graph.ts`).
+const COMPLETE_MARK: &str = "
+// @complete
+";
 const OUTPUT_EXTENSION: &str = ".cjs";
 
 /// The text between `start` and `end` of the source replaced by `text`.
@@ -315,6 +322,16 @@ impl<'a> Visit<'a> for Emitter<'_> {
         }
         walk::walk_import_expression(self, it);
     }
+
+    fn visit_call_expression(&mut self, it: &CallExpression<'a>) {
+        if it.callee.is_specific_id(REQUIRE) {
+            if let Some(Argument::StringLiteral(literal)) = it.arguments.first() {
+                let text = self.quoted(literal.span);
+                self.replace(literal.span, text);
+            }
+        }
+        walk::walk_call_expression(self, it);
+    }
 }
 
 /// `source` with `edits` applied, and `header` before it.
@@ -362,7 +379,9 @@ pub(super) fn to_commonjs(source: &str, file: &Path) -> Result<String, Failure> 
         header.push_str(assignment);
         header.push('\n');
     }
-    Ok(apply(source, rewrite.edits, &header))
+    let mut written = apply(source, rewrite.edits, &header);
+    written.push_str(COMPLETE_MARK);
+    Ok(written)
 }
 
 #[cfg(test)]

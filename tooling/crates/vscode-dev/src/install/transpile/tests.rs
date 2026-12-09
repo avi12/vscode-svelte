@@ -6,6 +6,7 @@ use crate::install::transpile::transpile;
 
 const HEADER: &str =
     "\"use strict\";\nObject.defineProperty(exports, \"__esModule\", { value: true });\n";
+const FOOTER: &str = "\n// @complete\n";
 const INTEROP: &str =
     "const __interopDefault = (found) => (found && found.__esModule ? found.default : found);\n";
 
@@ -31,7 +32,7 @@ fn named_default_and_namespace_imports_are_requires() {
     assert_eq!(
         compiled,
         format!(
-            "{HEADER}{INTEROP}const {{ a: a, b: c }} = require(\"./x.cjs\");\nconst d = __interopDefault(require(\"./y.cjs\"));\nconst e = require(\"node:fs\");\nrequire(\"./side.cjs\");\nconsole.log(a, c, d, e);\n"
+            "{HEADER}{INTEROP}const {{ a: a, b: c }} = require(\"./x.cjs\");\nconst d = __interopDefault(require(\"./y.cjs\"));\nconst e = require(\"node:fs\");\nrequire(\"./side.cjs\");\nconsole.log(a, c, d, e);\n{FOOTER}"
         )
     );
 }
@@ -62,7 +63,7 @@ fn exports_are_assigned_after_the_declaration_and_functions_at_the_top() {
     assert_eq!(
         compiled,
         format!(
-            "{HEADER}exports.f = f;\nconst a = 1, b = 2;\nexports.a = a;\nexports.b = b;\nfunction f() {{\n\treturn a;\n}}\nclass K {{}}\nexports.K = K;\nexports.renamed = a;\n"
+            "{HEADER}exports.f = f;\nconst a = 1, b = 2;\nexports.a = a;\nexports.b = b;\nfunction f() {{\n\treturn a;\n}}\nclass K {{}}\nexports.K = K;\nexports.renamed = a;\n{FOOTER}"
         )
     );
 }
