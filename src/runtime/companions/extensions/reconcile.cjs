@@ -45,6 +45,8 @@ function delay(milliseconds) {
  * @property {string} version  As the list names it
  * @property {string} location  Its folder
  * @property {string[]} views  The views it contributes
+ * @property {string[]} [containers]  The view containers it defines
+ * @property {string[]} [viewContainers]  The view containers its views join
  * @property {string[]} [kinds]  The contribution points it holds
  * @property {string[]} touch  Theme files VS Code reads again once touched
  * @property {boolean} isAfterOthers  Added once the others took effect
@@ -54,6 +56,9 @@ function delay(milliseconds) {
  * @typedef {object} Plan
  * @property {string} prefix  What every companion's id begins with
  * @property {string[]} overlapping  What the ids of the companions added before their old ones are removed begin with
+ * @property {string[]} [legacy]  What the ids of the companions an older version wrote begin with
+ * @property {Record<string, Companion>} [keepalives]  By view container, the companion that holds a view there
+ *   while its last one is swapped
  * @property {Record<string, unknown>} contributes  The source manifest's contributions
  * @property {Companion[]} extensions  The companions wanted
  * @property {Record<string, unknown>} [manifest]  The other entries of the source manifest
@@ -204,6 +209,62 @@ function createReconciler({ vscode, io, visibleViews, timeout = TIMEOUT_MILLISEC
   }
 
   /**
+   * What a companion VS Code runs holds of views and containers, read off its manifest: a companion the plan no
+   * longer lists is known by nothing else. A host that sees no companion reads none, and swaps one at a time.
+   * @param {string} id
+   * @returns {{ views: Set<string>, containers: Set<string>, viewContainers: Set<string> }}
+   */
+  function holdsOf(id) {
+    const contributes = Object(Object(vscode.extensions.getExtension(id)?.packageJSON).contributes);
+    const places = Object(contributes.views);
+    /** @param {unknown} list */
+    function ids(list) {
+      return (Array.isArray(list) ? list : []).map(entry => String(Object(entry).id));
+    }
+
+    return {
+      views: new Set(Object.values(places).flatMap(ids)),
+      viewContainers: new Set(Object.keys(places)),
+      containers: new Set(Object.values(Object(contributes.viewsContainers)).flatMap(ids))
+    };
+  }
+
+  /**
+   * Which of the companions to add can be added before the removal, and which view containers a companion must
+   * hold a view in meanwhile.
+   * A view or container id cannot be registered twice, so a companion whose ids an old one holds waits for its
+   * removal; any other goes first, so what is open in a container stays. A container whose last view is swapped
+   * would be closed by VS Code, so its keepalive is added for that moment.
+   * @param {{ plan: Plan, added: Companion[], removed: string[], held: string[] }} parts
+   * @returns {{ early: Companion[], keepalives: Companion[] }}
+   */
+  function stepsAhead({ plan, added, removed, held }) {
+    const gone = removed.map(holdsOf);
+    const taken = new Set(gone.flatMap(({ views, containers }) => [...views, ...containers]));
+    const early = added.filter(({ id, views, containers = [] }) => {
+      const ids = [...views, ...containers];
+      const isOverlapping = plan.overlapping.some(start => id.startsWith(start));
+      return isOverlapping || (ids.length > 0 && !ids.some(known => taken.has(known)));
+    });
+    const kept = held.filter(id => !removed.includes(id)).map(holdsOf);
+    const joined = new Set([
+      ...kept.filter(({ views }) => views.size > 0).flatMap(({ viewContainers }) => [...viewContainers]),
+      ...early.filter(({ views }) => views.length > 0).flatMap(({ viewContainers = [] }) => viewContainers)
+    ]);
+    const emptied = new Set(
+      gone.filter(({ views }) => views.size > 0).flatMap(({ viewContainers }) => [...viewContainers])
+    );
+    const redefined = new Set(gone.flatMap(({ containers }) => [...containers]));
+    const keepalives = [...emptied]
+      .filter(container => !joined.has(container) && !redefined.has(container))
+      .flatMap(container => plan.keepalives?.[container] ?? []);
+    return {
+      early,
+      keepalives
+    };
+  }
+
+  /**
    * Brings what VS Code holds to the plan.
    * @param {Plan} plan
    * @returns {Promise<{ added: Companion[], removed: string[] }>}
@@ -212,8 +273,15 @@ function createReconciler({ vscode, io, visibleViews, timeout = TIMEOUT_MILLISEC
   async function reconcile(plan) {
     const held = (await io.readList()).map(entry => entry.identifier.id).filter(id => id.startsWith(plan.prefix));
     const wanted = new Set(plan.extensions.map(({ id }) => id));
-    const removed = held.filter(id => !wanted.has(id));
-    const added = plan.extensions.filter(({ id }) => !held.includes(id));
+    const gone = held.filter(id => !wanted.has(id));
+    // VS Code leaves the views of a container it drops behind, so they join the new one only as they are added again
+    const redefined = new Set(gone.flatMap(id => [...holdsOf(id).containers]));
+    const orphans = plan.extensions.filter(
+      ({ id, viewContainers = [] }) =>
+        held.includes(id) && wanted.has(id) && viewContainers.some(container => redefined.has(container))
+    );
+    const removed = [...gone, ...orphans.map(({ id }) => id)];
+    const added = [...plan.extensions.filter(({ id }) => !held.includes(id)), ...orphans];
     const isUnchanged = removed.length === 0 && added.length === 0;
     if (isUnchanged) {
       return {
@@ -227,14 +295,17 @@ function createReconciler({ vscode, io, visibleViews, timeout = TIMEOUT_MILLISEC
 
     // Asked before the removal hides them
     const shown = visibleViews();
-    /** @param {string} id */
-    function isOverlapping(id) {
-      return plan.overlapping.some(start => id.startsWith(start));
-    }
-    await add(added.filter(({ id }) => isOverlapping(id)));
+    const { early, keepalives } = stepsAhead({
+      plan,
+      added,
+      removed,
+      held
+    });
+    await add([...early, ...keepalives]);
     await remove(removed);
-    await add(added.filter(({ id, isAfterOthers }) => !isOverlapping(id) && !isAfterOthers));
+    await add(added.filter(companion => !early.includes(companion) && !companion.isAfterOthers));
     await add(added.filter(({ isAfterOthers }) => isAfterOthers));
+    await remove(keepalives.map(({ id }) => id));
     const restored = await restoreDropped({
       wanted: plan.extensions,
       held: new Set(held)

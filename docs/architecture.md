@@ -61,6 +61,16 @@ Each subcommand's modules are loaded with `import()` when it runs, so a call tha
 - Probe fallback: `companions/proposals-probe.cjs` looks for the carrier in `vscode.extensions.all` and compares its proposals with the source's; `chat-sessions.cjs` shows a status bar stand-in per added type until it passes.
 - argv fallback: `install/argv.rs` edits `argv.json` text in place (comments and trailing commas stay) to list the installed id, only with `--enable-proposed-api` on `dev` or `install`; it prints a restart notice once.
 
+## Companions and what they close (`install/companions/split.rs`, `src/runtime/companions/extensions/reconcile.cjs`)
+
+The rule: an edit never removes or replaces a registration the user has open, unless the edit is of that registration's own identity.
+
+- Parts: a view container is a part (`viewcontainer-<id>`) that holds the container alone, so its id changes only with the container's id, title, icon or place. Each view is a part of its own (`view-<id>`, in a contributed container or VS Code's own). `viewsWelcome`, commands and menus are parts as before. Nothing in a part's hash comes from another part: the extension's display name and `enabledApiProposals` are not in it (only the carrier, `gated-*`, holds the proposals, which also ends the `CANNOT USE these API proposals` log lines).
+- Order: the plan names, per companion, the views, the containers it defines and the containers its views join (`views`, `containers`, `viewContainers`). The reconciler reads the same of a companion it removes off `getExtension(id).packageJSON`. A companion whose view or container ids no removed companion holds is added before the removal (`stepsAhead`); one whose ids are held waits, since VS Code refuses a second registration of an id in the same step.
+- Keepalive: VS Code closes a container with no view and lands on Explorer, so the plan has a `keepalives` companion per container (`keepalive-<id>`, one view named `Updating`), added before the swap of the container's last view and removed after; it is never among `extensions`, so a crash leaves it only until the next reconcile removes it as unwanted.
+- Container swap: a changed container is the one swap that must recreate it (VS Code has no API to change a container's title or icon in place; none was found). VS Code leaves the views of a dropped container behind, so the reconciler removes and adds the container's views again with it. The window is on Explorer for a fraction of a second and then on the new container; the activity-bar item, the pane and the window itself (renderer, extension host) are the same.
+- Transition: a companion of the older naming (`container-<id>-<hash>`, container and views in one) holds ids the new ones need, so it is removed first (`legacy` in the plan), and the log says once that the panel may close once.
+
 ## Folders
 
 - `src/native/`: `native.ts` is the public entry (`vscode-svelte/native`); `common/` (severity, markdown), `dialogs/` (input, quick pick, notify, progress), `views/` (comment thread, status bar, tree).

@@ -83,8 +83,11 @@ VS Code reads an extension's manifest again only when a window loads, and cannot
 It does add and remove, while it runs, an extension without code. So the installed copy of your extension holds no
 `contributes`, and each part of it is a small companion extension in `vscode-svelte-hot/` of the installed folder, which
 the loader adds to and removes from the profile's `extensions.json`. Only the parts that changed are swapped: each view
-container with its views, each theme, custom editor and notebook on its own, every other kind as a whole. A theme's new
-companion is added before the old one goes, so your chosen theme stays chosen. The Extensions view lists the companions
+container (alone, without its views), each view, theme, custom editor and notebook on its own, every other kind as a whole.
+A new companion is added before the old one goes where VS Code allows it (a theme, a view with a new id), so your chosen
+theme stays chosen and an open container stays open; a view whose id stays is removed and added in turn, with a stand-in view
+holding the container open if it was the last. Only a change of the container's own id, title or icon recreates it, which
+VS Code cannot do in place. The Extensions view lists the companions
 
 In the extension host, your extension's `packageJSON` holds the source manifest's contributions and other keys, which
 VS Code reads where you register, such as `createRendererMessaging`, with `%key%` texts in the window's language

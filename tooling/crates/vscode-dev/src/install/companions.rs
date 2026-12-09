@@ -3,6 +3,7 @@
 //! that never activated while it runs, so the loader swaps the parts that differ by editing the
 //! list of installed extensions: no reload, and the extension itself is not touched.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
@@ -28,12 +29,14 @@ mod proxy;
 mod source;
 mod split;
 #[cfg(test)]
+mod stability_tests;
+#[cfg(test)]
 mod tests;
 mod uri;
 
 pub(super) use pinned::carry;
 use source::{follow_commands, slug, Companion, Source, NAME_MARK};
-use split::split;
+use split::{split, LEGACY_CONTAINER_PART};
 
 /// What every companion's id of the extension `identity` begins with. The identity is the one the
 /// companions are pinned to, not necessarily the extension's own now.
@@ -60,6 +63,12 @@ pub(crate) struct Plan<'a> {
     /// What the ids of theme companions begin with. VS Code drops the user's choice of a theme that
     /// is contributed by none for a moment, so a new one is added before the old one is removed.
     overlapping: Vec<String>,
+    /// What the ids of the companions an older version wrote begin with: they hold what the
+    /// companions of now hold, so they are removed before those are added, once.
+    legacy: Vec<String>,
+    /// By view container it defines, the companion that holds a view there while the last one is
+    /// swapped, which VS Code would close the container over.
+    keepalives: BTreeMap<String, Companion>,
     /// The source manifest's contributions, which VS Code and the running code read as the
     /// extension's own.
     contributes: &'a Map<String, Value>,
@@ -133,12 +142,18 @@ pub(crate) fn sync(
             extensions.push(source.restyle(&found)?);
         }
     }
+    let mut keepalives = BTreeMap::new();
+    for container in extensions.iter().flat_map(Companion::containers) {
+        keepalives.insert(container.clone(), source.keepalive(container)?);
+    }
     let prefix = id_prefix(&pinned);
     let overlapping = ThemeContribution::ALL
         .into_iter()
         .map(|theme| format!("{prefix}{}-", slug(theme.key())))
         .collect();
     let plan = Plan {
+        legacy: vec![format!("{prefix}{LEGACY_CONTAINER_PART}")],
+        keepalives,
         prefix,
         overlapping,
         contributes,

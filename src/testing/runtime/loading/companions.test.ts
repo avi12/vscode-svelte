@@ -131,6 +131,36 @@ describe("companions", () => {
     assert.ok(existsSync(path.join(extensionPath, HOT_FOLDER, SEEDED_FILE)));
   });
 
+  it("tell once, in one line, when the companions of an older version that held a container are replaced", async () => {
+    const { following, logged, plan, planFile, extensionPath } = install({ isFollowed: true });
+    const list = path.join(extensionPath, "..", LIST_FILE);
+    const legacy = `${PREFIX}container-box-1`;
+    writeFileSync(
+      list,
+      JSON.stringify([
+        {
+          identifier: {
+            id: "me.sample"
+          }
+        },
+        {
+          identifier: {
+            id: legacy
+          }
+        }
+      ])
+    );
+    writeFileSync(
+      planFile,
+      JSON.stringify({
+        ...plan,
+        legacy: [`${PREFIX}container-`]
+      })
+    );
+    await following.reconcile();
+    assert.equal(logged.filter(message => message.includes("panel may close once")).length, 1);
+  });
+
   it("are added to the list beside what is there, and nothing is reported", async () => {
     const { following, listed, warnings, companion } = install({ isFollowed: true });
     await following.reconcile();
