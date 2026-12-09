@@ -124,7 +124,8 @@ pub fn chain(root: &Path) -> Chain {
     let mut pending = VecDeque::from([root.join(TSCONFIG)]);
     // Nearest first, so the first `paths` found is the one in effect
     while let Some(file) = pending.pop_front() {
-        if files.contains(&file) || !file.exists() {
+        let is_skipped = files.contains(&file) || !file.exists();
+        if is_skipped {
             continue;
         }
         let config: TsConfig = jsonc::read(&file);
@@ -140,7 +141,8 @@ pub fn chain(root: &Path) -> Chain {
     let mut outside_folders: Vec<PathBuf> = Vec::new();
     for folder in targets.iter().filter_map(|target| folder_of(&base, target)) {
         let is_outside = folder.is_dir() && !is_installed(&folder) && !folder.starts_with(root);
-        if is_outside && !outside_folders.contains(&folder) {
+        let is_new_outside = is_outside && !outside_folders.contains(&folder);
+        if is_new_outside {
             outside_folders.push(folder);
         }
     }

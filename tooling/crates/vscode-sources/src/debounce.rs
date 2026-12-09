@@ -35,6 +35,8 @@ mod tests {
     use crate::debounce::gather;
 
     const QUIET: Duration = Duration::from_millis(40);
+    /// Often enough that the stream never goes quiet.
+    const WRITES_PER_QUIET: u32 = 4;
 
     #[test]
     fn a_burst_is_one_batch_and_a_steady_stream_cannot_hold_it_forever() {
@@ -43,7 +45,7 @@ mod tests {
         assert_eq!(gather(&messages, QUIET), Some(vec![1, 2]));
         let writer = thread::spawn(move || {
             while sender.send(0).is_ok() {
-                thread::sleep(QUIET / 4);
+                thread::sleep(QUIET / WRITES_PER_QUIET);
             }
         });
         assert!(gather(&messages, QUIET).is_some_and(|batch| batch.len() > 1));
