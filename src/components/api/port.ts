@@ -26,6 +26,21 @@ export interface ApiPort {
   subscribe(request: PortSubscription): Unsubscribe;
 }
 
+/** The page client's port: a member by path, and an event by path. */
+export interface PathPort {
+  call(member: string, args?: readonly unknown[]): Promise<unknown>;
+  subscribe(member: string, listener: (value: unknown) => void): Unsubscribe;
+}
+
+/** An `ApiPort` over a path port, which is what `createPort` of `vscode-svelte/vscode` makes. */
+export function toApiPort(port: PathPort) {
+  const apiPort: ApiPort = {
+    call: ({ member, args }) => port.call(member, args),
+    subscribe: ({ event, listener }) => port.subscribe(event, listener)
+  };
+  return apiPort;
+}
+
 let current: ApiPort | undefined;
 
 /** Installs the port the stores use; a page does it once at start, and again for a reconnected client. */

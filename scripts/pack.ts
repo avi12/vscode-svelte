@@ -30,7 +30,8 @@ const FORBIDDEN = [/\.test\.[cm]?[jt]s$/u, /^src\/testing\//u, /\.exe$/u];
 const manifestSchema = z.object({
   scripts: z.record(z.string(), z.string()).default({}),
   bin: z.record(z.string(), z.string()),
-  optionalDependencies: z.record(z.string(), z.string()).default({})
+  optionalDependencies: z.record(z.string(), z.string()).default({}),
+  exports: z.record(z.string(), z.union([z.string(), z.record(z.string(), z.string())]))
 });
 const PACKED_LINE = /^packed \S+ (.+)$/u;
 
@@ -68,6 +69,14 @@ function problems(files: readonly string[]) {
 
   for (const target of Object.values(manifest.bin).filter(name => !files.includes(name.replace(/^\.\//u, "")))) {
     found.push(`bin points at ${target}, which the tarball lacks`);
+  }
+
+  // Every subpath a consumer imports (`vscode-svelte/chrome`, `/vscode`, `/web/parity`, ...) must be in the tarball
+  const targets = Object.values(manifest.exports).flatMap(value =>
+    typeof value === "string" ? [value] : Object.values(value)
+  );
+  for (const target of targets.filter(name => !files.includes(name.replace(/^\.\//u, "")))) {
+    found.push(`an export points at ${target}, which the tarball lacks`);
   }
 
   for (const platform of PLATFORMS) {

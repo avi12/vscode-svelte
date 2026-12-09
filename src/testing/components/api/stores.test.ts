@@ -13,7 +13,8 @@ import {
   diagnostics,
   fromEvent,
   Member,
-  setApiPort
+  setApiPort,
+  toApiPort
 } from "#components/api/api.ts";
 import { API_TABLES, Kind } from "#shared/api/api.ts";
 
@@ -98,4 +99,25 @@ test("in the client, readers subscribe, follow an event, and release on stop", (
   assert.equal(out.listenersWhileMounted, LISTENERS_PER_MOUNT);
   assert.equal(out.afterEvent.at(-LOADED_TAIL), "file:///b.ts");
   assert.equal(out.listenersAfterStop, 0);
+});
+
+test("toApiPort hands the stores' requests to a path port", async () => {
+  const seen: unknown[] = [];
+  const port = toApiPort({
+    call: async (member, args) => seen.push([member, args]),
+    subscribe(member, listener) {
+      seen.push([member, typeof listener]);
+      return () => seen.push("stopped");
+    }
+  });
+  await port.call({ member: "window.activeTextEditor" });
+  port.subscribe({
+    event: "window.onDidChangeActiveTextEditor",
+    listener: () => undefined
+  })();
+  assert.deepEqual(seen, [
+    ["window.activeTextEditor", undefined],
+    ["window.onDidChangeActiveTextEditor", "function"],
+    "stopped"
+  ]);
 });

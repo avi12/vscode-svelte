@@ -13,6 +13,8 @@ export { createScope, pageScope } from "#webview/api/page/scope.ts";
 export type { ApiScope } from "#webview/api/page/scope.ts";
 export type { Arg, EventMember, Handle, PageApi, PageDisposable, ValueMember, Wire } from "./types.ts";
 export type { HandleDto, LocationDto, PositionDto, RangeDto, SelectionDto, UriDto } from "./dto.ts";
+export { createPort } from "#webview/api/page/port.ts";
+export type { PagePort } from "#webview/api/page/port.ts";
 export { createCaller } from "#webview/api/page/caller.ts";
 export type { MemberCaller } from "#webview/api/page/caller.ts";
 

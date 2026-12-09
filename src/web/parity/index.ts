@@ -9,6 +9,7 @@ export type { Disposable } from "./adapters/dispose.ts";
 export { asEventTarget } from "./adapters/event-target.ts";
 export type { VscodeEvent } from "./adapters/event-target.ts";
 export { createRelayFetch, installRelayFetch } from "./dom/fetch.ts";
+export { connectParity } from "./connect.ts";
 export { createFiles } from "./files/files.ts";
 export type { Uninstall } from "./install.ts";
 export { installLanguage, toLanguageTag } from "./dom/language.ts";

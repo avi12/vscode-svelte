@@ -58,6 +58,15 @@
     "./api": "./src/shared/api/api.ts",
     "./web": "./src/web/web.ts",
     "./web/page": "./src/web/page/page.ts",
+    "./web/parity": "./src/web/parity/index.ts",
+    "./chrome": "./src/chrome/chrome.ts",
+    "./chrome/page": "./src/chrome/page.ts",
+    "./vscode": "./src/webview/api/api.ts",
+    "./components/api": {
+      "types": "./src/components/api/api.ts",
+      "svelte": "./src/components/api/api.ts",
+      "default": "./src/components/api/api.ts"
+    },
     "./components": {
       "types": "./src/components/index.ts",
       "svelte": "./src/components/index.ts",
@@ -116,10 +125,14 @@
     "typescript-eslint": "^8.75.0"
   },
   "peerDependencies": {
+    "@types/chrome": "0.3.10",
     "svelte": "^5.0.0",
     "typescript": "^5.0.0 || ^6.0.0"
   },
   "peerDependenciesMeta": {
+    "@types/chrome": {
+      "optional": true
+    },
     "svelte": {
       "optional": true
     },
