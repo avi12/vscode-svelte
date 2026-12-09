@@ -90,3 +90,4 @@ The rule: an edit never removes or replaces a registration the user has open, un
 ## Plans
 
 - `docs/vscode-api-surface-plan.md`: the plan to expose the full `vscode` API (generated, tracked) and web-API parity to host modules and pages; units A to F have landed (see the sections below).
+- `docs/in-flight-operations-plan.md`: the plan to keep a running operation (a download, a progress task) alive across hot swaps; units A to F.
