@@ -2,7 +2,7 @@
 //! module, whether or not the manifest names them: mirrored into the folder the window reads.
 
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use rayon::prelude::*;
 use serde_json::Value;
@@ -99,7 +99,7 @@ impl Shipped<'_> {
 
     /// Copies or removes each of `files`, absolute paths that were added, changed or removed, in
     /// the running folder; returns the names, from the extension folder, of those that differed.
-    pub(crate) fn mirror(&self, files: &[PathBuf]) -> Result<Vec<String>> {
+    pub(crate) fn mirror(&self, files: &[impl AsRef<Path>]) -> Result<Vec<String>> {
         let root = normalize(self.root);
         // The manifest's own icon takes a window reload, which the manifest's sync says
         // While it does not parse, no file is known to be the icon
@@ -112,7 +112,8 @@ impl Shipped<'_> {
         let packaged = Packaged::read(&root);
         let relatives: Vec<&Path> = files
             .iter()
-            .filter(|file| Some(file.as_path()) != icon.as_deref())
+            .map(|file| -> &Path { file.as_ref() })
+            .filter(|file| Some(*file) != icon.as_deref())
             .filter_map(|file| file.strip_prefix(self.root).ok())
             .filter(|relative| self.is_mirrored(&packaged, relative))
             .collect();
