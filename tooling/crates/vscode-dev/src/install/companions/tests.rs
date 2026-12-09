@@ -117,3 +117,36 @@ fn a_link_that_names_the_extension_names_the_companion_that_holds_its_target(
     );
     Ok(())
 }
+
+#[test]
+fn an_edited_command_title_renews_the_menus_too() -> Result<(), Box<dyn std::error::Error>> {
+    let root = tempfile::tempdir()?;
+    let installed = tempfile::tempdir()?;
+    let source = json!({
+        "publisher": "me",
+        "name": "sample",
+        "version": "1.0.0",
+        "contributes": {
+            "commands": [{ "command": "a", "title": "%title%" }],
+            "menus": { "view/title": [{ "command": "a" }] },
+            "snippets": []
+        }
+    });
+    fs::write(root.path().join("package.json"), source.to_string())?;
+    let source = manifest::read(root.path())?;
+    let identity = manifest::identity(&source, root.path())?;
+    let names = CompanionFiles::sample();
+    let run = |title: &str| -> Result<Vec<String>, Box<dyn std::error::Error>> {
+        let messages = json!({ "title": title }).to_string();
+        fs::write(root.path().join("package.nls.json"), messages)?;
+        sync(installed.path(), root.path(), &identity, &source, &names)?;
+        ids(installed.path())
+    };
+    let first = run("one")?;
+    let second = run("two")?;
+    // VS Code copies a command into the menu items as it registers them
+    let renewed: Vec<_> = second.iter().filter(|id| !first.contains(id)).collect();
+    assert_eq!(renewed.len(), 2, "{renewed:?}");
+    assert!(renewed.iter().any(|id| id.contains("-hot-menus-")));
+    Ok(())
+}

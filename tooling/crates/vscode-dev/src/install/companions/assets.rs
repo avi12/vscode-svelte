@@ -7,10 +7,14 @@ use std::path::{Path, PathBuf};
 use serde_json::{Map, Value};
 use vscode_sources::{normalize, read_jsonc};
 
+use crate::install::companions::uri::uri_relative;
 use crate::install::contributed::strings_in;
 use crate::support::contributions::{ContributionKind, ThemeContribution};
 use crate::support::entries::{plugin_entry, EntryKind};
 use crate::support::names::key;
+
+/// The flag VS Code takes on a contributed theme to watch its file.
+const WATCH_FLAG: &str = "_watch";
 
 /// Whether a change of the file makes another companion, or reaches the one there is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -116,4 +120,39 @@ pub(super) fn assets(root: &Path, contributes: &Map<String, Value>) -> Assets {
         }
     }
     named
+}
+
+/// Points each color theme at its source file and flags every theme watched; returns the theme
+/// files of the folder to touch.
+pub(super) fn watch_themes(
+    contributes: &mut Map<String, Value>,
+    root: &Path,
+    folder: &Path,
+) -> Vec<PathBuf> {
+    let touched = copied_themes(root, contributes)
+        .into_iter()
+        .map(|file| folder.join(file))
+        .collect();
+    for kind in ThemeContribution::ALL {
+        let themes = contributes
+            .get_mut(kind.key())
+            .and_then(Value::as_array_mut);
+        for theme in themes
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_object_mut)
+        {
+            let is_color = kind == ThemeContribution::Themes;
+            if let Some(path) = theme
+                .get(key::PATH)
+                .and_then(Value::as_str)
+                .filter(|_| is_color)
+            {
+                let target = uri_relative(folder, &normalize(&root.join(path)));
+                theme.insert(key::PATH.into(), target.into());
+            }
+            theme.insert(WATCH_FLAG.into(), true.into());
+        }
+    }
+    touched
 }

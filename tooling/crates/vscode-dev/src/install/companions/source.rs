@@ -9,15 +9,14 @@ use serde::Serialize;
 use serde_json::{json, Map, Value};
 use xxhash_rust::xxh3::Xxh3;
 
-use crate::install::companions::assets::{assets, copied_themes, Assets, Reach};
+use crate::install::companions::assets::{assets, watch_themes, Assets, Reach};
 use crate::install::companions::links::{mentions, Links};
 use crate::install::companions::split::{view_ids, Part};
-use crate::install::companions::uri::uri_relative;
 use crate::install::contributed::strings_in;
 use crate::install::files::{copy_if_different, write_if_different};
 use crate::install::manifest::{Identity, Manifest};
 use crate::install::translations::{self, Translations};
-use crate::support::contributions::{ContributionKind, ThemeContribution};
+use crate::support::contributions::ContributionKind;
 use crate::support::error::{Error, Result};
 use crate::support::names::{key, TRANSLATION_PREFIX};
 use crate::tasks::answer::IdCommands;
@@ -31,8 +30,6 @@ const ENGINE: &str = "^1.74.0";
 const RESTYLE_PART: &str = "restyle";
 /// The scope of the color customizations that part contributes: the name of no theme.
 const NO_THEME: &str = "[vscode-svelte-restyle]";
-/// The flag VS Code takes on a contributed theme to watch its file.
-const WATCH_FLAG: &str = "_watch";
 /// The color, of no use, that makes each set of colors a customization of its own.
 const RESTYLE_COLOR: &str = "vscodeSvelte";
 const CONFIGURATION_DEFAULTS: &str = "configurationDefaults";
@@ -96,6 +93,29 @@ impl Draft {
             hasher.update(&target.to_le_bytes());
         }
         hasher.digest()
+    }
+}
+
+/// Dates the menus by the commands too: VS Code copies a command into its menu items as it
+/// registers them, so they show a new title only when they are registered again.
+pub(super) fn follow_commands(drafts: &mut [Draft]) {
+    let holds =
+        |draft: &Draft, kind: ContributionKind| draft.part.contributes.contains_key(kind.key());
+    let Some(commands) = drafts
+        .iter()
+        .find(|draft| holds(draft, ContributionKind::Commands))
+        .map(|draft| draft.hash)
+    else {
+        return;
+    };
+    for menus in drafts
+        .iter_mut()
+        .filter(|draft| holds(draft, ContributionKind::Menus))
+    {
+        let mut hasher = Xxh3::new();
+        hasher.update(&menus.hash.to_le_bytes());
+        hasher.update(&commands.to_le_bytes());
+        menus.hash = hasher.digest();
     }
 }
 
@@ -172,37 +192,6 @@ fn mentions_translation(contributes: &Map<String, Value>) -> bool {
             _ => {}
         }
     }
-}
-
-/// Points each color theme at its source file and flags every theme watched; returns the theme
-/// files of the folder to touch.
-fn watch_themes(contributes: &mut Map<String, Value>, root: &Path, folder: &Path) -> Vec<PathBuf> {
-    let touched = copied_themes(root, contributes)
-        .into_iter()
-        .map(|file| folder.join(file))
-        .collect();
-    for kind in ThemeContribution::ALL {
-        let themes = contributes
-            .get_mut(kind.key())
-            .and_then(Value::as_array_mut);
-        for theme in themes
-            .into_iter()
-            .flatten()
-            .filter_map(Value::as_object_mut)
-        {
-            let is_color = kind == ThemeContribution::Themes;
-            if let Some(path) = theme
-                .get(key::PATH)
-                .and_then(Value::as_str)
-                .filter(|_| is_color)
-            {
-                let target = uri_relative(folder, &vscode_sources::normalize(&root.join(path)));
-                theme.insert(key::PATH.into(), target.into());
-            }
-            theme.insert(WATCH_FLAG.into(), true.into());
-        }
-    }
-    touched
 }
 
 impl Source<'_> {

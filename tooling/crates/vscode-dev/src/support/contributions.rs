@@ -31,6 +31,7 @@ impl ThemeContribution {
 pub(crate) enum ContributionKind {
     ViewsContainers,
     Views,
+    Commands,
     Menus,
     Submenus,
     Colors,
@@ -43,9 +44,10 @@ pub(crate) enum ContributionKind {
 }
 
 impl ContributionKind {
-    const PLAIN: [Self; 10] = [
+    const PLAIN: [Self; 11] = [
         Self::ViewsContainers,
         Self::Views,
+        Self::Commands,
         Self::Menus,
         Self::Submenus,
         Self::Colors,
@@ -61,6 +63,7 @@ impl ContributionKind {
         match self {
             Self::ViewsContainers => "viewsContainers",
             Self::Views => "views",
+            Self::Commands => "commands",
             Self::Menus => "menus",
             Self::Submenus => "submenus",
             Self::Colors => "colors",

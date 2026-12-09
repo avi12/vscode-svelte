@@ -30,7 +30,7 @@ mod split;
 mod tests;
 mod uri;
 
-use source::{slug, Companion, Source, NAME_MARK};
+use source::{follow_commands, slug, Companion, Source, NAME_MARK};
 use split::split;
 
 /// What every companion's id of the extension `identity` begins with.
@@ -99,10 +99,11 @@ pub(crate) fn sync(
     };
     includes::touch_changed(root, &source.hot, contributes)?;
     let (held, plugins) = proxy::take(&source.hot, contributes);
-    let drafts = split(&held)
+    let mut drafts = split(&held)
         .into_par_iter()
         .map(|part| source.draft(part))
         .collect::<Result<Vec<_>>>()?;
+    follow_commands(&mut drafts);
     let links = source.links(&drafts);
     let mut extensions = drafts
         .into_par_iter()
