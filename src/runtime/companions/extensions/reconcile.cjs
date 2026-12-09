@@ -273,8 +273,15 @@ function createReconciler({ vscode, io, visibleViews, timeout = TIMEOUT_MILLISEC
   async function reconcile(plan) {
     const held = (await io.readList()).map(entry => entry.identifier.id).filter(id => id.startsWith(plan.prefix));
     const wanted = new Set(plan.extensions.map(({ id }) => id));
-    const removed = held.filter(id => !wanted.has(id));
-    const added = plan.extensions.filter(({ id }) => !held.includes(id));
+    const gone = held.filter(id => !wanted.has(id));
+    // VS Code leaves the views of a container it drops behind, so they join the new one only as they are added again
+    const redefined = new Set(gone.flatMap(id => [...holdsOf(id).containers]));
+    const orphans = plan.extensions.filter(
+      ({ id, viewContainers = [] }) =>
+        held.includes(id) && wanted.has(id) && viewContainers.some(container => redefined.has(container))
+    );
+    const removed = [...gone, ...orphans.map(({ id }) => id)];
+    const added = [...plan.extensions.filter(({ id }) => !held.includes(id)), ...orphans];
     const isUnchanged = removed.length === 0 && added.length === 0;
     if (isUnchanged) {
       return {

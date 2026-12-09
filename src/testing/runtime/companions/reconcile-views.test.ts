@@ -321,7 +321,7 @@ describe("the swap of views and view containers", () => {
     assert.deepEqual(steps, [[], ["viewcontainer-box-2", "view-one-2"]]);
   });
 
-  it("recreates a container only when its own companion changes", async () => {
+  it("recreates a container only when its own companion changes, and its views with it, which VS Code leaves behind", async () => {
     const { plan, reconciler, steps } = rig({
       installed: {
         "viewcontainer-box-1": {
@@ -354,6 +354,6 @@ describe("the swap of views and view containers", () => {
       }
     });
     await reconciler.reconcile(plan);
-    assert.deepEqual(steps, [["view-one"], ["view-one", "viewcontainer-box-2"]]);
+    assert.deepEqual(steps, [[], ["viewcontainer-box-2", "view-one"]]);
   });
 });
