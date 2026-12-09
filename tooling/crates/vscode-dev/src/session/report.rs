@@ -20,8 +20,8 @@ const REPORT_FILE_SUFFIX: &str = ".report";
 /// How often the report is looked at.
 const POLL: Duration = Duration::from_millis(500);
 
-fn report_file(running_folder: &Path, signal_file: &str) -> PathBuf {
-    running_folder.join(format!("{signal_file}{REPORT_FILE_SUFFIX}"))
+fn report_file(entry_folder: &Path, signal_file: &str) -> PathBuf {
+    entry_folder.join(format!("{signal_file}{REPORT_FILE_SUFFIX}"))
 }
 
 /// Prints each new line of the host's report, from now on, until the process ends.
@@ -36,7 +36,11 @@ pub(super) fn follow(options: &Options, signal_file: &str) {
         let mut tail = Tail::default();
         loop {
             std::thread::sleep(POLL);
-            let Ok(folder) = install::running_folder(&root, &extensions_dir, is_web) else {
+            let running = install::running_folder(&root, &extensions_dir, is_web);
+            let Some(folder) = running
+                .ok()
+                .and_then(|folder| install::entry_folder_of(&folder))
+            else {
                 continue;
             };
             for report in tail.take(&report_file(&folder, &signal_file)) {

@@ -6,8 +6,8 @@ use std::path::Path;
 
 use super::model::Report;
 
-/// Where the last look ended. The first look starts at the end, so a report left by an earlier
-/// run is not printed again.
+/// Where the last look ended. The first look at a report that is there starts at its end, so one
+/// left by an earlier run is not printed again; one made after the first look is read whole.
 #[derive(Default)]
 pub(super) struct Tail {
     offset: Option<u64>,
@@ -18,6 +18,7 @@ impl Tail {
     /// report is skipped.
     pub(super) fn take(&mut self, file: &Path) -> Vec<Report> {
         let Ok(mut open) = File::open(file) else {
+            self.offset.get_or_insert(0);
             return Vec::new();
         };
         let Ok(length) = open.metadata().map(|meta| meta.len()) else {

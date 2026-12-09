@@ -175,6 +175,13 @@ fn locate(request: &Install<'_>, identity: &manifest::Identity, prefix: &str) ->
     })
 }
 
+/// The folder of the running entry in the installed `folder`, beside which the loader's signal
+/// and report files are. None when the manifest there names no entry.
+pub(crate) fn entry_folder_of(folder: &Path) -> Option<PathBuf> {
+    let entry = normalize(&folder.join(rename::main_of(folder)?));
+    entry.parent().map(Path::to_path_buf)
+}
+
 /// Installs the loader; see the module's documentation. The runtime, the manifest and the
 /// contributed files are brought up to date in parallel.
 pub(crate) fn install(request: &Install<'_>) -> Result<Installed> {
