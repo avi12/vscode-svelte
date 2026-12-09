@@ -129,6 +129,18 @@ Never: restart or reload the extension host, kill the host or relay, block a swa
 | Web host                               | same cases                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | Hot-matrix `download-survives`         | local server streams a known-size file slowly (20 chunks, 200 ms apart, known SHA-256); a host command downloads with fetch, writes a file and shows `withProgress` with a progress timer; mid-stream edit an imported utility, then the owning module, then an unrelated one; assert identical bytes, no progress gaps, normal duration, a second run uses the new code, log shows `Swapped; 1 operation still running`, no window or host reload |
 
+## Resource continuity policy
+
+A long-lived resource (adapter, language client, server process, socket) is owned by its session or connection, not by the generation. Each declares one typed policy, set when it is created.
+
+| Policy        | Meaning                                                                                                                            |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| keep          | old closure and resource run until the session or connection ends (default for sessions and clients)                               |
+| transfer      | opt-in typed handover: old code hands the resource to the new generation through swap memory; new code validates it and takes over |
+| close-on-swap | opt-in: ended at the swap (for resources that cannot coexist)                                                                      |
+
+Not possible: an inline adapter's new code cannot take over a running session; it applies to the next session. Debug state in VS Code (breakpoints, stack, variables) is never touched.
+
 ## Worked examples
 
 | Example                      | Swap lands                    | Result                                                                          |
