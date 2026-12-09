@@ -35,6 +35,7 @@ const INTEROP_DEFAULT: &str =
 const EXPORT_STAR: &str = "const __exportStar = (found, target) => { for (const name of Object.keys(found)) { if (name !== \"default\" && name !== \"__esModule\" && !Object.hasOwn(target, name)) { Object.defineProperty(target, name, { enumerable: true, get: () => found[name] }); } } };\n";
 const SOURCE_EXTENSION: &str = ".ts";
 const REQUIRE: &str = "require";
+const RUNTIME_ALIAS: &str = "#runtime/";
 /// The last line of every compiled module, by which the loader tells one that was cut short
 /// (`host/guard/graph.ts`).
 const COMPLETE_MARK: &str = "
@@ -61,18 +62,37 @@ struct Rewrite {
     modules: usize,
 }
 
-/// `raw`, a quoted string in the source, naming the compiled file when it names a relative `.ts`.
-fn compiled(raw: &str) -> String {
+/// The way from the folder of `file` up to the runtime's, which [`RUNTIME_ALIAS`] names.
+fn to_runtime(file: &Path) -> String {
+    let parts: Vec<_> = file.components().map(|part| part.as_os_str()).collect();
+    let root = parts.windows(2).rposition(
+        |pair| matches!(pair, [source, runtime] if *source == "src" && *runtime == "runtime"),
+    );
+    let depth = root.map_or(0, |found| parts.len().saturating_sub(found + 3));
+    if depth == 0 {
+        return "./".to_owned();
+    }
+    "../".repeat(depth)
+}
+
+/// `raw`, a quoted string in the source, naming the compiled file when it names a relative `.ts`,
+/// or one of the runtime by its alias, which the installed copy resolves only relatively.
+fn compiled(raw: &str, up: &str) -> String {
     let mut chars = raw.chars();
     let (Some(open), Some(close)) = (chars.next(), chars.next_back()) else {
         return raw.to_owned();
     };
     let inner = chars.as_str();
-    let is_relative = inner.starts_with("./") || inner.starts_with("../");
-    match inner.strip_suffix(SOURCE_EXTENSION) {
-        Some(stem) if is_relative => format!("{open}{stem}{OUTPUT_EXTENSION}{close}"),
-        _ => raw.to_owned(),
+    let Some(stem) = inner.strip_suffix(SOURCE_EXTENSION) else {
+        return raw.to_owned();
+    };
+    if let Some(named) = stem.strip_prefix(RUNTIME_ALIAS) {
+        return format!("{open}{up}{named}{OUTPUT_EXTENSION}{close}");
     }
+    if stem.starts_with("./") || stem.starts_with("../") {
+        return format!("{open}{stem}{OUTPUT_EXTENSION}{close}");
+    }
+    raw.to_owned()
 }
 
 fn offsets(span: Span) -> (usize, usize) {
@@ -82,6 +102,7 @@ fn offsets(span: Span) -> (usize, usize) {
 
 struct Emitter<'s> {
     source: &'s str,
+    up: String,
     rewrite: Rewrite,
 }
 
@@ -101,7 +122,7 @@ impl Emitter<'_> {
     }
 
     fn quoted(&self, span: Span) -> String {
-        compiled(span.source_text(self.source))
+        compiled(span.source_text(self.source), &self.up)
     }
 
     fn module(&mut self) -> String {
@@ -363,6 +384,7 @@ pub(super) fn to_commonjs(source: &str, file: &Path) -> Result<String, Failure> 
     }
     let mut emitter = Emitter {
         source,
+        up: to_runtime(file),
         rewrite: Rewrite::default(),
     };
     emitter.statements(&parsed.program);
@@ -386,14 +408,26 @@ pub(super) fn to_commonjs(source: &str, file: &Path) -> Result<String, Failure> 
 
 #[cfg(test)]
 mod tests {
-    use crate::install::transpile::cjs::compiled;
+    use std::path::Path;
+
+    use super::{compiled, to_runtime};
 
     #[test]
     fn a_relative_ts_specifier_names_its_cjs() {
-        assert_eq!(compiled("\"./a.ts\""), "\"./a.cjs\"");
-        assert_eq!(compiled("'../b/c.ts'"), "'../b/c.cjs'");
-        assert_eq!(compiled("\"zod\""), "\"zod\"");
-        assert_eq!(compiled("\"./a.cjs\""), "\"./a.cjs\"");
-        assert_eq!(compiled("\"pkg/x.ts\""), "\"pkg/x.ts\"");
+        assert_eq!(compiled("\"./a.ts\"", "./"), "\"./a.cjs\"");
+        assert_eq!(compiled("'../b/c.ts'", "./"), "'../b/c.cjs'");
+        assert_eq!(compiled("\"zod\"", "./"), "\"zod\"");
+        assert_eq!(compiled("\"./a.cjs\"", "./"), "\"./a.cjs\"");
+        assert_eq!(compiled("\"pkg/x.ts\"", "./"), "\"pkg/x.ts\"");
+    }
+
+    #[test]
+    fn the_runtime_alias_is_resolved_from_the_modules_folder() {
+        let up = to_runtime(Path::new("/f/src/runtime/live/kept/a.ts"));
+        assert_eq!(
+            compiled("\"#runtime/swap/kernel.ts\"", &up),
+            "\"../../swap/kernel.cjs\""
+        );
+        assert_eq!(to_runtime(Path::new("/f/src/runtime/loader.ts")), "./");
     }
 }
