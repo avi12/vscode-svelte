@@ -162,7 +162,8 @@ function markdownHost() {
   });
   /** Clicks the link of the text's `[label]`, as VS Code reads it. */
   function click({ text, label }: { text: string; label: string }) {
-    const [, command = "", query = ""] = new RegExp(`\\[${label}\\]\\(command:([^?]+)\\?([^)]+)\\)`, "u").exec(text) ?? [];
+    const [, command = "", query = ""] =
+      new RegExp(`\\[${label}\\]\\(command:([^?]+)\\?([^)]+)\\)`, "u").exec(text) ?? [];
     registered.get(command)?.(JSON.parse(decodeURIComponent(query)));
     return command;
   }
