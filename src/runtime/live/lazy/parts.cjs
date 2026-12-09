@@ -20,6 +20,8 @@ const SOURCES_SUFFIX = "/csp";
  * @param {() => unknown} parts.manifest
  * @param {() => string | undefined} parts.ownId
  * @param {boolean | undefined} parts.hasPageClient
+ * @param {{ registry: import("../progress.cjs").OperationsPort, generationOf: () => number } | undefined} [parts.operations]
+ *   The registry of operations in flight; with it, `window.withProgress` runs its task as one
  */
 function createLazyParts(parts) {
   const { vscode, swapMessage, store, ownerOf, panelState, note, treeItem, manifest, ownId } = parts;
@@ -201,6 +203,15 @@ function createLazyParts(parts) {
         registerCustomEditorProvider: (
           /** @type {Parameters<import("../custom/custom-editors.cjs").Register>} */ ...args
         ) => customEditors.get().register(...args),
+        ...(parts.operations &&
+          vscode.window?.withProgress && {
+            withProgress: require("../progress.cjs").createWithProgress({
+              operations: parts.operations.registry,
+              currentScope: () => generation.currentScope(),
+              generationOf: parts.operations.generationOf,
+              real: (/** @type {any[]} */ ...args) => vscode.window?.withProgress?.(...args)
+            })
+          }),
         ...store.escape({
           prefix: "api.window",
           functions: {

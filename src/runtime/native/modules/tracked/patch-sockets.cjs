@@ -29,6 +29,7 @@ function patchSockets({ patch, ownerOf }) {
     note({
       owner,
       handle: server,
+      isResource: true,
       end() {
         for (const socket of open) {
           socket.destroy();
@@ -69,6 +70,7 @@ function patchSockets({ patch, ownerOf }) {
         note({
           owner,
           handle: self,
+          isResource: true,
           end: () => self.destroy()
         });
       }

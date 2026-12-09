@@ -11,6 +11,11 @@ const STACK_FRAMES = 40;
 const LOCATION = /(?:\(|at (?:async )?)((?:file:\/\/|node:|[A-Za-z]:[\\/]|\/)[^()]*?):\d+:\d+\)?$/u;
 /** Node's own `fetch`: what it makes serves its pool, which the whole host shares, whoever asked first. */
 const NODE_FETCH = "node:internal/deps/undici/";
+/** The owner of a connection a session holds: no generation's end reaches it, as with `handles.lasting`. */
+const SESSION = Object.freeze({
+  key: "lasting",
+  file: "lasting"
+});
 const RUNTIME_FOLDER = `${path.resolve(__dirname, "../../..")}${path.sep}`;
 
 /** @param {Function} below The function whose callers are wanted. */
@@ -96,11 +101,11 @@ function createStackOwner({ handles, isDependency, fetch: ownFetch }) {
 
       const module = evaluatingIn(callers);
       return {
-        own: ({ handle, cancel }) =>
+        own: ({ handle, cancel, isResource }) =>
           handles.own({
             handle,
             cancel,
-            module
+            module: isResource ? SESSION : module
           }),
         forget: handle => handles.forget(handle),
         fetch: ownFetch

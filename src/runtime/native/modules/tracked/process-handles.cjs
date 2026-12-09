@@ -6,12 +6,13 @@
 const { syncBuiltinESMExports } = require("node:module");
 const timers = require("node:timers");
 const { note } = require("./note-handle.cjs");
+const { patchProcesses } = require("./patch-processes.cjs");
 const { patchSockets } = require("./patch-sockets.cjs");
 const { patchWatchers } = require("./patch-watchers.cjs");
 
 /**
  * @typedef {object} Owner
- * @property {(parts: { handle: unknown, cancel: () => unknown }) => void} own  Takes a handle just made
+ * @property {(parts: { handle: unknown, cancel: () => unknown, isResource?: boolean }) => void} own  Takes a handle just made
  * @property {(handle: unknown) => void} forget  The handle ended by itself
  * @property {typeof fetch | undefined} [fetch]  The `fetch` the extension's code gets
  */
@@ -87,6 +88,10 @@ function patchAll(claimants) {
     ownerOf
   });
   patchWatchers({
+    patch,
+    ownerOf
+  });
+  patchProcesses({
     patch,
     ownerOf
   });

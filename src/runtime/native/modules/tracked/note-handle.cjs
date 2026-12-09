@@ -1,6 +1,7 @@
 // @ts-check
 // Notes a handle so that its owner's end ends it, unless the code handed it on to its next version
 "use strict";
+const { currentInvocation } = require("../../../live/invocations.cjs");
 const { isKeptOverSwaps } = require("./lasting-handles.cjs");
 
 /** @typedef {import("./process-handles.cjs").Owner} Owner */
@@ -21,11 +22,14 @@ function isHandedOver(handle) {
 }
 
 /**
- * Notes a handle just made, ended when its owner is unless it was handed over.
- * @param {{ owner: Owner, handle: unknown, end: () => unknown }} parts
+ * Notes a handle just made, ended when its owner is unless it was handed over. A connection made while a call into
+ * the extension is pending (`isResource`, such as a language server's or a debug adapter's socket) belongs to its
+ * session instead: no swap ends it, it ends when it closes or the extension does.
+ * @param {{ owner: Owner, handle: unknown, end: () => unknown, isResource?: boolean }} parts
  */
-function note({ owner, handle, end }) {
+function note({ owner, handle, end, isResource = false }) {
   owner.own({
+    isResource: isResource && currentInvocation() !== undefined,
     handle,
     cancel() {
       if (isHandedOver(handle)) {

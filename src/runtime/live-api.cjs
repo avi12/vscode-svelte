@@ -22,6 +22,7 @@ const { createStore } = require("./swap/kernel.cjs");
  * @property {{
  *   registerWebviewViewProvider: import("./live/views.cjs").Register,
  *   registerCustomEditorProvider: import("./live/custom/custom-editors.cjs").Register
+ *   withProgress?: (...args: any[]) => any
  * } & import("./live/kept/index.cjs").KeptWindow & Partial<import("./live/orphan-panels.cjs").PanelWindow>} window  The
  *   namespace whose views, editors and kept resources outlive generations
  */
@@ -43,6 +44,8 @@ const { createStore } = require("./swap/kernel.cjs");
  * @param {() => unknown} [parts.manifest]  The extension's description now, which holds the views it contributes
  * @param {() => string | undefined} [parts.ownId]  The extension's id
  * @param {boolean} [parts.hasPageClient]  Whether pages take their new versions in place
+ * @param {{ registry: import("./live/progress.cjs").OperationsPort, generationOf: () => number }} [parts.operations]
+ *   The operations in flight; with them `window.withProgress` is an operation
  */
 function createLiveApi(parts) {
   const { vscode, swapMessage, ownerOf, panelState, l10n, note, store = createStore(), treeItem } = parts;
@@ -58,7 +61,8 @@ function createLiveApi(parts) {
       treeItem,
       manifest,
       ownId,
-      hasPageClient: parts.hasPageClient
+      hasPageClient: parts.hasPageClient,
+      operations: parts.operations
     });
 
   const modules = /** @type {Record<string, object | undefined>} */ (/** @type {unknown} */ (vscode));

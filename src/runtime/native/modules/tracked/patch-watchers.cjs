@@ -100,6 +100,7 @@ function patchWatchers({ patch, ownerOf }) {
       note({
         owner,
         handle: worker,
+        isResource: true,
         end: () => worker.terminate()
       });
     }

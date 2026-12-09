@@ -5,6 +5,7 @@ const { AsyncLocalStorage } = require("node:async_hooks");
 const { createStore } = require("../swap/kernel.cjs");
 const { disposeAll, isDisposable } = require("./disposables.cjs");
 const { createForward, isEventSource } = require("./forward.cjs");
+const { invoke } = require("./invocations.cjs");
 
 /** @typedef {import("./disposables.cjs").Disposable} Disposable */
 /** @typedef {ReturnType<typeof createGeneration>} Generation */
@@ -110,7 +111,14 @@ function createGeneration({ ownerOf = () => undefined, store = createStore() } =
      * @param {...unknown} args
      */
     implementation({ scope, callback }, ...args) {
-      return storage.run(scope, () => callback.apply(this, args));
+      // Each call VS Code makes into the extension is an invocation, which what it starts while pending is tied to
+      return storage.run(scope, () =>
+        invoke({
+          label: callback.name,
+          scope,
+          task: () => callback.apply(this, args)
+        })
+      );
     }
   });
 
