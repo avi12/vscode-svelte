@@ -13,36 +13,17 @@ const {
   EditStatus,
   EntryStatus,
   failedEdits,
-  failedNames,
-  moveEdit,
-  moveEntry
+  failedNames
 } = require("./state/states.cjs");
+const { SwapperEffect, SwapperEvent } = require("./state/swapper/names.cjs");
+const { describeModules, elapsedMilliseconds } = require("./state/swapper/report.cjs");
+const { answerOf, apply, dispatch } = require("./state/swapper/shell.cjs");
 const { modulesNaming, modulesReading } = require("./changes/named-files.cjs");
 
 /** @typedef {import("./module-graph.cjs").HostModule} HostModule */
-/**
- * What the swapper uses of either engine's runner.
- * @typedef {object} ModuleRunner
- * @property {import("./module-graph.cjs").HostModules & { invalidateModule(module: any): void }} evaluatedModules What it evaluated, to question and invalidate.
- * @property {(file: string) => Promise<unknown>} import Evaluates a module, or answers its instance.
- */
-/** @typedef {import("./generations.cjs").Generations} Generations */
+/** @typedef {import("./state/swapper/parts.cjs").ModuleRunner} ModuleRunner */
+/** @typedef {import("./state/swapper/parts.cjs").SwapperParts} SwapperParts */
 /** @typedef {import("../entrypoints/discover.cjs").HostEntrypoint} HostEntrypoint */
-/** @typedef {import("./log.cjs").Log} Log */
-
-/**
- * @typedef {object} SwapperParts
- * @property {() => ModuleRunner} runner The one that evaluates the host modules now.
- * @property {() => Promise<void>} replaceRunner Starts a runner with the configuration as it is now.
- * @property {Generations} generations What runs the entrypoints.
- * @property {import("../relay/generation-clock.cjs").GenerationClock} clock Tells the generations apart.
- * @property {<T>(parts: { scope: string, task: () => T }) => T} runInScope Attributes what a task registers to an entrypoint.
- * @property {Log} log Writes to the output channel.
- * @property {string} root The extension folder.
- * @property {() => HostEntrypoint[]} discover The entrypoints on disk now.
- * @property {() => Promise<unknown>} [beforeStart] Awaited before entrypoints start: their contributions must be there.
- * @property {SwapperState} [state] What an earlier session's left.
- */
 /**
  * What a later session's swapper takes over: the tables, or the sets an earlier version of the runtime left.
  * @typedef {import("./state/states.cjs").SwapperState | import("./state/states.cjs").LegacySwapperState} SwapperState
@@ -75,6 +56,13 @@ function createSwapper({
   let queue = Promise.resolve();
   let isFlushQueued = false;
   let isClosed = false;
+  /** What the running batch works on: the effects read it, as they are plain data. */
+  /** @type {{ startedAt: number, staleModules: Set<HostModule>, entrypoints: Map<string, HostEntrypoint> }} */
+  let batch = {
+    startedAt: 0,
+    staleModules: new Set(),
+    entrypoints: new Map()
+  };
 
   /** @param {() => Promise<void>} task */
   function enqueue(task) {
@@ -82,20 +70,94 @@ function createSwapper({
     return queue;
   }
 
+  /** @param {import("./state/swapper/names.cjs").SwapperEventData} event */
+  function send(event) {
+    return dispatch({
+      state,
+      event,
+      handlers,
+      log
+    });
+  }
+
+  /** @param {string[]} names */
+  function entrypointsNamed(names) {
+    return discover().filter(({ name }) => names.includes(name));
+  }
+
+  /** @type {Record<string, (effect: import("./state/swapper/names.cjs").SwapperEffectData) => unknown>} */
+  const handlers = {
+    [SwapperEffect.LOG]: ({ message }) => log(String(message)),
+    [SwapperEffect.PLAN]({ ids = [] }) {
+      const { evaluatedModules } = runner();
+      const staleModules = collectStaleModules({
+        evaluatedModules,
+        ids
+      });
+      batch.staleModules = staleModules;
+      return planSwap({
+        state: {
+          discovered: discover(),
+          running: new Map(generations.names().map(name => [name, generations.fileOf(name) ?? ""])),
+          failed: failedNames(state),
+          failedEdits: failedEdits(state),
+          staleFiles: [...staleModules].map(module => path.resolve(module.file))
+        },
+        changes: {
+          ids
+        }
+      });
+    },
+    [SwapperEffect.INVALIDATE]({ ids = [] }) {
+      const { evaluatedModules } = runner();
+      for (const module of collectStaleModules({
+        evaluatedModules,
+        ids
+      })) {
+        evaluatedModules.invalidateModule(module);
+      }
+    },
+    [SwapperEffect.STOP_ENTRY]: ({ name = "" }) => generations.stop(name),
+    [SwapperEffect.START_ALL]: ({ names = [] }) => startAll(entrypointsNamed(names)),
+    [SwapperEffect.IMPORT_ENTRY]: ({ name = "" }) => start(batch.entrypoints.get(name)),
+    [SwapperEffect.ADOPT_VIEWS]: () => generations.adoptViews(),
+    [SwapperEffect.REPORT_SWAP]: () =>
+      log(
+        `Swapped ${describeModules({
+          root,
+          modules: batch.staleModules
+        })} in ${elapsedMilliseconds(batch.startedAt)} ms`
+      ),
+    [SwapperEffect.REPORT_STARTED]: () =>
+      log(
+        `Started ${generations.names().join(", ") || "no entrypoints"} in ${elapsedMilliseconds(batch.startedAt)} ms`
+      ),
+    [SwapperEffect.REPORT_RECONFIGURED]: () =>
+      log(`Applied the changed configuration in ${elapsedMilliseconds(batch.startedAt)} ms`),
+    [SwapperEffect.REPLACE_RUNNER]: () => replaceRunner()
+  };
+
+  /** @param {number} startedAt */
+  function beginBatch(startedAt) {
+    batch = {
+      startedAt,
+      staleModules: new Set(),
+      entrypoints: new Map()
+    };
+  }
+
   /**
    * Takes edits in; resolves once they are applied.
    * @param {string[]} ids Empty when only the set of entrypoint files changed.
    */
   function record(ids) {
-    for (const id of ids) {
-      if (state.edits.get(id) !== EditStatus.PENDING) {
-        moveEdit({
-          state,
-          id,
-          to: EditStatus.PENDING
-        });
+    apply({
+      state,
+      event: {
+        type: SwapperEvent.EDIT,
+        ids
       }
-    }
+    });
 
     if (isFlushQueued || isClosed) {
       return queue;
@@ -108,115 +170,36 @@ function createSwapper({
     });
   }
 
-  /** @param {{ name: string, to: import("./state/states.cjs").Status }} parts */
-  function setStatus({ name, to }) {
-    const moved = moveEntry({
-      state,
-      name,
-      to
-    });
-    if (!moved.ok) {
-      log(moved.error.message);
-    }
-  }
-
-  /** @returns {string[]} The edits taken in since the last batch, now this batch's */
-  function takePending() {
-    const ids = [...state.edits].filter(([, status]) => status === EditStatus.PENDING).map(([id]) => id);
-    for (const id of ids) {
-      state.edits.delete(id);
-    }
-
-    return ids;
-  }
-
-  /** @param {string[]} names */
-  async function stopRemoved(names) {
-    for (const name of names) {
-      await generations.stop(name);
-      state.entries.delete(name);
-      log(`Removed the entrypoint ${name}`);
-    }
-  }
-
-  /** @param {{ name: string }[]} entrypoints What is about to start anew */
-  function markStale(entrypoints) {
-    for (const { name } of entrypoints) {
-      if (state.entries.has(name) && state.entries.get(name) !== EntryStatus.STALE) {
-        setStatus({
-          name,
-          to: EntryStatus.STALE
-        });
-      }
-    }
-  }
-
-  /**
-   * What a batch leaves of its edits: all of them applied clears every failure, else its own are held to retry.
-   * @param {{ ids: string[], isStarted: boolean }} parts
-   */
-  function settleEdits({ ids, isStarted }) {
-    if (isStarted) {
-      for (const id of failedEdits(state)) {
-        state.edits.delete(id);
-      }
-      return;
-    }
-
-    for (const id of ids) {
-      state.edits.set(id, EditStatus.FAILED);
-    }
-  }
-
   async function flush() {
-    const startedAt = performance.now();
-    const ids = takePending();
-    const { evaluatedModules } = runner();
-    const staleModules = collectStaleModules({
-      evaluatedModules,
-      ids
-    });
-    const plan = planSwap({
-      state: {
-        discovered: discover(),
-        running: new Map(generations.names().map(name => [name, generations.fileOf(name) ?? ""])),
-        failed: failedNames(state),
-        failedEdits: failedEdits(state),
-        staleFiles: [...staleModules].map(module => path.resolve(module.file))
-      },
-      changes: {
-        ids
-      }
-    });
-    if (plan.kind !== "swap" || plan.isNoop) {
+    beginBatch(performance.now());
+    const ids = [...state.edits].filter(([, status]) => status === EditStatus.PENDING).map(([id]) => id);
+    const planning = await send({ type: SwapperEvent.FLUSH });
+    const plan = answerOf({
+      outcomes: planning,
+      type: SwapperEffect.PLAN
+    })?.result;
+    if (!plan?.ok) {
       return;
     }
 
-    const invalidated = collectStaleModules({
-      evaluatedModules,
-      ids: plan.invalidate
+    const planned = await send({
+      type: SwapperEvent.PLANNED,
+      plan: /** @type {any} */ (plan.value)
     });
-    for (const module of invalidated) {
-      evaluatedModules.invalidateModule(module);
+    const started = answerOf({
+      outcomes: planned,
+      type: SwapperEffect.START_ALL
+    })?.result;
+    if (started === undefined) {
+      return;
     }
-    await stopRemoved(plan.stop);
-    markStale(plan.start);
-    const started = await startAll(plan.start);
-    settleEdits({
-      ids,
-      isStarted: started.ok
-    });
 
-    await generations.adoptViews();
-    const isSwap = staleModules.size > 0 && started.ok;
-    if (isSwap) {
-      log(
-        `Swapped ${describeModules({
-          root,
-          modules: staleModules
-        })} in ${elapsedMilliseconds(startedAt)} ms`
-      );
-    }
+    await send({
+      type: SwapperEvent.SETTLED,
+      ids,
+      isStarted: started.ok,
+      hasStale: batch.staleModules.size > 0
+    });
   }
 
   /**
@@ -230,18 +213,24 @@ function createSwapper({
     /** @type {string[]} */
     const lost = [];
     for (const entrypoint of entrypoints) {
-      setStatus({
-        name: entrypoint.name,
-        to: EntryStatus.LOADING
+      const { name } = entrypoint;
+      batch.entrypoints.set(name, entrypoint);
+      const outcomes = await send({
+        type: SwapperEvent.START,
+        name
       });
-      const started = await start(entrypoint);
-      setStatus({
-        name: entrypoint.name,
-        to: started.ok ? EntryStatus.RUNNING : EntryStatus.FAILED
+      const loaded = answerOf({
+        outcomes,
+        type: SwapperEffect.IMPORT_ENTRY
+      })?.result;
+      const isLoaded = loaded?.ok ?? false;
+      await send({
+        type: isLoaded ? SwapperEvent.LOADED : SwapperEvent.LOAD_FAILED,
+        name
       });
 
-      if (!started.ok) {
-        lost.push(entrypoint.name);
+      if (!isLoaded) {
+        lost.push(name);
       }
     }
 
@@ -257,34 +246,32 @@ function createSwapper({
 
   // A broken edit, whether it fails to transform or to evaluate, leaves the running generation up
   /**
-   * @param {HostEntrypoint} entrypoint
-   * @returns {Promise<import("./state/result.cjs").Result<{ generation: number }>>}
+   * @param {HostEntrypoint | undefined} entrypoint
+   * @returns {Promise<import("./state/result.cjs").Result<{ generation: number }>>} A throw of the import is the effect's
+   *   to log and keep
    */
   async function start(entrypoint) {
-    const { name, file } = entrypoint;
-    let exported;
-    // What the module asks while it loads is already the next generation's
-    const generation = clock.next();
-    try {
-      exported = await runInScope({
-        scope: name,
-        task: () =>
-          clock.run({
-            tag: {
-              scope: name,
-              generation
-            },
-            task: () => runner().import(file)
-          })
-      });
-    } catch (error) {
-      log(`Kept the running version of ${name}: the edit failed to load\n${describeError(error)}`);
+    if (entrypoint === undefined) {
       return fail({
         kind: Reason.LOAD_FAILED,
-        cause: error
+        message: "The entrypoint is not known"
       });
     }
 
+    const { name, file } = entrypoint;
+    // What the module asks while it loads is already the next generation's
+    const generation = clock.next();
+    const exported = await runInScope({
+      scope: name,
+      task: () =>
+        clock.run({
+          tag: {
+            scope: name,
+            generation
+          },
+          task: () => runner().import(file)
+        })
+    });
     return generations.switchTo({
       entrypoint,
       exported,
@@ -295,18 +282,35 @@ function createSwapper({
   /** Moves every entrypoint to a new runner; with a broken configuration the old one stays. */
   function reconfigure() {
     if (isClosed) {
-      state.isReconfigureNeeded = true;
+      apply({
+        state,
+        event: {
+          type: SwapperEvent.RECONFIGURE,
+          isClosed
+        }
+      });
       return queue;
     }
 
-    state.isReconfigureNeeded = false;
     return enqueue(async () => {
-      const startedAt = performance.now();
-      await replaceRunner();
-      state.edits.clear();
-      await startAll(discover());
-      await generations.adoptViews();
-      log(`Applied the changed configuration in ${elapsedMilliseconds(startedAt)} ms`);
+      beginBatch(performance.now());
+      const replacing = await send({
+        type: SwapperEvent.RECONFIGURE,
+        isClosed
+      });
+      if (
+        !answerOf({
+          outcomes: replacing,
+          type: SwapperEffect.REPLACE_RUNNER
+        })?.result.ok
+      ) {
+        return;
+      }
+
+      await send({
+        type: SwapperEvent.RUNNER_REPLACED,
+        discovered: discover().map(({ name }) => name)
+      });
     });
   }
 
@@ -316,11 +320,12 @@ function createSwapper({
    */
   function restart(owners) {
     return enqueue(async () => {
-      const names = new Set([...owners(), ...failedNames(state)]);
-      if (names.size > 0) {
-        await startAll(discover().filter(({ name }) => names.has(name)));
-        await generations.adoptViews();
-      }
+      beginBatch(performance.now());
+      await send({
+        type: SwapperEvent.RETRY,
+        owners: owners(),
+        discovered: discover().map(({ name }) => name)
+      });
     });
   }
 
@@ -365,11 +370,11 @@ function createSwapper({
     restart,
     start() {
       return enqueue(async () => {
-        const startedAt = performance.now();
-        await startAll(discover());
-        await generations.adoptViews();
-        const names = generations.names().join(", ");
-        log(`Started ${names || "no entrypoints"} in ${elapsedMilliseconds(startedAt)} ms`);
+        beginBatch(performance.now());
+        await send({
+          type: SwapperEvent.BOOT,
+          discovered: discover().map(({ name }) => name)
+        });
       });
     },
     /** Takes no more edits, and resolves once the running swap is done, so closing never cuts one in half. */
@@ -378,21 +383,6 @@ function createSwapper({
       return queue;
     }
   };
-}
-
-/**
- * E.g. `2 modules (lib/a.ts, lib/b.ts)`.
- * @param {{ root: string, modules: Set<HostModule> }} parts
- */
-function describeModules({ root, modules }) {
-  const files = [...modules].map(module => path.relative(root, module.file).split(path.sep).join("/")).sort();
-  const noun = files.length === 1 ? "module" : "modules";
-  return `${files.length} ${noun} (${files.join(", ")})`;
-}
-
-/** @param {number} startedAt */
-function elapsedMilliseconds(startedAt) {
-  return Math.round(performance.now() - startedAt);
 }
 
 module.exports = { createSwapper };
