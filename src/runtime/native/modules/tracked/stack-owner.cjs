@@ -9,6 +9,8 @@ const { fileURLToPath } = require("node:url");
 const STACK_FRAMES = 40;
 /** The location at the end of a frame: a file URL or a path, then line and column. */
 const LOCATION = /(?:\(|at (?:async )?)((?:file:\/\/|node:|[A-Za-z]:[\\/]|\/)[^()]*?):\d+:\d+\)?$/u;
+/** Node's own `fetch`: what it makes serves its pool, which the whole host shares, whoever asked first. */
+const NODE_FETCH = "node:internal/deps/undici/";
 const RUNTIME_FOLDER = `${path.resolve(__dirname, "../../..")}${path.sep}`;
 
 /** @param {Function} below The function whose callers are wanted. */
@@ -79,7 +81,14 @@ function createStackOwner({ handles, isDependency, fetch: ownFetch }) {
       }
 
       const callers = callersOf(below);
-      const caller = callers.map(fileOf).find(file => !file.startsWith("node:") && !file.startsWith(RUNTIME_FOLDER));
+      const called = callers.map(fileOf);
+      const index = called.findIndex(file => !file.startsWith("node:") && !file.startsWith(RUNTIME_FOLDER));
+      const isPooled = called.slice(0, index).some(file => file.startsWith(NODE_FETCH));
+      if (isPooled) {
+        return undefined;
+      }
+
+      const caller = called[index];
       const isOwn = caller !== undefined && (files.has(caller) || isDependency?.(caller) === true);
       if (!isOwn) {
         return undefined;

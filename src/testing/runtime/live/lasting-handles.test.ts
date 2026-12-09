@@ -1,5 +1,8 @@
-// What a swap must leave running although the library's code made it: a device page's server
+// What a swap must leave running although the library's code made it: a device page's server, and the connections of
+// Node's own `fetch`, whose pool the whole extension host shares
 import assert from "node:assert/strict";
+import { once } from "node:events";
+import { createServer, type ServerResponse } from "node:http";
 import { createRequire } from "node:module";
 import { test } from "node:test";
 
@@ -61,4 +64,26 @@ test("a device page's server listens on after a swap", async context => {
   });
   swap();
   assert.ok(entry.server.listening);
+});
+
+test("a request by Node's own fetch goes on after a swap", async context => {
+  const { promise: asked, resolve } = Promise.withResolvers<ServerResponse>();
+  const upstream = createServer((_request, response) => {
+    response.write("first,");
+    resolve(response);
+  }).listen(0, "127.0.0.1");
+  await once(upstream, "listening");
+  const address = upstream.address();
+  assert.ok(typeof address === "object" && address);
+  const { swap, release } = generation();
+  context.after(() => {
+    release();
+    upstream.close();
+    upstream.closeAllConnections();
+  });
+  const response = await fetch(`http://127.0.0.1:${address.port}/`);
+  const answer = await asked;
+  swap();
+  answer.end("last");
+  assert.equal(await response.text(), "first,last");
 });
