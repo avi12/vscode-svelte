@@ -181,6 +181,15 @@ export function fileHandle({ files, url, name }: { files: HostFiles; url: string
 /** The handle of a file. */
 type FileHandle = ReturnType<typeof fileHandle>;
 
+/** The entries being made now: a second maker would empty what the first one's caller writes. */
+const creating = new Map<string, Promise<void>>();
+
+function createOnce({ key, create }: { key: string; create: () => Promise<void> }) {
+  const running = creating.get(key) ?? create().finally(() => creating.delete(key));
+  creating.set(key, running);
+  return running;
+}
+
 /** A `FileSystemDirectoryHandle` of the folder at `url`. */
 export function directoryHandle({ files, url, name }: { files: HostFiles; url: string; name: string }) {
   /** The entry `child`, made when absent and `create` says so. */
@@ -198,28 +207,40 @@ export function directoryHandle({ files, url, name }: { files: HostFiles; url: s
       url,
       name: entry
     });
-    const stat = await files.stat(target);
-    if (stat !== undefined && stat.isDirectory !== isDirectory) {
-      fail({
-        name: "TypeMismatchError",
-        message: `${entry} is of the other kind`
-      });
-    }
-
-    if (stat === undefined) {
-      if (!isCreating) {
+    /** Refuses an entry of the other kind, and makes an absent one when asked to. */
+    async function ensure() {
+      const stat = await files.stat(target);
+      if (stat !== undefined && stat.isDirectory !== isDirectory) {
         fail({
-          name: "NotFoundError",
-          message: `${entry} is not there`
+          name: "TypeMismatchError",
+          message: `${entry} is of the other kind`
         });
       }
 
-      await (isDirectory
-        ? files.makeDirectory(target)
-        : files.write({
-            url: target,
-            data: new Uint8Array()
-          }));
+      if (stat === undefined) {
+        if (!isCreating) {
+          fail({
+            name: "NotFoundError",
+            message: `${entry} is not there`
+          });
+        }
+
+        await (isDirectory
+          ? files.makeDirectory(target)
+          : files.write({
+              url: target,
+              data: new Uint8Array()
+            }));
+      }
+    }
+
+    if (isCreating) {
+      await createOnce({
+        key: `${isDirectory} ${target}`,
+        create: ensure
+      });
+    } else {
+      await ensure();
     }
 
     return {
