@@ -5,6 +5,7 @@
 "use strict";
 const { AsyncLocalStorage } = require("node:async_hooks");
 const { advance, Phase, phaseOf } = require("../disposables.cjs");
+const { currentOwner, onHandBack } = require("../invocations.cjs");
 
 /** The owner of what a kept object starts, which no swap ends: only the extension's own end does. */
 const LASTING = Object.freeze({
@@ -84,6 +85,24 @@ function createHandles({ store, clock, currentScope, resetContext, isEntered = (
     }
   }
 
+  /**
+   * An invocation settled: what it held stays with its generation while that is current, and ends when it was swapped out.
+   * @param {OwningModule} owner
+   */
+  function handBack(owner) {
+    for (const entry of owned.values()) {
+      const isKept = entry.module === owner && !isReleased(entry);
+      if (isKept) {
+        entry.module = undefined;
+      }
+    }
+
+    owner.isEnded = true;
+    cancelWhere(entry => entry.module === owner);
+  }
+
+  const stopHandBack = onHandBack(handBack);
+
   function resetContexts() {
     for (const [key, tag] of contexts) {
       if (isReleased(tag)) {
@@ -115,7 +134,7 @@ function createHandles({ store, clock, currentScope, resetContext, isEntered = (
         }
       ) {
         const tag = clock.tagFor(currentScope());
-        const owner = module ?? keeping.getStore();
+        const owner = module ?? keeping.getStore() ?? currentOwner();
         const isTooLate = owner ? owner.isEnded : isReleased(tag);
         if (isTooLate) {
           cancel();
@@ -193,6 +212,7 @@ function createHandles({ store, clock, currentScope, resetContext, isEntered = (
       /** Resets the keys no later generation set again, once the next one has activated. */
       resetContexts,
       dispose() {
+        stopHandBack();
         cancelWhere(() => true);
         for (const key of contexts.keys()) {
           resetContext(key);

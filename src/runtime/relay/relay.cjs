@@ -5,6 +5,7 @@
 "use strict";
 const { importFromFolder } = require("../host/import-from-folder.cjs");
 const { runnableCopy } = require("../native/runnable-copy.cjs");
+const { retiredUnlessPending } = require("../live/invocations.cjs");
 const { createConnection } = require("./connection.cjs");
 const { RelayFailure, attempt, attemptAsync } = require("./failure.cjs");
 const { createAnswerSchema } = require("./protocol.cjs");
@@ -155,7 +156,7 @@ function createRelay({ binary, packageFolder, log, clock, currentScope, httpSett
       connection: running,
       id,
       request,
-      isRetired: () => clock.isRetired(tag),
+      isRetired: retiredUnlessPending(() => clock.isRetired(tag)),
       fields: {
         id,
         generation: tag.generation,

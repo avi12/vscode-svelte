@@ -1,7 +1,7 @@
 // @ts-check
 // Notes a handle so that its owner's end ends it, unless the code handed it on to its next version
 "use strict";
-const { currentInvocation } = require("../../../live/invocations.cjs");
+const { isInCall } = require("../../../live/invocations.cjs");
 const { isKeptOverSwaps } = require("./lasting-handles.cjs");
 
 /** @typedef {import("./process-handles.cjs").Owner} Owner */
@@ -29,7 +29,7 @@ function isHandedOver(handle) {
  */
 function note({ owner, handle, end, isResource = false }) {
   owner.own({
-    isResource: isResource && currentInvocation() !== undefined,
+    isResource: isResource && isInCall(),
     handle,
     cancel() {
       if (isHandedOver(handle)) {

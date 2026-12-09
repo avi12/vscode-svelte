@@ -11,10 +11,17 @@ const { AsyncLocalStorage } = require("node:async_hooks");
 const INVOCATIONS = Symbol.for("vscode-svelte.invocations");
 
 /**
+ * Where the session publishes its operations, here so publishing does not load the registry. Must match
+ * `OPERATIONS_SLOT_KEY` of `shared/native/operations/types.ts`.
+ */
+const OPERATIONS_SLOT = Symbol.for("vscode-svelte.operations");
+
+/**
  * @typedef {object} Invocation
  * @property {string} label  What was called, for logs
  * @property {string | undefined} scope  The entrypoint whose code it is
  * @property {boolean} isOperation  Opened explicitly (`withProgress`, `runDetached`), so its children end with it
+ * @property {boolean} isActivation  An `activate`: what it opens is its generation's, as the next one opens its own
  * @property {boolean} settled  Whether the call is over
  * @property {number} startedAt  When it began, in milliseconds
  * @property {Set<() => void>} [settling]  Run once when it settles; made on first use
@@ -30,6 +37,12 @@ function storage() {
 /** The invocation the running code belongs to, if any. @returns {Invocation | undefined} */
 function currentInvocation() {
   return storage().getStore();
+}
+
+/** Whether a call into the extension is pending now, which what it opens belongs to; an activation is not one. */
+function isInCall() {
+  const invocation = currentInvocation();
+  return invocation !== undefined && !invocation.settled && !invocation.isActivation;
 }
 
 /** @param {Invocation} invocation */
@@ -61,15 +74,16 @@ function whenSettled({ invocation, callback }) {
 /**
  * Runs `task` as an invocation of `scope`'s code.
  * @template T
- * @param {{ label: string, scope: string | undefined, task: () => T, isOperation?: boolean }} parts
+ * @param {{ label: string, scope: string | undefined, task: () => T, isOperation?: boolean, isActivation?: boolean }} parts
  * @returns {T}
  */
-function invoke({ label, scope, task, isOperation = false }) {
+function invoke({ label, scope, task, isOperation = false, isActivation = false }) {
   /** @type {Invocation} */
   const invocation = {
     label,
     scope,
     isOperation,
+    isActivation,
     settled: false,
     startedAt: Date.now()
   };
@@ -95,10 +109,21 @@ function invoke({ label, scope, task, isOperation = false }) {
   return result;
 }
 
+/**
+ * What a request asks to know whether its caller was swapped out: a caller whose call is still pending is the live
+ * one, so a body it reads is delivered; only the one that settled and was swapped out lets go. Taken at the call.
+ * @param {() => boolean} isRetired Whether the generation of the caller was swapped out
+ * @returns {() => boolean}
+ */
+function retiredUnlessPending(isRetired) {
+  const invocation = currentInvocation();
+  return () => isRetired() && (invocation === undefined || invocation.settled);
+}
+
 /** The owner an invocation's handles are tied to; made on the first handle, with its hand-back when it settles. */
 const owners = new WeakMap();
-/** @type {(owner: Owner) => void} */
-let handBack = () => undefined;
+/** @type {Set<(owner: Owner) => void>} */
+const handBacks = new Set();
 
 /**
  * @typedef {object} Owner  A `handles` owner (`OwningModule`) of an operation lifetime whose handles outlast a swap
@@ -112,9 +137,11 @@ let handBack = () => undefined;
  * Says what happens to the handles an invocation held once it settles: `handles` keeps the ones of a current
  * generation as its own and ends the ones of a swapped-out generation.
  * @param {(owner: Owner) => void} callback
+ * @returns {() => unknown} What stops it
  */
 function onHandBack(callback) {
-  handBack = callback;
+  handBacks.add(callback);
+  return () => handBacks.delete(callback);
 }
 
 let counter = 0;
@@ -142,7 +169,11 @@ function currentOwner() {
     owners.set(invocation, made);
     whenSettled({
       invocation,
-      callback: () => handBack(made)
+      callback() {
+        for (const handBack of handBacks) {
+          handBack(made);
+        }
+      }
     });
   }
 
@@ -150,9 +181,12 @@ function currentOwner() {
 }
 
 module.exports = {
+  OPERATIONS_SLOT,
   currentOwner,
   onHandBack,
+  retiredUnlessPending,
   currentInvocation,
+  isInCall,
   invoke,
   settle,
   whenSettled

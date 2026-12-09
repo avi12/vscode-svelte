@@ -2,6 +2,7 @@
 // `fetch` for the host modules of a web worker. It lives outside every runner and generation, so a swap neither cancels
 // nor resends a request in flight: a later generation of the same entrypoint that asks the same one is handed it
 "use strict";
+const { retiredUnlessPending } = require("../live/invocations.cjs");
 
 /** The largest request body compared; a request with a larger one, or with a stream, is its caller's alone. */
 const MAX_REQUEST_BYTES = 8 * 1024 * 1024;
@@ -87,10 +88,11 @@ function createWebRelay({ clock, currentScope, send = request => globalThis.fetc
 
   /** One caller's view of a held request. @param {{ key: string, held: Held, tag: Tag, signal: AbortSignal }} parts */
   function answer({ key, held, tag, signal }) {
+    const isRetired = retiredUnlessPending(() => clock.isRetired(tag));
     return new Promise((/** @type {(response: Response) => void} */ resolve, reject) => {
       function abort() {
         // A retired generation's abort leaves the request to the next one
-        if (!clock.isRetired(tag)) {
+        if (!isRetired()) {
           forget({
             key,
             held
@@ -105,7 +107,7 @@ function createWebRelay({ clock, currentScope, send = request => globalThis.fetc
         response => {
           signal.removeEventListener("abort", abort);
 
-          if (!clock.isRetired(tag)) {
+          if (!isRetired()) {
             forget({
               key,
               held
