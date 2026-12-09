@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use schemars::schema_for;
 
-use crate::protocol::{parse, Command, Event, Head, RequestId};
+use crate::protocol::{parse, Command, Event, Failure, Head, RequestId};
 
 /// Set to rewrite the committed schema instead of comparing to it.
 const UPDATE_VARIABLE: &str = "UPDATE_CONTRACT";
@@ -57,6 +57,15 @@ fn every_command_fixture_parses() {
     }
 }
 
+/// The event a failure is sent as.
+fn failed(id: u64, failure: &Failure) -> Event {
+    Event::Error {
+        id: RequestId(id),
+        message: failure.to_string(),
+        reason: Some(failure.reason()),
+    }
+}
+
 #[test]
 fn events_serialize_to_the_fixtures() {
     let id = RequestId(1);
@@ -79,7 +88,11 @@ fn events_serialize_to_the_fixtures() {
         Event::Error {
             id: RequestId(2),
             message: "connection refused".into(),
+            reason: None,
         },
+        failed(3, &Failure::Upstream("connection refused".into())),
+        failed(4, &Failure::TakenOver),
+        failed(5, &Failure::Stalled),
     ];
     let written: Vec<String> = events
         .iter()

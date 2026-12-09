@@ -2,6 +2,7 @@
 // What a `defineRequest` entrypoint's requests go through. A channel lasts as long as the loader, or the built
 // extension, so the response of a request goes to the handler registered when it arrives, not when it was sent
 "use strict";
+const { RelayFailure, attemptAsync } = require("./failure.cjs");
 
 /** How long a response waits for a handler, which a swap registers within moments. */
 const HANDLER_WAIT_MILLISECONDS = 120_000;
@@ -11,7 +12,7 @@ const REQUEST_SCOPE_PREFIX = "request:";
 /** @typedef {import("../../entrypoint/requests.ts").RequestSend<unknown>} RequestSend */
 /** @typedef {Extract<import("../../entrypoint/define.ts").Entrypoint, { kind: "request" }>} RequestEntrypoint */
 /** @typedef {import("../relay/generation-clock.cjs").Tag} Tag */
-/** @typedef {{ response: Response } | { error: unknown }} Outcome */
+/** @typedef {import("./failure.cjs").RelayResult<Response>} Outcome */
 /** @typedef {(parts: { outcome: Outcome, tag: unknown }) => Promise<void>} Receiver */
 /** @typedef {{ receiver: Receiver | undefined, waiting: Set<(receiver: Receiver) => void>, fetch: typeof fetch }} Channel */
 
@@ -53,18 +54,14 @@ function receiverOf(channel) {
 
 /** @param {{ channel: Channel, sent: RequestSend }} parts */
 async function send({ channel, sent: { input, init, tag } }) {
-  /** @type {Outcome} */
-  let outcome;
-  try {
-    outcome = { response: await channel.fetch(input, init) };
-  } catch (error) {
-    outcome = { error };
-  }
-
+  const outcome = await attemptAsync({
+    run: () => channel.fetch(input, init),
+    reason: RelayFailure.REQUEST_FAILED
+  });
   const receiver = await receiverOf(channel);
   if (!receiver) {
-    if ("response" in outcome) {
-      await outcome.response.body?.cancel();
+    if (outcome.ok) {
+      await outcome.value.body?.cancel();
     }
 
     return;
@@ -82,25 +79,31 @@ async function send({ channel, sent: { input, init, tag } }) {
  * @returns {Receiver}
  */
 function receiverFor({ definition, context }) {
-  /** @param {{ error: unknown, tag: unknown }} failure */
+  /** What the code that asked is told: what was thrown, not the typed wrapper. @param {{ error: import("./failure.cjs").Failed, tag: unknown }} failure */
   async function report({ error, tag }) {
-    try {
-      if (!definition.onError) {
-        throw error;
-      }
+    const { cause = error.message } = error;
+    if (!definition.onError) {
+      console.error(`The request ${definition.id} failed`, cause);
+      return;
+    }
 
-      await definition.onError({
-        error,
-        tag,
-        context
-      });
-    } catch (unhandled) {
-      console.error(`The request ${definition.id} failed`, unhandled);
+    const { onError } = definition;
+    const handled = await attemptAsync({
+      run: () =>
+        onError({
+          error: cause,
+          tag,
+          context
+        }),
+      reason: RelayFailure.HANDLER_FAILED
+    });
+    if (!handled.ok) {
+      console.error(`The request ${definition.id} failed`, handled.error.cause);
     }
   }
 
   return async ({ outcome, tag }) => {
-    if ("error" in outcome) {
+    if (!outcome.ok) {
       await report({
         error: outcome.error,
         tag
@@ -108,15 +111,18 @@ function receiverFor({ definition, context }) {
       return;
     }
 
-    try {
-      await definition.onResponse({
-        response: outcome.response,
-        tag,
-        context
-      });
-    } catch (error) {
+    const handled = await attemptAsync({
+      run: () =>
+        definition.onResponse({
+          response: outcome.value,
+          tag,
+          context
+        }),
+      reason: RelayFailure.HANDLER_FAILED
+    });
+    if (!handled.ok) {
       await report({
-        error,
+        error: handled.error,
         tag
       });
     }

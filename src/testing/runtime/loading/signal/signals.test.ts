@@ -6,10 +6,10 @@ import { test } from "node:test";
 import { setTimeout as pause } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
-import { listenForSignals, parseSignal, POLL_MILLISECONDS as POLL } from "#runtime/host/signals.cjs";
+import { listenForSignals, parseSignal, POLL_MILLISECONDS as POLL } from "#runtime/host/signal/signals.cjs";
 
 const DEADLINE_MILLISECONDS = 5000;
-const FIXTURES = fileURLToPath(new URL("../../../../tooling/contract/signal", import.meta.url));
+const FIXTURES = fileURLToPath(new URL("../../../../../tooling/contract/signal", import.meta.url));
 
 function read(file: string) {
   return readFileSync(path.join(FIXTURES, file), "utf8");

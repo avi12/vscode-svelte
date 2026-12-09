@@ -2,16 +2,17 @@
 // The running generation of each host entrypoint: activating, stopping and replacing it
 "use strict";
 const { createGenerationClock } = require("../relay/generation-clock.cjs");
-const { handOut, refreshMarkdown } = require("../swap/public-api.cjs");
-const { describeError, logDisposeErrors } = require("./log.cjs");
+const { handOut } = require("../swap/public-api.cjs");
+const { describeError } = require("./log.cjs");
 const { fail, ok, Reason } = require("./state/result.cjs");
-const { advancePhase, GenerationPhase } = require("./state/states.cjs");
-const { disposeSubscriptions, reportProblems } = require("./state/teardown.cjs");
+const { createViewAdopter } = require("./state/adopt-views.cjs");
+const { runEffects } = require("./state/effects.cjs");
+const { ClockGeneration, Effect, GenerationEvent } = require("./state/generation-step.cjs");
+const { createHandlers } = require("./state/handlers.cjs");
+const { advance, refusal, runSwitch } = require("./state/shell.cjs");
+const { GenerationPhase } = require("./state/states.cjs");
+const { reportProblems } = require("./state/teardown.cjs");
 
-/**
- * What the loader uses of VS Code's extension context; an entrypoint gets the whole context VS Code passed.
- * @typedef {Pick<import("vscode").ExtensionContext, "subscriptions"> & { workspaceState?: import("vscode").Memento }} ExtensionContext
- */
 /** @typedef {import("../../entrypoint/define.ts").Entrypoint} Entrypoint */
 // Required at each use, so what runs after a signal is the version on disk
 function lifecycle() {
@@ -19,39 +20,10 @@ function lifecycle() {
 }
 /** @typedef {import("./log.cjs").Log} Log */
 /** @typedef {import("../entrypoints/discover.cjs").HostEntrypoint} HostEntrypoint */
-/**
- * What a generation needs of the live API.
- * @typedef {object} LiveGenerations
- * @property {any} api The live `vscode` module.
- * @property {any} [extensions] VS Code's own `extensions`.
- * @property {(parts: { context: ExtensionContext, subscriptions: ExtensionContext["subscriptions"] }) => ExtensionContext} wrapContext The context with its event subscriptions tracked, and its own `subscriptions`.
- * @property {<T>(parts: { scope: string, task: () => T }) => T} runInScope Runs `task`, attributing what it registers to the entrypoint `scope`.
- * @property {(scope: string) => unknown[]} disposeGeneration Disposes what the entrypoint registered; returns what that threw.
- * @property {() => void} [beginSwap] A running generation is about to give way to the next.
- * @property {Pick<import("../live/handles/registry.cjs").Handles, "release" | "releaseFile">} [handles] Ends what no
- *   `subscriptions` holds.
- * @property {() => Promise<unknown[]>} adoptViews Moves the open views and editors to the new providers; returns the failures.
- */
-/**
- * One running entrypoint.
- * @typedef {object} Running
- * @property {string} file Its entry module.
- * @property {number} generation Which one it is.
- * @property {unknown} exported Its module's exports.
- * @property {Entrypoint | undefined} definition What it exports by default, once validated.
- * @property {ExtensionContext["subscriptions"]} subscriptions Its own `context.subscriptions`.
- * @property {import("./state/states.cjs").Phase | undefined} [phase] Where it is in its life; one an earlier version of the runtime
- *   started is given `running` when taken over.
- * @property {unknown} returned What its `activate` returned.
- */
-
-/**
- * What a later session's generations take over.
- * @typedef {object} GenerationsState
- * @property {Map<string, Running>} running The entrypoints, by name.
- * @property {Set<string>} reported What was said about the manifest already, so an unchanged problem is said once.
- */
-
+/** @typedef {import("./state/generation-types.cjs").ExtensionContext} ExtensionContext */
+/** @typedef {import("./state/generation-types.cjs").LiveGenerations} LiveGenerations */
+/** @typedef {import("./state/generation-types.cjs").Running} Running */
+/** @typedef {import("./state/generation-types.cjs").GenerationsState} GenerationsState */
 /** @typedef {ReturnType<typeof createGenerations>} Generations */
 
 /**
@@ -110,6 +82,62 @@ function createGenerations({
     slot.isStale = true;
   }
 
+  const handlersOf = createHandlers({
+    live,
+    log,
+    deactivate: definition => lifecycle().deactivateEntrypoint(definition),
+    retire: ({ name }) => retire({ name }),
+    publish: () => publish(combine()),
+    reportManifest: reportManifestProblems
+  });
+
+  /**
+   * Tears a generation down, whichever way it was asked for, and retires it.
+   * @param {object} parts
+   * @param {Running} parts.entry
+   * @param {string} parts.name
+   * @param {import("./state/generation-step.cjs").GenerationEventData} parts.event
+   * @returns {Promise<import("./state/result.cjs").Result<{ generation: number }>>} A failure when `deactivate` threw,
+   *   which is cleaned up after all, or when the move was refused
+   */
+  async function teardown({ entry, name, event }) {
+    const effects = advance({
+      entry,
+      name,
+      event
+    });
+    const refused = refusal(effects);
+    if (refused) {
+      return refused;
+    }
+
+    running.delete(name);
+    const outcomes = await runEffects({
+      effects,
+      handlers: handlersOf({
+        entry,
+        name
+      }),
+      log
+    });
+    advance({
+      entry,
+      name,
+      event: {
+        type: GenerationEvent.TORN_DOWN
+      }
+    });
+    const threw = outcomes.find(({ effect, result }) => effect.type === Effect.DEACTIVATE && !result.ok);
+    if (threw && !threw.result.ok) {
+      return fail({
+        kind: Reason.DEACTIVATE_FAILED,
+        cause: threw.result.error.cause
+      });
+    }
+
+    return ok({ generation: entry.generation });
+  }
+
   /**
    * Stops an entrypoint: `deactivate`, then its subscriptions newest first, then what it registered.
    * @param {string} name
@@ -125,48 +153,13 @@ function createGenerations({
       });
     }
 
-    advancePhase({
+    return teardown({
       entry: stopping,
-      to: GenerationPhase.STOPPING
+      name,
+      event: {
+        type: GenerationEvent.STOP
+      }
     });
-    running.delete(name);
-    /** @type {unknown} */
-    let thrown;
-    try {
-      await live.runInScope({
-        scope: name,
-        task: () => lifecycle().deactivateEntrypoint(stopping.definition)
-      });
-    } catch (error) {
-      thrown = error;
-      log(`deactivate() of ${name} threw; cleaning up anyway\n${describeError(error)}`);
-    } finally {
-      disposeSubscriptions({
-        subscriptions: stopping.subscriptions,
-        log
-      });
-      logDisposeErrors({
-        errors: live.disposeGeneration(name),
-        log
-      });
-      live.handles?.release({
-        scope: name,
-        generation: stopping.generation
-      });
-      advancePhase({
-        entry: stopping,
-        to: GenerationPhase.RETIRED
-      });
-    }
-
-    if (thrown !== undefined) {
-      return fail({
-        kind: Reason.DEACTIVATE_FAILED,
-        cause: thrown
-      });
-    }
-
-    return ok({ generation: stopping.generation });
   }
 
   /**
@@ -189,9 +182,12 @@ function createGenerations({
       returned: undefined,
       phase: undefined
     };
-    advancePhase({
+    advance({
       entry: next,
-      to: GenerationPhase.STARTING
+      name,
+      event: {
+        type: GenerationEvent.START
+      }
     });
     running.set(name, next);
     try {
@@ -225,17 +221,36 @@ function createGenerations({
           })
       });
       next.returned = returned;
-      advancePhase({
+      const effects = advance({
         entry: next,
-        to: GenerationPhase.RUNNING
+        name,
+        event: {
+          type: GenerationEvent.ACTIVATED
+        }
       });
-      publish(combine());
-      reportManifestProblems();
+      const outcomes = await runEffects({
+        effects,
+        handlers: handlersOf({
+          entry: next,
+          name
+        }),
+        log
+      });
+      const broken = outcomes.find(({ result }) => !result.ok);
+      if (broken && !broken.result.ok) {
+        throw broken.result.error.cause;
+      }
+
       return ok({ generation });
     } catch (error) {
-      log(`${failure}\n${describeError(error)}`);
-      retire({ name });
-      await stop(name);
+      await teardown({
+        entry: next,
+        name,
+        event: {
+          type: GenerationEvent.ACTIVATE_FAILED,
+          message: `${failure}\n${describeError(error)}`
+        }
+      });
       return fail({
         kind: Reason.ACTIVATE_FAILED,
         cause: error
@@ -258,6 +273,7 @@ function createGenerations({
 
   /**
    * Replaces an entrypoint's running generation; if the next one fails to activate, the previous one comes back.
+   * The decisions are `stepSwitch`'s; this runs what it asks for and answers it with what happened.
    * @param {{ entrypoint: HostEntrypoint, exported: unknown, generation?: number }} parts
    * @returns {Promise<import("./state/result.cjs").Result<{ generation: number }>>} The next one running now; else why it
    *   did not, with whether the previous one runs again
@@ -265,70 +281,64 @@ function createGenerations({
   async function switchTo({ entrypoint, exported, generation = clock.next() }) {
     const { name } = entrypoint;
     const previous = running.get(name);
-    if (previous) {
-      live.beginSwap?.();
-    }
-
-    retire({
+    let again = generation;
+    const switched = await runSwitch({
       name,
-      generation
+      hasPrevious: previous !== undefined,
+      log,
+      handlers: {
+        [Effect.BEGIN_SWAP]: () => live.beginSwap?.(),
+        [Effect.RETIRE_CLOCK]({ generation: which }) {
+          again = which === ClockGeneration.FRESH ? clock.next() : generation;
+          retire({
+            name,
+            generation: again
+          });
+        },
+        [Effect.STOP_ENTRY]: () => stop(name),
+        [Effect.ACTIVATE_NEXT]: () =>
+          activate({
+            entrypoint,
+            exported,
+            generation,
+            failure: `activate() of ${name} threw; keeping the previous version`
+          }),
+        [Effect.ACTIVATE_PREVIOUS]: () =>
+          activate({
+            generation: again,
+            entrypoint: {
+              name,
+              file: previous?.file ?? entrypoint.file
+            },
+            exported: previous?.exported,
+            failure: `The previous version of ${name} threw while activating again`
+          }),
+        [Effect.PUBLISH]: () => publish(combine())
+      }
     });
-    await stop(name);
-    const activated = await activate({
-      entrypoint,
-      exported,
-      generation,
-      failure: `activate() of ${name} threw; keeping the previous version`
-    });
-    if (activated.ok) {
-      return activated;
+    if (!switched.ok) {
+      return switched;
     }
 
-    let isRestored = false;
-    if (previous) {
-      const again = clock.next();
-      retire({
-        name,
-        generation: again
-      });
-      const restored = await activate({
-        generation: again,
-        entrypoint: {
-          name,
-          file: previous.file
-        },
-        exported: previous.exported,
-        failure: `The previous version of ${name} threw while activating again`
-      });
-      isRestored = restored.ok;
-
-      if (!isRestored) {
-        publish(combine());
-      }
+    const { isActivated, isRestored, failure } = switched.value;
+    if (isActivated) {
+      return ok({ generation });
     }
 
     return fail({
       kind: Reason.ACTIVATE_FAILED,
-      cause: activated.error.cause,
-      message: activated.error.message,
-      isRestored
+      cause: failure?.cause,
+      ...(failure?.message === undefined ? {} : { message: failure.message }),
+      isRestored: isRestored ?? false
     });
   }
 
-  /** After a swap: what was built from the previous `exports` is built anew. */
-  async function adoptViews() {
-    refreshMarkdown({
-      slot,
-      context,
-      vscode: live.api,
-      extensions: live.extensions,
-      log
-    });
-    const errors = await live.adoptViews();
-    for (const error of errors) {
-      log(`An open view or editor failed to move to the new version\n${describeError(error)}`);
-    }
-  }
+  const adoptViews = createViewAdopter({
+    slot,
+    context,
+    live,
+    log
+  });
 
   /** @returns {Promise<import("./state/result.cjs").Result<{ stopped: string[] }>>} A failure names what threw */
   async function stopAll() {

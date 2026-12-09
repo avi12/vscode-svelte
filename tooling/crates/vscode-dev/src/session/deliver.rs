@@ -3,6 +3,7 @@
 
 pub(super) mod assets;
 pub(super) mod delivery;
+pub(super) mod reader;
 pub(super) mod side;
 pub(super) mod signal;
 pub(super) mod successor;

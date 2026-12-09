@@ -2,6 +2,7 @@
 // One relayed request seen from the code that asked: a standard `Response` whose body is pulled from the relay
 "use strict";
 const { OnAbort, RelayCommand, RelayEvent } = require("./protocol.cjs");
+const { RelayFailure, attempt, toFetchError } = require("./failure.cjs");
 
 /** Statuses a `Response` may have no body with. */
 const NULL_BODY_STATUSES = new Set([101, 103, 204, 205, 304]);
@@ -16,6 +17,7 @@ const RESPONSE_TYPE = "basic";
  * @property {number} id The request's number.
  * @property {Request} request As asked, with its signal.
  * @property {() => boolean} isRetired Whether the code that asked has been swapped out.
+ * @property {object} fields The `request` message, sent once its answers have somewhere to go.
  */
 
 /**
@@ -51,7 +53,7 @@ function describeResponse({ response, url, redirected }) {
  * @param {ExchangeParts} parts
  * @returns {Promise<Response>}
  */
-function receiveResponse({ connection, id, request, isRetired }) {
+function receiveResponse({ connection, id, request, isRetired, fields }) {
   /** @type {PromiseWithResolvers<Response>} */
   const head = Promise.withResolvers();
   /** @type {Buffer[]} */
@@ -113,6 +115,12 @@ function receiveResponse({ connection, id, request, isRetired }) {
     wake?.();
   }
 
+  /** The relay's or the pipe's failure, as the rejection `fetch` has. @param {import("./failure.cjs").Failed} failed */
+  function failWith(failed) {
+    fail(toFetchError(failed));
+  }
+
+  /** The abort signal's own reason is what `fetch` rejects with. */
   function abort() {
     leave();
     fail(signal.reason);
@@ -161,23 +169,26 @@ function receiveResponse({ connection, id, request, isRetired }) {
           },
           { highWaterMark: 0 }
         );
-    try {
-      const response = new Response(stream, {
-        status,
-        statusText,
-        headers
-      });
-      head.resolve(
+    const built = attempt({
+      run: () =>
         describeResponse({
-          response,
+          response: new Response(stream, {
+            status,
+            statusText,
+            headers
+          }),
           url,
           redirected
-        })
-      );
-    } catch (error) {
+        }),
+      reason: RelayFailure.UPSTREAM
+    });
+    if (!built.ok) {
       leave();
-      fail(error);
+      fail(built.error.cause);
+      return;
     }
+
+    head.resolve(built.value);
   }
 
   signal.addEventListener("abort", abort, { once: true });
@@ -205,10 +216,24 @@ function receiveResponse({ connection, id, request, isRetired }) {
           isOver = true;
           signal.removeEventListener("abort", abort);
           connection.forget(id);
-          fail(new TypeError("fetch failed", { cause: new Error(answer.message) }));
+          failWith({
+            reason: answer.reason ?? RelayFailure.UPSTREAM,
+            message: answer.message
+          });
       }
     }
   });
+  const sent = connection.send({
+    command: RelayCommand.REQUEST,
+    fields
+  });
+  if (!sent.ok) {
+    isOver = true;
+    signal.removeEventListener("abort", abort);
+    connection.forget(id);
+    failWith(sent.error);
+  }
+
   return head.promise;
 }
 

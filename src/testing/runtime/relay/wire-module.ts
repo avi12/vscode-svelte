@@ -14,7 +14,9 @@ const wireSchema = z.object({
       Route: variantsSchema
     })
   }),
-  event: variantsSchema
+  event: z.extend(variantsSchema, {
+    ["$defs"]: z.object({ Reason: variantsSchema })
+  })
 });
 
 /** The tag of a variant, which is its value or its only key. */
@@ -22,9 +24,12 @@ function tagOf(variant: z.infer<typeof variantSchema>) {
   return variant.const ?? Object.keys(variant.properties ?? {})[0] ?? "";
 }
 
-/** `through` to `THROUGH`. */
+/** `through` to `THROUGH`, `taken-over` to `TAKEN_OVER`. */
 function constantName(tag: string) {
-  return tag.replaceAll(/[A-Z]/gu, letter => `_${letter}`).toUpperCase();
+  return tag
+    .replaceAll(/[A-Z]/gu, letter => `_${letter}`)
+    .replaceAll("-", "_")
+    .toUpperCase();
 }
 
 function frozen({
@@ -68,6 +73,11 @@ export function generateWireModule(schema: unknown) {
       description: "How the relay sends a request.",
       variants: command.$defs.Route.oneOf
     }),
-    "module.exports = {\n  RelayCommand,\n  RelayEvent,\n  OnAbort,\n  ProxyRoute\n};\n"
+    frozen({
+      name: "FailureReason",
+      description: "Why a request got no whole response: the `reason` of an error event.",
+      variants: event.$defs.Reason.oneOf
+    }),
+    "module.exports = {\n  RelayCommand,\n  RelayEvent,\n  OnAbort,\n  ProxyRoute,\n  FailureReason\n};\n"
   ].join("\n");
 }

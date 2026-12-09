@@ -1,17 +1,15 @@
 //! The signal the running loader takes from the file beside the installed entry: what it is called,
 //! the loader options as they are now, and for a changed runtime whether its modules swap or the
-//! host modules restart. Two formats are written by turns, so a loader that reads only the older
-//! one never sees a file it cannot read; the shared fixtures in `tooling/contract/signal` hold both.
+//! host modules restart. Two formats are written by turns, as the running reader announced it can
+//! read (`reader.rs`), so a loader that reads only the older one never sees a file it cannot read;
+//! the shared fixtures in `tooling/contract/signal` hold both.
 
 use serde::Serialize;
 use serde_json::Value;
 
 use crate::support::error::{Error, Result};
 
-/// Whether the file holds the envelope, which the loader's reader accepts since it learned to read
-/// it. Stays `false` until the runtime that reads it is the one every running window has: the first
-/// signal after a runtime change is read by the runtime that was running before it.
-const WRITES_ENVELOPE: bool = false;
+use super::reader::Format;
 
 /// Why the host modules start anew with a changed runtime.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -80,12 +78,12 @@ pub(in crate::session) struct Signal<'a> {
 }
 
 impl Signal<'_> {
-    /// The file's text in the format this program writes.
-    pub(in crate::session) fn render(&self) -> Result<String> {
-        if WRITES_ENVELOPE {
-            return self.envelope();
+    /// The file's text in `format`.
+    pub(in crate::session) fn render(&self, format: Format) -> Result<String> {
+        match format {
+            Format::Envelope => self.envelope(),
+            Format::Lines => self.legacy(),
         }
-        self.legacy()
     }
 
     /// One line of JSON.
@@ -111,7 +109,7 @@ mod tests {
 
     use crate::tasks::contract_file;
 
-    use super::{Change, RestartReason, Signal};
+    use super::{Change, Format, RestartReason, Signal};
 
     const MILLIS: u64 = 1_700_000_000_000;
     const MODULES: [&str; 1] = ["runtime/host/changes/plan.cjs"];
@@ -146,12 +144,12 @@ mod tests {
                 change,
             };
             assert_eq!(
-                signal.legacy()?,
+                signal.render(Format::Lines)?,
                 fixture(&format!("{case}.legacy"))?,
                 "{case}"
             );
             // As JSON, since a formatter may lay the fixture out over lines
-            let written: Value = serde_json::from_str(&signal.envelope()?)?;
+            let written: Value = serde_json::from_str(&signal.render(Format::Envelope)?)?;
             let expected: Value = serde_json::from_str(&fixture(&format!("{case}.json"))?)?;
             assert_eq!(written, expected, "{case}");
         }

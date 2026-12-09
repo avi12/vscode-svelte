@@ -2,7 +2,7 @@
 // What a handover of the runtime keeps in the ledger, so a failed one is rolled back and the next save retries it
 "use strict";
 const { isRestart, mergeRestarts, restart, restartOf, RestartReason, SWAP } = require("../changes/plan.cjs");
-const { listenForSignals } = require("../signals.cjs");
+const { listenForSignals } = require("../signal/signals.cjs");
 
 /** @typedef {import("./ledger.cjs").Ledger} Ledger */
 /** @typedef {import("../session.cjs").Change} Change */

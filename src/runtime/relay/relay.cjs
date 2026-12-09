@@ -6,7 +6,8 @@
 const { importFromFolder } = require("../host/import-from-folder.cjs");
 const { runnableCopy } = require("../native/runnable-copy.cjs");
 const { createConnection } = require("./connection.cjs");
-const { createAnswerSchema, RelayCommand } = require("./protocol.cjs");
+const { RelayFailure, attempt, attemptAsync } = require("./failure.cjs");
+const { createAnswerSchema } = require("./protocol.cjs");
 const { receiveResponse } = require("./response.cjs");
 const { routeFor } = require("./route.cjs");
 
@@ -48,7 +49,7 @@ function isReplayable([input, init]) {
 function createRelay({ binary, packageFolder, log, clock, currentScope, httpSettings = () => undefined }) {
   /** @type {Connection | undefined} */
   let connection;
-  /** @type {Promise<ReturnType<typeof createAnswerSchema>> | undefined} */
+  /** @type {Promise<import("./failure.cjs").RelayResult<import("../native/server/protocol.cjs").Zod>> | undefined} */
   let schema;
   let requestCount = 0;
   let isClosed = false;
@@ -60,20 +61,30 @@ function createRelay({ binary, packageFolder, log, clock, currentScope, httpSett
       return undefined;
     }
 
-    try {
-      return runnableCopy({ binary: file });
-    } catch {
-      return undefined;
-    }
+    const copy = attempt({
+      run: () => runnableCopy({ binary: file }),
+      reason: RelayFailure.BINARY_UNAVAILABLE
+    });
+    return copy.ok ? copy.value : undefined;
   }
 
   /** The running relay, started if need be; a rebuilt one replaces it once nothing waits on it. */
   async function connect() {
-    schema ??= importFromFolder({
-      specifier: "zod/mini",
-      folder: packageFolder
-    }).then(createAnswerSchema);
-    const answers = await schema;
+    schema ??= attemptAsync({
+      run: () =>
+        importFromFolder({
+          specifier: "zod/mini",
+          folder: packageFolder
+        }),
+      reason: RelayFailure.SCHEMA_UNAVAILABLE
+    });
+    const imported = await schema;
+    if (!imported.ok) {
+      log(imported.error.message);
+      return undefined;
+    }
+
+    const answers = createAnswerSchema(imported.value);
     if (isClosed) {
       return undefined;
     }
@@ -124,23 +135,27 @@ function createRelay({ binary, packageFolder, log, clock, currentScope, httpSett
       return globalThis.fetch(input, init);
     }
 
-    request.signal.throwIfAborted();
+    // `fetch` rejects with the signal's own reason, which is this function's edge
+    if (request.signal.aborted) {
+      throw request.signal.reason;
+    }
+
     const body = request.body === null ? null : Buffer.from(await request.arrayBuffer());
     if (body && body.byteLength > MAX_REQUEST_BYTES) {
       return globalThis.fetch(input, init);
     }
 
-    request.signal.throwIfAborted();
+    if (request.signal.aborted) {
+      throw request.signal.reason;
+    }
+
     requestCount += 1;
     const id = requestCount;
-    const response = receiveResponse({
+    return receiveResponse({
       connection: running,
       id,
       request,
-      isRetired: () => clock.isRetired(tag)
-    });
-    running.send({
-      command: RelayCommand.REQUEST,
+      isRetired: () => clock.isRetired(tag),
       fields: {
         id,
         generation: tag.generation,
@@ -153,7 +168,6 @@ function createRelay({ binary, packageFolder, log, clock, currentScope, httpSett
         route
       }
     });
-    return response;
   }
 
   return {

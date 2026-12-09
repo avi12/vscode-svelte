@@ -20,7 +20,7 @@ const { addPending, loaderLine, replacement, settlePending } = require("./guard/
 const { describeError, logDisposeErrors } = require("./log.cjs");
 const { createOwnerLookup } = require("./module-graph.cjs");
 const { PlanKind, planSwap, restartOf, RestartScope } = require("./changes/plan.cjs");
-const { listenForSignals } = require("./signals.cjs");
+const { listenForSignals } = require("./signal/signals.cjs");
 const { failedNames } = require("./state/states.cjs");
 const { createSwapper } = require("./swapper.cjs");
 

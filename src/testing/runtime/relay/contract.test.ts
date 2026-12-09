@@ -66,6 +66,6 @@ describe("relay contract", () => {
   it("decodes every answer of the fixtures", () => {
     const answers = createAnswerSchema(z);
     const types = lines("events.jsonl").map(line => answers.parse(line).type);
-    assert.deepEqual(types.toSorted(), Object.values(RelayEvent).toSorted());
+    assert.deepEqual([...new Set(types)].toSorted(), Object.values(RelayEvent).toSorted());
   });
 });

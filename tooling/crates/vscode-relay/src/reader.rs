@@ -48,6 +48,7 @@ impl Reading {
             Err(failure) => Event::Error {
                 id,
                 message: failure.to_string(),
+                reason: Some(failure.reason()),
             },
         };
         // A closed pipe ends the relay by itself

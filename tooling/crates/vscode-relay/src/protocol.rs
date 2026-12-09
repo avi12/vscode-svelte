@@ -109,6 +109,30 @@ pub(crate) enum Failure {
     Stalled,
 }
 
+/// The kind of a `Failure`, which the wire carries beside the message.
+#[cfg_attr(test, derive(schemars::JsonSchema))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum Reason {
+    /// The connection failed.
+    Upstream,
+    /// A newer generation reads the response.
+    TakenOver,
+    /// The response sat unread too long.
+    Stalled,
+}
+
+impl Failure {
+    /// The kind the wire names.
+    pub(crate) fn reason(&self) -> Reason {
+        match self {
+            Self::Upstream(_) => Reason::Upstream,
+            Self::TakenOver => Reason::TakenOver,
+            Self::Stalled => Reason::Stalled,
+        }
+    }
+}
+
 #[cfg_attr(test, derive(schemars::JsonSchema))]
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -159,6 +183,9 @@ pub(crate) enum Event {
     Error {
         id: RequestId,
         message: String,
+        /// Why, when a `Failure` is the cause; a refused line names none.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        reason: Option<Reason>,
     },
 }
 

@@ -2,3 +2,6 @@
 {"chunk":{"id":1,"data":"aGVsbG8="}}
 {"end":{"id":1}}
 {"error":{"id":2,"message":"connection refused"}}
+{"error":{"id":3,"message":"connection refused","reason":"upstream"}}
+{"error":{"id":4,"message":"the response is over the relay's limit and the newer code that asked for it reads it","reason":"taken-over"}}
+{"error":{"id":5,"message":"the response was left unread too long","reason":"stalled"}}
