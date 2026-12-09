@@ -6,7 +6,7 @@ import { loadDevSettings } from "#commands/vite-config.ts";
 import type * as runner from "#runtime/native/options.cjs";
 import { hostConfigFile, pagesOrigin } from "#shared/config.ts";
 import type { ConfiguredExtension } from "#shared/config.ts";
-import { sourceAliases, SourceSide } from "#shared/installed/source-packages.ts";
+import { sourceAliases } from "#shared/installed/source-packages.ts";
 import { loaderEntryOf, mainSchema, readManifest } from "#shared/manifest/manifest.ts";
 import { Binary, ensureServerBinary } from "#shared/native/native-binary.ts";
 import { DEV_ORIGIN_GLOBAL, ENTRYPOINTS_FOLDER, HOST_SWAP_MESSAGE, PAGE_ENTRY } from "#shared/protocol.ts";
@@ -31,8 +31,7 @@ export async function loaderFor({ root, config }: ConfiguredExtension) {
   const { aliases, defines, hasPlugins } = await loadDevSettings({
     importVite: importHostVite,
     root,
-    file,
-    isRunningPlugins: true
+    file
   });
 
   // An extension of contributions alone, such as a theme, has no entry: the loader is it, so its contributions swap
@@ -51,13 +50,7 @@ export async function loaderFor({ root, config }: ConfiguredExtension) {
       relayBinary: ensureServerBinary({ name: Binary.RELAY }),
       rootAlias: config.rootAlias,
       // After the config's own, which win
-      aliases: [
-        ...aliases,
-        ...sourceAliases({
-          root,
-          side: SourceSide.HOST
-        })
-      ],
+      aliases: [...aliases, ...sourceAliases(root)],
       defines,
       ...(hasPlugins && file ? { pluginConfig: file } : {}),
       swapMessage: HOST_SWAP_MESSAGE,

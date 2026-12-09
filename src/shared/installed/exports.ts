@@ -66,7 +66,7 @@ export function exportTargets({
   conditions: ReadonlySet<string>;
 }) {
   if (manifest["exports"] === undefined) {
-    const entry = [manifest["svelte"], manifest["module"], manifest["main"]].find(field => typeof field === "string");
+    const entry = [manifest["module"], manifest["main"]].find(field => typeof field === "string");
     return typeof entry === "string" ? [["", path.posix.normalize(entry)] as const] : [];
   }
 

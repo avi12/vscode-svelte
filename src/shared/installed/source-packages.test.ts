@@ -5,7 +5,7 @@ import path from "node:path";
 import { test } from "node:test";
 import type { TestContext } from "node:test";
 
-import { sourceAliases, SourceSide } from "./source-packages.ts";
+import { sourceAliases } from "./source-packages.ts";
 
 function write({ root, file, content }: { root: string; file: string; content: string }) {
   mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
@@ -67,13 +67,8 @@ function extension(context: TestContext) {
     }
   });
 
-  function aliases(side: (typeof SourceSide)[keyof typeof SourceSide]) {
-    const found = new Map(
-      sourceAliases({
-        root,
-        side
-      })
-    );
+  function aliases() {
+    const found = new Map(sourceAliases(root));
     // `<mirrors>/<name>/package`, the folder alias of each
     for (const [find, folder] of found) {
       if (path.basename(folder) === "package") {
@@ -92,27 +87,21 @@ function extension(context: TestContext) {
   };
 }
 
-test("the pages compile the libraries that ship components, and those they need", context => {
-  const found = extension(context).aliases(SourceSide.PAGES);
-  assert.deepEqual([...found.keys()], ["@ui/kit$", "@ui/kit/parts/Button$", "@ui/kit", "icons$", "icons"]);
-  assert.ok(existsSync(found.get("@ui/kit/parts/Button$") ?? ""));
-});
-
-test("the host modules compile only the packages that ship TypeScript", context => {
-  const found = extension(context).aliases(SourceSide.HOST);
+test("mirrors only the packages that ship TypeScript", context => {
+  const found = extension(context).aliases();
   assert.deepEqual([...found.keys()], ["typed/entry$", "typed"]);
 });
 
 test("an upgrade reaches the mirror, files that are gone included", context => {
   const { root, aliases } = extension(context);
-  const copy = aliases(SourceSide.PAGES).get("icons") ?? "";
+  const copy = aliases().get("typed") ?? "";
   write({
     root,
-    file: "node_modules/icons/New.svelte",
-    content: "<b></b>"
+    file: "node_modules/typed/added.ts",
+    content: "export {};"
   });
-  rmSync(path.join(root, "node_modules/icons/Icon.svelte"));
-  aliases(SourceSide.PAGES);
-  assert.ok(existsSync(path.join(copy, "New.svelte")));
-  assert.ok(!existsSync(path.join(copy, "Icon.svelte")));
+  rmSync(path.join(root, "node_modules/typed/entry.ts"));
+  aliases();
+  assert.ok(existsSync(path.join(copy, "added.ts")));
+  assert.ok(!existsSync(path.join(copy, "entry.ts")));
 });
