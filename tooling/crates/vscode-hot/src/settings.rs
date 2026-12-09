@@ -15,6 +15,8 @@ const SIGNAL: &str = "--settings-changed";
 const TSCONFIG_STEM: &str = "tsconfig";
 const TSCONFIG_EXTENSION: &str = ".json";
 const ENV_FILE: &str = ".env";
+/// The extension of any file a tsconfig may extend.
+const JSON_EXTENSION: &str = "json";
 
 /// Whether `name` is a tsconfig or a `.env` file of any variant.
 fn is_settings(name: &str) -> bool {
@@ -50,7 +52,9 @@ fn digest(root: &Path) -> u64 {
 
 /// Whether an event may be of a settings file; an extended one may be any `.json` file.
 fn may_be_settings(path: &Path) -> bool {
-    let is_json = path.extension().is_some_and(|found| found == "json");
+    let is_json = path
+        .extension()
+        .is_some_and(|found| found == JSON_EXTENSION);
     is_json
         || path
             .file_name()
@@ -99,9 +103,7 @@ fn watch(root: PathBuf, line: OsString) -> notify::Result<RecommendedWatcher> {
 
 /// Takes the flag this program adds out of `arguments`, and watches as it asks.
 pub(crate) fn take(arguments: &mut Vec<OsString>) -> Option<RecommendedWatcher> {
-    let position = arguments.iter().position(|found| found == SIGNAL)?;
-    let line = arguments.get(position + 1)?.clone();
-    arguments.drain(position..position + 2);
+    let line = crate::take_value(arguments, SIGNAL)?;
     let root = PathBuf::from(vscode_sources::value_of(
         arguments,
         vscode_sources::ROOT_FLAG,

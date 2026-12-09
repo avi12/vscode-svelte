@@ -9,6 +9,7 @@
 //! with which dependencies resolve for a web extension host. The loader also passes `--protocol <n>`
 //! first, which must be the one this binary was built with.
 
+use std::ffi::OsString;
 use std::process::ExitCode;
 
 mod protocol;
@@ -19,12 +20,20 @@ const FRAMEWORK: &str = "--framework";
 const COMPILE_SCRIPTS: &str = "--compile-scripts";
 
 /// Takes `flag` out of `arguments`; whether it was there.
-fn take(arguments: &mut Vec<std::ffi::OsString>, flag: &str) -> bool {
+fn take_flag(arguments: &mut Vec<OsString>, flag: &str) -> bool {
     let Some(position) = arguments.iter().position(|found| found == flag) else {
         return false;
     };
     arguments.remove(position);
     true
+}
+
+/// Takes `flag` and the value that follows it out of `arguments`; nothing when either is missing.
+fn take_value(arguments: &mut Vec<OsString>, flag: &str) -> Option<OsString> {
+    let position = arguments.iter().position(|found| found == flag)?;
+    let value = arguments.get(position + 1)?.clone();
+    arguments.drain(position..=position + 1);
+    Some(value)
 }
 
 fn main() -> ExitCode {
@@ -35,12 +44,12 @@ fn main() -> ExitCode {
     }
     // Alive as long as the server, which is what keeps it watching
     let _settings = settings::take(&mut arguments);
-    let mut profile = if take(&mut arguments, vscode_sources::WEB_FLAG) {
+    let mut profile = if take_flag(&mut arguments, vscode_sources::WEB_FLAG) {
         vscode_hot::web_extension_host()
     } else {
         vscode_hot::extension_host()
     };
-    if take(&mut arguments, COMPILE_SCRIPTS) {
+    if take_flag(&mut arguments, COMPILE_SCRIPTS) {
         profile = vscode_hot::compiling_scripts(profile);
     }
     let arguments = vscode_sources::watching_sources(arguments, Some(FRAMEWORK));
