@@ -5,6 +5,7 @@
 "use strict";
 const { createStore } = require("../../swap/kernel.cjs");
 const { documentOptions, needsNewDocument } = require("./document-options.cjs");
+const { pinOrigin } = require("./pin-origin.cjs");
 
 /** A page's script nonces, new at each rendering of the same page. */
 const NONCES = /nonce(?:="|-)[^"' ]*/gu;
@@ -108,8 +109,14 @@ function createShownPages(parts = {}) {
     const real = realOf(asked.get(webview) ?? webview.options);
     const isNewPage = pageOf(html) !== first.get(webview);
     const written = links(webview, html);
+    const open = shown.get(webview) ?? webview.html;
     const from = shown.get(webview) ?? written;
-    const to = isNewPage ? written : from;
+    // The open document's policy stays, so what runs in it stays on the origin that policy names
+    const pinned = pinOrigin({
+      open,
+      html: written
+    });
+    const to = isNewPage ? pinned : from;
     sendSources({
       webview,
       html: written
@@ -118,7 +125,7 @@ function createShownPages(parts = {}) {
       webview,
       next: real,
       current: webview.options,
-      policies: [policyOf(webview.html), policyOf(written)]
+      policies: [policyOf(webview.html), policyOf(pinned)]
     });
     clients.update({
       webview,
@@ -131,11 +138,12 @@ function createShownPages(parts = {}) {
     if (isNewDocument) {
       shown.set(webview, to);
       first.set(webview, pageOf(html));
+      // A document made anew is not held to the open one's origin
       next.set(
         webview,
         pageFor({
           webview,
-          written: to,
+          written: isNewPage ? written : to,
           options
         })
       );

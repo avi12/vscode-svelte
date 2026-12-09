@@ -8,8 +8,14 @@ import type * as vscode from "vscode";
 import { answer, routesFor } from "#runtime/live/webviews/page-client/bridge.cjs";
 import { createPageClients } from "#runtime/live/webviews/page-client/clients.cjs";
 import { withClient } from "#runtime/live/webviews/page-client/inject.cjs";
+import { originOf, pinOrigin, PUBLIC_BASE_META } from "#runtime/live/webviews/pin-origin.cjs";
 import { createShownPages } from "#runtime/live/webviews/shown-pages.cjs";
+import { PUBLIC_BASE_META as PROTOCOL_BASE_META } from "#shared/protocol.ts";
 import { fakeUri } from "#testing/window/fake-uri.ts";
+import { useFakeVscode } from "#testing/window/fake-vscode-module.ts";
+
+useFakeVscode();
+const { devPageHtml } = await import("#webview/webview.ts");
 
 const MESSAGE = "liveSwap";
 const KEY = `${MESSAGE}/page`;
@@ -211,4 +217,72 @@ test("a served root's files are read, and nothing outside it", async () => {
   assert.equal(await ask("logo.svg"), 200);
   assert.equal(await ask("%2e%2e/secret"), 401);
   assert.deepEqual(read, ["/other/logo.svg"]);
+});
+
+const SHELL = {
+  page: "counter",
+  cspSource: "https://file.example"
+};
+
+test("the shell's base meta is the one the page reads", () => {
+  assert.equal(PUBLIC_BASE_META, PROTOCOL_BASE_META);
+});
+
+test("a page is pinned to the open document's origin, in its policy and script alike", () => {
+  const open = devPageHtml({
+    ...SHELL,
+    origin: "http://localhost:5391"
+  });
+  const html = devPageHtml({
+    ...SHELL,
+    origin: "http://localhost:5392"
+  });
+  const pinned = pinOrigin({
+    open,
+    html
+  });
+  assert.equal(pinned, open);
+  assert.equal(originOf(pinned), "http://localhost:5391");
+  assert.doesNotMatch(pinned, /5392/u);
+  // Nothing to pin to, or nothing to change
+  assert.equal(
+    pinOrigin({
+      open: "<p></p>",
+      html
+    }),
+    html
+  );
+  assert.equal(
+    pinOrigin({
+      open,
+      html: open
+    }),
+    open
+  );
+});
+
+test("an open page stays on its origin through a port change, and a new document takes the new one", () => {
+  const { pages, webview, loads, posted } = setUp();
+  const old = devPageHtml({
+    ...SHELL,
+    origin: "http://localhost:5391"
+  });
+  const moved = devPageHtml({
+    ...SHELL,
+    origin: "http://localhost:5392"
+  });
+  pages.writeHtml(webview, old);
+  pages.hold(webview, "view");
+  pages.writeOptions(webview, { enableScripts: true });
+  pages.writeHtml(webview, moved);
+  assert.equal(loads.length, 1);
+  const [update] = posted;
+  assert.ok(update?.to?.includes("http://localhost:5391"));
+  assert.doesNotMatch(update?.to ?? "", /5392/u);
+  assert.match(webview.html, /5391/u);
+  // Hidden and not retained, the page is a new document on the new server
+  pages.discard(webview);
+  assert.equal(loads.length, 2);
+  assert.match(loads[1] ?? "", /http:\/\/localhost:5392/u);
+  assert.doesNotMatch(loads[1] ?? "", /5391/u);
 });
