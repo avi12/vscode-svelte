@@ -290,3 +290,44 @@ fn nothing_is_built_in_without_proposals() -> Result<(), Box<dyn std::error::Err
     }
     Ok(())
 }
+
+#[test]
+fn the_plan_marks_the_carrier_so_the_loader_can_tell_it_from_the_rest(
+) -> Result<(), Box<dyn std::error::Error>> {
+    let root = tempfile::tempdir()?;
+    let installed = tempfile::tempdir()?;
+    let source = json!({
+        "publisher": "me",
+        "name": "sample",
+        "version": "1.0.0",
+        "enabledApiProposals": ["chatSessionsProvider"],
+        "contributes": {
+            "commands": [{ "command": "a", "title": "A" }],
+            "chatSessions": [{ "type": "agent" }]
+        }
+    });
+    fs::write(root.path().join("package.json"), source.to_string())?;
+    let manifest = manifest::read(root.path())?;
+    let identity = manifest::identity(&manifest, root.path())?;
+    let names = CompanionFiles::sample();
+    sync(installed.path(), root.path(), &identity, &manifest, &names)?;
+    let plan_file = installed.path().join(&names.folder).join(&names.plan);
+    let plan: Value = serde_json::from_str(&fs::read_to_string(plan_file)?)?;
+    let marked: Vec<(bool, bool)> = plan["extensions"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|companion| {
+            let id = companion["id"].as_str().unwrap_or_default();
+            (
+                id.contains("-gated-"),
+                companion["isBuiltin"] == json!(true),
+            )
+        })
+        .collect();
+    assert_eq!(marked.len(), 2);
+    assert!(marked
+        .iter()
+        .all(|(is_carrier, is_builtin)| is_carrier == is_builtin));
+    Ok(())
+}

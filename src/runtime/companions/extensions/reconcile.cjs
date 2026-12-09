@@ -8,6 +8,8 @@ const { Route, RouteError } = require("../route-failure.cjs");
 /** How long VS Code may take to follow its list, and how often it is asked. */
 const TIMEOUT_MILLISECONDS = 15_000;
 const POLL_MILLISECONDS = 50;
+/** How long VS Code is left to see a dropped companion gone from its list before the list names it again. */
+const REAPPEAR_MILLISECONDS = 1000;
 /** How many polls apart the list is written again, should the change be missing from it. */
 const REWRITE_POLLS = 20;
 /** The setting the restyle companion gives a default to, and the key in it. */
@@ -46,6 +48,7 @@ function delay(milliseconds) {
  * @property {string[]} [kinds]  The contribution points it holds
  * @property {string[]} touch  Theme files VS Code reads again once touched
  * @property {boolean} isAfterOthers  Added once the others took effect
+ * @property {boolean} [isBuiltin]  VS Code ranks it as built in, so it drops it as a window loads
  */
 /**
  * @typedef {object} Plan
@@ -179,6 +182,28 @@ function createReconciler({ vscode, io, visibleViews, timeout = TIMEOUT_MILLISEC
   }
 
   /**
+   * Lists again each built-in companion the list holds but VS Code does not run: as a window loads it skips a built-in
+   * extension that no system extension matches, and its list still names it. Taken off the list and put back, which is
+   * what adds it while the window runs, it is added again with what it carries.
+   * @param {{ wanted: Companion[], held: Set<string> }} parts  The plan's companions, and the ids the list names
+   * @returns {Promise<Companion[]>} The companions that were added again
+   */
+  async function restoreDropped({ wanted, held }) {
+    const isUnverifiable = io.followMilliseconds !== undefined;
+    const dropped = isUnverifiable
+      ? []
+      : wanted.filter(({ id, isBuiltin }) => isBuiltin && held.has(id) && !isListed(id));
+    if (dropped.length === 0) {
+      return [];
+    }
+
+    await remove(dropped.map(({ id }) => id));
+    await delay(REAPPEAR_MILLISECONDS);
+    await add(dropped);
+    return dropped;
+  }
+
+  /**
    * Brings what VS Code holds to the plan.
    * @param {Plan} plan
    * @returns {Promise<{ added: Companion[], removed: string[] }>}
@@ -192,7 +217,10 @@ function createReconciler({ vscode, io, visibleViews, timeout = TIMEOUT_MILLISEC
     const isUnchanged = removed.length === 0 && added.length === 0;
     if (isUnchanged) {
       return {
-        added,
+        added: await restoreDropped({
+          wanted: plan.extensions,
+          held: new Set(held)
+        }),
         removed
       };
     }
@@ -207,11 +235,15 @@ function createReconciler({ vscode, io, visibleViews, timeout = TIMEOUT_MILLISEC
     await remove(removed);
     await add(added.filter(({ id, isAfterOthers }) => !isOverlapping(id) && !isAfterOthers));
     await add(added.filter(({ isAfterOthers }) => isAfterOthers));
+    const restored = await restoreDropped({
+      wanted: plan.extensions,
+      held: new Set(held)
+    });
     // A product icon theme added anew may keep the one before it applied until its file is read again
     await io.touch(added.flatMap(({ touch }) => touch));
     await showAgain(added.flatMap(({ views }) => views).filter(view => shown.includes(view)));
     return {
-      added,
+      added: [...added, ...restored],
       removed
     };
   }

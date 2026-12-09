@@ -98,12 +98,21 @@ A companion keeps the id it was first installed under (`publisher.name-hot-...`,
 companions), so renaming the extension swaps none of them and what they hold open stays open. The docs links still name
 the extension's current id. The webview views the old loader left open are bound to the new loader's providers
 
-If the extension declares `enabledApiProposals`, the one companion that carries the contributions VS Code gates on them
-(`chatSessions`, `languageModelChatProviders`) is written as a built-in extension, which VS Code keeps the proposals of
-without a flag. The cost: `--disable-extensions` does not disable that companion. The runtime checks that it kept its
-proposals; if not, a status bar item stands in for each chat session type. `vscode-svelte dev --enable-proposed-api`
-(or `install`) is your consent to list the extension in VS Code's `argv.json`, for the extension's own code; nothing
-writes the file without it, and VS Code reads it once at startup, so `dev` tells you to restart
+If the extension declares `enabledApiProposals`, the contributions VS Code gates on them (`chatSessions`,
+`languageModelChatProviders`) live in two places, and a window uses exactly one. The cold-start rule:
+
+- A window started with the extension's id in `argv.json` (`enable-proposed-api`) loads them from the installed
+  manifest, as it loads the extension, so chat is there from the first moment. The loader sees that they survived and
+  lists no carrier: it takes the carrier off the list, and nothing registers a type twice
+- A window started without the id gets them from one carrier companion, written as a built-in extension, which VS Code
+  keeps the proposals of while the window runs. VS Code drops a built-in extension that no system extension matches each
+  time a window loads, so after a reload the carrier is gone for the first second or two; the loader takes it off the
+  list and puts it back as soon as it runs, with no reload, and the types register again. Until then, and for a type
+  added since the window loaded, a status bar item opens a session. The cost: `--disable-extensions` does not disable
+  the carrier
+
+`vscode-svelte dev --enable-proposed-api` (or `install`) is your consent to list the extension in VS Code's `argv.json`;
+nothing writes the file without it, and VS Code reads it once at startup, so `dev` tells you to restart
 
 ### Manifest
 
@@ -123,7 +132,7 @@ writes the file without it, and VS Code reads it once at startup, so `dev` tells
 | `browser`                                          | Nothing to apply: a desktop window runs `main`                                                                                                                     |
 | `extensionKind`                                    | Nothing to apply in a local window; a remote one keeps the host it picked, and `dev` says so                                                                       |
 | `contributes.chatSessions` (proposed)              | Carried by a built-in companion, so a new type registers live; if VS Code drops its proposals, a status bar item opens a session of it                             |
-| A proposed API in `enabledApiProposals`            | Your code can call it after one restart that lists the extension (`dev --enable-proposed-api` writes `argv.json`); the contributions gated on it need nothing      |
+| A proposed API in `enabledApiProposals`            | Your code can call it after one restart that lists the extension (`dev --enable-proposed-api` writes `argv.json`); the contributions gated on it come back by themselves after a reload      |
 
 The window's own copy of the manifest, which Running Extensions and the trust banner show, stays until you reload it.
 The first TypeScript plugin restarts tsserver once. Behind the proxy a plugin has another name to tsserver, so

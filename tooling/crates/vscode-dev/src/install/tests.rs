@@ -174,7 +174,7 @@ fn leaves_the_contributions_to_companions_and_activates_the_extension(
 }
 
 #[test]
-fn always_holds_the_markdown_plugin_flag_and_never_a_chat_session_a_companion_carries(
+fn holds_the_markdown_plugin_flag_and_the_gated_contributions_and_no_other_contribution(
 ) -> Result<(), Box<dyn std::error::Error>> {
     let fixture = fixture(&sample())?;
     fixture.install()?;
@@ -183,18 +183,26 @@ fn always_holds_the_markdown_plugin_flag_and_never_a_chat_session_a_companion_ca
     manifest["contributes"] = json!({
         "markdown.markdownItPlugins": true,
         "chatSessions": [{ "type": "sample" }],
+        "languageModelChatProviders": [{ "vendor": "sample" }],
         "commands": [{ "command": "sample.run" }]
     });
     fixture.write_source(&manifest)?;
-    // The type lives in the carrier companion only, so a window started with
-    // `--enable-proposed-api` for the installed id does not register it twice
-    assert!(!fixture.install()?.is_manifest_changed);
-    assert_eq!(fixture.manifest()?["contributes"], kept);
+    // A window started with the extension in `argv.json` registers them as it loads, so the
+    // installed manifest holds them as well as the carrier companion
+    assert!(fixture.install()?.is_manifest_changed);
+    assert_eq!(
+        fixture.manifest()?["contributes"],
+        json!({
+            "markdown.markdownItPlugins": true,
+            "chatSessions": [{ "type": "sample" }],
+            "languageModelChatProviders": [{ "vendor": "sample" }]
+        })
+    );
     manifest["contributes"]["commands"] = json!([]);
     fixture.write_source(&manifest)?;
     assert!(!fixture.install()?.is_manifest_changed);
     fixture.write_source(&sample())?;
-    assert!(!fixture.install()?.is_manifest_changed);
+    assert!(fixture.install()?.is_manifest_changed);
     assert_eq!(fixture.manifest()?["contributes"], kept);
     Ok(())
 }
