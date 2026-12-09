@@ -27,6 +27,8 @@ pub fn extension_host() -> Profile {
         compiled_suffixes: Vec::new(),
         env_prefix: ENV_PREFIX.to_owned(),
         mode: MODE.to_owned(),
+        // The extension host imports them natively, as `build` leaves them to Node
+        is_serving_dependencies: false,
     }
 }
 
