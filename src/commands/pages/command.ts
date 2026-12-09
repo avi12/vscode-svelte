@@ -8,6 +8,7 @@ import { runnableCopy } from "#runtime/native/runnable-copy.cjs";
 import { pagesConfigFile } from "#shared/config.ts";
 import type { ConfiguredExtension, DevConfig } from "#shared/config.ts";
 import { entrypointsOf } from "#shared/entrypoints.ts";
+import { sourceAliases, SourceSide } from "#shared/installed/source-packages.ts";
 import { Binary, ensureServerBinary } from "#shared/native/native-binary.ts";
 import { PUBLIC_FOLDER } from "#shared/protocol.ts";
 import { importOwnVite } from "#shared/vite/own-vite.ts";
@@ -50,6 +51,10 @@ export async function pagesCommand({ root, config }: ConfiguredExtension) {
     root,
     isEnabled: config.rootAlias
   }).map(({ find, replacement }) => [String(find), path.resolve(root, replacement)] as const);
+  const installed = sourceAliases({
+    root,
+    side: SourceSide.PAGES
+  });
   return {
     // A copy, so `cargo` can build the next one while this one serves
     program: runnableCopy({ binary: ensureServerBinary({ name: Binary.PAGES }) }),
@@ -59,7 +64,7 @@ export async function pagesCommand({ root, config }: ConfiguredExtension) {
       ["--port", String(config.port)],
       ["--public", path.join(root, PUBLIC_FOLDER)],
       ["--node", process.execPath],
-      [...aliases, ...own].flatMap(([find, replacement]) => ["--alias", `${find}=${replacement}`]),
+      [...aliases, ...own, ...installed].flatMap(([find, replacement]) => ["--alias", `${find}=${replacement}`]),
       defines.flatMap(([name, value]) => ["--define", `${name}=${value}`]),
       remoteArguments(config.remote)
     ].flat(),
