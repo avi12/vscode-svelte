@@ -1,6 +1,7 @@
 //! The command line.
 
 use std::ffi::{OsStr, OsString};
+use std::iter::Peekable;
 use std::path::{Path, PathBuf};
 
 use vscode_sources::{MANIFEST_FILE, WEB_FLAG};
@@ -78,63 +79,116 @@ struct Given {
     consent: Consent,
 }
 
+/// The word before the options that says to do something other than develop.
+#[derive(Debug, Clone, Copy)]
+enum Subcommand {
+    Install,
+    Compile,
+    Gen,
+    Check,
+}
+
+impl Subcommand {
+    fn named(word: &OsString) -> Option<Self> {
+        match word.to_str()? {
+            INSTALL => Some(Self::Install),
+            COMPILE => Some(Self::Compile),
+            GEN => Some(Self::Gen),
+            CHECK => Some(Self::Check),
+            _ => None,
+        }
+    }
+
+    /// The mode it asks for, with the words that belong to it taken from `arguments`.
+    fn mode(self, arguments: &mut Peekable<impl Iterator<Item = OsString>>) -> Result<Mode> {
+        match self {
+            Self::Install => Ok(Mode::Install),
+            Self::Compile => {
+                arguments
+                    .next_if(|name| name == COMPILE_RUNTIME)
+                    .ok_or(Error::Usage)?;
+                let is_clean = arguments.next_if(|flag| flag == CLEAN_FLAG).is_some();
+                Ok(Mode::CompileRuntime(if is_clean {
+                    CompileRuntime::Clean
+                } else {
+                    CompileRuntime::Write
+                }))
+            }
+            Self::Gen => {
+                arguments
+                    .next_if(|name| name == GEN_API)
+                    .ok_or(Error::Usage)?;
+                let is_check = arguments.next_if(|flag| flag == CHECK_FLAG).is_some();
+                Ok(Mode::GenApi(if is_check {
+                    vscode_api::Mode::Check
+                } else {
+                    vscode_api::Mode::Write
+                }))
+            }
+            Self::Check => {
+                let name = arguments.next().ok_or(Error::Usage)?;
+                let kind = name.to_str().and_then(Kind::named).ok_or(Error::Usage)?;
+                Ok(Mode::Check(kind))
+            }
+        }
+    }
+}
+
+/// An option, which only some modes take.
+#[derive(Debug, Clone, Copy)]
+enum Flag {
+    ExtensionsDirectory,
+    EnableProposedApi,
+    Web,
+    Entrypoints,
+}
+
+impl Flag {
+    fn taken_by(mode: Mode, argument: &OsStr) -> Option<Self> {
+        let is_installing = matches!(mode, Mode::Install | Mode::Develop);
+        let is_developing = matches!(mode, Mode::Develop);
+        let is_checking = matches!(mode, Mode::Check(_));
+        match argument.to_str()? {
+            EXTENSIONS_DIRECTORY => Some(Self::ExtensionsDirectory),
+            ENABLE_PROPOSED_API if is_installing => Some(Self::EnableProposedApi),
+            WEB_FLAG if is_developing => Some(Self::Web),
+            ENTRYPOINTS if is_checking => Some(Self::Entrypoints),
+            _ => None,
+        }
+    }
+}
+
 fn given(arguments: impl IntoIterator<Item = OsString>) -> Result<Given> {
     let mut given = Given::default();
     let mut arguments = arguments.into_iter().peekable();
     let is_start = arguments.next_if(|first| first == START).is_some();
-    if !is_start && arguments.next_if(|first| first == INSTALL).is_some() {
-        given.mode = Mode::Install;
-    } else if !is_start && arguments.next_if(|first| first == COMPILE).is_some() {
-        arguments
-            .next_if(|name| name == COMPILE_RUNTIME)
-            .ok_or(Error::Usage)?;
-        let is_clean = arguments.next_if(|flag| flag == CLEAN_FLAG).is_some();
-        given.mode = Mode::CompileRuntime(if is_clean {
-            CompileRuntime::Clean
-        } else {
-            CompileRuntime::Write
-        });
-    } else if !is_start && arguments.next_if(|first| first == GEN).is_some() {
-        arguments
-            .next_if(|name| name == GEN_API)
-            .ok_or(Error::Usage)?;
-        let is_check = arguments.next_if(|flag| flag == CHECK_FLAG).is_some();
-        given.mode = Mode::GenApi(if is_check {
-            vscode_api::Mode::Check
-        } else {
-            vscode_api::Mode::Write
-        });
-    } else if !is_start && arguments.next_if(|first| first == CHECK).is_some() {
-        let name = arguments.next().ok_or(Error::Usage)?;
-        let kind = name.to_str().and_then(Kind::named).ok_or(Error::Usage)?;
-        given.mode = Mode::Check(kind);
+    let subcommand = arguments
+        .peek()
+        .and_then(Subcommand::named)
+        .filter(|_| !is_start);
+    if let Some(found) = subcommand {
+        arguments.next();
+        given.mode = found.mode(&mut arguments)?;
     }
     while let Some(argument) = arguments.next() {
-        if argument == EXTENSIONS_DIRECTORY {
-            given.extensions_directory = Some(arguments.next().ok_or(Error::Usage)?);
-            continue;
+        match Flag::taken_by(given.mode, &argument) {
+            Some(Flag::ExtensionsDirectory) => {
+                given.extensions_directory = Some(arguments.next().ok_or(Error::Usage)?);
+            }
+            Some(Flag::EnableProposedApi) => given.consent = Consent::Given,
+            Some(Flag::Web) => given.is_web = true,
+            Some(Flag::Entrypoints) => {
+                given.entrypoints = Some(arguments.next().ok_or(Error::Usage)?);
+            }
+            None => {
+                let is_option = argument.to_str().is_some_and(|text| text.starts_with('-'));
+                let is_expected = is_start && !is_option && given.target.is_none();
+                if !is_expected {
+                    return Err(Error::Usage);
+                }
+                given.target = Some(argument);
+            }
         }
-        let is_installing = matches!(given.mode, Mode::Install | Mode::Develop);
-        if is_installing && argument == ENABLE_PROPOSED_API {
-            given.consent = Consent::Given;
-            continue;
-        }
-        let is_develop = given.mode == Mode::Develop;
-        if is_develop && argument == WEB_FLAG {
-            given.is_web = true;
-            continue;
-        }
-        let is_check = matches!(given.mode, Mode::Check(_));
-        if is_check && argument == ENTRYPOINTS {
-            given.entrypoints = Some(arguments.next().ok_or(Error::Usage)?);
-            continue;
-        }
-        let is_option = argument.to_str().is_some_and(|text| text.starts_with('-'));
-        let is_expected = is_start && !is_option && given.target.is_none();
-        if !is_expected {
-            return Err(Error::Usage);
-        }
-        given.target = Some(argument);
     }
     let is_missing_target = is_start && given.target.is_none();
     if is_missing_target {
@@ -207,7 +261,8 @@ pub(crate) fn parse(arguments: impl IntoIterator<Item = OsString>) -> Result<Opt
         set_up(&options)?;
     }
     let is_manifest_needed = !matches!(options.mode, Mode::CompileRuntime(_));
-    if is_manifest_needed && !options.root.join(MANIFEST_FILE).is_file() {
+    let is_manifest_missing = is_manifest_needed && !options.root.join(MANIFEST_FILE).is_file();
+    if is_manifest_missing {
         return Err(Error::NoManifest(options.root));
     }
     Ok(options)
