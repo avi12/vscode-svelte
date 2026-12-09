@@ -22,6 +22,14 @@ const isAnything = createGuard(z.unknown());
 const isStat = createGuard(fileStatSchema);
 const isNothing = createGuard(z.undefined());
 
+/** One of the calls that change files and answer nothing. */
+async function changeFiles(request: Parameters<typeof requestHost>[0]["call"]) {
+  await requestHost({
+    call: request,
+    isAnswer: isNothing
+  });
+}
+
 /** Paths are relative to a workspace folder, `/` separated; the host reads only what its `allow.files` covers. */
 export const workspace = {
   /** Reads settings of `section`, as far as the host's `allow.configuration` covers them. */
@@ -134,6 +142,48 @@ export const workspace = {
           }
         },
         isAnswer: isNothing
+      });
+    },
+    /** Creates a folder in an existing one the host's `allow.writableFiles` covers. */
+    createDirectory(path: string, options: FolderOptions = {}) {
+      return changeFiles({
+        method: WINDOW_METHOD.CREATE_DIRECTORY,
+        args: {
+          ...options,
+          path
+        }
+      });
+    },
+    /** Moves a file or folder to the trash; `recursive` is needed for a folder with content. */
+    delete(path: string, options: FolderOptions & { recursive?: boolean } = {}) {
+      return changeFiles({
+        method: WINDOW_METHOD.DELETE,
+        args: {
+          ...options,
+          path
+        }
+      });
+    },
+    /** Moves `path` to `to`, both covered by `allow.writableFiles`. */
+    rename(path: string, to: string, options: FolderOptions & { overwrite?: boolean } = {}) {
+      return changeFiles({
+        method: WINDOW_METHOD.RENAME,
+        args: {
+          ...options,
+          path,
+          to
+        }
+      });
+    },
+    /** Copies `path` to `to`, both covered by `allow.writableFiles`. */
+    copy(path: string, to: string, options: FolderOptions & { overwrite?: boolean } = {}) {
+      return changeFiles({
+        method: WINDOW_METHOD.COPY,
+        args: {
+          ...options,
+          path,
+          to
+        }
       });
     }
   }

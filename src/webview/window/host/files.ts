@@ -43,7 +43,7 @@ async function attempt<Result>({
 }
 
 /** The URI of `target` and what is there, refusing a link anywhere below the workspace folder: it may lead out. */
-async function locate({ path, folder }: FileTarget) {
+export async function locate({ path, folder }: FileTarget) {
   let uri: Uri = folderUri(folder);
   let stat: FileStat | undefined;
   for (const name of path === "" ? [] : path.split("/")) {

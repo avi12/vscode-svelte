@@ -1,4 +1,5 @@
 // What a page may ask of the host. Nothing is allowed unless the extension names it
+import type { ApiAllowance } from "#webview/api/host/allowance.ts";
 import type { WindowCall } from "#webview/window/protocol.ts";
 import { WINDOW_EVENT, WINDOW_METHOD } from "#webview/window/schema/names.ts";
 import type { WindowEvent, WindowMethod } from "#webview/window/schema/names.ts";
@@ -12,7 +13,12 @@ type ScopedMethod =
   | typeof WINDOW_METHOD.READ_FILE
   | typeof WINDOW_METHOD.READ_DIRECTORY
   | typeof WINDOW_METHOD.STAT
-  | typeof WINDOW_METHOD.WRITE_FILE;
+  | typeof WINDOW_METHOD.WRITE_FILE
+  | typeof WINDOW_METHOD.CREATE_DIRECTORY
+  | typeof WINDOW_METHOD.DELETE
+  | typeof WINDOW_METHOD.RENAME
+  | typeof WINDOW_METHOD.COPY
+  | typeof WINDOW_METHOD.FETCH;
 
 /** The events allowed by naming what they may reach. */
 type ScopedEvent = typeof WINDOW_EVENT.CHANGE_CONFIGURATION | typeof WINDOW_EVENT.WATCH_FILES;
@@ -44,6 +50,14 @@ export interface WindowAllowance {
   writableFiles?: readonly string[];
   /** The URI schemes `env.openExternal` may open; `https` and `mailto` when omitted. */
   externalSchemes?: readonly string[];
+  /** The origins (`https://api.example.com`) the host may `fetch` for a page whose own `fetch` CORS stops; none when omitted. */
+  fetchOrigins?: readonly string[];
+  /**
+   * The rest of the VS Code API, through the typed client of `vscode-svelte/api`: whole namespaces, or single members.
+   * Terminals, tasks, debugging, authentication and secrets are never reachable, and what the lists above scope (commands,
+   * settings, files, the clipboard) stays with them.
+   */
+  api?: ApiAllowance;
 }
 
 /** What a method named in `methods` is further bound to: nothing, or the readable files. */
@@ -155,11 +169,33 @@ export function refusalOf({ allow, call }: { allow: WindowAllowance; call: Windo
         path: call.args.path
       });
     case WINDOW_METHOD.WRITE_FILE:
+    case WINDOW_METHOD.CREATE_DIRECTORY:
+    case WINDOW_METHOD.DELETE:
       return pathRefusal({
         allow,
         path: call.args.path,
         isWrite: true
       });
+    case WINDOW_METHOD.FETCH: {
+      const { origin } = new URL(call.args.url);
+      return allow.fetchOrigins?.includes(origin) === true ? undefined : `The page may not fetch from "${origin}"`;
+    }
+
+    case WINDOW_METHOD.RENAME:
+    case WINDOW_METHOD.COPY:
+      // Both ends are written: a move removes the source, a copy makes the target
+      return (
+        pathRefusal({
+          allow,
+          path: call.args.path,
+          isWrite: true
+        }) ??
+        pathRefusal({
+          allow,
+          path: call.args.to,
+          isWrite: true
+        })
+      );
     default: {
       if (!allow.methods?.includes(call.method)) {
         return `The page may not call ${call.method}`;

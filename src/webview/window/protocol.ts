@@ -10,7 +10,14 @@ import { inputBoxOptionsSchema, messageArgumentsSchema, openDialogOptionsSchema 
 import { optionalText, progressOptionsSchema, quickPickItemSchema } from "./schema/ui.ts";
 import { quickPickOptionsSchema, saveDialogOptionsSchema } from "./schema/ui.ts";
 import { fileTargetSchema, settingSchema, showTextDocumentSchema, subscriptionSchema } from "./schema/workspace.ts";
-import { updateConfigurationSchema, workspaceFolderPickSchema, writeFileSchema } from "./schema/workspace.ts";
+import {
+  deleteSchema,
+  relayFetchSchema,
+  transferSchema,
+  updateConfigurationSchema,
+  workspaceFolderPickSchema,
+  writeFileSchema
+} from "./schema/workspace.ts";
 
 /** The key of every message of the window bridge, which keeps them apart from the extension's own. */
 export const WINDOW_MESSAGE = "vscodeSvelteWindow";
@@ -101,6 +108,26 @@ const callSchema = z.discriminatedUnion("method", [
   callOf({
     method: WINDOW_METHOD.WRITE_FILE,
     args: writeFileSchema
+  }),
+  callOf({
+    method: WINDOW_METHOD.CREATE_DIRECTORY,
+    args: fileTargetSchema
+  }),
+  callOf({
+    method: WINDOW_METHOD.DELETE,
+    args: deleteSchema
+  }),
+  callOf({
+    method: WINDOW_METHOD.RENAME,
+    args: transferSchema
+  }),
+  callOf({
+    method: WINDOW_METHOD.COPY,
+    args: transferSchema
+  }),
+  callOf({
+    method: WINDOW_METHOD.FETCH,
+    args: relayFetchSchema
   }),
   callOf({
     method: WINDOW_METHOD.LANGUAGE,

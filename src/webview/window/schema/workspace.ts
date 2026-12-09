@@ -24,6 +24,35 @@ export const fileTargetSchema = z.object({
   folder: optionalText
 });
 
+/** A folder to remove with what is in it, or one file; the workspace folder itself is never removable. */
+export const deleteSchema = z.object({
+  ...fileTargetSchema.shape,
+  recursive: z.optional(z.boolean())
+});
+
+/** A move or copy inside one workspace folder: `path` to `to`, which must be free unless `overwrite`. */
+export const transferSchema = z.object({
+  ...fileTargetSchema.shape,
+  to: pathSchema,
+  overwrite: z.optional(z.boolean())
+});
+
+/** A request the host sends for a page whose own `fetch` CORS stops; the body crosses as base64. */
+export const relayFetchSchema = z.object({
+  url: z.url(),
+  method: z.string(),
+  headers: z.array(z.tuple([z.string(), z.string()])),
+  body: z.optional(z.string())
+});
+
+/** What the host answers of it, the body again as base64. */
+export const relayedResponseSchema = z.object({
+  status: z.int(),
+  statusText: z.string(),
+  headers: z.array(z.tuple([z.string(), z.string()])),
+  body: z.string()
+});
+
 const countSchema = z.int().check(z.gte(0));
 
 const positionSchema = z.object({

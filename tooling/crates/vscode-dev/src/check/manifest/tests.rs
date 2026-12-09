@@ -88,3 +88,14 @@ fn warns_of_a_container_that_lists_no_view_that_is_not_hidden(
     assert_eq!(messages(&manifest)?, expected);
     Ok(())
 }
+
+#[test]
+fn warns_of_a_proposal_the_api_tables_do_not_know() -> Result<(), Box<dyn std::error::Error>> {
+    let manifest = json!({ "enabledApiProposals": ["editorInsets@2", "notAProposal"] });
+    let expected = [
+        "warning: enabledApiProposals \"notAProposal\" is not a proposal of the API snapshot this vscode-svelte was built from, so its members are not in `vscode-svelte/vscode`",
+        "warning: enabledApiProposals: the Marketplace refuses to publish such an extension; run it with --enable-proposed-api",
+    ];
+    assert_eq!(messages(&manifest)?, expected);
+    Ok(())
+}

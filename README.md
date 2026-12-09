@@ -739,6 +739,35 @@ showPage({
 - Beyond UI, a page may read allowed settings and files and follow editor and theme changes: see
   [`API.md`](API.md#vscode-sveltewindow)
 
+### The whole VS Code API, web parity and `chrome.*` in a page
+
+Four opt-in imports, each called from the project's own entrypoints and components (`entrypoints/`, `components/`,
+`utils/`, the `@/` alias), with no new config file:
+
+| Import                                 | Gives a page                                                                                 |
+| -------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `vscode-svelte/vscode`                 | `createApi()`: the `vscode` namespaces, typed, within `allow.api`                            |
+| `vscode-svelte/components/api`         | rune stores over it (`activeTextEditor`, `diagnostics`, `configuration`, ...)                |
+| `vscode-svelte/web/parity`             | the web APIs a webview blocks (clipboard, `window.open`, file pickers, relayed `fetch`, ...) |
+| `vscode-svelte/chrome`, `/chrome/page` | `chrome.storage`, `alarms`, `i18n` and the rest over VS Code, for a host module and a page   |
+
+```svelte
+<!-- components/Editor.svelte -->
+<script lang="ts">
+  import { activeTextEditor } from "vscode-svelte/components/api";
+
+  const editor = activeTextEditor();
+</script>
+
+{editor.current?.uri}
+```
+
+The host decides what is reachable: `allow.api` (namespaces, single members), `allow.fetchOrigins`, and the scoped lists
+of `vscode-svelte/window`. Terminals, tasks, debugging, authentication and secrets are never reachable, and the web
+APIs come first, then `chrome`, then the `vscode` member as is. Edits to a host module that uses the raw `vscode`
+module swap with no reload: what it registers is disposed with its generation, so one listener and one command stay.
+See [`API.md`](API.md#the-rest-of-the-vs-code-api-in-a-page-vscode-sveltevscode).
+
 ### A page with its own shell
 
 An extension that writes its pages' HTML itself, without `showPage`, answers the same calls with

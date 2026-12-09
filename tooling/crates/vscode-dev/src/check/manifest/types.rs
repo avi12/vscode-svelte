@@ -164,7 +164,7 @@ impl From<String> for ExtensionKind {
 #[derive(Deserialize)]
 #[serde(from = "String")]
 pub(super) enum Proposal {
-    Named,
+    Named(String),
     Malformed(String),
 }
 
@@ -180,7 +180,7 @@ impl From<String> for Proposal {
                 !digits.is_empty() && digits.bytes().all(|byte| byte.is_ascii_digit())
             });
         if is_named {
-            Self::Named
+            Self::Named(name.to_owned())
         } else {
             Self::Malformed(entry)
         }

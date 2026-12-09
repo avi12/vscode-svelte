@@ -1,0 +1,22 @@
+// Everything of the parity layer a page imports, each API on its own so a bundle keeps only what it names
+export { createTokenSource, signalOfToken, tokenOfSignal } from "./adapters/abort.ts";
+export type { CancellationToken } from "./adapters/abort.ts";
+export { ClipboardMode, createClipboard, installClipboard } from "./dom/clipboard.ts";
+export { installColorScheme, themeMatches } from "./dom/color-scheme.ts";
+export { createConfirmAsync, installConfirmAsync } from "./dom/confirm.ts";
+export { toDisposable, withSymbolDispose } from "./adapters/dispose.ts";
+export type { Disposable } from "./adapters/dispose.ts";
+export { asEventTarget } from "./adapters/event-target.ts";
+export type { VscodeEvent } from "./adapters/event-target.ts";
+export { createRelayFetch, installRelayFetch } from "./dom/fetch.ts";
+export { connectParity } from "./connect.ts";
+export { createFiles } from "./files/files.ts";
+export type { Uninstall } from "./install.ts";
+export { installLanguage, toLanguageTag } from "./dom/language.ts";
+export { installOpen } from "./dom/open.ts";
+export { createParityPickers, installPickers } from "./files/pickers.ts";
+export { installParity, ParityApi } from "./parity.ts";
+export type { ParityOptions, ParityScope } from "./parity.ts";
+export { ParityMember } from "./port.ts";
+export type { ParityPort } from "./port.ts";
+export { installWindowState } from "./dom/window-state.ts";

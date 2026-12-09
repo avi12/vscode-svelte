@@ -22,6 +22,19 @@ pub use error::{Error, Result};
 use model::DecisionEntry;
 use render::Output;
 
+/// The proposed API snapshot the tables were built from, compiled in so a check can name its proposals.
+const SNAPSHOT: &str = include_str!("../../../../scripts/api/proposed/bundle.d.ts");
+
+/// The names of the proposals the generated tables know, in the snapshot's order. A member of any
+/// other proposal is not in the tables, so an extension that enables one still has no typed access.
+#[must_use]
+pub fn proposal_names() -> Vec<&'static str> {
+    build::split_proposals(SNAPSHOT)
+        .into_iter()
+        .map(|proposal| proposal.name)
+        .collect()
+}
+
 const STABLE_TYPES: &str = "node_modules/@types/vscode/index.d.ts";
 const PROPOSED_BUNDLE: &str = "scripts/api/proposed/bundle.d.ts";
 const DECISIONS_FILE: &str = "src/shared/api/decisions.json";

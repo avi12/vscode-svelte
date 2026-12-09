@@ -152,6 +152,7 @@ fn settings_problems(manifest: &Manifest) -> Vec<Problem> {
             ))),
             ExtensionKind::UserInterface | ExtensionKind::Workspace | ExtensionKind::Web => None,
         });
+    let known = vscode_api::proposal_names();
     let proposals = manifest
         .enabled_api_proposals
         .iter()
@@ -159,7 +160,10 @@ fn settings_problems(manifest: &Manifest) -> Vec<Problem> {
             Proposal::Malformed(entry) => Some(Problem::error(format!(
                 "enabledApiProposals \"{entry}\" is not a proposal name, optionally with @version"
             ))),
-            Proposal::Named => None,
+            Proposal::Named(name) if !known.contains(&name.as_str()) => Some(Problem::warning(&format!(
+                "enabledApiProposals \"{name}\" is not a proposal of the API snapshot this vscode-svelte was built from, so its members are not in `vscode-svelte/vscode`"
+            ))),
+            Proposal::Named(_) => None,
         });
     let mut problems: Vec<Problem> = kinds.chain(proposals).collect();
     let is_web_listed = manifest

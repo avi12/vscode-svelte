@@ -1,6 +1,6 @@
 # VS Code API surface plan
 
-Unit A (codegen) has landed; the rest is plan only. Audit baseline: `import "vscode"` already gives the real typed API in host modules; ~75 `define*` registrations cover ~90% of what an extension declares; raw `onDid*`/`register*` calls are not disposed on hot swap (leak, double fire); the page bridge (`src/webview/window`, `./window`) has 25 methods + 4 events (~3% of the surface); proposed API types are unused; `./web` exposes Chrome-style device APIs.
+Status: units A to F have landed. A codegen; B (a tracked `vscode` proxy) was built and then dropped, since `createLiveApi`'s generation tracker already disposes every disposable a raw `onDid*`/`register*` call returns (proved by `src/testing/runtime/live/api/raw-vscode-hot.test.ts`), and a second mechanism would break the single source of truth; C the typed page client and host bridge; D rune stores; E web parity; E2 `chrome.*`; F proposed-API gating (`vscode-dev check manifest`) and the docs. Audit baseline (before the work): `import "vscode"` already gives the real typed API in host modules; ~75 `define*` registrations cover ~90% of what an extension declares; the page bridge (`src/webview/window`, `./window`) has 25 methods + 4 events (~3% of the surface); proposed API types are unused; `./web` exposes Chrome-style device APIs.
 
 ## Goals and non-goals
 

@@ -730,6 +730,131 @@ Every member of the `vscode` module (stable, and proposed with its proposal name
 "this object has the member", for a member a newer VS Code adds. The shapes come from the Rust model, never edit the
 generated files: `bun run gen:api` rewrites them.
 
+## The rest of the VS Code API in a page (`vscode-svelte/vscode`)
+
+`createApi(scope?)` answers a `PageApi`: every namespace of the tables above, with the names and types of the host's,
+so `api.window.activeTextEditor.get()` and `api.window.onDidChangeActiveTextEditor(listener)` read as in an extension
+host. The host answers what its `allow.api` names (`ApiAllowance`: whole `namespaces`, or single `members`); everything
+else is refused with a reason. Values cross as data (`UriDto`, `PositionDto`, `RangeDto`, `SelectionDto`,
+`LocationDto`, `HandleDto`); a live object (a status bar item) crosses as a `Handle`, tied to its `ApiScope`: `createScope()` for a
+component, `pageScope()` for the page, and `scope.dispose()` in `onDestroy` ends its events and handles. A `Wire` is the
+data form of a type, `Arg` what a member takes, `EventMember` and `ValueMember` the two kinds that are not calls,
+`PageDisposable` what an event returns. `createCaller(scope)` is the untyped `MemberCaller` underneath.
+`createPort(scope?)` is a `PagePort`: `call(member, args?)` and `subscribe(member, listener)` by path
+(`env.clipboard.readText`), answered by the scoped `vscode-svelte/window` bridge where that has the member and by the
+generic api otherwise. The parity layers and the stores are built on it.
+
+What the generic api never reaches: `authentication`, `tasks` and `debug`; any member with `terminal` or `secret` in its
+name; `register*` members (they need code); and what `vscode-svelte/window` scopes with a list of its own (commands,
+settings, files, clipboard). Why: a page is a document that loads content, so it gets no token, no process and no
+secret, and what it can write is named by the extension. Files and documents (`workspace.openTextDocument`, ...) and
+every proposed member are opened one by one, by `members`. A proposed member is in the types only while its
+proposal is in the tables, and `vscode-dev check manifest` warns of an `enabledApiProposals` entry the tables do not
+know.
+
+```ts
+// entrypoints/panel/index.ts (host module): what the page may reach
+import { showPage } from "vscode-svelte/webview";
+
+showPage({
+  webview,
+  allow: {
+    api: { namespaces: ["languages", "window"], members: ["workspace.findFiles"] },
+    files: ["docs"],
+    writableFiles: ["docs"],
+    fetchOrigins: ["https://api.example.com"]
+  }
+});
+```
+
+```svelte
+<!-- components/Diagnostics.svelte -->
+<script lang="ts">
+  import { onDestroy } from "svelte";
+  import { createApi, createScope } from "vscode-svelte/vscode";
+
+  const scope = createScope();
+  onDestroy(() => scope.dispose());
+  const api = createApi(scope);
+  api.window.onDidChangeActiveTextEditor(editor => console.log(editor));
+</script>
+```
+
+`allow.writableFiles` also scopes `workspace.fs.createDirectory`, `delete` (to the trash), `rename` and `copy` of the
+window bridge, both ends of a move, never the workspace folder itself and never through a link. `allow.fetchOrigins`
+names the origins the host fetches for a page the browser's CORS stops (`fetch`, up to 5 MiB, 30 seconds, no redirect
+out of the origins).
+
+### Rune stores (`vscode-svelte/components/api`)
+
+Reactive VS Code state for Svelte 5: `activeTextEditor`, `visibleTextEditors`, `workspaceFolders`, `diagnostics`,
+`configuration`, `authSession` (refused by the host, so it reports why) and `activeColorTheme`, each read in a
+`$derived` or the template and updated by its event. `fromEvent` builds one from any event member (`EventRead`,
+`EventValue`, `FromEventOptions`, `StoreOptions`); the request types are `ConfigurationRequest`, `ConfigurationKey`,
+`DiagnosticsRequest` and `SessionRequest`, the shapes `TextEditorInfo`, `WorkspaceFolderInfo`, `DiagnosticInfo`,
+`SessionInfo` and `ColorThemeInfo`; `Member` names a member's path. Stores talk to an `ApiPort`
+(`call({ member, args })`, `subscribe({ event, listener })`, `PortCall`, `PortSubscription`, `Unsubscribe`): call
+`connectApiPort(scope?)` once in the page's entry (`entrypoints/panel/main.ts`), which installs the page client through
+`toApiPort(port: PathPort)`; `setApiPort(port)` and `getApiPort()` are the seam for tests and other transports.
+
+```ts
+// entrypoints/panel/main.ts
+import { connectApiPort } from "vscode-svelte/components/api";
+
+connectApiPort();
+```
+
+## Web platform parity (`vscode-svelte/web/parity`)
+
+The web APIs a webview lacks or blocks, installed on the page's globals where asked and answered by the host within its
+`allow`. Nothing is installed by default; each `ParityApi` is opt-in, and the precedence is web over chrome over
+`vscode` as is. `connectParity({ apis, options?, scope? })` installs them over the page's `createPort()` and answers
+what removes them; `installParity({ scope, port, apis, options })` takes any `ParityPort` (`call(member, args)`,
+`subscribe(member, listener)`) and `ParityScope`/`ParityOptions` its shapes. Import a single installer to keep the rest
+out of a bundle: `installClipboard` (`ClipboardMode`, `createClipboard`), `installOpen`, `installPickers`
+(`createParityPickers`, `createFiles`), `installConfirmAsync` (`createConfirmAsync`), `installLanguage`
+(`toLanguageTag`), `installColorScheme` (`themeMatches`), `installWindowState` and `installRelayFetch`
+(`createRelayFetch`, which tries the page's `fetch` first and goes through the host on a CORS failure). Adapters:
+`createTokenSource`, `tokenOfSignal` and `signalOfToken` between `CancellationToken` and `AbortSignal`, `toDisposable`
+and `withSymbolDispose` (`Disposable`) for `using`, `asEventTarget` (`VscodeEvent`) for an event. `ParityMember` lists
+every host member the layer calls, the one list the host's allowance is checked against; `Uninstall` is what an installer
+returns. Clipboard needs `env.clipboard.readText` and `writeText` named individually in `allow.methods`.
+
+```ts
+// entrypoints/panel/main.ts
+import { connectParity, ParityApi } from "vscode-svelte/web/parity";
+
+await connectParity({ apis: [ParityApi.CLIPBOARD, ParityApi.OPEN, ParityApi.COLOR_SCHEME] });
+```
+
+## `chrome.*` over VS Code (`vscode-svelte/chrome`)
+
+Host side, in a host module: `createChrome({ context, i18n? })` (`ChromeOptions`, `ChromeI18nOptions`) answers a
+`HostChrome` (the web layer's namespaces plus `chrome.i18n`); `serveChromePage({ chrome, webview, allow })` lets a page
+call what a `ChromeAllowance` names (`storageKeys`, `alarms`). Page side, `vscode-svelte/chrome/page`:
+`connectChrome({ id, extensionUrl, i18n? })` (`PageChromeOptions`) answers `{ chrome, dispose }`. Types come from
+`@types/chrome`, an optional peer dependency: install it to type a page's `chrome`. A page cannot register a command
+(`chrome.commands`): VS Code has no way to push one in, so it is `vscode` only and the host registers it.
+
+```ts
+// entrypoints/panel/index.ts (host module)
+import { createChrome, serveChromePage } from "vscode-svelte/chrome";
+
+const chrome = createChrome({ context });
+serveChromePage({ chrome, webview, allow: { storageKeys: ["theme"], alarms: true } });
+```
+
+```ts
+// entrypoints/panel/main.ts (page)
+import { connectChrome } from "vscode-svelte/chrome/page";
+
+const { chrome } = connectChrome({ id: "my.ext", extensionUrl });
+await chrome.storage.local.set({ theme: "dark" });
+```
+
+A project keeps its layout (`entrypoints/`, `components/`, `utils/`, the `@/` alias); none of this needs a file of its own
+beyond `vscode-svelte.config.ts`, and each installer is called from the project's own entrypoints.
+
 ## Command line
 
 | Command                 | Options                                                                                           | Does                                               |
