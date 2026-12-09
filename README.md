@@ -40,31 +40,31 @@ Coding agents: read [`API.md`](API.md)
 
 Each change takes the least disruptive way VS Code has for it
 
-| You edit                                                         | What happens                                                    |
-| ---------------------------------------------------------------- | --------------------------------------------------------------- |
-| A host module                                                    | The entrypoints that import it restart; the others keep running |
-| An added or removed entrypoint                                   | It starts or stops                                              |
-| A Svelte component, a style                                      | Svelte's hot update swaps it in the page, which keeps its state |
-| Any other module a page's mounting module imports                | That module unmounts and mounts again, in the same page         |
-| A public file                                                    | Open pages fetch it again where they show it; no reload         |
-| A file the host reads from the extension's folder                | Copied in; the entrypoints that name it restart                 |
-| A contributed theme file, and the files it includes or names     | VS Code reloads the theme                                       |
-| A `.env` file, `tsconfig.json` and the files it extends          | Every entrypoint restarts on a new module runner                |
-| A lockfile                                                       | Entrypoints restart, and so does the pages' server              |
-| The dev servers' Rust sources                                    | They are built again, and `dev` takes the new ones              |
-| Those sources, while `dev` was not running (a linked checkout)   | `dev` builds them first, and stops if it cannot                 |
-| `package.json` contributions and the files they name             | VS Code swaps the changed ones in place (see below)             |
-| The pages' Vite or Svelte config                                 | The pages' server starts anew; open pages keep running          |
-| The pages' port                                                  | New pages use it; open ones stay on the old server              |
-| The pages' `remote` access (API.md)                              | The pages' server starts anew; open pages keep running          |
-| `vscode-svelte.config.ts`                                        | Applied live: the host modules and the pages' server restart    |
-| The loader's options, `runtime/entrypoints` and `runtime/native` | The host modules restart on a new module runner                 |
-| The rest of the loader (`runtime`), `runtime/live` included      | Swapped in place: entrypoints, views and registrations stay     |
-| The loader's kernel (`runtime/swap/kernel.cjs`), its web relay   | The loader starts anew in the same extension host (see below)   |
-| vscode-svelte's dev tasks (`src/commands`, `src/shared`)         | The next task runs them                                         |
-| `vscode-dev`'s own sources                                       | It builds itself again and hands the extension to the new build |
-| A server or worker entrypoint                                    | Only the entrypoints whose modules name its bundle restart      |
-| The manifest's other keys (`displayName`, `icon`, …)             | Applied live where VS Code allows (see [Manifest](#manifest))   |
+| You edit                                                         | What happens                                                                |
+| ---------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| A host module                                                    | The entrypoints that import it restart; the others keep running             |
+| An added or removed entrypoint                                   | It starts or stops                                                          |
+| A Svelte component, a style                                      | Svelte's hot update swaps it in the page, which keeps its state             |
+| Any other module a page's mounting module imports                | That module unmounts and mounts again, in the same page                     |
+| A public file                                                    | Open pages fetch it again where they show it; no reload                     |
+| A file the host reads from the extension's folder                | Copied in; the entrypoints that name it restart                             |
+| A contributed theme file, and the files it includes or names     | VS Code reloads the theme                                                   |
+| A `.env` file, `tsconfig.json` and the files it extends          | Every entrypoint restarts on a new module runner                            |
+| A lockfile                                                       | Entrypoints restart, and so does the pages' server                          |
+| The dev servers' Rust sources                                    | They are built again, and `dev` takes the new ones                          |
+| Those sources, while `dev` was not running (a linked checkout)   | `dev` builds them first, and stops if it cannot                             |
+| `package.json` contributions and the files they name             | VS Code swaps the changed ones in place (see below)                         |
+| The pages' Vite or Svelte config                                 | The pages' server starts anew; open pages keep running                      |
+| The pages' port                                                  | New pages use it; open ones stay on the old server, policy and script alike |
+| The pages' `remote` access (API.md)                              | The pages' server starts anew; open pages keep running                      |
+| `vscode-svelte.config.ts`                                        | Applied live: the host modules and the pages' server restart                |
+| The loader's options, `runtime/entrypoints` and `runtime/native` | The host modules restart on a new module runner                             |
+| The rest of the loader (`runtime`), `runtime/live` included      | Swapped in place: entrypoints, views and registrations stay                 |
+| The loader's kernel (`runtime/swap/kernel.cjs`), its web relay   | The loader starts anew in the same extension host (see below)               |
+| vscode-svelte's dev tasks (`src/commands`, `src/shared`)         | The next task runs them                                                     |
+| `vscode-dev`'s own sources                                       | It builds itself again and hands the extension to the new build             |
+| A server or worker entrypoint                                    | Only the entrypoints whose modules name its bundle restart                  |
+| The manifest's other keys (`displayName`, `icon`, …)             | Applied live where VS Code allows (see [Manifest](#manifest))               |
 
 A loader module that changes is swapped in place. What it keeps (the views, panels, terminals and registrations on
 screen, and the counters and scopes behind them) lives in a store, and every function VS Code or your entrypoints hold
