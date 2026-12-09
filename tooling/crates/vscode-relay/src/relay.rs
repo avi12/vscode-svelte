@@ -168,7 +168,8 @@ impl Relay {
             .readers
             .values()
             .any(|other| Arc::ptr_eq(&other.body, &reader.body));
-        if abort.upstream == OnAbort::Cancel && !is_shared {
+        let should_cancel = abort.upstream == OnAbort::Cancel && !is_shared;
+        if should_cancel {
             self.entries
                 .retain(|entry| !Arc::ptr_eq(&entry.hold.0, &reader.body));
         }

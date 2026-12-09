@@ -117,7 +117,7 @@ fn head_of(response: &Response, asked: &Url) -> Head {
         status: status.as_u16(),
         status_text: status.canonical_reason().unwrap_or_default().to_owned(),
         url: response.url().to_string(),
-        redirected: response.url() != asked,
+        is_redirected: response.url() != asked,
         headers: response
             .headers()
             .iter()

@@ -15,6 +15,8 @@ use crate::protocol::{Failure, Head};
 mod tests;
 
 const MEBIBYTE: usize = 1024 * 1024;
+const PER_RESPONSE_LIMIT: usize = 8 * MEBIBYTE;
+const TOTAL_LIMIT: usize = 64 * MEBIBYTE;
 
 /// How much memory responses may take.
 #[derive(Debug, Clone, Copy)]
@@ -28,8 +30,8 @@ pub(crate) struct Limits {
 impl Default for Limits {
     fn default() -> Self {
         Self {
-            per_response: 8 * MEBIBYTE,
-            total: 64 * MEBIBYTE,
+            per_response: PER_RESPONSE_LIMIT,
+            total: TOTAL_LIMIT,
             window: MEBIBYTE,
         }
     }
@@ -116,7 +118,7 @@ impl Body {
             return false;
         };
         let mut freed = 0;
-        while state.first < next {
+        for _ in state.first..next {
             let Some(chunk) = state.chunks.pop_front() else {
                 break;
             };
@@ -229,7 +231,8 @@ impl Seat {
             .body
             .when(|state| {
                 let is_latest = state.readers.keys().next_back() == Some(&self.number);
-                if state.is_streaming_through && !is_latest {
+                let is_taken_over = state.is_streaming_through && !is_latest;
+                if is_taken_over {
                     return Some(Err(Arc::new(Failure::TakenOver)));
                 }
                 let next = state.readers.get(&self.number).copied()?;

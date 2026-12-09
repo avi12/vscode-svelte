@@ -252,7 +252,9 @@ impl<'request> Signing<'request> {
         let is_scoped = is_among(&SCOPED_PARAMETERS, name);
         let is_replaced =
             self.principal.is_some() && (is_scoped || is_among(&CREDENTIAL_PARAMETERS, name));
-        if is_replaced || self.is_volatile(name, &SIGNATURE_PARAMETERS, &TIMING_PARAMETERS) {
+        let is_ignored =
+            is_replaced || self.is_volatile(name, &SIGNATURE_PARAMETERS, &TIMING_PARAMETERS);
+        if is_ignored {
             return None;
         }
         Some(if is_scoped {
