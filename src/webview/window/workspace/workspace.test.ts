@@ -19,7 +19,8 @@ const {
   startHost,
   themeChanged,
   workspace,
-  written
+  written,
+  changes
 } = await createFakeHost();
 
 beforeEach(() => {
@@ -27,6 +28,7 @@ beforeEach(() => {
   fakeEditor.calls.length = 0;
   read.length = 0;
   written.clear();
+  changes.length = 0;
 });
 
 test("nothing of the workspace or the editors is allowed by default", async context => {
@@ -233,4 +235,31 @@ test("covered files are stat, written and watched, and no further", async () => 
   ]);
   watching.dispose();
   assert.equal(listenerCount(), 0);
+});
+
+test("folders, deletes, moves and copies need writable files at both ends and stay inside the workspace folder", async context => {
+  context.mock.method(console, "warn", () => undefined);
+  startHost({
+    files: ["docs"],
+    writableFiles: ["docs"]
+  });
+  await workspace.fs.createDirectory("docs/sub");
+  await workspace.fs.delete("docs/a.md");
+  await workspace.fs.delete("docs/sub", { recursive: true });
+  await workspace.fs.rename("docs/a.md", "docs/b.md", { overwrite: true });
+  await workspace.fs.copy("docs/a.md", "docs/c.md");
+  assert.deepEqual(changes, [
+    "mkdir /root/docs/sub",
+    "delete /root/docs/a.md false true",
+    "delete /root/docs/sub true true",
+    "rename /root/docs/a.md /root/docs/b.md true",
+    "copy /root/docs/a.md /root/docs/c.md false"
+  ]);
+  await assert.rejects(workspace.fs.createDirectory("other/sub"), /may not write/);
+  await assert.rejects(workspace.fs.rename("docs/a.md", "other/a.md"), /may not write "other\/a.md"/);
+  await assert.rejects(workspace.fs.copy("other/a.md", "docs/a.md"), /may not write "other\/a.md"/);
+  await assert.rejects(workspace.fs.delete("docs/link/secret"), /symbolic link/);
+  await assert.rejects(workspace.fs.delete(""), /cannot be deleted|may not write ""/);
+  await assert.rejects(workspace.fs.rename("docs/a.md", "docs/link/x"), /symbolic link/);
+  assert.equal(changes.length, 5);
 });

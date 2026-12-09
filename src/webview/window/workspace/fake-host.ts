@@ -52,6 +52,8 @@ function extendFakeVscode() {
   const links = new Set(["/root/docs/link"]);
   const files = new Set(["/root/docs/a.md", "/root/docs/big", "/root/docs/link/secret", "/root/secret"]);
   const read: string[] = [];
+  /** The file changes the page asked of the fake filesystem, as `verb path` or `verb from to`. */
+  const changes: string[] = [];
 
   const fakeWorkspace = {
     workspaceFolders: [
@@ -90,6 +92,18 @@ function extendFakeVscode() {
       },
       async writeFile({ path }: { path: string }, bytes: Uint8Array) {
         written.set(path, new TextDecoder().decode(bytes));
+      },
+      async createDirectory({ path }: { path: string }) {
+        changes.push(`mkdir ${path}`);
+      },
+      async delete({ path }: { path: string }, options: { recursive: boolean; useTrash: boolean }) {
+        changes.push(`delete ${path} ${options.recursive} ${options.useTrash}`);
+      },
+      async rename(from: { path: string }, to: { path: string }, options: { overwrite: boolean }) {
+        changes.push(`rename ${from.path} ${to.path} ${options.overwrite}`);
+      },
+      async copy(from: { path: string }, to: { path: string }, options: { overwrite: boolean }) {
+        changes.push(`copy ${from.path} ${to.path} ${options.overwrite}`);
       },
       async readFile({ path }: { path: string }) {
         read.push(path);
@@ -166,6 +180,7 @@ function extendFakeVscode() {
     files,
     read,
     written,
+    changes,
     fakeWindow
   };
 }

@@ -13,7 +13,11 @@ type ScopedMethod =
   | typeof WINDOW_METHOD.READ_FILE
   | typeof WINDOW_METHOD.READ_DIRECTORY
   | typeof WINDOW_METHOD.STAT
-  | typeof WINDOW_METHOD.WRITE_FILE;
+  | typeof WINDOW_METHOD.WRITE_FILE
+  | typeof WINDOW_METHOD.CREATE_DIRECTORY
+  | typeof WINDOW_METHOD.DELETE
+  | typeof WINDOW_METHOD.RENAME
+  | typeof WINDOW_METHOD.COPY;
 
 /** The events allowed by naming what they may reach. */
 type ScopedEvent = typeof WINDOW_EVENT.CHANGE_CONFIGURATION | typeof WINDOW_EVENT.WATCH_FILES;
@@ -162,11 +166,28 @@ export function refusalOf({ allow, call }: { allow: WindowAllowance; call: Windo
         path: call.args.path
       });
     case WINDOW_METHOD.WRITE_FILE:
+    case WINDOW_METHOD.CREATE_DIRECTORY:
+    case WINDOW_METHOD.DELETE:
       return pathRefusal({
         allow,
         path: call.args.path,
         isWrite: true
       });
+    case WINDOW_METHOD.RENAME:
+    case WINDOW_METHOD.COPY:
+      // Both ends are written: a move removes the source, a copy makes the target
+      return (
+        pathRefusal({
+          allow,
+          path: call.args.path,
+          isWrite: true
+        }) ??
+        pathRefusal({
+          allow,
+          path: call.args.to,
+          isWrite: true
+        })
+      );
     default: {
       if (!allow.methods?.includes(call.method)) {
         return `The page may not call ${call.method}`;

@@ -7,6 +7,7 @@ import { WINDOW_METHOD } from "#webview/window/schema/names.ts";
 
 import { isSchemeAllowed } from "./allowance.ts";
 import type { WindowAllowance } from "./allowance.ts";
+import { copyTarget, createDirectory, deleteTarget, renameTarget } from "./file-changes.ts";
 import { readDirectory, readTextFile, statTarget, writeTextFile } from "./files.ts";
 
 /** The calls outside the `window` namespace. */
@@ -38,6 +39,14 @@ export async function performBeyondWindow({ call, allow }: { call: BeyondWindowC
       return statTarget(call.args);
     case WINDOW_METHOD.WRITE_FILE:
       return writeTextFile(call.args);
+    case WINDOW_METHOD.CREATE_DIRECTORY:
+      return createDirectory(call.args);
+    case WINDOW_METHOD.DELETE:
+      return deleteTarget(call.args);
+    case WINDOW_METHOD.RENAME:
+      return renameTarget(call.args);
+    case WINDOW_METHOD.COPY:
+      return copyTarget(call.args);
     case WINDOW_METHOD.LANGUAGE:
       return env.language;
     case WINDOW_METHOD.APP_NAME:

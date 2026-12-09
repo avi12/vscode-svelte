@@ -24,6 +24,19 @@ export const fileTargetSchema = z.object({
   folder: optionalText
 });
 
+/** A folder to remove with what is in it, or one file; the workspace folder itself is never removable. */
+export const deleteSchema = z.object({
+  ...fileTargetSchema.shape,
+  recursive: z.optional(z.boolean())
+});
+
+/** A move or copy inside one workspace folder: `path` to `to`, which must be free unless `overwrite`. */
+export const transferSchema = z.object({
+  ...fileTargetSchema.shape,
+  to: pathSchema,
+  overwrite: z.optional(z.boolean())
+});
+
 const countSchema = z.int().check(z.gte(0));
 
 const positionSchema = z.object({
