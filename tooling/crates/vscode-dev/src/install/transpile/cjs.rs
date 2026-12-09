@@ -62,14 +62,23 @@ struct Rewrite {
     modules: usize,
 }
 
+/// The folders above a module that are the runtime's own path: `src`, `runtime` and its file name.
+const RUNTIME_ROOT_PARTS: usize = 3;
+
 /// The way from the folder of `file` up to the runtime's, which [`RUNTIME_ALIAS`] names.
 fn to_runtime(file: &Path) -> String {
-    let parts: Vec<_> = file.components().map(|part| part.as_os_str()).collect();
+    let parts: Vec<_> = file
+        .components()
+        .map(std::path::Component::as_os_str)
+        .collect();
     let root = parts.windows(2).rposition(
         |pair| matches!(pair, [source, runtime] if *source == "src" && *runtime == "runtime"),
     );
-    let depth = root.map_or(0, |found| parts.len().saturating_sub(found + 3));
-    if depth == 0 {
+    let depth = root.map_or(0, |found| {
+        parts.len().saturating_sub(found + RUNTIME_ROOT_PARTS)
+    });
+    let is_at_root = depth == 0;
+    if is_at_root {
         return "./".to_owned();
     }
     "../".repeat(depth)
@@ -77,7 +86,7 @@ fn to_runtime(file: &Path) -> String {
 
 /// `raw`, a quoted string in the source, naming the compiled file when it names a relative `.ts`,
 /// or one of the runtime by its alias, which the installed copy resolves only relatively.
-fn compiled(raw: &str, up: &str) -> String {
+fn compiled(raw: &str, climb: &str) -> String {
     let mut chars = raw.chars();
     let (Some(open), Some(close)) = (chars.next(), chars.next_back()) else {
         return raw.to_owned();
@@ -87,9 +96,10 @@ fn compiled(raw: &str, up: &str) -> String {
         return raw.to_owned();
     };
     if let Some(named) = stem.strip_prefix(RUNTIME_ALIAS) {
-        return format!("{open}{up}{named}{OUTPUT_EXTENSION}{close}");
+        return format!("{open}{climb}{named}{OUTPUT_EXTENSION}{close}");
     }
-    if stem.starts_with("./") || stem.starts_with("../") {
+    let is_relative = stem.starts_with("./") || stem.starts_with("../");
+    if is_relative {
         return format!("{open}{stem}{OUTPUT_EXTENSION}{close}");
     }
     raw.to_owned()
@@ -102,7 +112,7 @@ fn offsets(span: Span) -> (usize, usize) {
 
 struct Emitter<'s> {
     source: &'s str,
-    up: String,
+    climb: String,
     rewrite: Rewrite,
 }
 
@@ -122,7 +132,7 @@ impl Emitter<'_> {
     }
 
     fn quoted(&self, span: Span) -> String {
-        compiled(span.source_text(self.source), &self.up)
+        compiled(span.source_text(self.source), &self.climb)
     }
 
     fn module(&mut self) -> String {
@@ -384,7 +394,7 @@ pub(super) fn to_commonjs(source: &str, file: &Path) -> Result<String, Failure> 
     }
     let mut emitter = Emitter {
         source,
-        up: to_runtime(file),
+        climb: to_runtime(file),
         rewrite: Rewrite::default(),
     };
     emitter.statements(&parsed.program);
@@ -410,7 +420,7 @@ pub(super) fn to_commonjs(source: &str, file: &Path) -> Result<String, Failure> 
 mod tests {
     use std::path::Path;
 
-    use super::{compiled, to_runtime};
+    use crate::install::transpile::cjs::{compiled, to_runtime};
 
     #[test]
     fn a_relative_ts_specifier_names_its_cjs() {
@@ -423,9 +433,9 @@ mod tests {
 
     #[test]
     fn the_runtime_alias_is_resolved_from_the_modules_folder() {
-        let up = to_runtime(Path::new("/f/src/runtime/live/kept/a.ts"));
+        let climb = to_runtime(Path::new("/f/src/runtime/live/kept/a.ts"));
         assert_eq!(
-            compiled("\"#runtime/swap/kernel.ts\"", &up),
+            compiled("\"#runtime/swap/kernel.ts\"", &climb),
             "\"../../swap/kernel.cjs\""
         );
         assert_eq!(to_runtime(Path::new("/f/src/runtime/loader.ts")), "./");
