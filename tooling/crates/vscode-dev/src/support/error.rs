@@ -27,8 +27,6 @@ pub(crate) enum Error {
     NotInstalled { id: String, folder: PathBuf },
     #[error("{}: {reason}", file.display())]
     Manifest { file: PathBuf, reason: String },
-    #[error("The pages import what dev cannot compile, named above")]
-    PageImports,
     #[error("cannot write JSON: {0}")]
     Encode(serde_json::Error),
     #[error("cannot watch {}: {source}", path.display())]

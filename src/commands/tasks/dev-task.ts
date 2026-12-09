@@ -45,6 +45,8 @@ const requestSchema = z.object({
   isDeclarationsWanted: z.boolean(),
   /** Whether to say how the pages' server runs. */
   isPagesWanted: z.boolean(),
+  /** What compiles all the pages' sources import. */
+  pageImports: z.enum(["served", "vite"]),
   /** Whether to work out the loader the installed copy is brought up to date with. */
   isLoaderWanted: z.boolean(),
   /** Where the answer is written. */
@@ -148,7 +150,7 @@ function translate(root: string) {
 }
 
 async function answer(request: Request) {
-  const { root, config: kept, isDeclarationsWanted, isPagesWanted, isLoaderWanted } = request;
+  const { root, config: kept, isDeclarationsWanted, isPagesWanted, pageImports, isLoaderWanted } = request;
   const config = kept ?? (await loadConfig(root));
   // Before the loader and the install, which read the manifest
   const declarations = isDeclarationsWanted
@@ -170,7 +172,8 @@ async function answer(request: Request) {
       pages = {
         command: await pagesCommand({
           root,
-          config
+          config,
+          hasViteImports: pageImports === "vite"
         })
       };
     } catch (error) {

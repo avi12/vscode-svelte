@@ -13,6 +13,8 @@ import { HostTarget } from "./commands/build/host-bundle.ts";
 import { createExtension } from "./commands/create/create.ts";
 import { DEFAULT_TESTS_FILE, runIntegrationTests } from "./commands/integration-test/command.ts";
 import { loadConfig } from "./commands/load-config.ts";
+import { VITE_PAGES_COMMAND } from "./commands/pages/protocol.ts";
+import { serveVitePages } from "./commands/pages/vite/server.ts";
 import { packageExtension, publishExtension } from "./commands/publish/command.ts";
 import { serveWebBridge } from "./commands/web-dev/run.ts";
 import { runnableCopy } from "./runtime/native/runnable-copy.cjs";
@@ -87,6 +89,12 @@ const COMMANDS = {
   "web-bridge": {
     run: serveWebBridge,
     options: []
+  },
+  // What `dev` runs for pages that need Vite; not for the command line
+  [VITE_PAGES_COMMAND]: {
+    run: ({ rest: [root = process.cwd()] }) => serveVitePages(root),
+    options: [],
+    takesArguments: true
   },
   install: {
     run: install,

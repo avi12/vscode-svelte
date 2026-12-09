@@ -3,6 +3,7 @@
 use crate::support::framework;
 
 use super::{run_on, Request};
+use crate::tasks::PageImports;
 
 /// An example with host modules and a page, so every part of the answer is filled in.
 const EXAMPLE: &str = "examples/counter-view";
@@ -28,6 +29,7 @@ fn the_dev_tasks_answer_reads_as_these_types() -> Result<(), Box<dyn std::error:
             config: None,
             is_declarations_wanted: true,
             is_pages_wanted: true,
+            page_imports: PageImports::Served,
             is_loader_wanted: true,
         },
     );

@@ -130,6 +130,9 @@ function sourcePackages({ root, side }: { root: string; side: Side }) {
   return found;
 }
 
+/** What ends the `find` of an alias that takes its specifier exactly. */
+const EXACT = "$";
+
 /**
  * Mirrors the installed packages whose sources `side` compiles.
  *
@@ -149,8 +152,16 @@ export function sourceAliases({ root, side }: { root: string; side: Side }) {
       folder
     });
     return [
-      ...targets.map(([subpath, file]) => [`${name}${subpath}$`, path.join(copy, file)] as const),
+      ...targets.map(([subpath, file]) => [`${name}${subpath}${EXACT}`, path.join(copy, file)] as const),
       [name, copy] as const
     ];
   });
+}
+
+/** The same aliases as Vite's `resolve.alias`, which says "exactly" with a pattern. */
+export function viteSourceAliases(aliases: ReturnType<typeof sourceAliases>) {
+  return aliases.map(([find, replacement]) => ({
+    find: find.endsWith(EXACT) ? new RegExp(`^${RegExp.escape(find.slice(0, -EXACT.length))}$`, "u") : find,
+    replacement
+  }));
 }

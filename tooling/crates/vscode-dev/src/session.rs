@@ -21,6 +21,7 @@ mod detect;
 mod edits;
 mod task;
 
+use crate::tasks::PageImports;
 use deliver::assets::Assets;
 use deliver::side::SideBuilds;
 use deliver::successor::{self, Successor};
@@ -48,6 +49,8 @@ struct Session {
     side: SideBuilds,
     assets: Assets,
     pages: PagesServers,
+    /// Once a source imports what only Vite compiles, Vite serves the pages until `dev` ends.
+    page_imports: PageImports,
     web: WebBridge,
     outside: Folders<Message>,
     /// Who takes over, once there is one.
@@ -101,7 +104,13 @@ pub(crate) fn develop(options: Options) -> Result<()> {
             is_restart_needed: false,
         }),
     };
-    let answer = ask_task(&options, None, first)?;
+    let found = imports::vite_imports(&options.root, &files_under(&options.root));
+    let page_imports = if found.is_empty() {
+        PageImports::Served
+    } else {
+        PageImports::Vite
+    };
+    let answer = ask_task(&options, None, first, page_imports)?;
     if answer.pages.is_none() {
         return Err(Error::Failed("reading the pages' settings"));
     }
@@ -109,14 +118,8 @@ pub(crate) fn develop(options: Options) -> Result<()> {
         .pages
         .as_ref()
         .is_some_and(|pages| pages.command.is_some());
-    if is_serving_pages {
-        let refused = imports::refused(&options.root, &files_under(&options.root));
-        for found in &refused {
-            eprintln!("{found}");
-        }
-        if !refused.is_empty() {
-            return Err(Error::PageImports);
-        }
+    if let Some(import) = found.first().filter(|_| is_serving_pages) {
+        println!("{import}");
     }
     let settings = answer.settings.clone();
     let print = fingerprint(&options.root, &settings.config_file, Fingerprint(None));
@@ -132,6 +135,7 @@ pub(crate) fn develop(options: Options) -> Result<()> {
         contents,
         gate: SyncGate::new((print, entrypoints(&settings).0)),
         follow: Follow::new(&options.root, &settings),
+        page_imports,
         side: SideBuilds::default(),
         assets: Assets::default(),
         pages: PagesServers::default(),
