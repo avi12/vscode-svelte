@@ -187,8 +187,10 @@ function createGenerations({
    * @returns {import("./state/generation-step.cjs").EffectData[]} The effects that watch them
    */
   function adoptOperations({ entry, name }) {
+    // One an earlier stop left running is that generation's to wait for, not this one's too
+    const held = new Set([...lingering].flatMap(({ operations: open = [] }) => open.map(({ id }) => id)));
     return (operations?.running(name) ?? [])
-      .filter(({ generation }) => generation <= entry.generation)
+      .filter(({ id, generation }) => generation <= entry.generation && !held.has(id))
       .flatMap(({ id, name: label, kind, origin, startedAt }) =>
         advance({
           entry,

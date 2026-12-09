@@ -62,3 +62,55 @@ test("one that settles between the stop's look and its watch does not leave deac
   await turn();
   assert.equal(deactivated, 1);
 });
+
+test("an operation two swaps pass over is waited for by the first generation only", async () => {
+  const context = JSON.parse("{}");
+  context.subscriptions = [];
+  const operation = {
+    id: "1",
+    name: "long",
+    scope: ENTRY.name,
+    generation: 0,
+    kind: "detached",
+    origin: "command.long",
+    startedAt: Date.now()
+  };
+  const deactivated: number[] = [];
+  const generations = createGenerations({
+    context,
+    clock: createGenerationClock(),
+    live: {
+      api: {},
+      wrapContext: () => context,
+      runInScope: ({ task }) => task(),
+      disposeGeneration: () => [],
+      adoptViews: async () => []
+    },
+    log: () => undefined,
+    operations: {
+      running: () => [operation],
+      onSettled: () => () => undefined
+    }
+  });
+  function version(number: number) {
+    return {
+      default: {
+        kind: "extension",
+        activate: () => undefined,
+        deactivate() {
+          deactivated.push(number);
+        }
+      }
+    };
+  }
+  for (const number of [1, 2]) {
+    await generations.switchTo({
+      entrypoint: ENTRY,
+      exported: version(number)
+    });
+    await generations.stop(ENTRY.name);
+  }
+
+  // The first still waits for the operation; the second had nothing of its own to wait for
+  assert.deepEqual(deactivated, [2]);
+});
