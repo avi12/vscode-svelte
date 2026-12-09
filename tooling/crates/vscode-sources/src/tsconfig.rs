@@ -10,6 +10,8 @@ use serde::Deserialize;
 use crate::{candidates, is_installed, jsonc, normalize, OneOrMany, MANIFEST_FILE};
 
 const TSCONFIG: &str = "tsconfig.json";
+/// What an `extends` may leave out of the file it names.
+const JSON_SUFFIX: &str = ".json";
 
 /// What an extension's tsconfig chain names.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -60,7 +62,7 @@ fn probe(candidate: &Path) -> Option<PathBuf> {
         return named;
     }
     let mut with_extension = candidate.as_os_str().to_owned();
-    with_extension.push(".json");
+    with_extension.push(JSON_SUFFIX);
     let in_folder = candidate.join(TSCONFIG);
     let with_extension = Path::new(&with_extension);
     let found = [candidate, with_extension, &in_folder]
@@ -87,7 +89,7 @@ fn extended_file(from: &Path, name: &str) -> Option<PathBuf> {
         return Some(file);
     }
     let mut with_extension = file.into_os_string();
-    with_extension.push(".json");
+    with_extension.push(JSON_SUFFIX);
     Some(PathBuf::from(with_extension))
 }
 
