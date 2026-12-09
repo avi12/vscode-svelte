@@ -1,0 +1,52 @@
+//! What the running host says of a swap: which operations it left running, and when one of them
+//! ends. The host appends one JSON object a line to `<signal file>.report` beside the signal
+//! file; this loop only reads it and prints, so it can never hold, restart or cut anything. A
+//! line it does not know is skipped, and a host that writes none costs nothing: the fixtures in
+//! `tooling/contract/report` are the shared contract.
+
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use crate::command::Options;
+use crate::install;
+
+mod model;
+mod tail;
+
+use tail::Tail;
+
+/// Appended to the signal file's name.
+const REPORT_FILE_SUFFIX: &str = ".report";
+/// How often the report is looked at.
+const POLL: Duration = Duration::from_millis(500);
+
+fn report_file(running_folder: &Path, signal_file: &str) -> PathBuf {
+    running_folder.join(format!("{signal_file}{REPORT_FILE_SUFFIX}"))
+}
+
+/// Prints each new line of the host's report, from now on, until the process ends.
+pub(super) fn follow(options: &Options, signal_file: &str) {
+    let (root, extensions_dir, is_web) = (
+        options.root.clone(),
+        options.extensions_dir.clone(),
+        options.is_web,
+    );
+    let signal_file = signal_file.to_owned();
+    std::thread::spawn(move || {
+        let mut tail = Tail::default();
+        loop {
+            std::thread::sleep(POLL);
+            let Ok(folder) = install::running_folder(&root, &extensions_dir, is_web) else {
+                continue;
+            };
+            for report in tail.take(&report_file(&folder, &signal_file)) {
+                if let Some(line) = report.line() {
+                    println!("{line}");
+                }
+            }
+        }
+    });
+}
+
+#[cfg(test)]
+mod tests;

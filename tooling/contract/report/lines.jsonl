@@ -1,0 +1,7 @@
+{"event":"swapped","operations":[{"name":"download","kind":"progress","origin":"command.download","seconds":12}]}
+{"event":"swapped","operations":[{"name":"download","kind":"detached","origin":"command.download","seconds":3},{"name":"index","kind":"resource","origin":"lib/index.ts","seconds":40}]}
+{"event":"swapped"}
+{"event":"settled","name":"download","kind":"progress"}
+{"event":"settled","name":"download"}
+{"event":"swapped","operations":[{"name":"x","kind":"someday","origin":"o","seconds":1,"extra":true}],"added":1}
+{"event":"from-the-future","anything":1}

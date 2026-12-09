@@ -95,13 +95,7 @@ fn try_sync(options: &Options, answer: &Answer, sync: Sync) -> Result<bool> {
     if let Some(notice) = enable_proposed_api(options, &installed)? {
         println!("{notice}");
     }
-    let reason = if sync.is_restart_needed {
-        Some(RestartReason::Requested)
-    } else {
-        installed
-            .is_resolution_changed
-            .then_some(RestartReason::ResolutionChanged)
-    };
+    let reason = restart_reason(sync.is_restart_needed, installed.is_resolution_changed);
     let settings = &answer.settings;
     let name = match installed.loader {
         LoaderChange::Replaced => Some(&settings.replace_signal),
@@ -117,6 +111,19 @@ fn try_sync(options: &Options, answer: &Answer, sync: Sync) -> Result<bool> {
     }
     report(&installed, &options.root, &answer.settings)?;
     Ok(true)
+}
+
+/// Why the host modules start anew, none for a swap. Only what the batch asks and how the
+/// installed copy resolves decide it: never what the host is doing, so an operation in flight
+/// is never a reason to restart, and never a reason not to swap.
+pub(in crate::session) fn restart_reason(
+    is_restart_needed: bool,
+    is_resolution_changed: bool,
+) -> Option<RestartReason> {
+    if is_restart_needed {
+        return Some(RestartReason::Requested);
+    }
+    is_resolution_changed.then_some(RestartReason::ResolutionChanged)
 }
 
 /// Brings the installed copy up to date; returns whether it is, which a failure, such as an
