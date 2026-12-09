@@ -158,6 +158,12 @@ export function createDownloads({ disposal, state, host, location = DownloadLoca
         record,
         intent: Intent.PAUSE
       });
+
+      // It may have ended before the abort reached it
+      if (record.item.state !== DownloadState.IN_PROGRESS) {
+        return;
+      }
+
       update({
         state,
         record,
