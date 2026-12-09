@@ -1,0 +1,3228 @@
+exports[`step of the swapper > golden: every event from every entry status and edit status 1`] = `
+{
+  "edit": {
+    "entry undefined, edit undefined": {
+      "entries": {},
+      "edits": {
+        "a.ts": "pending"
+      },
+      "isReconfigureNeeded": false,
+      "effects": []
+    },
+    "entry undefined, edit pending": {
+      "entries": {},
+      "edits": {
+        "a.ts": "pending"
+      },
+      "isReconfigureNeeded": false,
+      "effects": []
+    },
+    "entry undefined, edit failed": {
+      "entries": {},
+      "edits": {
+        "a.ts": "pending"
+      },
+      "isReconfigureNeeded": false,
+      "effects": []
+    },
+    "entry running, edit undefined": {
+      "entries": {
+        "main": "running"
+      },
+      "edits": {
+        "a.ts": "pending"
+      },
+      "isReconfigureNeeded": false,
+      "effects": []
+    },
+    "entry running, edit pending": {
+      "entries": {
+        "main": "running"
+      },
+      "edits": {
+        "a.ts": "pending"
+      },
+      "isReconfigureNeeded": false,
+      "effects": []
+    },
+    "entry running, edit failed": {
+      "entries": {
+        "main": "running"
+      },
+      "edits": {
+        "a.ts": "pending"
+      },
+      "isReconfigureNeeded": false,
+      "effects": []
+    },
+    "entry failed, edit undefined": {
+      "entries": {
+        "main": "failed"
+      },
+      "edits": {
+        "a.ts": "pending"
+      },
+      "isReconfigureNeeded": false,
+      "effects": []
+    },
+    "entry failed, edit pending": {
+      "entries": {
+        "main": "failed"
+      },
+      "edits": {
+        "a.ts": "pending"
+      },
+      "isReconfigureNeeded": false,
+      "effects": []
+    },
+    "entry failed, edit failed": {
+      "entries": {
+        "main": "failed"
+      },
+      "edits": {
+        "a.ts": "pending"
+      },
+      "isReconfigureNeeded": false,
+      "effects": []
+    },
+    "entry stale, edit undefined": {
+      "entries": {
+        "main": "stale"
+      },
+      "edits": {
+        "a.ts": "pending"
+      },
+      "isReconfigureNeeded": false,
+      "effects": []
+    },
+    "entry stale, edit pending": {
+      "entries": {
+        "main": "stale"
+      },
+      "edits": {
+        "a.ts": "pending"
+      },
+      "isReconfigureNeeded": false,
+      "effects": []
+    },
+    "entry stale, edit failed": {
+      "entries": {
+        "main": "stale"
+      },
+      "edits": {
+        "a.ts": "pending"
+      },
+      "isReconfigureNeeded": false,
+      "effects": []
+    },
+    "entry loading, edit undefined": {
+      "entries": {
+        "main": "loading"
+      },
+      "edits": {
+        "a.ts": "pending"
+      },
+      "isReconfigureNeeded": false,
+      "effects": []
+    },
+    "entry loading, edit pending": {
+      "entries": {
+        "main": "loading"
+      },
+      "edits": {
+        "a.ts": "pending"
+      },
+      "isReconfigureNeeded": false,
+      "effects": []
+    },
+    "entry loading, edit failed": {
+      "entries": {
+        "main": "loading"
+      },
+      "edits": {
+        "a.ts": "pending"
+      },
+      "isReconfigureNeeded": false,
+      "effects": []
+    }
+  },
+  "flush": {
+    "entry undefined, edit undefined": {
+      "entries": {},
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "plan",
+          "ids": []
+        }
+      ]
+    },
+    "entry undefined, edit pending": {
+      "entries": {},
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "plan",
+          "ids": [
+            "a.ts"
+          ]
+        }
+      ]
+    },
+    "entry undefined, edit failed": {
+      "entries": {},
+      "edits": {
+        "a.ts": "failed"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "plan",
+          "ids": []
+        }
+      ]
+    },
+    "entry running, edit undefined": {
+      "entries": {
+        "main": "running"
+      },
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "plan",
+          "ids": []
+        }
+      ]
+    },
+    "entry running, edit pending": {
+      "entries": {
+        "main": "running"
+      },
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "plan",
+          "ids": [
+            "a.ts"
+          ]
+        }
+      ]
+    },
+    "entry running, edit failed": {
+      "entries": {
+        "main": "running"
+      },
+      "edits": {
+        "a.ts": "failed"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "plan",
+          "ids": []
+        }
+      ]
+    },
+    "entry failed, edit undefined": {
+      "entries": {
+        "main": "failed"
+      },
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "plan",
+          "ids": []
+        }
+      ]
+    },
+    "entry failed, edit pending": {
+      "entries": {
+        "main": "failed"
+      },
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "plan",
+          "ids": [
+            "a.ts"
+          ]
+        }
+      ]
+    },
+    "entry failed, edit failed": {
+      "entries": {
+        "main": "failed"
+      },
+      "edits": {
+        "a.ts": "failed"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "plan",
+          "ids": []
+        }
+      ]
+    },
+    "entry stale, edit undefined": {
+      "entries": {
+        "main": "stale"
+      },
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "plan",
+          "ids": []
+        }
+      ]
+    },
+    "entry stale, edit pending": {
+      "entries": {
+        "main": "stale"
+      },
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "plan",
+          "ids": [
+            "a.ts"
+          ]
+        }
+      ]
+    },
+    "entry stale, edit failed": {
+      "entries": {
+        "main": "stale"
+      },
+      "edits": {
+        "a.ts": "failed"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "plan",
+          "ids": []
+        }
+      ]
+    },
+    "entry loading, edit undefined": {
+      "entries": {
+        "main": "loading"
+      },
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "plan",
+          "ids": []
+        }
+      ]
+    },
+    "entry loading, edit pending": {
+      "entries": {
+        "main": "loading"
+      },
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "plan",
+          "ids": [
+            "a.ts"
+          ]
+        }
+      ]
+    },
+    "entry loading, edit failed": {
+      "entries": {
+        "main": "loading"
+      },
+      "edits": {
+        "a.ts": "failed"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "plan",
+          "ids": []
+        }
+      ]
+    }
+  },
+  "planned": {
+    "entry undefined, edit undefined": {
+      "entries": {},
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "invalidate",
+          "ids": [
+            "a.ts"
+          ]
+        },
+        {
+          "type": "stop-entry",
+          "name": "gone"
+        },
+        {
+          "type": "log",
+          "message": "Removed the entrypoint gone"
+        },
+        {
+          "type": "start-all",
+          "names": [
+            "main"
+          ]
+        }
+      ]
+    },
+    "entry undefined, edit pending": {
+      "entries": {},
+      "edits": {
+        "a.ts": "pending"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "invalidate",
+          "ids": [
+            "a.ts"
+          ]
+        },
+        {
+          "type": "stop-entry",
+          "name": "gone"
+        },
+        {
+          "type": "log",
+          "message": "Removed the entrypoint gone"
+        },
+        {
+          "type": "start-all",
+          "names": [
+            "main"
+          ]
+        }
+      ]
+    },
+    "entry undefined, edit failed": {
+      "entries": {},
+      "edits": {
+        "a.ts": "failed"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "invalidate",
+          "ids": [
+            "a.ts"
+          ]
+        },
+        {
+          "type": "stop-entry",
+          "name": "gone"
+        },
+        {
+          "type": "log",
+          "message": "Removed the entrypoint gone"
+        },
+        {
+          "type": "start-all",
+          "names": [
+            "main"
+          ]
+        }
+      ]
+    },
+    "entry running, edit undefined": {
+      "entries": {
+        "main": "stale"
+      },
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "invalidate",
+          "ids": [
+            "a.ts"
+          ]
+        },
+        {
+          "type": "stop-entry",
+          "name": "gone"
+        },
+        {
+          "type": "log",
+          "message": "Removed the entrypoint gone"
+        },
+        {
+          "type": "start-all",
+          "names": [
+            "main"
+          ]
+        }
+      ]
+    },
+    "entry running, edit pending": {
+      "entries": {
+        "main": "stale"
+      },
+      "edits": {
+        "a.ts": "pending"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "invalidate",
+          "ids": [
+            "a.ts"
+          ]
+        },
+        {
+          "type": "stop-entry",
+          "name": "gone"
+        },
+        {
+          "type": "log",
+          "message": "Removed the entrypoint gone"
+        },
+        {
+          "type": "start-all",
+          "names": [
+            "main"
+          ]
+        }
+      ]
+    },
+    "entry running, edit failed": {
+      "entries": {
+        "main": "stale"
+      },
+      "edits": {
+        "a.ts": "failed"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "invalidate",
+          "ids": [
+            "a.ts"
+          ]
+        },
+        {
+          "type": "stop-entry",
+          "name": "gone"
+        },
+        {
+          "type": "log",
+          "message": "Removed the entrypoint gone"
+        },
+        {
+          "type": "start-all",
+          "names": [
+            "main"
+          ]
+        }
+      ]
+    },
+    "entry failed, edit undefined": {
+      "entries": {
+        "main": "stale"
+      },
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "invalidate",
+          "ids": [
+            "a.ts"
+          ]
+        },
+        {
+          "type": "stop-entry",
+          "name": "gone"
+        },
+        {
+          "type": "log",
+          "message": "Removed the entrypoint gone"
+        },
+        {
+          "type": "start-all",
+          "names": [
+            "main"
+          ]
+        }
+      ]
+    },
+    "entry failed, edit pending": {
+      "entries": {
+        "main": "stale"
+      },
+      "edits": {
+        "a.ts": "pending"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "invalidate",
+          "ids": [
+            "a.ts"
+          ]
+        },
+        {
+          "type": "stop-entry",
+          "name": "gone"
+        },
+        {
+          "type": "log",
+          "message": "Removed the entrypoint gone"
+        },
+        {
+          "type": "start-all",
+          "names": [
+            "main"
+          ]
+        }
+      ]
+    },
+    "entry failed, edit failed": {
+      "entries": {
+        "main": "stale"
+      },
+      "edits": {
+        "a.ts": "failed"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "invalidate",
+          "ids": [
+            "a.ts"
+          ]
+        },
+        {
+          "type": "stop-entry",
+          "name": "gone"
+        },
+        {
+          "type": "log",
+          "message": "Removed the entrypoint gone"
+        },
+        {
+          "type": "start-all",
+          "names": [
+            "main"
+          ]
+        }
+      ]
+    },
+    "entry stale, edit undefined": {
+      "entries": {
+        "main": "stale"
+      },
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "invalidate",
+          "ids": [
+            "a.ts"
+          ]
+        },
+        {
+          "type": "stop-entry",
+          "name": "gone"
+        },
+        {
+          "type": "log",
+          "message": "Removed the entrypoint gone"
+        },
+        {
+          "type": "start-all",
+          "names": [
+            "main"
+          ]
+        }
+      ]
+    },
+    "entry stale, edit pending": {
+      "entries": {
+        "main": "stale"
+      },
+      "edits": {
+        "a.ts": "pending"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "invalidate",
+          "ids": [
+            "a.ts"
+          ]
+        },
+        {
+          "type": "stop-entry",
+          "name": "gone"
+        },
+        {
+          "type": "log",
+          "message": "Removed the entrypoint gone"
+        },
+        {
+          "type": "start-all",
+          "names": [
+            "main"
+          ]
+        }
+      ]
+    },
+    "entry stale, edit failed": {
+      "entries": {
+        "main": "stale"
+      },
+      "edits": {
+        "a.ts": "failed"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "invalidate",
+          "ids": [
+            "a.ts"
+          ]
+        },
+        {
+          "type": "stop-entry",
+          "name": "gone"
+        },
+        {
+          "type": "log",
+          "message": "Removed the entrypoint gone"
+        },
+        {
+          "type": "start-all",
+          "names": [
+            "main"
+          ]
+        }
+      ]
+    },
+    "entry loading, edit undefined": {
+      "entries": {
+        "main": "loading"
+      },
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "invalidate",
+          "ids": [
+            "a.ts"
+          ]
+        },
+        {
+          "type": "stop-entry",
+          "name": "gone"
+        },
+        {
+          "type": "log",
+          "message": "Removed the entrypoint gone"
+        },
+        {
+          "type": "log",
+          "message": "main cannot go from loading to stale"
+        },
+        {
+          "type": "start-all",
+          "names": [
+            "main"
+          ]
+        }
+      ]
+    },
+    "entry loading, edit pending": {
+      "entries": {
+        "main": "loading"
+      },
+      "edits": {
+        "a.ts": "pending"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "invalidate",
+          "ids": [
+            "a.ts"
+          ]
+        },
+        {
+          "type": "stop-entry",
+          "name": "gone"
+        },
+        {
+          "type": "log",
+          "message": "Removed the entrypoint gone"
+        },
+        {
+          "type": "log",
+          "message": "main cannot go from loading to stale"
+        },
+        {
+          "type": "start-all",
+          "names": [
+            "main"
+          ]
+        }
+      ]
+    },
+    "entry loading, edit failed": {
+      "entries": {
+        "main": "loading"
+      },
+      "edits": {
+        "a.ts": "failed"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "invalidate",
+          "ids": [
+            "a.ts"
+          ]
+        },
+        {
+          "type": "stop-entry",
+          "name": "gone"
+        },
+        {
+          "type": "log",
+          "message": "Removed the entrypoint gone"
+        },
+        {
+          "type": "log",
+          "message": "main cannot go from loading to stale"
+        },
+        {
+          "type": "start-all",
+          "names": [
+            "main"
+          ]
+        }
+      ]
+    }
+  },
+  "stale": {
+    "entry undefined, edit undefined": {
+      "entries": {},
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": []
+    },
+    "entry undefined, edit pending": {
+      "entries": {},
+      "edits": {
+        "a.ts": "pending"
+      },
+      "isReconfigureNeeded": false,
+      "effects": []
+    },
+    "entry undefined, edit failed": {
+      "entries": {},
+      "edits": {
+        "a.ts": "failed"
+      },
+      "isReconfigureNeeded": false,
+      "effects": []
+    },
+    "entry running, edit undefined": {
+      "entries": {
+        "main": "stale"
+      },
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": []
+    },
+    "entry running, edit pending": {
+      "entries": {
+        "main": "stale"
+      },
+      "edits": {
+        "a.ts": "pending"
+      },
+      "isReconfigureNeeded": false,
+      "effects": []
+    },
+    "entry running, edit failed": {
+      "entries": {
+        "main": "stale"
+      },
+      "edits": {
+        "a.ts": "failed"
+      },
+      "isReconfigureNeeded": false,
+      "effects": []
+    },
+    "entry failed, edit undefined": {
+      "entries": {
+        "main": "stale"
+      },
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": []
+    },
+    "entry failed, edit pending": {
+      "entries": {
+        "main": "stale"
+      },
+      "edits": {
+        "a.ts": "pending"
+      },
+      "isReconfigureNeeded": false,
+      "effects": []
+    },
+    "entry failed, edit failed": {
+      "entries": {
+        "main": "stale"
+      },
+      "edits": {
+        "a.ts": "failed"
+      },
+      "isReconfigureNeeded": false,
+      "effects": []
+    },
+    "entry stale, edit undefined": {
+      "entries": {
+        "main": "stale"
+      },
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": []
+    },
+    "entry stale, edit pending": {
+      "entries": {
+        "main": "stale"
+      },
+      "edits": {
+        "a.ts": "pending"
+      },
+      "isReconfigureNeeded": false,
+      "effects": []
+    },
+    "entry stale, edit failed": {
+      "entries": {
+        "main": "stale"
+      },
+      "edits": {
+        "a.ts": "failed"
+      },
+      "isReconfigureNeeded": false,
+      "effects": []
+    },
+    "entry loading, edit undefined": {
+      "entries": {
+        "main": "loading"
+      },
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "log",
+          "message": "main cannot go from loading to stale"
+        }
+      ]
+    },
+    "entry loading, edit pending": {
+      "entries": {
+        "main": "loading"
+      },
+      "edits": {
+        "a.ts": "pending"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "log",
+          "message": "main cannot go from loading to stale"
+        }
+      ]
+    },
+    "entry loading, edit failed": {
+      "entries": {
+        "main": "loading"
+      },
+      "edits": {
+        "a.ts": "failed"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "log",
+          "message": "main cannot go from loading to stale"
+        }
+      ]
+    }
+  },
+  "start": {
+    "entry undefined, edit undefined": {
+      "entries": {
+        "main": "loading"
+      },
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "import-entry",
+          "name": "main",
+          "onError": "Kept the running version of main: the edit failed to load"
+        }
+      ]
+    },
+    "entry undefined, edit pending": {
+      "entries": {
+        "main": "loading"
+      },
+      "edits": {
+        "a.ts": "pending"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "import-entry",
+          "name": "main",
+          "onError": "Kept the running version of main: the edit failed to load"
+        }
+      ]
+    },
+    "entry undefined, edit failed": {
+      "entries": {
+        "main": "loading"
+      },
+      "edits": {
+        "a.ts": "failed"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "import-entry",
+          "name": "main",
+          "onError": "Kept the running version of main: the edit failed to load"
+        }
+      ]
+    },
+    "entry running, edit undefined": {
+      "entries": {
+        "main": "loading"
+      },
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "import-entry",
+          "name": "main",
+          "onError": "Kept the running version of main: the edit failed to load"
+        }
+      ]
+    },
+    "entry running, edit pending": {
+      "entries": {
+        "main": "loading"
+      },
+      "edits": {
+        "a.ts": "pending"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "import-entry",
+          "name": "main",
+          "onError": "Kept the running version of main: the edit failed to load"
+        }
+      ]
+    },
+    "entry running, edit failed": {
+      "entries": {
+        "main": "loading"
+      },
+      "edits": {
+        "a.ts": "failed"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "import-entry",
+          "name": "main",
+          "onError": "Kept the running version of main: the edit failed to load"
+        }
+      ]
+    },
+    "entry failed, edit undefined": {
+      "entries": {
+        "main": "loading"
+      },
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "import-entry",
+          "name": "main",
+          "onError": "Kept the running version of main: the edit failed to load"
+        }
+      ]
+    },
+    "entry failed, edit pending": {
+      "entries": {
+        "main": "loading"
+      },
+      "edits": {
+        "a.ts": "pending"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "import-entry",
+          "name": "main",
+          "onError": "Kept the running version of main: the edit failed to load"
+        }
+      ]
+    },
+    "entry failed, edit failed": {
+      "entries": {
+        "main": "loading"
+      },
+      "edits": {
+        "a.ts": "failed"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "import-entry",
+          "name": "main",
+          "onError": "Kept the running version of main: the edit failed to load"
+        }
+      ]
+    },
+    "entry stale, edit undefined": {
+      "entries": {
+        "main": "loading"
+      },
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "import-entry",
+          "name": "main",
+          "onError": "Kept the running version of main: the edit failed to load"
+        }
+      ]
+    },
+    "entry stale, edit pending": {
+      "entries": {
+        "main": "loading"
+      },
+      "edits": {
+        "a.ts": "pending"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "import-entry",
+          "name": "main",
+          "onError": "Kept the running version of main: the edit failed to load"
+        }
+      ]
+    },
+    "entry stale, edit failed": {
+      "entries": {
+        "main": "loading"
+      },
+      "edits": {
+        "a.ts": "failed"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "import-entry",
+          "name": "main",
+          "onError": "Kept the running version of main: the edit failed to load"
+        }
+      ]
+    },
+    "entry loading, edit undefined": {
+      "entries": {
+        "main": "loading"
+      },
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "log",
+          "message": "main cannot go from loading to loading"
+        },
+        {
+          "type": "import-entry",
+          "name": "main",
+          "onError": "Kept the running version of main: the edit failed to load"
+        }
+      ]
+    },
+    "entry loading, edit pending": {
+      "entries": {
+        "main": "loading"
+      },
+      "edits": {
+        "a.ts": "pending"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "log",
+          "message": "main cannot go from loading to loading"
+        },
+        {
+          "type": "import-entry",
+          "name": "main",
+          "onError": "Kept the running version of main: the edit failed to load"
+        }
+      ]
+    },
+    "entry loading, edit failed": {
+      "entries": {
+        "main": "loading"
+      },
+      "edits": {
+        "a.ts": "failed"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "log",
+          "message": "main cannot go from loading to loading"
+        },
+        {
+          "type": "import-entry",
+          "name": "main",
+          "onError": "Kept the running version of main: the edit failed to load"
+        }
+      ]
+    }
+  },
+  "loaded": {
+    "entry undefined, edit undefined": {
+      "entries": {},
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "log",
+          "message": "main cannot go from absent to running"
+        }
+      ]
+    },
+    "entry undefined, edit pending": {
+      "entries": {},
+      "edits": {
+        "a.ts": "pending"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "log",
+          "message": "main cannot go from absent to running"
+        }
+      ]
+    },
+    "entry undefined, edit failed": {
+      "entries": {},
+      "edits": {
+        "a.ts": "failed"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "log",
+          "message": "main cannot go from absent to running"
+        }
+      ]
+    },
+    "entry running, edit undefined": {
+      "entries": {
+        "main": "running"
+      },
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "log",
+          "message": "main cannot go from running to running"
+        }
+      ]
+    },
+    "entry running, edit pending": {
+      "entries": {
+        "main": "running"
+      },
+      "edits": {
+        "a.ts": "pending"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "log",
+          "message": "main cannot go from running to running"
+        }
+      ]
+    },
+    "entry running, edit failed": {
+      "entries": {
+        "main": "running"
+      },
+      "edits": {
+        "a.ts": "failed"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "log",
+          "message": "main cannot go from running to running"
+        }
+      ]
+    },
+    "entry failed, edit undefined": {
+      "entries": {
+        "main": "failed"
+      },
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "log",
+          "message": "main cannot go from failed to running"
+        }
+      ]
+    },
+    "entry failed, edit pending": {
+      "entries": {
+        "main": "failed"
+      },
+      "edits": {
+        "a.ts": "pending"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "log",
+          "message": "main cannot go from failed to running"
+        }
+      ]
+    },
+    "entry failed, edit failed": {
+      "entries": {
+        "main": "failed"
+      },
+      "edits": {
+        "a.ts": "failed"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "log",
+          "message": "main cannot go from failed to running"
+        }
+      ]
+    },
+    "entry stale, edit undefined": {
+      "entries": {
+        "main": "stale"
+      },
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "log",
+          "message": "main cannot go from stale to running"
+        }
+      ]
+    },
+    "entry stale, edit pending": {
+      "entries": {
+        "main": "stale"
+      },
+      "edits": {
+        "a.ts": "pending"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "log",
+          "message": "main cannot go from stale to running"
+        }
+      ]
+    },
+    "entry stale, edit failed": {
+      "entries": {
+        "main": "stale"
+      },
+      "edits": {
+        "a.ts": "failed"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "log",
+          "message": "main cannot go from stale to running"
+        }
+      ]
+    },
+    "entry loading, edit undefined": {
+      "entries": {
+        "main": "running"
+      },
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": []
+    },
+    "entry loading, edit pending": {
+      "entries": {
+        "main": "running"
+      },
+      "edits": {
+        "a.ts": "pending"
+      },
+      "isReconfigureNeeded": false,
+      "effects": []
+    },
+    "entry loading, edit failed": {
+      "entries": {
+        "main": "running"
+      },
+      "edits": {
+        "a.ts": "failed"
+      },
+      "isReconfigureNeeded": false,
+      "effects": []
+    }
+  },
+  "load-failed": {
+    "entry undefined, edit undefined": {
+      "entries": {},
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "log",
+          "message": "main cannot go from absent to failed"
+        }
+      ]
+    },
+    "entry undefined, edit pending": {
+      "entries": {},
+      "edits": {
+        "a.ts": "pending"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "log",
+          "message": "main cannot go from absent to failed"
+        }
+      ]
+    },
+    "entry undefined, edit failed": {
+      "entries": {},
+      "edits": {
+        "a.ts": "failed"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "log",
+          "message": "main cannot go from absent to failed"
+        }
+      ]
+    },
+    "entry running, edit undefined": {
+      "entries": {
+        "main": "running"
+      },
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "log",
+          "message": "main cannot go from running to failed"
+        }
+      ]
+    },
+    "entry running, edit pending": {
+      "entries": {
+        "main": "running"
+      },
+      "edits": {
+        "a.ts": "pending"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "log",
+          "message": "main cannot go from running to failed"
+        }
+      ]
+    },
+    "entry running, edit failed": {
+      "entries": {
+        "main": "running"
+      },
+      "edits": {
+        "a.ts": "failed"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "log",
+          "message": "main cannot go from running to failed"
+        }
+      ]
+    },
+    "entry failed, edit undefined": {
+      "entries": {
+        "main": "failed"
+      },
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "log",
+          "message": "main cannot go from failed to failed"
+        }
+      ]
+    },
+    "entry failed, edit pending": {
+      "entries": {
+        "main": "failed"
+      },
+      "edits": {
+        "a.ts": "pending"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "log",
+          "message": "main cannot go from failed to failed"
+        }
+      ]
+    },
+    "entry failed, edit failed": {
+      "entries": {
+        "main": "failed"
+      },
+      "edits": {
+        "a.ts": "failed"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "log",
+          "message": "main cannot go from failed to failed"
+        }
+      ]
+    },
+    "entry stale, edit undefined": {
+      "entries": {
+        "main": "stale"
+      },
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "log",
+          "message": "main cannot go from stale to failed"
+        }
+      ]
+    },
+    "entry stale, edit pending": {
+      "entries": {
+        "main": "stale"
+      },
+      "edits": {
+        "a.ts": "pending"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "log",
+          "message": "main cannot go from stale to failed"
+        }
+      ]
+    },
+    "entry stale, edit failed": {
+      "entries": {
+        "main": "stale"
+      },
+      "edits": {
+        "a.ts": "failed"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "log",
+          "message": "main cannot go from stale to failed"
+        }
+      ]
+    },
+    "entry loading, edit undefined": {
+      "entries": {
+        "main": "failed"
+      },
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": []
+    },
+    "entry loading, edit pending": {
+      "entries": {
+        "main": "failed"
+      },
+      "edits": {
+        "a.ts": "pending"
+      },
+      "isReconfigureNeeded": false,
+      "effects": []
+    },
+    "entry loading, edit failed": {
+      "entries": {
+        "main": "failed"
+      },
+      "edits": {
+        "a.ts": "failed"
+      },
+      "isReconfigureNeeded": false,
+      "effects": []
+    }
+  },
+  "settled": {
+    "entry undefined, edit undefined": {
+      "entries": {},
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "adopt-views"
+        },
+        {
+          "type": "report-swap"
+        }
+      ]
+    },
+    "entry undefined, edit pending": {
+      "entries": {},
+      "edits": {
+        "a.ts": "pending"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "adopt-views"
+        },
+        {
+          "type": "report-swap"
+        }
+      ]
+    },
+    "entry undefined, edit failed": {
+      "entries": {},
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "adopt-views"
+        },
+        {
+          "type": "report-swap"
+        }
+      ]
+    },
+    "entry running, edit undefined": {
+      "entries": {
+        "main": "running"
+      },
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "adopt-views"
+        },
+        {
+          "type": "report-swap"
+        }
+      ]
+    },
+    "entry running, edit pending": {
+      "entries": {
+        "main": "running"
+      },
+      "edits": {
+        "a.ts": "pending"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "adopt-views"
+        },
+        {
+          "type": "report-swap"
+        }
+      ]
+    },
+    "entry running, edit failed": {
+      "entries": {
+        "main": "running"
+      },
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "adopt-views"
+        },
+        {
+          "type": "report-swap"
+        }
+      ]
+    },
+    "entry failed, edit undefined": {
+      "entries": {
+        "main": "failed"
+      },
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "adopt-views"
+        },
+        {
+          "type": "report-swap"
+        }
+      ]
+    },
+    "entry failed, edit pending": {
+      "entries": {
+        "main": "failed"
+      },
+      "edits": {
+        "a.ts": "pending"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "adopt-views"
+        },
+        {
+          "type": "report-swap"
+        }
+      ]
+    },
+    "entry failed, edit failed": {
+      "entries": {
+        "main": "failed"
+      },
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "adopt-views"
+        },
+        {
+          "type": "report-swap"
+        }
+      ]
+    },
+    "entry stale, edit undefined": {
+      "entries": {
+        "main": "stale"
+      },
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "adopt-views"
+        },
+        {
+          "type": "report-swap"
+        }
+      ]
+    },
+    "entry stale, edit pending": {
+      "entries": {
+        "main": "stale"
+      },
+      "edits": {
+        "a.ts": "pending"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "adopt-views"
+        },
+        {
+          "type": "report-swap"
+        }
+      ]
+    },
+    "entry stale, edit failed": {
+      "entries": {
+        "main": "stale"
+      },
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "adopt-views"
+        },
+        {
+          "type": "report-swap"
+        }
+      ]
+    },
+    "entry loading, edit undefined": {
+      "entries": {
+        "main": "loading"
+      },
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "adopt-views"
+        },
+        {
+          "type": "report-swap"
+        }
+      ]
+    },
+    "entry loading, edit pending": {
+      "entries": {
+        "main": "loading"
+      },
+      "edits": {
+        "a.ts": "pending"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "adopt-views"
+        },
+        {
+          "type": "report-swap"
+        }
+      ]
+    },
+    "entry loading, edit failed": {
+      "entries": {
+        "main": "loading"
+      },
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "adopt-views"
+        },
+        {
+          "type": "report-swap"
+        }
+      ]
+    }
+  },
+  "stop": {
+    "entry undefined, edit undefined": {
+      "entries": {},
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "stop-entry",
+          "name": "main"
+        },
+        {
+          "type": "log",
+          "message": "Removed the entrypoint main"
+        }
+      ]
+    },
+    "entry undefined, edit pending": {
+      "entries": {},
+      "edits": {
+        "a.ts": "pending"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "stop-entry",
+          "name": "main"
+        },
+        {
+          "type": "log",
+          "message": "Removed the entrypoint main"
+        }
+      ]
+    },
+    "entry undefined, edit failed": {
+      "entries": {},
+      "edits": {
+        "a.ts": "failed"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "stop-entry",
+          "name": "main"
+        },
+        {
+          "type": "log",
+          "message": "Removed the entrypoint main"
+        }
+      ]
+    },
+    "entry running, edit undefined": {
+      "entries": {},
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "stop-entry",
+          "name": "main"
+        },
+        {
+          "type": "log",
+          "message": "Removed the entrypoint main"
+        }
+      ]
+    },
+    "entry running, edit pending": {
+      "entries": {},
+      "edits": {
+        "a.ts": "pending"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "stop-entry",
+          "name": "main"
+        },
+        {
+          "type": "log",
+          "message": "Removed the entrypoint main"
+        }
+      ]
+    },
+    "entry running, edit failed": {
+      "entries": {},
+      "edits": {
+        "a.ts": "failed"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "stop-entry",
+          "name": "main"
+        },
+        {
+          "type": "log",
+          "message": "Removed the entrypoint main"
+        }
+      ]
+    },
+    "entry failed, edit undefined": {
+      "entries": {},
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "stop-entry",
+          "name": "main"
+        },
+        {
+          "type": "log",
+          "message": "Removed the entrypoint main"
+        }
+      ]
+    },
+    "entry failed, edit pending": {
+      "entries": {},
+      "edits": {
+        "a.ts": "pending"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "stop-entry",
+          "name": "main"
+        },
+        {
+          "type": "log",
+          "message": "Removed the entrypoint main"
+        }
+      ]
+    },
+    "entry failed, edit failed": {
+      "entries": {},
+      "edits": {
+        "a.ts": "failed"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "stop-entry",
+          "name": "main"
+        },
+        {
+          "type": "log",
+          "message": "Removed the entrypoint main"
+        }
+      ]
+    },
+    "entry stale, edit undefined": {
+      "entries": {},
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "stop-entry",
+          "name": "main"
+        },
+        {
+          "type": "log",
+          "message": "Removed the entrypoint main"
+        }
+      ]
+    },
+    "entry stale, edit pending": {
+      "entries": {},
+      "edits": {
+        "a.ts": "pending"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "stop-entry",
+          "name": "main"
+        },
+        {
+          "type": "log",
+          "message": "Removed the entrypoint main"
+        }
+      ]
+    },
+    "entry stale, edit failed": {
+      "entries": {},
+      "edits": {
+        "a.ts": "failed"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "stop-entry",
+          "name": "main"
+        },
+        {
+          "type": "log",
+          "message": "Removed the entrypoint main"
+        }
+      ]
+    },
+    "entry loading, edit undefined": {
+      "entries": {},
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "stop-entry",
+          "name": "main"
+        },
+        {
+          "type": "log",
+          "message": "Removed the entrypoint main"
+        }
+      ]
+    },
+    "entry loading, edit pending": {
+      "entries": {},
+      "edits": {
+        "a.ts": "pending"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "stop-entry",
+          "name": "main"
+        },
+        {
+          "type": "log",
+          "message": "Removed the entrypoint main"
+        }
+      ]
+    },
+    "entry loading, edit failed": {
+      "entries": {},
+      "edits": {
+        "a.ts": "failed"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "stop-entry",
+          "name": "main"
+        },
+        {
+          "type": "log",
+          "message": "Removed the entrypoint main"
+        }
+      ]
+    }
+  },
+  "retry": {
+    "entry undefined, edit undefined": {
+      "entries": {},
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "start-all",
+          "names": [
+            "main"
+          ]
+        },
+        {
+          "type": "adopt-views"
+        }
+      ]
+    },
+    "entry undefined, edit pending": {
+      "entries": {},
+      "edits": {
+        "a.ts": "pending"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "start-all",
+          "names": [
+            "main"
+          ]
+        },
+        {
+          "type": "adopt-views"
+        }
+      ]
+    },
+    "entry undefined, edit failed": {
+      "entries": {},
+      "edits": {
+        "a.ts": "failed"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "start-all",
+          "names": [
+            "main"
+          ]
+        },
+        {
+          "type": "adopt-views"
+        }
+      ]
+    },
+    "entry running, edit undefined": {
+      "entries": {
+        "main": "running"
+      },
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "start-all",
+          "names": [
+            "main"
+          ]
+        },
+        {
+          "type": "adopt-views"
+        }
+      ]
+    },
+    "entry running, edit pending": {
+      "entries": {
+        "main": "running"
+      },
+      "edits": {
+        "a.ts": "pending"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "start-all",
+          "names": [
+            "main"
+          ]
+        },
+        {
+          "type": "adopt-views"
+        }
+      ]
+    },
+    "entry running, edit failed": {
+      "entries": {
+        "main": "running"
+      },
+      "edits": {
+        "a.ts": "failed"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "start-all",
+          "names": [
+            "main"
+          ]
+        },
+        {
+          "type": "adopt-views"
+        }
+      ]
+    },
+    "entry failed, edit undefined": {
+      "entries": {
+        "main": "failed"
+      },
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "start-all",
+          "names": [
+            "main"
+          ]
+        },
+        {
+          "type": "adopt-views"
+        }
+      ]
+    },
+    "entry failed, edit pending": {
+      "entries": {
+        "main": "failed"
+      },
+      "edits": {
+        "a.ts": "pending"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "start-all",
+          "names": [
+            "main"
+          ]
+        },
+        {
+          "type": "adopt-views"
+        }
+      ]
+    },
+    "entry failed, edit failed": {
+      "entries": {
+        "main": "failed"
+      },
+      "edits": {
+        "a.ts": "failed"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "start-all",
+          "names": [
+            "main"
+          ]
+        },
+        {
+          "type": "adopt-views"
+        }
+      ]
+    },
+    "entry stale, edit undefined": {
+      "entries": {
+        "main": "stale"
+      },
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "start-all",
+          "names": [
+            "main"
+          ]
+        },
+        {
+          "type": "adopt-views"
+        }
+      ]
+    },
+    "entry stale, edit pending": {
+      "entries": {
+        "main": "stale"
+      },
+      "edits": {
+        "a.ts": "pending"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "start-all",
+          "names": [
+            "main"
+          ]
+        },
+        {
+          "type": "adopt-views"
+        }
+      ]
+    },
+    "entry stale, edit failed": {
+      "entries": {
+        "main": "stale"
+      },
+      "edits": {
+        "a.ts": "failed"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "start-all",
+          "names": [
+            "main"
+          ]
+        },
+        {
+          "type": "adopt-views"
+        }
+      ]
+    },
+    "entry loading, edit undefined": {
+      "entries": {
+        "main": "loading"
+      },
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "start-all",
+          "names": [
+            "main"
+          ]
+        },
+        {
+          "type": "adopt-views"
+        }
+      ]
+    },
+    "entry loading, edit pending": {
+      "entries": {
+        "main": "loading"
+      },
+      "edits": {
+        "a.ts": "pending"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "start-all",
+          "names": [
+            "main"
+          ]
+        },
+        {
+          "type": "adopt-views"
+        }
+      ]
+    },
+    "entry loading, edit failed": {
+      "entries": {
+        "main": "loading"
+      },
+      "edits": {
+        "a.ts": "failed"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "start-all",
+          "names": [
+            "main"
+          ]
+        },
+        {
+          "type": "adopt-views"
+        }
+      ]
+    }
+  },
+  "reconfigure": {
+    "entry undefined, edit undefined": {
+      "entries": {},
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "replace-runner",
+          "onError": "Kept the running configuration: the changed one failed to apply"
+        }
+      ]
+    },
+    "entry undefined, edit pending": {
+      "entries": {},
+      "edits": {
+        "a.ts": "pending"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "replace-runner",
+          "onError": "Kept the running configuration: the changed one failed to apply"
+        }
+      ]
+    },
+    "entry undefined, edit failed": {
+      "entries": {},
+      "edits": {
+        "a.ts": "failed"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "replace-runner",
+          "onError": "Kept the running configuration: the changed one failed to apply"
+        }
+      ]
+    },
+    "entry running, edit undefined": {
+      "entries": {
+        "main": "running"
+      },
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "replace-runner",
+          "onError": "Kept the running configuration: the changed one failed to apply"
+        }
+      ]
+    },
+    "entry running, edit pending": {
+      "entries": {
+        "main": "running"
+      },
+      "edits": {
+        "a.ts": "pending"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "replace-runner",
+          "onError": "Kept the running configuration: the changed one failed to apply"
+        }
+      ]
+    },
+    "entry running, edit failed": {
+      "entries": {
+        "main": "running"
+      },
+      "edits": {
+        "a.ts": "failed"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "replace-runner",
+          "onError": "Kept the running configuration: the changed one failed to apply"
+        }
+      ]
+    },
+    "entry failed, edit undefined": {
+      "entries": {
+        "main": "failed"
+      },
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "replace-runner",
+          "onError": "Kept the running configuration: the changed one failed to apply"
+        }
+      ]
+    },
+    "entry failed, edit pending": {
+      "entries": {
+        "main": "failed"
+      },
+      "edits": {
+        "a.ts": "pending"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "replace-runner",
+          "onError": "Kept the running configuration: the changed one failed to apply"
+        }
+      ]
+    },
+    "entry failed, edit failed": {
+      "entries": {
+        "main": "failed"
+      },
+      "edits": {
+        "a.ts": "failed"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "replace-runner",
+          "onError": "Kept the running configuration: the changed one failed to apply"
+        }
+      ]
+    },
+    "entry stale, edit undefined": {
+      "entries": {
+        "main": "stale"
+      },
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "replace-runner",
+          "onError": "Kept the running configuration: the changed one failed to apply"
+        }
+      ]
+    },
+    "entry stale, edit pending": {
+      "entries": {
+        "main": "stale"
+      },
+      "edits": {
+        "a.ts": "pending"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "replace-runner",
+          "onError": "Kept the running configuration: the changed one failed to apply"
+        }
+      ]
+    },
+    "entry stale, edit failed": {
+      "entries": {
+        "main": "stale"
+      },
+      "edits": {
+        "a.ts": "failed"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "replace-runner",
+          "onError": "Kept the running configuration: the changed one failed to apply"
+        }
+      ]
+    },
+    "entry loading, edit undefined": {
+      "entries": {
+        "main": "loading"
+      },
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "replace-runner",
+          "onError": "Kept the running configuration: the changed one failed to apply"
+        }
+      ]
+    },
+    "entry loading, edit pending": {
+      "entries": {
+        "main": "loading"
+      },
+      "edits": {
+        "a.ts": "pending"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "replace-runner",
+          "onError": "Kept the running configuration: the changed one failed to apply"
+        }
+      ]
+    },
+    "entry loading, edit failed": {
+      "entries": {
+        "main": "loading"
+      },
+      "edits": {
+        "a.ts": "failed"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "replace-runner",
+          "onError": "Kept the running configuration: the changed one failed to apply"
+        }
+      ]
+    }
+  },
+  "runner-replaced": {
+    "entry undefined, edit undefined": {
+      "entries": {},
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "start-all",
+          "names": [
+            "main"
+          ]
+        },
+        {
+          "type": "adopt-views"
+        },
+        {
+          "type": "report-reconfigured"
+        }
+      ]
+    },
+    "entry undefined, edit pending": {
+      "entries": {},
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "start-all",
+          "names": [
+            "main"
+          ]
+        },
+        {
+          "type": "adopt-views"
+        },
+        {
+          "type": "report-reconfigured"
+        }
+      ]
+    },
+    "entry undefined, edit failed": {
+      "entries": {},
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "start-all",
+          "names": [
+            "main"
+          ]
+        },
+        {
+          "type": "adopt-views"
+        },
+        {
+          "type": "report-reconfigured"
+        }
+      ]
+    },
+    "entry running, edit undefined": {
+      "entries": {
+        "main": "running"
+      },
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "start-all",
+          "names": [
+            "main"
+          ]
+        },
+        {
+          "type": "adopt-views"
+        },
+        {
+          "type": "report-reconfigured"
+        }
+      ]
+    },
+    "entry running, edit pending": {
+      "entries": {
+        "main": "running"
+      },
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "start-all",
+          "names": [
+            "main"
+          ]
+        },
+        {
+          "type": "adopt-views"
+        },
+        {
+          "type": "report-reconfigured"
+        }
+      ]
+    },
+    "entry running, edit failed": {
+      "entries": {
+        "main": "running"
+      },
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "start-all",
+          "names": [
+            "main"
+          ]
+        },
+        {
+          "type": "adopt-views"
+        },
+        {
+          "type": "report-reconfigured"
+        }
+      ]
+    },
+    "entry failed, edit undefined": {
+      "entries": {
+        "main": "failed"
+      },
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "start-all",
+          "names": [
+            "main"
+          ]
+        },
+        {
+          "type": "adopt-views"
+        },
+        {
+          "type": "report-reconfigured"
+        }
+      ]
+    },
+    "entry failed, edit pending": {
+      "entries": {
+        "main": "failed"
+      },
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "start-all",
+          "names": [
+            "main"
+          ]
+        },
+        {
+          "type": "adopt-views"
+        },
+        {
+          "type": "report-reconfigured"
+        }
+      ]
+    },
+    "entry failed, edit failed": {
+      "entries": {
+        "main": "failed"
+      },
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "start-all",
+          "names": [
+            "main"
+          ]
+        },
+        {
+          "type": "adopt-views"
+        },
+        {
+          "type": "report-reconfigured"
+        }
+      ]
+    },
+    "entry stale, edit undefined": {
+      "entries": {
+        "main": "stale"
+      },
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "start-all",
+          "names": [
+            "main"
+          ]
+        },
+        {
+          "type": "adopt-views"
+        },
+        {
+          "type": "report-reconfigured"
+        }
+      ]
+    },
+    "entry stale, edit pending": {
+      "entries": {
+        "main": "stale"
+      },
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "start-all",
+          "names": [
+            "main"
+          ]
+        },
+        {
+          "type": "adopt-views"
+        },
+        {
+          "type": "report-reconfigured"
+        }
+      ]
+    },
+    "entry stale, edit failed": {
+      "entries": {
+        "main": "stale"
+      },
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "start-all",
+          "names": [
+            "main"
+          ]
+        },
+        {
+          "type": "adopt-views"
+        },
+        {
+          "type": "report-reconfigured"
+        }
+      ]
+    },
+    "entry loading, edit undefined": {
+      "entries": {
+        "main": "loading"
+      },
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "start-all",
+          "names": [
+            "main"
+          ]
+        },
+        {
+          "type": "adopt-views"
+        },
+        {
+          "type": "report-reconfigured"
+        }
+      ]
+    },
+    "entry loading, edit pending": {
+      "entries": {
+        "main": "loading"
+      },
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "start-all",
+          "names": [
+            "main"
+          ]
+        },
+        {
+          "type": "adopt-views"
+        },
+        {
+          "type": "report-reconfigured"
+        }
+      ]
+    },
+    "entry loading, edit failed": {
+      "entries": {
+        "main": "loading"
+      },
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "start-all",
+          "names": [
+            "main"
+          ]
+        },
+        {
+          "type": "adopt-views"
+        },
+        {
+          "type": "report-reconfigured"
+        }
+      ]
+    }
+  },
+  "boot": {
+    "entry undefined, edit undefined": {
+      "entries": {},
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "start-all",
+          "names": [
+            "main"
+          ]
+        },
+        {
+          "type": "adopt-views"
+        },
+        {
+          "type": "report-started"
+        }
+      ]
+    },
+    "entry undefined, edit pending": {
+      "entries": {},
+      "edits": {
+        "a.ts": "pending"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "start-all",
+          "names": [
+            "main"
+          ]
+        },
+        {
+          "type": "adopt-views"
+        },
+        {
+          "type": "report-started"
+        }
+      ]
+    },
+    "entry undefined, edit failed": {
+      "entries": {},
+      "edits": {
+        "a.ts": "failed"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "start-all",
+          "names": [
+            "main"
+          ]
+        },
+        {
+          "type": "adopt-views"
+        },
+        {
+          "type": "report-started"
+        }
+      ]
+    },
+    "entry running, edit undefined": {
+      "entries": {
+        "main": "running"
+      },
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "start-all",
+          "names": [
+            "main"
+          ]
+        },
+        {
+          "type": "adopt-views"
+        },
+        {
+          "type": "report-started"
+        }
+      ]
+    },
+    "entry running, edit pending": {
+      "entries": {
+        "main": "running"
+      },
+      "edits": {
+        "a.ts": "pending"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "start-all",
+          "names": [
+            "main"
+          ]
+        },
+        {
+          "type": "adopt-views"
+        },
+        {
+          "type": "report-started"
+        }
+      ]
+    },
+    "entry running, edit failed": {
+      "entries": {
+        "main": "running"
+      },
+      "edits": {
+        "a.ts": "failed"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "start-all",
+          "names": [
+            "main"
+          ]
+        },
+        {
+          "type": "adopt-views"
+        },
+        {
+          "type": "report-started"
+        }
+      ]
+    },
+    "entry failed, edit undefined": {
+      "entries": {
+        "main": "failed"
+      },
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "start-all",
+          "names": [
+            "main"
+          ]
+        },
+        {
+          "type": "adopt-views"
+        },
+        {
+          "type": "report-started"
+        }
+      ]
+    },
+    "entry failed, edit pending": {
+      "entries": {
+        "main": "failed"
+      },
+      "edits": {
+        "a.ts": "pending"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "start-all",
+          "names": [
+            "main"
+          ]
+        },
+        {
+          "type": "adopt-views"
+        },
+        {
+          "type": "report-started"
+        }
+      ]
+    },
+    "entry failed, edit failed": {
+      "entries": {
+        "main": "failed"
+      },
+      "edits": {
+        "a.ts": "failed"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "start-all",
+          "names": [
+            "main"
+          ]
+        },
+        {
+          "type": "adopt-views"
+        },
+        {
+          "type": "report-started"
+        }
+      ]
+    },
+    "entry stale, edit undefined": {
+      "entries": {
+        "main": "stale"
+      },
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "start-all",
+          "names": [
+            "main"
+          ]
+        },
+        {
+          "type": "adopt-views"
+        },
+        {
+          "type": "report-started"
+        }
+      ]
+    },
+    "entry stale, edit pending": {
+      "entries": {
+        "main": "stale"
+      },
+      "edits": {
+        "a.ts": "pending"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "start-all",
+          "names": [
+            "main"
+          ]
+        },
+        {
+          "type": "adopt-views"
+        },
+        {
+          "type": "report-started"
+        }
+      ]
+    },
+    "entry stale, edit failed": {
+      "entries": {
+        "main": "stale"
+      },
+      "edits": {
+        "a.ts": "failed"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "start-all",
+          "names": [
+            "main"
+          ]
+        },
+        {
+          "type": "adopt-views"
+        },
+        {
+          "type": "report-started"
+        }
+      ]
+    },
+    "entry loading, edit undefined": {
+      "entries": {
+        "main": "loading"
+      },
+      "edits": {},
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "start-all",
+          "names": [
+            "main"
+          ]
+        },
+        {
+          "type": "adopt-views"
+        },
+        {
+          "type": "report-started"
+        }
+      ]
+    },
+    "entry loading, edit pending": {
+      "entries": {
+        "main": "loading"
+      },
+      "edits": {
+        "a.ts": "pending"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "start-all",
+          "names": [
+            "main"
+          ]
+        },
+        {
+          "type": "adopt-views"
+        },
+        {
+          "type": "report-started"
+        }
+      ]
+    },
+    "entry loading, edit failed": {
+      "entries": {
+        "main": "loading"
+      },
+      "edits": {
+        "a.ts": "failed"
+      },
+      "isReconfigureNeeded": false,
+      "effects": [
+        {
+          "type": "start-all",
+          "names": [
+            "main"
+          ]
+        },
+        {
+          "type": "adopt-views"
+        },
+        {
+          "type": "report-started"
+        }
+      ]
+    }
+  }
+}
+`;
