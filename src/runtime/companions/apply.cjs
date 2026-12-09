@@ -2,6 +2,7 @@
 // Applies the plan of the companions `vscode-dev` writes, in either extension host, and gives the running extension
 // the source manifest's entries as its own
 "use strict";
+const { loadedSessions, standInForSessions } = require("./chat-sessions.cjs");
 const { noteCompanions } = require("./manifest/documented-ids.cjs");
 const { noteTypeScriptProxy } = require("./manifest/plugin-configurations.cjs");
 const { createRequirements } = require("./manifest/requirements.cjs");
@@ -194,6 +195,8 @@ function createPlanApplier(parts) {
           context
         })
       ];
+      const [own] = descriptions;
+      const standIns = own && loadedSessions(own);
       const toggles = descriptions.map(description =>
         adopt({
           description,
@@ -201,6 +204,14 @@ function createPlanApplier(parts) {
           language: vscode.env?.language
         })
       );
+      if (standIns) {
+        standInForSessions({
+          vscode,
+          standIns,
+          contributes: plan.contributes
+        });
+      }
+
       if (toggles.includes(true)) {
         reloadMarkdown({
           vscode,

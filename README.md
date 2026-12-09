@@ -111,7 +111,7 @@ link needs `enableCommandUris` and `vscode-svelte/page`
 | `contributes.typescriptServerPlugins`              | Added and removed behind one proxy plugin, without restarting tsserver                                                    |
 | `browser`                                          | Nothing to apply: a desktop window runs `main`                                                                            |
 | `extensionKind`                                    | Nothing to apply in a local window; a remote one keeps the host it picked, and `dev` says so                              |
-| `contributes.chatSessions` (proposed)              | Kept in the extension's own manifest, which VS Code reads when the window loads; said in one line                         |
+| `contributes.chatSessions` (proposed)              | Read when the window loads; a type added since gets a status bar item that opens a session of it                          |
 | A proposed API in `enabledApiProposals`            | Your code can call it at once; a contribution VS Code gates on it needs `--enable-proposed-api` at start                  |
 
 The window's own copy of the manifest, which Running Extensions and the trust banner show, stays until you reload it.
