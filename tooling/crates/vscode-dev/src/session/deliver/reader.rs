@@ -48,7 +48,8 @@ fn choose(text: Option<&str>, is_running: impl Fn(u32) -> bool) -> Format {
     let Some(Ok(announcement)) = text.map(serde_json::from_str::<Announcement>) else {
         return Format::Lines;
     };
-    if announcement.format >= ENVELOPE_FORMAT && is_running(announcement.pid) {
+    let is_envelope_read = announcement.format >= ENVELOPE_FORMAT && is_running(announcement.pid);
+    if is_envelope_read {
         return Format::Envelope;
     }
     Format::Lines

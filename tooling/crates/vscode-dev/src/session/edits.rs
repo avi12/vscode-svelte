@@ -116,7 +116,8 @@ impl Session {
         let is_config_change = print != self.print;
         self.print = print;
         // The bundle is also made with these, which no file of it shows
-        if is_config_change || is_task_change || is_dependency_change {
+        let is_bundle_stale = is_config_change || is_task_change || is_dependency_change;
+        if is_bundle_stale {
             self.declarations.forget();
         }
         // A changed configuration may name other files, so it is read before they are followed
@@ -138,7 +139,8 @@ impl Session {
         let is_first_page = !is_serving && entrypoints(&self.settings).1;
         // The server reads its settings and bundles each dependency once
         let is_stale = is_serving && (is_dependency_change || is_pages_settings_change);
-        let pages = if is_first_page || is_stale {
+        let is_start_needed = is_first_page || is_stale;
+        let pages = if is_start_needed {
             Some(PagesStart::Always)
         } else {
             (is_serving && is_task_change).then_some(PagesStart::IfDifferent)

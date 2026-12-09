@@ -52,7 +52,8 @@ fn copy_tree(from: &Path, to: &Path, skipped: &str) -> Result<()> {
     fs::create_dir_all(to).map_err(Error::on("cannot create", to))?;
     let entries = fs::read_dir(from).map_err(Error::on("cannot read", from))?;
     for entry in entries.flatten() {
-        if entry.file_name() == skipped {
+        let is_skipped = entry.file_name() == skipped;
+        if is_skipped {
             continue;
         }
         let source = entry.path();

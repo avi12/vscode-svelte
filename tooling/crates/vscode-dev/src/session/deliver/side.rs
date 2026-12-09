@@ -75,7 +75,8 @@ fn is_written_for(file: &str, entry: &Entry) -> bool {
     let Some(folder) = Path::new(&entry.output).parent() else {
         return false;
     };
-    if entry.kind == EntryKind::TypeScriptPlugin {
+    let is_plugin = entry.kind == EntryKind::TypeScriptPlugin;
+    if is_plugin {
         return Path::new(file).starts_with(folder);
     }
     let is_beside = Path::new(file).parent() == Some(folder);
@@ -232,7 +233,8 @@ impl SideBuilds {
                 self.folders.insert(folder.to_path_buf());
             }
         }
-        if is_needed && !self.entries.is_empty() {
+        let is_build_wanted = is_needed && !self.entries.is_empty();
+        if is_build_wanted {
             let built = self.rebuild(options, names);
             self.is_stale = built.is_err();
             let found = built.unwrap_or_else(|error| {

@@ -27,6 +27,13 @@ impl Guard<'_> {
     }
 }
 
+impl Guard<'_> {
+    /// Whether the visit is outside every function.
+    const fn is_top_level(&self) -> bool {
+        self.depth == 0
+    }
+}
+
 impl<'a> Visit<'a> for Guard<'_> {
     fn visit_function(&mut self, it: &Function<'a>, flags: ScopeFlags) {
         self.depth += 1;
@@ -41,14 +48,15 @@ impl<'a> Visit<'a> for Guard<'_> {
     }
 
     fn visit_await_expression(&mut self, it: &AwaitExpression<'a>) {
-        if self.depth == 0 {
+        if self.is_top_level() {
             self.reject(it.span, TOP_LEVEL_AWAIT);
         }
         walk::walk_await_expression(self, it);
     }
 
     fn visit_for_of_statement(&mut self, it: &ForOfStatement<'a>) {
-        if it.r#await && self.depth == 0 {
+        let is_top_level_await = it.r#await && self.is_top_level();
+        if is_top_level_await {
             self.reject(it.span, TOP_LEVEL_AWAIT);
         }
         walk::walk_for_of_statement(self, it);

@@ -70,7 +70,8 @@ fn report(installed: &Installed, root: &Path, settings: &Settings) -> Result<()>
             println!("Manifest {}: {}", problem.severity, problem.message);
         }
     }
-    if installed.loader == LoaderChange::NotRunning {
+    let is_loader_idle = installed.loader == LoaderChange::NotRunning;
+    if is_loader_idle {
         println!("Pending until you reload the window: the changed loader");
     }
     if installed.is_bootstrap_changed() {

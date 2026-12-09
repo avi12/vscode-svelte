@@ -29,7 +29,8 @@ impl Tail {
             return Vec::new();
         };
         // A shorter file was started anew
-        let from = if length < offset { 0 } else { offset };
+        let is_restarted = length < offset;
+        let from = if is_restarted { 0 } else { offset };
         if open.seek(SeekFrom::Start(from)).is_err() {
             return Vec::new();
         }

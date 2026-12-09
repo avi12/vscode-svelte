@@ -73,7 +73,8 @@ fn change(
 ) -> Result<Vec<Value>> {
     let lock = lock_of(list);
     while let Err(error) = OpenOptions::new().write(true).create_new(true).open(&lock) {
-        if error.kind() != std::io::ErrorKind::AlreadyExists {
+        let is_held = error.kind() == std::io::ErrorKind::AlreadyExists;
+        if !is_held {
             return Err(Error::on("cannot create", &lock)(error));
         }
         if age_of(&lock).is_some_and(|age| age > STALE_LOCK) {

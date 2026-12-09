@@ -88,7 +88,8 @@ fn summary(files: &[String]) -> String {
     let shown: Vec<&str> = files.iter().take(SHOWN).map(String::as_str).collect();
     let more = files.len().saturating_sub(shown.len());
     let list = shown.join(", ");
-    if more == 0 {
+    let is_all_shown = more == 0;
+    if is_all_shown {
         return list;
     }
     format!("{list} and {more} more")

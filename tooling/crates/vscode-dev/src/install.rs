@@ -113,7 +113,8 @@ fn entry_prefix(runtime_folder: &str) -> String {
 
 /// Writes the entry where it differs from `before`.
 fn write_entry(entry: &Path, before: &str, next: &str) -> Result<()> {
-    if before == next {
+    let is_unchanged = before == next;
+    if is_unchanged {
         return Ok(());
     }
     if let Some(parent) = entry.parent() {
@@ -268,11 +269,12 @@ pub(crate) fn install(request: &Install<'_>) -> Result<Installed> {
         .iter()
         .map(|name| name.to_string_lossy().replace('\\', "/"))
         .collect();
+    let is_reconfigured = before != next;
     let loader = if !is_already_loader {
         LoaderChange::NotRunning
     } else if changed_modules.iter().any(|name| name != LOADER_FILE) {
         LoaderChange::Replaced
-    } else if before != next {
+    } else if is_reconfigured {
         LoaderChange::Reconfigured
     } else {
         LoaderChange::Same

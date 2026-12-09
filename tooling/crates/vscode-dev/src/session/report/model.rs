@@ -74,11 +74,8 @@ impl Report {
         match self {
             Self::Swapped { operations } if operations.is_empty() => Some("Swapped".to_owned()),
             Self::Swapped { operations } => {
-                let noun = if operations.len() == 1 {
-                    "operation"
-                } else {
-                    "operations"
-                };
+                let is_single = operations.len() == 1;
+                let noun = if is_single { "operation" } else { "operations" };
                 let listed: Vec<String> = operations
                     .iter()
                     .map(|operation| {

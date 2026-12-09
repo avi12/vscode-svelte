@@ -38,7 +38,8 @@ pub(in crate::session) struct Installed {
 impl Installed {
     /// Forgets what another running folder was handed.
     pub(in crate::session) fn follow(&mut self, folder: &Path) {
-        if self.folder.as_deref() == Some(folder) {
+        let is_followed = self.folder.as_deref() == Some(folder);
+        if is_followed {
             return;
         }
         self.folder = Some(folder.to_path_buf());

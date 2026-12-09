@@ -97,7 +97,8 @@ pub(super) fn assets(root: &Path, contributes: &Map<String, Value>) -> Assets {
         if ThemeContribution::named(key).is_some() {
             continue;
         }
-        if key == ContributionKind::TypeScriptServerPlugins.key() {
+        let is_plugin_list = key == ContributionKind::TypeScriptServerPlugins.key();
+        if is_plugin_list {
             named.extend(plugins(root, value).map(|file| (file, Reach::InPlace)));
             continue;
         }
