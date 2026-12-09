@@ -85,6 +85,19 @@ test("the page shell is identical for equal inputs, so a host swap keeps the pag
   assert.doesNotMatch(devPageHtml(PAGE), /nonce/);
 });
 
+test("the policy and the script of a development page name one origin, whichever the port", () => {
+  for (const origin of ["http://localhost:5391", "http://localhost:5392"]) {
+    const html = devPageHtml({
+      ...PAGE,
+      origin
+    });
+    const origins = new Set(html.match(/http:\/\/localhost:\d+/gu));
+    assert.deepEqual([...origins], [origin]);
+    assert.match(html, new RegExp(`script-src [^;"]*${origin}`, "u"));
+    assert.ok(html.includes(`<script type="module" src="${origin}/counter/`));
+  }
+});
+
 test("under the development loader, a page loads from the development server", context => {
   GLOBALS[DEV_ORIGIN_GLOBAL] = PAGE.origin;
   context.after(() => delete GLOBALS[DEV_ORIGIN_GLOBAL]);
