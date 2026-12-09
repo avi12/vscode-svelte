@@ -70,3 +70,21 @@ fn reports_a_manifest_of_the_wrong_shape() -> Result<(), Box<dyn std::error::Err
     assert!(matches!(found.as_slice(), [one] if is_field_named(one)));
     Ok(())
 }
+
+#[test]
+fn warns_of_a_container_that_lists_no_view_that_is_not_hidden(
+) -> Result<(), Box<dyn std::error::Error>> {
+    let manifest = json!({ "contributes": {
+        "viewsContainers": { "activitybar": [{ "id": "empty" }, { "id": "hidden" }, { "id": "quiet" }, { "id": "full" }] },
+        "views": {
+            "hidden": [{ "id": "hidden.one", "visibility": "hidden" }],
+            "quiet": [{ "id": "quiet.one", "visibility": "collapsed" }],
+            "full": [{ "id": "full.one" }]
+        }
+    } });
+    let expected = ["empty", "hidden"].map(|id| {
+        format!("warning: contributes.viewsContainers: \"{id}\" lists no view that is not hidden, so VS Code does not show it until a view is; give it one, even collapsed")
+    });
+    assert_eq!(messages(&manifest)?, expected);
+    Ok(())
+}
