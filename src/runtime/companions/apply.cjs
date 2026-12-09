@@ -30,6 +30,17 @@ function withoutCarriers(plan) {
 }
 
 /**
+ * Tells, once, that the companions of an older version were replaced, which may close the panel they held.
+ * @param {{ plan: Plan, removed: string[], log: (message: string) => void }} parts
+ */
+function noteLegacy({ plan, removed, log }) {
+  const isLegacyReplaced = removed.some(id => (plan.legacy ?? []).some(start => id.startsWith(start)));
+  if (isLegacyReplaced) {
+    log("View containers are held apart from their views from now on: the panel may close once now");
+  }
+}
+
+/**
  * The chat session stand-ins, which load only for an extension that declares gated contributions; one that did keeps
  * them, so a type removed later is taken down.
  * @param {{ vscode: any, own: Record<PropertyKey, any> | undefined, plan: Plan }} parts
@@ -246,13 +257,11 @@ function createPlanApplier(parts) {
           timeout
         })
       })).reconcile(planned);
-      const isLegacyReplaced = removed.some(id =>
-        (plan.legacy ?? []).some((/** @type {string} */ start) => id.startsWith(start))
-      );
-      if (isLegacyReplaced) {
-        log("View containers are held apart from their views from now on: the panel may close once now");
-      }
-
+      noteLegacy({
+        plan,
+        removed,
+        log
+      });
       await io.markSeeded?.(plan);
       const isDependencyAdded = io.isInstalling !== false && (await meet(plan.manifest ?? {}));
       await refreshShown(plan);
