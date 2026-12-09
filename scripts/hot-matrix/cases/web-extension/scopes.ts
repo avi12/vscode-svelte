@@ -2,7 +2,6 @@
 import { rm } from "node:fs/promises";
 import path from "node:path";
 
-import { pendingPage } from "#matrix/cases/pending.ts";
 import { element } from "#matrix/cases/reads.ts";
 import { until } from "#matrix/lib/wait.ts";
 
@@ -12,7 +11,7 @@ import type { WebCase } from "./context.ts";
 export const scopeCases: WebCase[] = [
   {
     change:
-      "web: what registers after an await in a shared module is its entrypoint's, and its open panel keeps its page",
+      "web: what registers after an await in a shared module is its entrypoint's, and its open panel takes its page in place",
     async run({ extension, tools, log }) {
       await extension.write({
         name: "utils/later.ts",
@@ -76,10 +75,6 @@ export default {
         });
       }
       await panel("first-panel-v1");
-      const pending = await pendingPage({
-        log,
-        viewType: "webLater"
-      });
       await extension.edit({
         name: "entrypoints/first.ts",
         from: `"v1"`,
@@ -94,17 +89,7 @@ export default {
         expected: "first-v1",
         isShown: false
       });
-      await pending();
-      await panel("first-panel-v1");
-      // A middle click closes a tab
-      await tools.workbench(
-        `document.querySelector('.tab[aria-label^="Later"]').dispatchEvent(new MouseEvent("auxclick", { button: 1, bubbles: true }))`
-      );
-      await until({
-        read: () => tools.workbench(`document.querySelectorAll('.tab[aria-label^="Later"]').length`),
-        isMet: seen => seen === 0
-      });
-      await open("v2");
+      // The open panel takes its new version, with no new document
       await panel("first-panel-v2");
       const said = await log();
       if (said.includes("webFixture.first' already exists")) {

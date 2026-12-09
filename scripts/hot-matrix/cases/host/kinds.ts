@@ -1,6 +1,5 @@
 // A change of each kind of host entrypoint
 import type { Case, Context } from "#matrix/cases/context.ts";
-import { pendingPage } from "#matrix/cases/pending.ts";
 import { DIAGNOSTICS, HELLO, HOVER, SIDEBAR, state, STATUS_BAR } from "#matrix/cases/reads.ts";
 import { COMMAND, FIXTURE } from "#matrix/fixtures/ids.ts";
 
@@ -10,7 +9,7 @@ import { edit, run, versioned } from "./shared.ts";
 const PAGE_TABS = `vscode.window.tabGroups.all.flatMap(group => group.tabs)
   .filter(tab => tab.input instanceof vscode.TabInputWebview || tab.input instanceof vscode.TabInputCustom)`;
 
-/** Closes every page, and with it what a swap left pending. */
+/** Closes every page. */
 async function closePages(context: Context) {
   await context.ask(`await vscode.window.tabGroups.close(${PAGE_TABS})`);
   await context.host({
@@ -19,20 +18,15 @@ async function closePages(context: Context) {
   });
 }
 
-/**
- * Edits the code of an open page: the page stays as it is and the new one is said to be pending, until the user closes
- * it and `open`s it again.
- */
-async function pendsUntilReopened({
+/** Edits the code of an open page, which takes the new one in the document it has. */
+async function takesInPlace({
   context,
   name,
-  viewType,
   version,
   open
 }: {
   context: Context;
   name: string;
-  viewType: string;
   /** What the page shows before its version number. */
   version: string;
   open: () => Promise<unknown>;
@@ -44,28 +38,22 @@ async function pendsUntilReopened({
     ...shown,
     expected: `${version}-v1`
   });
-  const pending = await pendingPage({
-    log: context.log,
-    viewType
-  });
+  await context.tools.webviews(`page.body ? (page.defaultView.matrixMark = "kept") : undefined`);
   await edit({
     context,
     name,
     from: `${version}-v1`,
     to: `${version}-v2`
   });
-  // Asking for it again reaches the same page, which is not written over either
-  await open();
-  await pending();
-  await context.webview({
-    ...shown,
-    expected: `${version}-v1`
-  });
-  await closePages(context);
+  // The page takes its new version in the document it has
   await open();
   await context.webview({
     ...shown,
     expected: `${version}-v2`
+  });
+  await context.webview({
+    code: "page.defaultView.matrixMark",
+    expected: "kept"
   });
 }
 
@@ -164,12 +152,11 @@ const kinds: Case[] = [
     }
   },
   {
-    change: "webview panel command (the open panel keeps its page)",
+    change: "webview panel command (the open panel takes its page in place)",
     run: context =>
-      pendsUntilReopened({
+      takesInPlace({
         context,
         name: "entrypoints/panel.ts",
-        viewType: FIXTURE.PANEL_VIEW,
         version: "panel",
         open: () => context.ask(run(COMMAND.PANEL))
       })
@@ -191,16 +178,15 @@ const kinds: Case[] = [
     }
   },
   {
-    change: "custom editor provider (the open editor keeps its page)",
+    change: "custom editor provider (the open editor takes its page in place)",
     async run(context) {
       await context.fixture.write({
         name: "sample.hotx",
         text: "x"
       });
-      await pendsUntilReopened({
+      await takesInPlace({
         context,
         name: "entrypoints/editor.ts",
-        viewType: FIXTURE.EDITOR_VIEW,
         version: "editor",
         open: () =>
           context.ask(
