@@ -60,8 +60,6 @@ function createLazyParts(parts) {
       })
     )
   );
-  // Published where code that swaps finds it, so there is only ever this one
-  Object(globalThis)[require("../invocations.cjs").OPERATIONS_SLOT] = operations;
 
   const pages = deferred(
     lazily(() => {

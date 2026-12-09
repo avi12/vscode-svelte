@@ -136,6 +136,8 @@ function createLiveApi(parts) {
       ...(l10n && {
         l10n
       }),
+      // The library's `runDetached` and `holdResource` read their registry here
+      [require("./live/invocations.cjs").OPERATIONS_MEMBER]: operations,
       // `import vscode from "vscode"` reads `default`, which the CommonJS module itself lacks
       default: api
     };

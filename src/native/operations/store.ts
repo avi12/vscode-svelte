@@ -1,10 +1,11 @@
-// The registry that detached operations and held resources live in: the one the runtime's session publishes in a
-// `globalThis` slot, so a swapped module and the session share it. Where no session runs (a built extension, a test)
-// the first use publishes one that never swaps
+// The registry that detached operations and held resources live in: the one the extension's session publishes on the
+// `vscode` its code imports, so a swapped module and the session share it. Where no session runs (a built extension)
+// the first use makes one that never swaps
+import * as vscode from "vscode";
 import * as z from "zod";
 
 import { createGuard } from "#lib/zod-guard.ts";
-import { OPERATIONS_SLOT_KEY } from "#shared/native/operations/types.ts";
+import { OPERATIONS_MEMBER } from "#shared/native/operations/types.ts";
 import type { OperationPort, PortListener } from "#shared/native/operations/types.ts";
 
 import { createUnswappedRegistry } from "./unswapped.ts";
@@ -32,23 +33,18 @@ const operationsHostSchema = z.object({
 
 const isHost = createGuard(operationsHostSchema);
 
-/** The registry now: the session's, or one made on first use. */
-export function operationsHost(host: object = globalThis) {
-  const slot = Symbol.for(OPERATIONS_SLOT_KEY);
-  const slots: unknown = Object(host);
-  const found: unknown = Object(slots)[slot];
-  if (isHost(found)) {
-    return found;
-  }
+/** The registry of code that never swaps, made at its first use. */
+let unswapped: OperationsHost | undefined;
 
-  const made = createUnswappedRegistry();
-  Object(slots)[slot] = made;
-  return made;
+/** The registry now: the session's of this extension, or one that never swaps. */
+export function operationsHost() {
+  const found: unknown = Object(vscode)[OPERATIONS_MEMBER];
+  return isHost(found) ? found : (unswapped ??= createUnswappedRegistry());
 }
 
 /** Ends everything in flight, for the end of the extension; a swap never calls this. Returns how many were running. */
-export function shutdownOperations(host: object = globalThis) {
-  const registry = operationsHost(host);
+export function shutdownOperations() {
+  const registry = operationsHost();
   const count = registry.running().length;
   registry.dispose();
   return count;

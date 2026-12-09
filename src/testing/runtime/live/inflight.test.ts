@@ -9,15 +9,15 @@ import { setTimeout as sleep } from "node:timers/promises";
 import * as z from "zod";
 
 import { createGuard } from "#lib/zod-guard.ts";
-import { holdResource } from "#native/operations/resource.ts";
-import { operationsHost, shutdownOperations } from "#native/operations/store.ts";
 import { invoke, retiredUnlessPending } from "#runtime/live/invocations.cjs";
 import { createGenerationClock } from "#runtime/relay/generation-clock.cjs";
 import { createStore } from "#runtime/swap/kernel.cjs";
 import { Continuity } from "#shared/native/operations/types.ts";
-import { publishSessionRegistry } from "#testing/operations/session-registry.ts";
+import { useSessionVscode } from "#testing/operations/fake-session.ts";
 
-const registry = publishSessionRegistry();
+const registry = useSessionVscode();
+const { holdResource } = await import("#native/operations/resource.ts");
+const { operationsHost, shutdownOperations } = await import("#native/operations/store.ts");
 const SCOPE = "extension";
 const ECHO = "process.stdin.on('data', chunk => process.stdout.write(chunk))";
 

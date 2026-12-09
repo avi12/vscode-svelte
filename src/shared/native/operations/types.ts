@@ -15,8 +15,8 @@ export const Reuse = { BY_NAME: "name" } as const;
 /** How long an operation may run before it is cut off, unless `maxMinutes` says otherwise. */
 export const DEFAULT_MAX_OPERATION_MINUTES = 30;
 
-/** The `globalThis` slot the session publishes its registry in; the key of `Symbol.for`. */
-export const OPERATIONS_SLOT_KEY = "vscode-svelte.operations";
+/** The member of `vscode` a session publishes its registry as; a built extension's `vscode` has none. */
+export const OPERATIONS_MEMBER = "vscodeSvelteOperations";
 
 /** What kind of work an operation is. */
 export const OperationKind = {

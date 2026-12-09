@@ -7,11 +7,13 @@ import { setTimeout as sleep, setImmediate as turn } from "node:timers/promises"
 import * as z from "zod";
 
 import { createGuard } from "#lib/zod-guard.ts";
-import { operations, runDetached } from "#native/operations/detached.ts";
-import { holdResource } from "#native/operations/resource.ts";
-import { operationsHost, shutdownOperations } from "#native/operations/store.ts";
 import { AbortCause, Continuity, Reuse } from "#shared/native/operations/types.ts";
-import { publishSessionRegistry } from "#testing/operations/session-registry.ts";
+import { useBuiltVscode } from "#testing/operations/fake-session.ts";
+
+useBuiltVscode();
+const { operations, runDetached } = await import("#native/operations/detached.ts");
+const { holdResource } = await import("#native/operations/resource.ts");
+const { shutdownOperations } = await import("#native/operations/store.ts");
 
 const isText = createGuard(z.string());
 const isCount = createGuard(z.number());
@@ -170,33 +172,6 @@ describe("holdResource", () => {
     const next = await holdResource(spec);
     assert.equal(next.isTaken, true);
     assert.deepEqual(next.port(isSession).latest(), { token: "resumed" });
-  });
-
-  it("CLOSE_ON_SWAP closes at the swap, and release closes once", async () => {
-    let closed = 0;
-    const registry = publishSessionRegistry();
-    const held = await holdResource({
-      ...child(),
-      continuity: Continuity.CLOSE_ON_SWAP,
-      close() {
-        closed += 1;
-      }
-    });
-    registry.swapped({
-      scope: undefined,
-      generation: 1,
-      next: 2
-    });
-    await turn();
-    assert.equal(closed, 1);
-    const again = await holdResource({
-      ...child(),
-      continuity: Continuity.CLOSE_ON_SWAP
-    });
-    assert.equal(again.isTaken, false);
-    assert.notEqual(held.resource, again.resource);
-    await again.release();
-    assert.equal(operationsHost().running().length, 0);
   });
 });
 

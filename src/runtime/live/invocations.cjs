@@ -11,10 +11,11 @@ const { AsyncLocalStorage } = require("node:async_hooks");
 const INVOCATIONS = Symbol.for("vscode-svelte.invocations");
 
 /**
- * Where the session publishes its operations, here so publishing does not load the registry. Must match
- * `OPERATIONS_SLOT_KEY` of `shared/native/operations/types.ts`.
+ * The member of the `vscode` an extension's code imports that holds its session's operations. Each extension of the
+ * host has its own, so a global would hand one extension's work to another's. Must match `OPERATIONS_MEMBER` of
+ * `shared/native/operations/types.ts`.
  */
-const OPERATIONS_SLOT = Symbol.for("vscode-svelte.operations");
+const OPERATIONS_MEMBER = "vscodeSvelteOperations";
 
 /**
  * @typedef {object} Invocation
@@ -181,7 +182,7 @@ function currentOwner() {
 }
 
 module.exports = {
-  OPERATIONS_SLOT,
+  OPERATIONS_MEMBER,
   currentOwner,
   onHandBack,
   retiredUnlessPending,
