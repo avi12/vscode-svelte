@@ -129,6 +129,29 @@ Counts per decision, across both parity tables (row groups, not members): web-on
 | SSOT                                        | One generated table owns names; schemas, allow-list, client, stores and parity ids read from it |
 | Lint                                        | Generated files are excluded from oxlint by config with a reason, never by comment              |
 
+## Invariants
+
+Hold for every unit, whatever the change.
+
+| Invariant            | Meaning                                                                                                                                                                                                                         |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Hot swap only        | No new code (generated modules, tracked proxy, page client, parity layers) reloads a window or extension host or restarts the dev server; all swap live. The proxy's disposal per generation is what makes re-registration safe |
+| Loader frozen        | `src/runtime/loader.cjs` unchanged; nothing it requires is moved                                                                                                                                                                |
+| Gates never weakened | `bun run check`, `test`, `lint`, `fallow`; `cargo fmt --check`, `clippy -D warnings`, `cargo test`; `bun run pack`; the 12 examples build and check. Fix the code, never the rule                                               |
+| Size                 | No file over ~400 lines, no folder over ~10 files                                                                                                                                                                               |
+| SSOT                 | One decision table drives the generator                                                                                                                                                                                         |
+| Types and lint       | Rust and TS house rules; strong types: no `any`, no type assertions                                                                                                                                                             |
+| Tests and docs       | Tests per change; docs updated in the same unit                                                                                                                                                                                 |
+| Delivery             | One digestible commit per concern; each unit is gated and merged separately, so main always keeps hot swapping                                                                                                                  |
+
+Definition of done for every unit (A to F, E2 included), a checklist:
+
+- [ ] Hot-matrix test for the unit's surface: edit a host module using the new API, a page using it, and the manifest; each swaps with no reload or restart, no leaked listener, no double-fired event
+- [ ] `loader.cjs` untouched (`git diff` empty)
+- [ ] All gates above green, no rule weakened
+- [ ] No file or folder over the size limits; no `any` or assertions
+- [ ] Docs updated; unit landed as its own gated merge
+
 ## Work units
 
 Order: A -> B -> (C, D, E, E2 in parallel) -> F. Ownership is disjoint.
