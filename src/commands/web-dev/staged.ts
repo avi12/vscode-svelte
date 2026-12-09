@@ -6,7 +6,7 @@ import path from "node:path";
 
 import * as z from "zod";
 
-import { changeList, readList } from "#runtime/companions/extensions-list.cjs";
+import { changeList, readList } from "#runtime/companions/extensions/extensions-list.cjs";
 import { ASSETS_FILE, BUNDLES_FILE, HOT_FOLDER, LIST_FILE, PLAN_PATH } from "#runtime/companions/files.cjs";
 import { POLL_MILLISECONDS } from "#runtime/host/signals.cjs";
 

@@ -1,12 +1,14 @@
 // A page joined to the bridge as VS Code joins them, over a fake VS Code with a workspace, and the means to swap the
 // host under the page as the development loader does
 import assert from "node:assert/strict";
+import { setTimeout } from "node:timers/promises";
 
 import type { Webview } from "vscode";
 
 import { HOST_SWAP_MESSAGE } from "#shared/protocol.ts";
 import { fakeEditor, useFakeVscode } from "#testing/window/fake-vscode-module.ts";
 import type { WindowAllowance } from "#webview/window/host/allowance.ts";
+import { BATCH_MILLISECONDS } from "#webview/window/host/watching/batch.ts";
 
 /** The globals: the fake `vscode`, and where VS Code defines a page's window and webview API. */
 const GLOBALS: Record<string, unknown> = globalThis;
@@ -174,6 +176,11 @@ const ALLOW: WindowAllowance = {
   configuration: ["editor", "files.eol"],
   files: ["docs"]
 };
+
+/** Waits until what the host gathers into one burst of events, as file changes are, has reached the page. */
+export function afterBurst() {
+  return setTimeout(BATCH_MILLISECONDS * 2);
+}
 
 export const EDITOR = {
   document: {

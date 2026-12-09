@@ -2,16 +2,16 @@
 // Follows the plan of the installed extension's companions: applies it when the loader starts and each time
 // `vscode-dev` writes another.
 "use strict";
-const { readFileSync, unwatchFile, watchFile } = require("node:fs");
+const { readFileSync } = require("node:fs");
 const { utimes, writeFile } = require("node:fs/promises");
 const path = require("node:path");
-const { POLL_MILLISECONDS } = require("../host/signals.cjs");
 const { createPlanApplier } = require("./apply.cjs");
 const { leave, receive } = require("./carryover.cjs");
-const { changeList, listFile, readList } = require("./extensions-list.cjs");
+const { changeList, listFile, readList } = require("./extensions/extensions-list.cjs");
 const { ACTIVE_FILE, ASSETS_FILE, BUNDLES_FILE, PLAN_PATH, SEEDED_FILE } = require("./files.cjs");
-const { handOver, refreshListing, refreshView } = require("./listing.cjs");
+const { handOver, refreshListing, refreshView } = require("./extensions/listing.cjs");
 const { blockedReason } = require("./manifest/support.cjs");
+const { POLL_MILLISECONDS, pollContents } = require("./poll-file.cjs");
 
 /** How often the running loader says so. */
 const BEAT_MILLISECONDS = 2000;
@@ -33,7 +33,7 @@ function readText(file) {
 /**
  * The files of the installed extension's profile.
  * @param {{ vscode: typeof import("vscode"), context: import("vscode").ExtensionContext }} parts
- * @returns {import("./reconcile.cjs").CompanionIo}
+ * @returns {import("./extensions/reconcile.cjs").CompanionIo}
  */
 function nodeIo({ vscode, context }) {
   function file() {
@@ -126,18 +126,16 @@ function followCompanions(parts) {
    */
   function watchAnnounced({ name, onFiles }) {
     const announced = path.join(path.dirname(file), name);
-    let last = readText(announced);
-    function listener() {
-      const text = readText(announced);
-      // A half written one is read whole by a later look
-      const isNew = text !== last && text.endsWith("}");
-      if (isNew) {
-        last = text;
-        onFiles(JSON.parse(text).files);
+    return pollContents({
+      file: announced,
+      onChange() {
+        const text = readText(announced);
+        // A half written one is read whole by the look its end changes
+        if (text.endsWith("}")) {
+          onFiles(JSON.parse(text).files);
+        }
       }
-    }
-    watchFile(announced, { interval: POLL_MILLISECONDS }, listener);
-    return () => unwatchFile(announced, listener);
+    });
   }
 
   /** A TypeScript server plugin's entry, which the server keeps as it first loaded it. */
@@ -218,10 +216,10 @@ function followCompanions(parts) {
       }),
     /** @param {() => void} onChange  Called for each new plan, and while a rename waits for views to close */
     watch(onChange) {
-      function listener() {
-        return onChange();
-      }
-      watchFile(file, { interval: POLL_MILLISECONDS }, listener);
+      const stopPolling = pollContents({
+        file,
+        onChange
+      });
       // Tells `vscode-dev` that the extension runs, so that it is not taken off the list for new activation events
       function beat() {
         writeFile(path.join(file, "..", ACTIVE_FILE), "").catch(() => {});
@@ -236,7 +234,7 @@ function followCompanions(parts) {
       return () => {
         clearInterval(waiting);
         clearInterval(beating);
-        unwatchFile(file, listener);
+        stopPolling();
       };
     }
   };

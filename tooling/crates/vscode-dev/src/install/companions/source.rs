@@ -153,7 +153,7 @@ fn translations(root: &Path) -> Vec<PathBuf> {
 /// the copy reads none of them again.
 fn fingerprint(
     root: &Path,
-    manifest: &Value,
+    manifest: &Map<String, Value>,
     named: &Assets,
 ) -> Result<(u64, BTreeMap<PathBuf, Vec<u8>>)> {
     let mut hasher = Xxh3::new();
@@ -204,7 +204,7 @@ impl Source<'_> {
     }
 
     /// The companion's manifest without its name, which carries the hash of the rest.
-    fn manifest_of(&self, part: &str, contributes: &Map<String, Value>) -> Map<String, Value> {
+    fn manifest_of(&self, part: &str, contributes: Map<String, Value>) -> Map<String, Value> {
         let title = self
             .manifest
             .get(key::DISPLAY_NAME)
@@ -232,7 +232,7 @@ impl Source<'_> {
             let capabilities = json!({ "untrustedWorkspaces": trust });
             manifest.insert(key::CAPABILITIES.into(), capabilities);
         }
-        manifest.insert(key::CONTRIBUTES.into(), contributes.clone().into());
+        manifest.insert(key::CONTRIBUTES.into(), contributes.into());
         manifest
     }
 
@@ -244,17 +244,21 @@ impl Source<'_> {
     }
 
     /// Reads what the companion of `part` is made from.
-    pub(super) fn draft(&self, part: Part) -> Result<Draft> {
-        let contributes = &part.contributes;
-        let mut named = assets(self.root, contributes);
-        if mentions_translation(contributes) {
+    pub(super) fn draft(&self, mut part: Part) -> Result<Draft> {
+        let mut named = assets(self.root, &part.contributes);
+        if mentions_translation(&part.contributes) {
             let files = self.translations.get_or_init(|| translations(self.root));
             named.extend(files.iter().map(|file| (file.clone(), Reach::NewFolder)));
         }
-        let content = Value::Object(self.manifest_of(&part.name, contributes));
-        let (hash, read) = fingerprint(self.root, &content, &named)?;
+        // The contributions are moved into the manifest that is hashed, and back
+        let mut content = self.manifest_of(&part.name, std::mem::take(&mut part.contributes));
+        let fingerprinted = fingerprint(self.root, &content, &named);
+        if let Some(Value::Object(contributes)) = content.remove(key::CONTRIBUTES) {
+            part.contributes = contributes;
+        }
+        let (hash, read) = fingerprinted?;
         let mut strings = Vec::new();
-        contributes
+        part.contributes
             .values()
             .for_each(|value| strings_in(value, &mut strings));
         let texts = read
@@ -336,7 +340,7 @@ impl Source<'_> {
         let kinds = contributes.keys().cloned().collect();
         let touch = watch_themes(&mut contributes, self.root, &folder);
         let name = self.name(&part, hash);
-        let mut manifest = self.manifest_of(&part, &contributes);
+        let mut manifest = self.manifest_of(&part, contributes);
         manifest.insert(key::NAME.into(), name.clone().into());
         let mut text = serde_json::to_string_pretty(&manifest).map_err(Error::Encode)?;
         text.push('\n');

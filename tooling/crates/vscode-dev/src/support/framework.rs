@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 /// The environment variable that names the Node the tasks run on, which the command line sets.
-const NODE_ENV: &str = "VSCODE_SVELTE_NODE";
+pub(crate) const NODE_ENV: &str = "VSCODE_SVELTE_NODE";
 const DEFAULT_NODE: &str = "node";
 /// The Cargo workspace of vscode-svelte, from its folder.
 pub(crate) const TOOLING_FOLDER: &str = "tooling";
@@ -15,7 +15,7 @@ pub(crate) const BUILD_OUTPUT: &str = "target";
 pub(crate) const CLI_SCRIPT: &str = "src/cli.ts";
 /// The environment variable that names vscode-svelte's folder, which the command line sets: a
 /// published binary was built from a folder this machine lacks.
-const FOLDER_ENV: &str = "VSCODE_SVELTE_FOLDER";
+pub(crate) const FOLDER_ENV: &str = "VSCODE_SVELTE_FOLDER";
 pub(crate) const CANNOT_START_NODE: &str = "cannot start node";
 /// This crate's folder, from vscode-svelte's.
 const OWN_CRATE: &str = "tooling/crates/vscode-dev";

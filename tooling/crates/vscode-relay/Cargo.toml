@@ -10,12 +10,15 @@ publish.workspace = true
 base64.workspace = true
 bytes.workspace = true
 reqwest.workspace = true
-serde.workspace = true
+serde = { workspace = true, features = ["rc"] }
 serde_json.workspace = true
 serde_path_to_error.workspace = true
 sha2.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
+
+[dev-dependencies]
+schemars.workspace = true
 
 # avi12-lint:begin rust-config (generated from lint-config rust-config; edit avi12-rust.local.toml)
 [lints]

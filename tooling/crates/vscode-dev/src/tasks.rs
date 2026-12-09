@@ -19,6 +19,8 @@ pub(crate) mod bundle;
 use answer::Answer;
 
 const TASK_SCRIPT: &str = "src/commands/tasks/dev-task.ts";
+/// The command of the CLI that serves the web extension host, which `--web` keeps running.
+pub(crate) const WEB_BRIDGE_COMMAND: &str = "web-bridge";
 const TASK: &str = "the dev task";
 
 /// One question for the task.
@@ -91,6 +93,14 @@ pub(crate) fn run(request: &Request<'_>) -> Result<Answer> {
 fn run_on(mut node: Command, request: &Request<'_>) -> Result<Answer> {
     node.arg(framework::folder().join(TASK_SCRIPT));
     ask(node, request.root, request)
+}
+
+/// A file of the contract fixtures, which the `TypeScript` side reads as well.
+#[cfg(test)]
+pub(crate) fn contract_file(relative: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../contract")
+        .join(relative)
 }
 
 #[cfg(test)]

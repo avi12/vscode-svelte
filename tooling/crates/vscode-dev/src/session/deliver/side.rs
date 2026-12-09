@@ -3,8 +3,10 @@
 //! process or thread with what owned it. A renderer or preview script is swapped into the open
 //! notebook or preview by what `dev` bundles with it, which polls for the version files.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
+
+use rayon::prelude::*;
 
 use crate::command::Options;
 use crate::install;
@@ -12,6 +14,7 @@ use crate::support::entries::{discover, Entry, EntryKind};
 use crate::support::error::Result;
 use crate::tasks::answer::{CompanionFiles, Settings};
 use crate::tasks::bundle::bundle;
+use crate::watching::contents::hash;
 
 /// What the new bundles in the installed copy ask for.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -84,6 +87,15 @@ fn is_written_for(file: &str, entry: &Entry) -> bool {
     is_beside && is_named
 }
 
+/// The hash of each of `files` that can be read.
+fn hash_all<'a>(files: impl Iterator<Item = &'a PathBuf>) -> HashMap<PathBuf, u64> {
+    let files: Vec<&PathBuf> = files.collect();
+    files
+        .par_iter()
+        .filter_map(|file| Some(((*file).clone(), hash(file)?)))
+        .collect()
+}
+
 #[derive(Default)]
 pub(in crate::session) struct SideBuilds {
     entries: Vec<Entry>,
@@ -92,6 +104,9 @@ pub(in crate::session) struct SideBuilds {
     /// The folders ever written to, which stay this loop's after their entry is deleted.
     folders: BTreeSet<PathBuf>,
     inputs: BTreeSet<PathBuf>,
+    /// What each of the inputs held when the bundles were last made, so a save that changed no
+    /// byte does not bundle again.
+    hashes: HashMap<PathBuf, u64>,
     /// Whether the last attempt failed, which the next change tries again.
     is_stale: bool,
     /// Whether bundles were installed since `dev` started.
@@ -108,9 +123,13 @@ impl SideBuilds {
 
     /// Whether `file` lies in a folder the bundles are written to.
     pub(in crate::session) fn is_output(&self, root: &Path, file: &Path) -> bool {
-        self.folders
-            .iter()
-            .any(|folder| file.starts_with(root.join(folder)))
+        file.strip_prefix(root)
+            .is_ok_and(|inside| self.folders.iter().any(|folder| inside.starts_with(folder)))
+    }
+
+    /// Whether a bundle is made from `file`, and its bytes are not those it was bundled from.
+    fn is_edited_input(&self, file: &Path) -> bool {
+        self.inputs.contains(file) && hash(file) != self.hashes.get(file).copied()
     }
 
     /// Deletes what was bundled for the entries that are not among `entries`; returns what of it
@@ -147,8 +166,16 @@ impl SideBuilds {
     }
 
     fn rebuild(&mut self, options: &Options, names: &CompanionFiles) -> Result<Outcome> {
+        // Before the bundles are made, so a save meanwhile is still an edit
+        let mut hashes = hash_all(self.inputs.iter());
         let bundled = bundle(&options.root, &self.entries, options.is_web)?;
         self.inputs = bundled.inputs.into_iter().collect();
+        let added = self
+            .inputs
+            .iter()
+            .filter(|file| !hashes.contains_key(*file));
+        hashes.extend(hash_all(added));
+        self.hashes = hashes;
         let folder =
             install::running_folder(&options.root, &options.extensions_dir, options.is_web)?;
         let place = |files| install::place(&options.root, &folder, files, names);
@@ -191,7 +218,7 @@ impl SideBuilds {
         let is_needed = is_forced
             || self.is_stale
             || entries != self.entries
-            || changed.iter().any(|file| self.inputs.contains(file));
+            || changed.iter().any(|file| self.is_edited_input(file));
         let mut host_run = self
             .withdraw(options, names, &entries)
             .unwrap_or_else(|error| {
@@ -200,8 +227,11 @@ impl SideBuilds {
             });
         self.entries = entries;
         let outputs = self.entries.iter().map(|entry| Path::new(&entry.output));
-        self.folders
-            .extend(outputs.filter_map(Path::parent).map(Path::to_path_buf));
+        for folder in outputs.filter_map(Path::parent) {
+            if !self.folders.contains(folder) {
+                self.folders.insert(folder.to_path_buf());
+            }
+        }
         if is_needed && !self.entries.is_empty() {
             let built = self.rebuild(options, names);
             self.is_stale = built.is_err();
@@ -265,6 +295,26 @@ mod tests {
         assert!(bundles.iter().all(|file| !root.join(file).exists()));
         assert!(fs::read_to_string(announced)?.contains("out/servers/lint.cjs"));
         assert!(side.is_output(&root, &root.join("out/servers/lint.cjs")));
+        Ok(())
+    }
+
+    #[test]
+    fn a_save_that_changed_no_byte_is_not_an_edit_of_an_input(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let folder = tempfile::tempdir()?;
+        let source = folder.path().join("lint.server.ts");
+        fs::write(&source, "one")?;
+        let mut side = SideBuilds::default();
+        side.inputs.insert(source.clone());
+        side.hashes = super::hash_all(side.inputs.iter());
+        assert!(!side.is_edited_input(&source));
+        fs::write(&source, "one")?;
+        assert!(!side.is_edited_input(&source));
+        fs::write(&source, "two")?;
+        assert!(side.is_edited_input(&source));
+        fs::remove_file(&source)?;
+        assert!(side.is_edited_input(&source));
+        assert!(!side.is_edited_input(&folder.path().join("other.ts")));
         Ok(())
     }
 

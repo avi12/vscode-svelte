@@ -144,6 +144,8 @@ fn typescript_plugins_come_and_go_behind_one_proxy_companion() -> Outcome {
             .join("node_modules")
             .join(name);
         assert!(folder.join("index.js").is_file());
+        // The entry requires it, so it travels beside the entry
+        assert!(folder.join("poll-file.cjs").is_file());
         let list = serde_json::from_slice(&fs::read(folder.join("package.json"))?)?;
         Ok((companion["id"].clone(), list))
     };

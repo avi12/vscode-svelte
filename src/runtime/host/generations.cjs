@@ -4,6 +4,9 @@
 const { createGenerationClock } = require("../relay/generation-clock.cjs");
 const { handOut, refreshMarkdown } = require("../swap/public-api.cjs");
 const { describeError, logDisposeErrors } = require("./log.cjs");
+const { fail, ok, Reason } = require("./state/result.cjs");
+const { advancePhase, GenerationPhase } = require("./state/states.cjs");
+const { disposeSubscriptions, reportProblems } = require("./state/teardown.cjs");
 
 /**
  * What the loader uses of VS Code's extension context; an entrypoint gets the whole context VS Code passed.
@@ -11,9 +14,6 @@ const { describeError, logDisposeErrors } = require("./log.cjs");
  */
 /** @typedef {import("../../entrypoint/define.ts").Entrypoint} Entrypoint */
 // Required at each use, so what runs after a signal is the version on disk
-function contributions() {
-  return /** @type {typeof import("../entrypoints/contributions.cjs")} */ (require("../entrypoints/contributions.cjs"));
-}
 function lifecycle() {
   return /** @type {typeof import("../entrypoints/lifecycle.cjs")} */ (require("../entrypoints/lifecycle.cjs"));
 }
@@ -40,6 +40,8 @@ function lifecycle() {
  * @property {unknown} exported Its module's exports.
  * @property {Entrypoint | undefined} definition What it exports by default, once validated.
  * @property {ExtensionContext["subscriptions"]} subscriptions Its own `context.subscriptions`.
+ * @property {import("./state/states.cjs").Phase | undefined} [phase] Where it is in its life; one an earlier version of the runtime
+ *   started is given `running` when taken over.
  * @property {unknown} returned What its `activate` returned.
  */
 
@@ -77,26 +79,19 @@ function createGenerations({
   }
 }) {
   const { running, reported } = state;
+  // What an earlier version of the runtime started has no phase, and runs
+  for (const entry of running.values()) {
+    entry.phase ??= GenerationPhase.RUNNING;
+  }
 
   /** Says what the running entrypoints need that the installed manifest does not hold. */
   function reportManifestProblems() {
-    const manifest = Object(context).extension?.packageJSON;
-    if (manifest === undefined) {
-      return;
-    }
-
-    const definitions = [...running.values()].flatMap(({ definition }) =>
-      definition === undefined ? [] : [definition]
-    );
-    for (const problem of contributions().checkContributions({
-      manifest,
-      definitions
-    })) {
-      if (!reported.has(problem)) {
-        reported.add(problem);
-        log(`Manifest: ${problem}`);
-      }
-    }
+    reportProblems({
+      manifest: Object(context).extension?.packageJSON,
+      definitions: [...running.values()].flatMap(({ definition }) => (definition === undefined ? [] : [definition])),
+      reported,
+      log
+    });
   }
 
   /** The `exports` of what runs now; throws when they do not fit together. */
@@ -118,23 +113,38 @@ function createGenerations({
   /**
    * Stops an entrypoint: `deactivate`, then its subscriptions newest first, then what it registered.
    * @param {string} name
+   * @returns {Promise<import("./state/result.cjs").Result<{ generation: number }>>} A failure when `deactivate` threw,
+   *   which is cleaned up after all, or when nothing ran
    */
   async function stop(name) {
     const stopping = running.get(name);
     if (!stopping) {
-      return;
+      return fail({
+        kind: Reason.NOT_RUNNING,
+        message: `${name} is not running`
+      });
     }
 
+    advancePhase({
+      entry: stopping,
+      to: GenerationPhase.STOPPING
+    });
     running.delete(name);
+    /** @type {unknown} */
+    let thrown;
     try {
       await live.runInScope({
         scope: name,
         task: () => lifecycle().deactivateEntrypoint(stopping.definition)
       });
     } catch (error) {
+      thrown = error;
       log(`deactivate() of ${name} threw; cleaning up anyway\n${describeError(error)}`);
     } finally {
-      disposeSubscriptions(stopping.subscriptions);
+      disposeSubscriptions({
+        subscriptions: stopping.subscriptions,
+        log
+      });
       logDisposeErrors({
         errors: live.disposeGeneration(name),
         log
@@ -143,21 +153,20 @@ function createGenerations({
         scope: name,
         generation: stopping.generation
       });
+      advancePhase({
+        entry: stopping,
+        to: GenerationPhase.RETIRED
+      });
     }
-  }
 
-  /** @param {ExtensionContext["subscriptions"]} subscriptions */
-  function disposeSubscriptions(subscriptions) {
-    for (const subscription of subscriptions.splice(0).reverse()) {
-      try {
-        subscription.dispose();
-      } catch (error) {
-        logDisposeErrors({
-          errors: [error],
-          log
-        });
-      }
+    if (thrown !== undefined) {
+      return fail({
+        kind: Reason.DEACTIVATE_FAILED,
+        cause: thrown
+      });
     }
+
+    return ok({ generation: stopping.generation });
   }
 
   /**
@@ -166,7 +175,8 @@ function createGenerations({
    * @param {unknown} parts.exported
    * @param {string} parts.failure What to log if it throws.
    * @param {number} parts.generation Tags what its code asks of the web.
-   * @returns {Promise<boolean>} whether it activated; a partial activation is cleaned up
+   * @returns {Promise<import("./state/result.cjs").Result<{ generation: number }>>} Whether it activated; a partial
+   *   activation is cleaned up
    */
   async function activate({ entrypoint: { name, file }, exported, failure, generation }) {
     /** @type {Running} */
@@ -176,8 +186,13 @@ function createGenerations({
       exported,
       definition: undefined,
       subscriptions: [],
-      returned: undefined
+      returned: undefined,
+      phase: undefined
     };
+    advancePhase({
+      entry: next,
+      to: GenerationPhase.STARTING
+    });
     running.set(name, next);
     try {
       const definition = lifecycle().definitionOf({
@@ -210,14 +225,21 @@ function createGenerations({
           })
       });
       next.returned = returned;
+      advancePhase({
+        entry: next,
+        to: GenerationPhase.RUNNING
+      });
       publish(combine());
       reportManifestProblems();
-      return true;
+      return ok({ generation });
     } catch (error) {
       log(`${failure}\n${describeError(error)}`);
       retire({ name });
       await stop(name);
-      return false;
+      return fail({
+        kind: Reason.ACTIVATE_FAILED,
+        cause: error
+      });
     }
   }
 
@@ -237,7 +259,8 @@ function createGenerations({
   /**
    * Replaces an entrypoint's running generation; if the next one fails to activate, the previous one comes back.
    * @param {{ entrypoint: HostEntrypoint, exported: unknown, generation?: number }} parts
-   * @returns {Promise<boolean>} whether the next one runs now
+   * @returns {Promise<import("./state/result.cjs").Result<{ generation: number }>>} The next one running now; else why it
+   *   did not, with whether the previous one runs again
    */
   async function switchTo({ entrypoint, exported, generation = clock.next() }) {
     const { name } = entrypoint;
@@ -251,19 +274,24 @@ function createGenerations({
       generation
     });
     await stop(name);
-    const isActivated = await activate({
+    const activated = await activate({
       entrypoint,
       exported,
       generation,
       failure: `activate() of ${name} threw; keeping the previous version`
     });
-    if (!isActivated && previous) {
+    if (activated.ok) {
+      return activated;
+    }
+
+    let isRestored = false;
+    if (previous) {
       const again = clock.next();
       retire({
         name,
         generation: again
       });
-      const isRestored = await activate({
+      const restored = await activate({
         generation: again,
         entrypoint: {
           name,
@@ -272,12 +300,19 @@ function createGenerations({
         exported: previous.exported,
         failure: `The previous version of ${name} threw while activating again`
       });
+      isRestored = restored.ok;
+
       if (!isRestored) {
         publish(combine());
       }
     }
 
-    return isActivated;
+    return fail({
+      kind: Reason.ACTIVATE_FAILED,
+      cause: activated.error.cause,
+      message: activated.error.message,
+      isRestored
+    });
   }
 
   /** After a swap: what was built from the previous `exports` is built anew. */
@@ -295,10 +330,26 @@ function createGenerations({
     }
   }
 
+  /** @returns {Promise<import("./state/result.cjs").Result<{ stopped: string[] }>>} A failure names what threw */
   async function stopAll() {
-    for (const name of [...running.keys()].reverse()) {
-      await stop(name);
+    const names = [...running.keys()].reverse();
+    /** @type {string[]} */
+    const threw = [];
+    for (const name of names) {
+      const stopped = await stop(name);
+      if (!stopped.ok) {
+        threw.push(name);
+      }
     }
+
+    if (threw.length > 0) {
+      return fail({
+        kind: Reason.STOP_FAILED,
+        message: `${threw.join(", ")} did not stop cleanly`
+      });
+    }
+
+    return ok({ stopped: names });
   }
 
   return {
@@ -306,13 +357,13 @@ function createGenerations({
     /** @param {string} name */
     async stop(name) {
       const file = running.get(name)?.file;
-      await stop(name);
-
+      const stopped = await stop(name);
       if (file !== undefined) {
         live.handles?.releaseFile(file);
       }
 
       publish(combine());
+      return stopped;
     },
     /** What the loader's `activate` returns, once the entrypoints started. */
     handOut: () =>

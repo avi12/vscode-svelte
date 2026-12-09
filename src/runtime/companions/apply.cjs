@@ -2,16 +2,53 @@
 // Applies the plan of the companions `vscode-dev` writes, in either extension host, and gives the running extension
 // the source manifest's entries as its own
 "use strict";
-const { loadedSessions, standInForSessions } = require("./chat-sessions.cjs");
 const { noteCompanions } = require("./manifest/documented-ids.cjs");
 const { noteTypeScriptProxy } = require("./manifest/plugin-configurations.cjs");
 const { createRequirements } = require("./manifest/requirements.cjs");
 const { messagesFor, translate } = require("./manifest/translate.cjs");
 const { adoptMarkdown, reloadMarkdown } = require("../swap/public-api.cjs");
-const { createReconciler } = require("./reconcile.cjs");
+const { createReconciler } = require("./extensions/reconcile.cjs");
 const { formatRouteFailure, Route, RouteError } = require("./route-failure.cjs");
 
-/** @typedef {import("./reconcile.cjs").Plan} Plan */
+/** @typedef {import("./extensions/reconcile.cjs").Plan} Plan */
+
+/** Loaded once an extension declares chat sessions. @type {typeof import("./chat-sessions.cjs") | undefined} */
+let sessionsModule;
+
+/** Whether any of the contributions name a chat session type. @param {unknown[]} contributions */
+function declaresSessions(contributions) {
+  return contributions.some(contributes => {
+    const sessions = Object(contributes).chatSessions;
+    return Array.isArray(sessions) && sessions.length > 0;
+  });
+}
+
+/**
+ * The chat session stand-ins, which load only for an extension that declares chat sessions; one that did keeps them, so
+ * a type removed later is taken down.
+ * @param {{ vscode: any, own: Record<PropertyKey, any> | undefined, plan: Plan }} parts
+ * @returns {(() => void) | undefined} Puts the stand-ins right for the plan, once its contributions are adopted
+ */
+function chatSessionsFor({ vscode, own, plan }) {
+  const isDeclared = declaresSessions([own?.["contributes"], plan.contributes]);
+  const isNeeded = sessionsModule !== undefined || isDeclared;
+  if (!own || !isNeeded) {
+    return undefined;
+  }
+
+  sessionsModule ??= require("./chat-sessions.cjs");
+  const { loadedSessions, standInForSessions } = sessionsModule;
+  const standIns = loadedSessions(own);
+  return (
+    standIns &&
+    (() =>
+      standInForSessions({
+        vscode,
+        standIns,
+        contributes: plan.contributes
+      }))
+  );
+}
 
 /**
  * Makes the extension's description in this host hold the source manifest's entries. VS Code reads it where the
@@ -86,7 +123,7 @@ function ownContributions(contributes) {
  * @param {(message: string) => void} parts.log
  * @param {(addedViews: string[]) => void} parts.onAdded  Contributions were added, with these views
  * @param {() => string} parts.readPlan  The plan as it is now, empty while there is none
- * @param {import("./reconcile.cjs").CompanionIo} parts.io
+ * @param {import("./extensions/reconcile.cjs").CompanionIo} parts.io
  * @param {number} [parts.timeout]
  * @param {() => void} [parts.onDependencies]  An extension the manifest now depends on was added
  * @param {(successor: string) => Promise<unknown>} [parts.release]  Gives up what the successor will register
@@ -196,7 +233,11 @@ function createPlanApplier(parts) {
         })
       ];
       const [own] = descriptions;
-      const standIns = own && loadedSessions(own);
+      const standInSessions = chatSessionsFor({
+        vscode,
+        own,
+        plan
+      });
       const toggles = descriptions.map(description =>
         adopt({
           description,
@@ -204,13 +245,7 @@ function createPlanApplier(parts) {
           language: vscode.env?.language
         })
       );
-      if (standIns) {
-        standInForSessions({
-          vscode,
-          standIns,
-          contributes: plan.contributes
-        });
-      }
+      standInSessions?.();
 
       if (toggles.includes(true)) {
         reloadMarkdown({

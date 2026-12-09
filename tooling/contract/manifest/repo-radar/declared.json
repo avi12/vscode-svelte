@@ -1,0 +1,35 @@
+{
+  "commands": [
+    {
+      "command": "repoRadar.refresh",
+      "title": "Refresh",
+      "category": "Repo Radar",
+      "icon": "$(refresh)"
+    }
+  ],
+  "customEditors": [],
+  "notebooks": [],
+  "activationEvents": [],
+  "keybindings": [],
+  "settings": {},
+  "views": {
+    "repoRadar": [
+      {
+        "id": "repoRadar.radar",
+        "name": "Radar",
+        "type": "webview"
+      }
+    ]
+  },
+  "viewsContainers": {
+    "activitybar": [
+      {
+        "id": "repoRadar",
+        "title": "Repo Radar",
+        "icon": "assets/radar.svg"
+      }
+    ]
+  },
+  "menus": {},
+  "typescriptServerPlugins": []
+}

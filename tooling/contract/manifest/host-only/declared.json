@@ -1,0 +1,53 @@
+{
+  "commands": [
+    {
+      "command": "hostOnly.nextTodo",
+      "title": "Go to Next TODO",
+      "category": "Host Only",
+      "icon": "$(arrow-down)"
+    }
+  ],
+  "customEditors": [],
+  "notebooks": [],
+  "activationEvents": [],
+  "keybindings": [
+    {
+      "command": "hostOnly.nextTodo",
+      "key": "ctrl+alt+n"
+    }
+  ],
+  "settings": {
+    "hostOnly.isStatusShown": {
+      "default": true,
+      "description": "Show the number of TODOs in the status bar",
+      "type": "boolean"
+    }
+  },
+  "views": {
+    "hostOnly": [
+      {
+        "id": "hostOnly.todos",
+        "name": "TODOs"
+      }
+    ]
+  },
+  "viewsContainers": {
+    "activitybar": [
+      {
+        "id": "hostOnly",
+        "title": "Host Only",
+        "icon": "$(checklist)"
+      }
+    ]
+  },
+  "menus": {
+    "view/title": [
+      {
+        "command": "hostOnly.nextTodo",
+        "when": "view == hostOnly.todos",
+        "group": "navigation"
+      }
+    ]
+  },
+  "typescriptServerPlugins": []
+}

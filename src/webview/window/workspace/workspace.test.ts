@@ -5,7 +5,7 @@ import { setImmediate } from "node:timers/promises";
 
 import { fakeEditor } from "#testing/window/fake-vscode-module.ts";
 
-import { createFakeHost, EDITOR } from "./fake-host.ts";
+import { afterBurst, createFakeHost, EDITOR } from "./fake-host.ts";
 
 const {
   configurationChanged,
@@ -224,7 +224,7 @@ test("covered files are stat, written and watched, and no further", async () => 
   fileCreated.fire({ path: "/root/docs/new.md" });
   fileCreated.fire({ path: "/root/docs-other/a" });
   fileCreated.fire({ path: "/root/secret" });
-  await setImmediate();
+  await afterBurst();
   assert.deepEqual(heard, [
     {
       type: 2,

@@ -3,11 +3,10 @@
 "use strict";
 const { readFileSync, unwatchFile, watchFile } = require("node:fs");
 const path = require("node:path");
+const { POLL_MILLISECONDS } = require("../companions/poll-file.cjs");
 
 /** Beside the installed entry, whose folder also holds this runtime. Must match `SIGNAL_FILE` of `protocol.ts`. */
 const SIGNAL_FILE = path.resolve(__dirname, "..", "..", "vscode-svelte.signal");
-/** How often the file is looked at: polled, since it may not exist yet. */
-const POLL_MILLISECONDS = 300;
 /** @param {string} file */
 function read(file) {
   try {
@@ -27,12 +26,50 @@ function readJson(json) {
 }
 
 /**
- * Obeys each new signal, such as `reconfigure 1700000000000`, whose next line may hold the loader options as they are
- * now: `reconfigure` starts the host modules anew, `replace` the loader's own runtime, whose line after says what of
- * it changed. Returns what stops listening, which answers the signal obeyed last.
+ * What a signal file says, from either of its formats: the envelope `{ name, millis, options, change }` as one line of
+ * JSON, or the older lines `name millis`, the options, then the change. A `change` of the envelope is `{ kind: "swap",
+ * modules }` or `{ kind: "restart", reason, modules }`; it reads as the older `{ modules, isRestartNeeded }`. None
+ * when the file is only partly written.
+ * @param {string} signal
+ * @returns {{ name: string, options?: object | undefined, change?: { modules?: string[] | undefined, isRestartNeeded?: boolean | undefined } | undefined } | undefined}
+ */
+function parseSignal(signal) {
+  if (!signal.trimStart().startsWith("{")) {
+    const [head = "", options, change] = signal.split("\n");
+    const [name = ""] = head.split(" ");
+    return {
+      name,
+      options: readJson(options),
+      change: readJson(change)
+    };
+  }
+
+  const envelope = readJson(signal);
+  if (envelope === undefined || typeof envelope.name !== "string") {
+    return undefined;
+  }
+
+  const { change } = envelope;
+  return {
+    name: envelope.name,
+    options: typeof envelope.options === "object" ? (envelope.options ?? undefined) : undefined,
+    change:
+      typeof change === "object" && change !== null
+        ? {
+            modules: Array.isArray(change.modules) ? change.modules : undefined,
+            isRestartNeeded: change.kind === "restart"
+          }
+        : undefined
+  };
+}
+
+/**
+ * Obeys each new signal, such as `reconfigure`, which may carry the loader options as they are now: `reconfigure`
+ * starts the host modules anew, `replace` the loader's own runtime, whose change says what of it changed. Returns what
+ * stops listening, which answers the signal obeyed last.
  * @param {object} parts
  * @param {(options?: object) => void} parts.onReconfigure
- * @param {(options?: object, change?: { modules?: string[], isRestartNeeded?: boolean }) => void} parts.onReplace
+ * @param {(options?: object, change?: { modules?: string[] | undefined, isRestartNeeded?: boolean | undefined }) => void} parts.onReplace
  * @param {(message: string) => void} parts.log
  * @param {string} [parts.file]
  * @param {string} [parts.seen]  The one an earlier listener obeyed last; without it, the one there now
@@ -46,17 +83,22 @@ function listenForSignals({ onReconfigure, onReplace, log, file = SIGNAL_FILE, s
       return;
     }
 
+    const parsed = parseSignal(signal);
+    // Half written: the next look reads the rest
+    if (parsed === undefined) {
+      return;
+    }
+
     last = signal;
-    const [head = "", options, change] = signal.split("\n");
-    const [name = ""] = head.split(" ");
+    const { name, options, change } = parsed;
     if (name === "reconfigure") {
       log("Starting the host modules anew");
-      onReconfigure(readJson(options));
+      onReconfigure(options);
     }
 
     if (name === "replace") {
       log("Starting the changed loader");
-      onReplace(readJson(options), readJson(change));
+      onReplace(options, change);
     }
   }
   watchFile(file, { interval: POLL_MILLISECONDS }, check);
@@ -70,5 +112,6 @@ function listenForSignals({ onReconfigure, onReplace, log, file = SIGNAL_FILE, s
 
 module.exports = {
   POLL_MILLISECONDS,
+  parseSignal,
   listenForSignals
 };

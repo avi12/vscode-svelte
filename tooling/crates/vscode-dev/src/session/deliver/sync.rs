@@ -6,11 +6,10 @@ use std::fs;
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use serde::Serialize;
-
 use crate::check::manifest;
 use crate::command::Options;
 use crate::install::{install, Install, Installed, LoaderChange};
+use crate::session::deliver::signal::{Change, RestartReason, Signal};
 use crate::support::error::{Error, Result};
 use crate::tasks::answer::{Answer, Loader, Settings};
 
@@ -21,35 +20,30 @@ pub(in crate::session) struct Sync {
     pub(in crate::session) is_restart_needed: bool,
 }
 
-/// What a signal says of a change of the runtime, besides the options.
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-struct Change<'a> {
-    modules: &'a [String],
-    is_restart_needed: bool,
-}
-
 /// Hands the running loader its options, and what changed of its runtime.
 fn signal(
     installed: &Installed,
     loader: &Loader,
     settings: &Settings,
     name: &str,
-    change: Option<&Change<'_>>,
+    change: Option<Change<'_>>,
 ) -> Result<()> {
     let Some(folder) = installed.entry.parent() else {
         return Ok(());
     };
     let millis = SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map_or(0, |since| since.as_millis());
-    let options = serde_json::to_string(&loader.options).map_err(Error::Encode)?;
-    let file = folder.join(&settings.signal_file);
-    let mut text = format!("{name} {millis}\n{options}");
-    if let Some(found) = change {
-        text.push('\n');
-        text.push_str(&serde_json::to_string(found).map_err(Error::Encode)?);
+        .map_or(0, |since| {
+            u64::try_from(since.as_millis()).unwrap_or(u64::MAX)
+        });
+    let text = Signal {
+        name,
+        millis,
+        options: &loader.options,
+        change,
     }
+    .render()?;
+    let file = folder.join(&settings.signal_file);
     fs::write(&file, text).map_err(Error::on("cannot write", &file))
 }
 
@@ -97,21 +91,25 @@ fn try_sync(options: &Options, answer: &Answer, sync: Sync) -> Result<bool> {
         companion_files: &answer.settings.companion_files,
         is_lazy_activation: answer.settings.is_lazy_activation,
     })?;
-    let is_restart_needed = sync.is_restart_needed || installed.is_resolution_changed;
+    let reason = if sync.is_restart_needed {
+        Some(RestartReason::Requested)
+    } else {
+        installed
+            .is_resolution_changed
+            .then_some(RestartReason::ResolutionChanged)
+    };
     let settings = &answer.settings;
     let name = match installed.loader {
         LoaderChange::Replaced => Some(&settings.replace_signal),
         LoaderChange::Reconfigured => Some(&settings.reconfigure_signal),
         LoaderChange::NotRunning | LoaderChange::Same => {
-            is_restart_needed.then_some(&settings.reconfigure_signal)
+            reason.map(|_| &settings.reconfigure_signal)
         }
     };
     if let Some(name) = name {
-        let change = (installed.loader == LoaderChange::Replaced).then_some(Change {
-            modules: &installed.changed_modules,
-            is_restart_needed,
-        });
-        signal(&installed, loader, settings, name, change.as_ref())?;
+        let is_replaced = installed.loader == LoaderChange::Replaced;
+        let change = is_replaced.then(|| Change::new(&installed.changed_modules, reason));
+        signal(&installed, loader, settings, name, change)?;
     }
     report(&installed, &options.root, &answer.settings)?;
     Ok(true)

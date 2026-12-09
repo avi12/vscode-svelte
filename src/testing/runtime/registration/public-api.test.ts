@@ -65,7 +65,7 @@ function dev({ isMarkdown = false } = {}) {
     commands,
     messages,
     async swap(name: string, value: unknown) {
-      const isActivated = await generations.switchTo({
+      const result = await generations.switchTo({
         entrypoint: {
           name,
           file: `${name}.ts`
@@ -73,7 +73,7 @@ function dev({ isMarkdown = false } = {}) {
         exported: returning(value)
       });
       await generations.adoptViews();
-      return isActivated;
+      return result.ok;
     }
   };
 }

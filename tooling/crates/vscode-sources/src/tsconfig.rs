@@ -49,27 +49,30 @@ fn tsconfig_field(folder: &Path) -> Option<PathBuf> {
     Some(normalize(&folder.join(named))).filter(|file| file.is_file())
 }
 
-/// The tsconfig a package names: a file of it, or its `tsconfig` field, or its `tsconfig.json`,
-/// looked for as Node does, and as the real file, so a linked package is the source it is.
+/// The tsconfig at `candidate`: its `tsconfig` field, or a file of that name, or with `.json`,
+/// or its `tsconfig.json`.
+fn probe(candidate: &Path) -> Option<PathBuf> {
+    let named = candidate
+        .is_dir()
+        .then(|| tsconfig_field(candidate))
+        .flatten();
+    if named.is_some() {
+        return named;
+    }
+    let mut with_extension = candidate.as_os_str().to_owned();
+    with_extension.push(".json");
+    let in_folder = candidate.join(TSCONFIG);
+    let with_extension = Path::new(&with_extension);
+    let found = [candidate, with_extension, &in_folder]
+        .into_iter()
+        .find(|file| file.is_file());
+    found.map(Path::to_path_buf)
+}
+
+/// The tsconfig a package names, looked for as Node does, and as the real file, so a linked
+/// package is the source it is.
 fn package_file(folder: &Path, name: &str) -> Option<PathBuf> {
-    candidates(folder, name).find_map(|candidate| {
-        let mut with_extension = candidate.clone().into_os_string();
-        with_extension.push(".json");
-        let named = candidate
-            .is_dir()
-            .then(|| tsconfig_field(&candidate))
-            .flatten();
-        let found = named.or_else(|| {
-            [
-                candidate.clone(),
-                PathBuf::from(with_extension),
-                candidate.join(TSCONFIG),
-            ]
-            .into_iter()
-            .find(|file| file.is_file())
-        })?;
-        canonical(&found).ok()
-    })
+    candidates(folder, name).find_map(|candidate| canonical(&probe(&candidate)?).ok())
 }
 
 /// The file an `extends` of `from` names: by a path, or by a package.

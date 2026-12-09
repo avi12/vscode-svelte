@@ -1,0 +1,4 @@
+{"head":{"id":1,"status":200,"statusText":"OK","url":"https://example.com/a","redirected":false,"headers":[["content-type","text/plain"]]}}
+{"chunk":{"id":1,"data":"aGVsbG8="}}
+{"end":{"id":1}}
+{"error":{"id":2,"message":"connection refused"}}

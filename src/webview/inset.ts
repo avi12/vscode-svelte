@@ -3,13 +3,13 @@
 import { window } from "vscode";
 import type { Event, TextEditor, Uri, Webview, WebviewOptions } from "vscode";
 
-import { insetLine } from "./inset-placement.ts";
-import type { InsetLines, InsetPlacement } from "./inset-placement.ts";
+import { insetLine } from "./inset/inset-placement.ts";
+import type { InsetLines, InsetPlacement } from "./inset/inset-placement.ts";
 import { pageOptions, showPage } from "./webview.ts";
 import type { ShownPage } from "./webview.ts";
 
-export { InsetPlacement } from "./inset-placement.ts";
-export type { InsetLines } from "./inset-placement.ts";
+export { InsetPlacement } from "./inset/inset-placement.ts";
+export type { InsetLines } from "./inset/inset-placement.ts";
 
 /** A webview that takes up lines of an editor; the proposed API's `WebviewEditorInset`. */
 export interface PageInset {

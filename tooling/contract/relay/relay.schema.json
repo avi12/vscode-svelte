@@ -1,0 +1,345 @@
+{
+  "command": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "Command",
+    "description": "What the loader asks.",
+    "oneOf": [
+      {
+        "description": "Send a request, or take over the response of one an earlier generation sent.",
+        "type": "object",
+        "properties": {
+          "request": {
+            "$ref": "#/$defs/Request"
+          }
+        },
+        "required": ["request"],
+        "additionalProperties": false
+      },
+      {
+        "description": "Stop reading a response.",
+        "type": "object",
+        "properties": {
+          "abort": {
+            "$ref": "#/$defs/Abort"
+          }
+        },
+        "required": ["abort"],
+        "additionalProperties": false
+      },
+      {
+        "description": "The running code consumed a response, which is not kept any further.",
+        "type": "object",
+        "properties": {
+          "delivered": {
+            "$ref": "#/$defs/Delivered"
+          }
+        },
+        "required": ["delivered"],
+        "additionalProperties": false
+      },
+      {
+        "description": "The reader consumed bytes, so that many more may be sent.",
+        "type": "object",
+        "properties": {
+          "pull": {
+            "$ref": "#/$defs/Pull"
+          }
+        },
+        "required": ["pull"],
+        "additionalProperties": false
+      }
+    ],
+    "$defs": {
+      "Request": {
+        "description": "One request of the host modules. It has no `Debug`, which could print a secret.",
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/RequestId"
+          },
+          "generation": {
+            "description": "The generation of the code that asks; a later one has a greater number.",
+            "type": "integer",
+            "format": "uint64",
+            "minimum": 0
+          },
+          "scope": {
+            "description": "The entrypoint the code serves; requests of different ones are never shared.",
+            "type": ["string", "null"]
+          },
+          "method": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "headers": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "body": {
+            "type": ["string", "null"]
+          },
+          "identity": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/IdentityOverride"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "route": {
+            "$ref": "#/$defs/Route"
+          }
+        },
+        "additionalProperties": false,
+        "required": ["id", "generation", "method", "url", "headers"]
+      },
+      "RequestId": {
+        "description": "A request's number, unique on its pipe.",
+        "type": "integer",
+        "format": "uint64",
+        "minimum": 0
+      },
+      "IdentityOverride": {
+        "description": "What a caller says identifies a request, where its parts do not.",
+        "type": "object",
+        "properties": {
+          "key": {
+            "description": "Stands for the path, the query, the headers and the body.",
+            "type": ["string", "null"]
+          },
+          "principal": {
+            "description": "Stands for the credentials: who asks.",
+            "type": ["string", "null"]
+          }
+        },
+        "additionalProperties": false
+      },
+      "Route": {
+        "description": "Which way a request goes out, as the loader read it from VS Code's settings. It has no `Debug`,\nwhich could print a proxy's password.",
+        "oneOf": [
+          {
+            "description": "Through no proxy.",
+            "type": "string",
+            "const": "direct"
+          },
+          {
+            "description": "Through the proxy the environment or the operating system names, if any.",
+            "type": "string",
+            "const": "system"
+          },
+          {
+            "description": "Through this proxy.",
+            "type": "object",
+            "properties": {
+              "through": {
+                "type": "object",
+                "properties": {
+                  "url": {
+                    "type": "string"
+                  },
+                  "authorization": {
+                    "description": "The `Proxy-Authorization` header.",
+                    "type": ["string", "null"]
+                  }
+                },
+                "additionalProperties": false,
+                "required": ["url"]
+              }
+            },
+            "required": ["through"],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "Abort": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/RequestId"
+          },
+          "upstream": {
+            "$ref": "#/$defs/OnAbort"
+          }
+        },
+        "additionalProperties": false,
+        "required": ["id", "upstream"]
+      },
+      "OnAbort": {
+        "description": "What becomes of the request an abort stops reading.",
+        "oneOf": [
+          {
+            "description": "It ends, unless another reads it too.",
+            "type": "string",
+            "const": "cancel"
+          },
+          {
+            "description": "It goes on for a later generation to take over.",
+            "type": "string",
+            "const": "keep"
+          }
+        ]
+      },
+      "Delivered": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/RequestId"
+          }
+        },
+        "additionalProperties": false,
+        "required": ["id"]
+      },
+      "Pull": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/RequestId"
+          },
+          "bytes": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false,
+        "required": ["id", "bytes"]
+      }
+    }
+  },
+  "event": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "Event",
+    "description": "What the relay answers.",
+    "oneOf": [
+      {
+        "type": "object",
+        "properties": {
+          "head": {
+            "description": "The status line and headers of a response.",
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/RequestId"
+              },
+              "status": {
+                "type": "integer",
+                "format": "uint16",
+                "minimum": 0,
+                "maximum": 65535
+              },
+              "statusText": {
+                "type": "string"
+              },
+              "url": {
+                "description": "Where the redirects ended.",
+                "type": "string"
+              },
+              "redirected": {
+                "type": "boolean"
+              },
+              "headers": {
+                "description": "Each value's bytes as Latin-1, as `fetch` reads them.",
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ],
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              }
+            },
+            "required": ["id", "status", "statusText", "url", "redirected", "headers"]
+          }
+        },
+        "required": ["head"],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "chunk": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/RequestId"
+              },
+              "data": {
+                "description": "Base64.",
+                "type": "string"
+              }
+            },
+            "required": ["id", "data"]
+          }
+        },
+        "required": ["chunk"],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "end": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/RequestId"
+              }
+            },
+            "required": ["id"]
+          }
+        },
+        "required": ["end"],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/RequestId"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": ["id", "message"]
+          }
+        },
+        "required": ["error"],
+        "additionalProperties": false
+      }
+    ],
+    "$defs": {
+      "RequestId": {
+        "description": "A request's number, unique on its pipe.",
+        "type": "integer",
+        "format": "uint64",
+        "minimum": 0
+      }
+    }
+  }
+}

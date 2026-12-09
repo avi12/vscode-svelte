@@ -58,7 +58,7 @@ struct State {
     /// The number of the first chunk still kept.
     first: usize,
     kept: usize,
-    outcome: Option<Result<(), Failure>>,
+    outcome: Option<Result<(), Arc<Failure>>>,
     is_streaming_through: bool,
     /// Each reader's next chunk, by the order they joined in.
     readers: BTreeMap<u64, usize>,
@@ -145,6 +145,7 @@ impl Body {
     }
 
     pub(crate) fn finish(&self, outcome: Result<(), Failure>) {
+        let outcome = outcome.map_err(Arc::new);
         self.change(|state| state.outcome = Some(outcome));
     }
 
@@ -211,7 +212,7 @@ impl Seat {
         Self { body, number }
     }
 
-    pub(crate) async fn head(&self) -> Result<Arc<Head>, Failure> {
+    pub(crate) async fn head(&self) -> Result<Arc<Head>, Arc<Failure>> {
         self.body
             .when(|state| match (&state.head, &state.outcome) {
                 (Some(head), _) => Some(Ok(Arc::clone(head))),
@@ -222,14 +223,14 @@ impl Seat {
     }
 
     /// The next chunk; none at the end.
-    pub(crate) async fn next(&self) -> Result<Option<Bytes>, Failure> {
+    pub(crate) async fn next(&self) -> Result<Option<Bytes>, Arc<Failure>> {
         let mut is_freed = false;
         let found = self
             .body
             .when(|state| {
                 let is_latest = state.readers.keys().next_back() == Some(&self.number);
                 if state.is_streaming_through && !is_latest {
-                    return Some(Err(Failure::TakenOver));
+                    return Some(Err(Arc::new(Failure::TakenOver)));
                 }
                 let next = state.readers.get(&self.number).copied()?;
                 let chunk = next

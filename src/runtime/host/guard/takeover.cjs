@@ -1,6 +1,7 @@
 // @ts-check
 // What a handover of the runtime keeps in the ledger, so a failed one is rolled back and the next save retries it
 "use strict";
+const { isRestart, mergeRestarts, restart, restartOf, RestartReason, SWAP } = require("../changes/plan.cjs");
 const { listenForSignals } = require("../signals.cjs");
 
 /** @typedef {import("./ledger.cjs").Ledger} Ledger */
@@ -12,7 +13,17 @@ function keptLine(reason) {
 }
 
 /**
- * The change to hand over: with it, all that changed since the last takeover that held.
+ * What the ledger holds of a restart, whichever version of the runtime wrote it: the enum, or the boolean before it.
+ * @param {Ledger} ledger
+ */
+function pendingRestart(ledger) {
+  return ledger.restart ?? (ledger.isRestartPending ? restart(RestartReason.REQUESTED) : SWAP);
+}
+
+/**
+ * The change to hand over: with it, all that changed since the last takeover that held. The change may ask for a
+ * restart as the enum or as the boolean an earlier signal sends; the one handed on carries both, so a session of
+ * either version reads it.
  * @param {{ ledger: Ledger, change: Change }} parts
  * @returns {Change}
  */
@@ -20,10 +31,31 @@ function addPending({ ledger, change }) {
   for (const name of change.modules) {
     ledger.pending.add(name);
   }
-  ledger.isRestartPending ||= change.isRestartNeeded;
+  ledger.restart = mergeRestarts({
+    first: pendingRestart(ledger),
+    second: restartOf(change)
+  });
+  ledger.isRestartPending = isRestart(ledger.restart);
   return {
     modules: [...ledger.pending],
-    isRestartNeeded: ledger.isRestartPending
+    isRestartNeeded: ledger.isRestartPending,
+    restart: ledger.restart
+  };
+}
+
+/**
+ * What a signal to replace the runtime asks, with a change of the options as a restart for that reason.
+ * @param {{ change: { modules?: string[] | undefined, isRestartNeeded?: boolean | undefined } | undefined, isOptionsChanged: boolean }} parts
+ * @returns {Change}
+ */
+function replacement({ change, isOptionsChanged }) {
+  const asked = restartOf(change);
+  const isRestartForOptions = isOptionsChanged && !isRestart(asked);
+  const request = isRestartForOptions ? restart(RestartReason.OPTIONS_CHANGED) : asked;
+  return {
+    modules: change?.modules ?? [],
+    isRestartNeeded: isRestart(request),
+    restart: request
   };
 }
 
@@ -31,6 +63,7 @@ function addPending({ ledger, change }) {
 function settlePending(ledger) {
   ledger.pending.clear();
   ledger.isRestartPending = false;
+  ledger.restart = SWAP;
 }
 
 /**
@@ -75,7 +108,8 @@ function createDormant({ startup: { options, replace }, ledger, vscode, outputNa
           ledger,
           change: {
             modules: [],
-            isRestartNeeded: true
+            isRestartNeeded: true,
+            restart: restart(RestartReason.OPTIONS_CHANGED)
           }
         })
       );
@@ -87,7 +121,8 @@ function createDormant({ startup: { options, replace }, ledger, vscode, outputNa
           ledger,
           change: {
             modules: change?.modules ?? [],
-            isRestartNeeded: true
+            isRestartNeeded: true,
+            restart: restart(RestartReason.REQUESTED)
           }
         })
       );
@@ -112,6 +147,7 @@ module.exports = {
   keptLine,
   loaderLine,
   addPending,
+  replacement,
   settlePending,
   createDormant
 };

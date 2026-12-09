@@ -22,6 +22,18 @@ export const SIGNAL = {
   REPLACE: "replace"
 } as const;
 
+/** The dev task `vscode-dev` runs in Node, from this package's folder. Must match `tasks.rs`. */
+export const DEV_TASK_SCRIPT = "src/commands/tasks/dev-task.ts";
+
+/** The task `vscode-dev` runs to bundle the entrypoints beside the host modules and pages. Must match `tasks/bundle.rs`. */
+export const BUNDLE_TASK_SCRIPT = "src/commands/build/side/task.ts";
+
+/** The command line `vscode-dev` runs, from this package's folder. Must match `support/framework.rs`. */
+export const CLI_SCRIPT = "src/cli.ts";
+
+/** The command of that line that serves the web extension host for `vscode-dev --web`. Must match `tasks.rs`. */
+export const WEB_BRIDGE_COMMAND = "web-bridge";
+
 /** The folder, beside the installed extension's entry, that holds the copied loader runtime. */
 export const RUNTIME_FOLDER = "vscode-svelte-runtime";
 

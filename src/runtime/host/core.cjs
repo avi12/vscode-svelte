@@ -9,6 +9,7 @@ const { createGenerationClock } = require("../relay/generation-clock.cjs");
 const { CORE_VERSION } = require("../swap/handover.cjs");
 const { createStore } = require("../swap/kernel.cjs");
 const { createIconVersions } = require("./icon-versions.cjs");
+const { createSwapperState } = require("./state/states.cjs");
 
 const OUTPUT_CHANNEL_NAME = "vscode-svelte";
 
@@ -49,12 +50,7 @@ function createCore(vscode) {
       reported: new Set()
     },
     /** @type {import("./swapper.cjs").SwapperState} */
-    swapper: {
-      editedIds: new Set(),
-      failedNames: new Set(),
-      failedIds: new Set(),
-      isReconfigureNeeded: false
-    },
+    swapper: createSwapperState(),
     /** The signal obeyed last, so none written while the sessions change is missed. @type {string | undefined} */
     seenSignal: undefined
   };

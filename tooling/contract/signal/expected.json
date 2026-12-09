@@ -1,0 +1,29 @@
+{
+  "reconfigure": {
+    "name": "reconfigure",
+    "options": {
+      "origin": "http://localhost:5000"
+    },
+    "change": null
+  },
+  "replace-swap": {
+    "name": "replace",
+    "options": {
+      "origin": "http://localhost:5000"
+    },
+    "change": {
+      "modules": ["runtime/host/changes/plan.cjs"],
+      "isRestartNeeded": false
+    }
+  },
+  "replace-restart": {
+    "name": "replace",
+    "options": {
+      "origin": "http://localhost:5000"
+    },
+    "change": {
+      "modules": ["runtime/host/changes/plan.cjs"],
+      "isRestartNeeded": true
+    }
+  }
+}

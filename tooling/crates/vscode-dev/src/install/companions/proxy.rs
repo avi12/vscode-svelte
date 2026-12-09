@@ -35,6 +35,8 @@ const LANGUAGES: [&str; 8] = [
 const CONFIG_NAMESPACE: &str = "configNamespace";
 /// The proxy's entry, and each plugin's.
 const ENTRY: &str = "index.js";
+/// What the proxy requires, which sits beside it in the framework as in the companion.
+const POLL_MODULE: &str = "poll-file.cjs";
 
 /// The plugins that go behind the proxy.
 pub(super) struct Proxied {
@@ -140,10 +142,13 @@ pub(super) fn write(
     for plugin in names(&proxied.plugins) {
         copy_plugin(source.root, &companion.location, plugin)?;
     }
+    // The entry requires the polling helper beside it, so that is copied first
+    let module = framework::folder().join(&files.proxy_module);
     copy_if_different(
-        &framework::folder().join(&files.proxy_module),
-        &folder.join(ENTRY),
+        &module.with_file_name(POLL_MODULE),
+        &folder.join(POLL_MODULE),
     )?;
+    copy_if_different(&module, &folder.join(ENTRY))?;
     let plugins: Vec<Value> = names(&proxied.plugins)
         .map(|plugin| {
             let entry = companion.location.join(plugin_entry(plugin));

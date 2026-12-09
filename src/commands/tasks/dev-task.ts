@@ -11,6 +11,7 @@ import * as z from "zod";
 import { syncDeclarations } from "#commands/build/declared/declarations.ts";
 import { loadConfig } from "#commands/load-config.ts";
 import { pagesCommand } from "#commands/pages/command.ts";
+import type { Answer } from "#commands/tasks/answer.ts";
 import { loaderFor } from "#commands/tasks/loader-options.ts";
 import { syncManifestTranslations } from "#i18n/catalog.ts";
 import {
@@ -198,7 +199,7 @@ async function answer(request: Request) {
           config
         })
       : null
-  };
+  } satisfies Answer;
 }
 
 const request = requestSchema.parse(JSON.parse(await text(process.stdin)));

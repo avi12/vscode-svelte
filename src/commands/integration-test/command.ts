@@ -12,10 +12,9 @@ import { isolatedVscode } from "#shared/isolated-vscode.ts";
 import { readManifest } from "#shared/manifest/manifest.ts";
 
 import { COMPILED_TESTS_FOLDER, compileTests } from "./compile.ts";
+import { DEFAULT_TESTS_FILE } from "./defaults.ts";
 import { runTool, TestTool, toolScript } from "./tools.ts";
 
-/** The tests' entry when `--tests` names none: a module that exports `run()`. */
-export const DEFAULT_TESTS_FILE = "test/index.cjs";
 const DEFAULT_TYPESCRIPT_TESTS_FILE = "test/index.ts";
 /** The configurations of `@vscode/test-cli`, as it looks them up. */
 const CONFIG_FILES = [".vscode-test.js", ".vscode-test.cjs", ".vscode-test.mjs", ".vscode-test.json"];

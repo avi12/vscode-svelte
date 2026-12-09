@@ -7,7 +7,7 @@ use base64::Engine;
 use tokio::sync::{mpsc, Semaphore};
 
 use crate::body::Seat;
-use crate::protocol::{Event, Failure, Head, RequestId};
+use crate::protocol::{Event, Failure, RequestId};
 
 /// One reader of a response.
 pub(crate) struct Reading {
@@ -20,9 +20,9 @@ pub(crate) struct Reading {
 }
 
 impl Reading {
-    async fn send(&self) -> Result<(), Failure> {
+    async fn send(&self) -> Result<(), Arc<Failure>> {
         let id = self.id;
-        let head = Head::clone(&*self.seat.head().await?);
+        let head = self.seat.head().await?;
         // A closed pipe or semaphore means no one reads any more
         if self.outbox.send(Event::Head { id, head }).await.is_err() {
             return Ok(());

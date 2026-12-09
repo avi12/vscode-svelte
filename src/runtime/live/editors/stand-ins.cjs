@@ -1,6 +1,7 @@
 // @ts-check
 // The providers VS Code holds for custom editors, which forward to the running generation's.
 "use strict";
+const { found, Missing, missing, orThrow } = require("../custom/outcome.cjs");
 
 /** @typedef {import("vscode").CustomTextEditorProvider} TextProvider */
 /** @typedef {import("vscode").CustomReadonlyEditorProvider} ReadonlyProvider */
@@ -8,7 +9,7 @@
 /** @typedef {import("vscode").CustomDocument} CustomDocument */
 /** @typedef {import("vscode").CancellationToken} Token */
 /** @typedef {import("../surfaces.cjs").Surfaces} Surfaces */
-/** @typedef {ReturnType<typeof import("../custom-documents.cjs").createCustomDocuments>} Documents */
+/** @typedef {ReturnType<typeof import("../custom/custom-documents.cjs").createCustomDocuments>} Documents */
 /** @typedef {import("vscode").EventEmitter<any>} ChangeEmitter */
 /** @typedef {import("../../swap/kernel.cjs").Store} Store */
 /**
@@ -65,7 +66,7 @@ function textStandIns({ surfaces, store }) {
  */
 function documentStandIns({ surfaces, documents, store }) {
   /**
-   * Runs `call` with the running provider and its document for `handle`.
+   * Runs `call` with the running provider and its document for `handle`, or says why it cannot.
    * @template T
    * @param {object} parts
    * @param {KeptType<any>} parts.kept
@@ -76,23 +77,33 @@ function documentStandIns({ surfaces, documents, store }) {
   async function onDocument({ kept, handle, token, call }) {
     const { provider } = kept;
     if (provider === undefined) {
-      throw new Error(`The extension's new version has no editor for ${handle.uri} yet`);
+      return missing({
+        reason: Missing.EDITOR,
+        uri: handle.uri
+      });
     }
 
-    const record = documents.recordOf(handle);
+    const lookup = documents.recordOf(handle);
+    if (!lookup.ok) {
+      return lookup;
+    }
+
+    const record = lookup.value;
     const document = await documents.documentFor({
       record,
       provider,
       token
     });
-    return documents.within({
-      record,
-      task: () =>
-        call({
-          provider,
-          document
-        })
-    });
+    return found(
+      await documents.within({
+        record,
+        task: () =>
+          call({
+            provider,
+            document
+          })
+      })
+    );
   }
 
   surfaces.resolving({
@@ -143,67 +154,79 @@ function documentStandIns({ surfaces, documents, store }) {
         kept,
         real: panel,
         resolver: Resolver.DOCUMENT,
-        request: documents.recordOf(handle),
+        request: orThrow(documents.recordOf(handle)),
         token
       })
   });
   const save = store.delegating({
     name: "editors.document.save",
-    implementation: (
+    async implementation(
       /** @type {KeptType<any>} */ kept,
       /** @type {CustomDocument} */ handle,
       /** @type {Token} */ token
-    ) =>
-      onDocument({
-        kept,
-        handle,
-        token,
-        call: ({ provider, document }) => provider.saveCustomDocument(document, token)
-      })
+    ) {
+      return orThrow(
+        await onDocument({
+          kept,
+          handle,
+          token,
+          call: ({ provider, document }) => provider.saveCustomDocument(document, token)
+        })
+      );
+    }
   });
   const saveAs = store.delegating({
     name: "editors.document.saveAs",
-    implementation: (
+    async implementation(
       /** @type {KeptType<any>} */ kept,
       /** @type {CustomDocument} */ handle,
       /** @type {import("vscode").Uri} */ destination,
       /** @type {Token} */ token
-    ) =>
-      onDocument({
-        kept,
-        handle,
-        token,
-        call: ({ provider, document }) => provider.saveCustomDocumentAs(document, destination, token)
-      })
+    ) {
+      return orThrow(
+        await onDocument({
+          kept,
+          handle,
+          token,
+          call: ({ provider, document }) => provider.saveCustomDocumentAs(document, destination, token)
+        })
+      );
+    }
   });
   const revert = store.delegating({
     name: "editors.document.revert",
-    implementation: (
+    async implementation(
       /** @type {KeptType<any>} */ kept,
       /** @type {CustomDocument} */ handle,
       /** @type {Token} */ token
-    ) =>
-      onDocument({
-        kept,
-        handle,
-        token,
-        call: ({ provider, document }) => provider.revertCustomDocument(document, token)
-      })
+    ) {
+      return orThrow(
+        await onDocument({
+          kept,
+          handle,
+          token,
+          call: ({ provider, document }) => provider.revertCustomDocument(document, token)
+        })
+      );
+    }
   });
   const backup = store.delegating({
     name: "editors.document.backup",
-    implementation: (
+    async implementation(
       /** @type {KeptType<any>} */ kept,
       /** @type {CustomDocument} */ handle,
       /** @type {import("vscode").CustomDocumentBackupContext} */ context,
       /** @type {Token} */ token
-    ) =>
-      onDocument({
-        kept,
-        handle,
-        token,
-        call: ({ provider, document }) => provider.backupCustomDocument(document, context, token)
-      })
+    ) {
+      return orThrow(
+        await onDocument({
+          kept,
+          handle,
+          token,
+          call: ({ provider, document }) => provider.backupCustomDocument(document, context, token)
+        })
+      );
+    }
   });
 
   /**

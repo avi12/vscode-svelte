@@ -1,0 +1,59 @@
+{
+  "name": "language-lab",
+  "displayName": "Language Lab",
+  "version": "0.0.1",
+  "private": true,
+  "description": "A vscode-svelte example: completions, hovers, diagnostics, quick fixes and CodeLens for a small language",
+  "categories": ["Programming Languages"],
+  "license": "Apache-2.0",
+  "publisher": "vscode-svelte-examples",
+  "type": "module",
+  "sideEffects": false,
+  "main": "./out/extension.cjs",
+  "scripts": {
+    "build": "node ./node_modules/vscode-svelte/src/cli.ts build",
+    "dev": "cargo build --release --manifest-path ../../tooling/Cargo.toml --target-dir ../../tooling/target && ../../tooling/target/release/vscode-dev",
+    "install:dev": "node ./node_modules/vscode-svelte/src/cli.ts install",
+    "check": "tsc -p tsconfig.json",
+    "package": "node ./node_modules/vscode-svelte/src/cli.ts package -- --skip-license --allow-missing-repository"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "@types/vscode": "~1.105.0",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.1",
+    "vscode-svelte": "workspace:*"
+  },
+  "contributes": {
+    "typescriptServerPlugins": [
+      {
+        "name": "flag-hints"
+      }
+    ],
+    "languages": [
+      {
+        "id": "feature-flags",
+        "aliases": ["Feature Flags"],
+        "extensions": [".flags"],
+        "configuration": "./language-configuration.json"
+      }
+    ]
+  },
+  "activationEvents": ["onLanguage:feature-flags"],
+  "engines": {
+    "vscode": "^1.105.0"
+  },
+  "vscodeSvelte": {
+    "commands": [],
+    "commandIcons": [],
+    "keybindings": [],
+    "settings": [],
+    "views": [],
+    "viewsContainers": [],
+    "menus": [],
+    "typescriptServerPlugins": ["flag-hints"],
+    "customEditors": [],
+    "notebooks": [],
+    "activationEvents": []
+  }
+}

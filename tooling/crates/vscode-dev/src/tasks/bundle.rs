@@ -10,7 +10,7 @@ use crate::support::error::Result;
 use crate::support::framework;
 use crate::tasks;
 
-const BUNDLE_MODULE: &str = "src/commands/build/side/task.ts";
+pub(super) const BUNDLE_MODULE: &str = "src/commands/build/side/task.ts";
 /// Calls the module Node is given as its argument: importing it does nothing by itself.
 const RUN: &str = "const { pathToFileURL } = await import('node:url'); \
                    await (await import(pathToFileURL(process.argv[1]).href)).runBundleTask();";

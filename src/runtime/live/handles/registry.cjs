@@ -4,6 +4,7 @@
 // that version of the module instead, as an unchanged module is not evaluated again
 "use strict";
 const { AsyncLocalStorage } = require("node:async_hooks");
+const { advance, Phase, phaseOf } = require("../disposables.cjs");
 
 /** The owner of what a kept object starts, which no swap ends: only the extension's own end does. */
 const LASTING = Object.freeze({
@@ -18,7 +19,7 @@ const SET_CONTEXT = "setContext";
  *   another owner that ends apart from any generation, such as a custom document
  */
 /** @typedef {import("../../relay/generation-clock.cjs").Tag} Tag */
-/** @typedef {Tag & { module: OwningModule | undefined, cancel: () => unknown }} Owned */
+/** @typedef {Tag & { module: OwningModule | undefined, cancel: () => unknown, phase?: import("../disposables.cjs").PhaseName }} Owned */
 /** @typedef {ReturnType<typeof createHandles>} Handles */
 
 /**
@@ -55,9 +56,22 @@ function createHandles({ store, clock, currentScope, resetContext, isEntered = (
   /** @param {(entry: Owned) => boolean} isEnded */
   function cancelWhere(isEnded) {
     for (const [handle, entry] of owned) {
-      if (isEnded(entry)) {
+      // One already being cancelled, as a cancel that ends more handles reaches it again, is left to finish
+      const isCancellable = phaseOf(entry) === Phase.LIVE && isEnded(entry);
+      if (isCancellable) {
+        advance({
+          handle: entry,
+          to: Phase.DISPOSING
+        });
         owned.delete(handle);
-        entry.cancel();
+        try {
+          entry.cancel();
+        } finally {
+          advance({
+            handle: entry,
+            to: Phase.DISPOSED
+          });
+        }
       }
     }
   }
@@ -98,7 +112,8 @@ function createHandles({ store, clock, currentScope, resetContext, isEntered = (
         owned.set(handle, {
           ...tag,
           module: owner,
-          cancel
+          cancel,
+          phase: Phase.LIVE
         });
       },
       /**
@@ -119,6 +134,14 @@ function createHandles({ store, clock, currentScope, resetContext, isEntered = (
       },
       /** The handle ended by itself. */
       forget(/** @type {unknown} */ handle) {
+        const entry = owned.get(handle);
+        if (entry) {
+          advance({
+            handle: entry,
+            to: Phase.DISPOSED
+          });
+        }
+
         owned.delete(handle);
       },
       /** Notes whose a context key is now, for a call of `executeCommand`. */

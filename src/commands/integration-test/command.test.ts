@@ -5,7 +5,8 @@ import path from "node:path";
 import { test } from "node:test";
 import type { TestContext } from "node:test";
 
-import { DEFAULT_TESTS_FILE, runIntegrationTests } from "./command.ts";
+import { runIntegrationTests } from "./command.ts";
+import { DEFAULT_TESTS_FILE } from "./defaults.ts";
 
 type Tests = Parameters<typeof runIntegrationTests>[0];
 type Options = Parameters<NonNullable<Tests["runTests"]>>[0];

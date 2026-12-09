@@ -56,3 +56,46 @@ test("a command outside an extension folder names the missing manifest", context
   assert.equal(status, 1);
   assert.equal(stderr.trim(), `No ${MANIFEST_FILE} in ${folder}; run it in the extension folder`);
 });
+
+/** A preload that writes the URL of each module the command line loads to stderr, one per line, after `LOADED:`. */
+const LOG_LOADS = [
+  'import { registerHooks } from "node:module";',
+  "registerHooks({",
+  "  resolve(specifier, context, next) {",
+  "    const result = next(specifier, context);",
+  '    process.stderr.write("LOADED:" + result.url + "\\n");',
+  "    return result;",
+  "  }",
+  "});"
+].join("\n");
+
+function loadedModules(stderr: string) {
+  return stderr
+    .split("\n")
+    .filter(line => line.startsWith("LOADED:"))
+    .map(line => line.slice("LOADED:".length));
+}
+
+test("a command line that fails before any command runs loads none of the commands' modules", context => {
+  const folder = mkdtempSync(path.join(tmpdir(), "vscode-svelte-cli-"));
+  context.after(() =>
+    rmSync(folder, {
+      recursive: true,
+      force: true
+    })
+  );
+  const { stderr } = spawnSync(
+    process.execPath,
+    ["--no-warnings", `--import=data:text/javascript,${encodeURIComponent(LOG_LOADS)}`, CLI, "deploy"],
+    {
+      cwd: folder,
+      encoding: "utf8"
+    }
+  );
+  const loaded = loadedModules(stderr);
+  assert.ok(loaded.some(url => url.endsWith("/src/cli.ts")));
+  const commandModules = loaded.filter(url =>
+    /\/src\/(commands\/(build|create|publish|web-dev|integration-test\/command)|runtime\/native)/.test(url)
+  );
+  assert.deepEqual(commandModules, []);
+});

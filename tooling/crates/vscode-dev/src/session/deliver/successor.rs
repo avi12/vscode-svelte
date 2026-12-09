@@ -7,12 +7,15 @@ use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::time::UNIX_EPOCH;
 
 use vscode_sources::WEB_FLAG;
+use xxhash_rust::xxh3::Xxh3;
 
 use crate::command::{Options, EXTENSIONS_DIR};
 use crate::support::error::{Error, Result};
 use crate::support::framework::{self, BUILD_OUTPUT, TOOLING_FOLDER};
+use crate::watching::contents::{files_under, hash};
 
 const PACKAGE: &str = env!("CARGO_PKG_NAME");
 /// Where a release build puts its programs, in the build folder.
@@ -27,6 +30,16 @@ const DEVELOP: &str = "dev";
 const NODE_OPTIONS: &str = "NODE_OPTIONS";
 /// The module the command line has every Node it starts import.
 const TYPES_HOOK: &str = "register-typescript.mjs";
+
+/// The folder, from the workspace's, of the peer repository whose crates the workspace links by path.
+const PEER_TOOLING: &str = "../../intellij-svelte/tooling";
+const CRATES_FOLDER: &str = "crates";
+/// The files of a workspace folder that decide what its crates build to.
+const WORKSPACE_FILES: [&str; 2] = ["Cargo.toml", "Cargo.lock"];
+/// What a crate's file must end with to decide what it builds to.
+const INPUT_EXTENSIONS: [&str; 3] = ["rs", "toml", "lock"];
+/// Beside a built program: what its inputs and the program itself were when it was built.
+const STAMP_EXTENSION: &str = "inputs";
 
 /// The names a program has in the build folder: Windows locks what runs, but lets it be renamed,
 /// and the linker writes both.
@@ -86,6 +99,68 @@ fn rebuild(program: PathBuf, cargo: impl FnOnce() -> bool) -> Result<Option<Path
     Ok(None)
 }
 
+/// One hash of every file the crates of the workspace, and those it links by path from the peer
+/// repository, are built from.
+fn inputs_hash(workspace: &Path) -> u64 {
+    let mut files = Vec::new();
+    for tooling in [workspace.to_path_buf(), workspace.join(PEER_TOOLING)] {
+        files.extend(WORKSPACE_FILES.map(|name| tooling.join(name)));
+        let crates = files_under(&tooling.join(CRATES_FOLDER));
+        files.extend(crates.into_iter().filter(|file| {
+            let extension = file.extension().and_then(|found| found.to_str());
+            extension.is_some_and(|found| INPUT_EXTENSIONS.contains(&found))
+        }));
+    }
+    files.sort();
+    let mut hasher = Xxh3::new();
+    for file in files {
+        hasher.update(file.to_string_lossy().as_bytes());
+        // A manifest the workspace does not have reads as 0, like an unreadable file
+        hasher.update(&hash(&file).unwrap_or(0).to_le_bytes());
+    }
+    hasher.digest()
+}
+
+/// What the built `program` and the `inputs` it was built from say together, so a program written
+/// by any other build does not pass for the one built from these inputs.
+fn stamp(program: &Path, inputs: u64) -> Option<String> {
+    let found = fs::metadata(program).ok()?;
+    let since = found.modified().ok()?.duration_since(UNIX_EPOCH).ok()?;
+    Some(format!(
+        "{inputs:016x} {} {}",
+        found.len(),
+        since.as_nanos()
+    ))
+}
+
+fn stamp_file(program: &Path) -> PathBuf {
+    let mut file = program.as_os_str().to_owned();
+    file.push(".");
+    file.push(STAMP_EXTENSION);
+    PathBuf::from(file)
+}
+
+/// As [`rebuild`], but cargo does not run when the last build of `program` was made from these
+/// `inputs`: it is the program a build would write.
+fn rebuild_if_changed(
+    program: PathBuf,
+    inputs: u64,
+    cargo: impl FnOnce() -> bool,
+) -> Result<Option<PathBuf>> {
+    let stamped = fs::read_to_string(stamp_file(&program)).ok();
+    if stamped.is_some() && stamped == stamp(&program, inputs) {
+        return Ok(Some(program));
+    }
+    let built = rebuild(program, cargo)?;
+    if let Some(found) = &built {
+        let written = stamp(found, inputs).map(|text| fs::write(stamp_file(found), text));
+        if let Some(Err(error)) = written {
+            eprintln!("cannot note what vscode-dev was built from: {error}");
+        }
+    }
+    Ok(built)
+}
+
 /// Builds this program from its sources; returns it, or `None` when the build failed, which leaves
 /// everything as it was. The one running may be a copy elsewhere, so the build's own output is
 /// what counts.
@@ -95,7 +170,7 @@ pub(in crate::session) fn build() -> Result<Option<PathBuf>> {
         .join(BUILD_OUTPUT)
         .join(PROFILE_FOLDER)
         .join(format!("{PACKAGE}{}", std::env::consts::EXE_SUFFIX));
-    rebuild(program, || {
+    rebuild_if_changed(program, inputs_hash(&workspace), || {
         framework::cargo_release_build(&workspace)
             .args(["--package", PACKAGE])
             .status()
@@ -174,6 +249,34 @@ mod tests {
         let program = program("built");
         let built = rebuild(program.clone(), || fs::write(&program, "next").is_ok()).unwrap();
         assert_eq!(built, Some(program.clone()));
+        fs::remove_dir_all(program.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn builds_again_only_when_the_inputs_or_the_program_differ() {
+        let program = program("stamped");
+        let write = |text: &str| fs::write(&program, text).is_ok();
+        let mut runs = 0;
+        let mut build = |inputs: u64, text: &'static str| {
+            let _ = rebuild_if_changed(program.clone(), inputs, || {
+                runs += 1;
+                write(text)
+            });
+        };
+        build(1, "first");
+        build(1, "never written");
+        build(2, "second");
+        assert_eq!(runs, 2);
+        assert_eq!(fs::read_to_string(&program).unwrap(), "second");
+        // Another build wrote the program since
+        fs::write(&program, "someone else's").unwrap();
+        let mut again = 0;
+        rebuild_if_changed(program.clone(), 2, || {
+            again += 1;
+            fs::write(&program, "third").is_ok()
+        })
+        .unwrap();
+        assert_eq!(again, 1);
         fs::remove_dir_all(program.parent().unwrap()).unwrap();
     }
 

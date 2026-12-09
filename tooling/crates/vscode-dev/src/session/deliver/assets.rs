@@ -1,54 +1,77 @@
 //! The files the host modules read from the extension's own folder: copied into the running one,
 //! then announced, so what names one runs again and reads the new content.
 
-use std::collections::BTreeSet;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use crate::command::Options;
 use crate::install::{self, Shipped, IGNORE_FILE};
+use crate::session::deliver::delivery::{plan_delivery, Delivery, Installed, Observed, Pending};
 use crate::support::error::Result;
 use crate::tasks::answer::Settings;
 use crate::watching::contents::files_under;
 
-/// The changed files not delivered yet.
+/// The changed files the host modules may read, and what was handed over of them.
 #[derive(Debug, Default)]
-pub(in crate::session) struct Assets(BTreeSet<PathBuf>);
+pub(in crate::session) struct Assets {
+    pending: Pending,
+    installed: Installed,
+}
 
 impl Assets {
-    /// Hands `copy` what changed with what no earlier try delivered, which is kept when it fails.
-    fn take(&mut self, changed: &[PathBuf], copy: impl FnOnce(&[PathBuf]) -> Result<()>) {
-        self.0.extend(changed.iter().cloned());
-        let files: Vec<PathBuf> = self.0.iter().cloned().collect();
-        match copy(&files) {
-            Ok(()) => self.0.clear(),
-            Err(error) => eprintln!("{error}"),
-        }
-    }
-
-    /// Delivers those of `changed` the host modules may read. A failure, such as an extension not
-    /// installed yet, is said and left to the next change.
+    /// Delivers those of `changed` the host modules may read, with what no earlier try delivered.
+    /// A failure, such as an extension not installed yet, is said and left to the next change.
     pub(in crate::session) fn deliver(
         &mut self,
         options: &Options,
         settings: &Settings,
         changed: &[PathBuf],
     ) {
-        self.take(changed, |files| try_deliver(options, settings, files));
+        let Self { pending, installed } = self;
+        take(pending, changed, |files| {
+            try_deliver(options, settings, installed, files)
+        });
     }
 }
 
-fn try_deliver(options: &Options, settings: &Settings, changed: &[PathBuf]) -> Result<()> {
+/// Hands `copy` what changed with what no earlier try delivered, which is kept when it fails.
+fn take(pending: &mut Pending, changed: &[PathBuf], copy: impl FnOnce(&[PathBuf]) -> Result<()>) {
+    let files = pending.queue(changed);
+    match copy(&files) {
+        Ok(()) => pending.delivered(),
+        Err(error) => eprintln!("{error}"),
+    }
+}
+
+fn try_deliver(
+    options: &Options,
+    settings: &Settings,
+    installed: &mut Installed,
+    changed: &[PathBuf],
+) -> Result<()> {
     let folder = install::running_folder(&options.root, &options.extensions_dir, options.is_web)?;
+    installed.follow(&folder);
+    let ignore_file = options.root.join(IGNORE_FILE);
+    let observed: Vec<Observed<'_>> = changed
+        .iter()
+        .map(|file| Observed::read(file, &ignore_file))
+        .collect();
+    let files: Vec<PathBuf> = match plan_delivery(&observed, installed) {
+        Delivery::Nothing => return Ok(()),
+        Delivery::Mirror(files) => files.into_iter().map(Path::to_path_buf).collect(),
+        // Other patterns may let in files that did not change
+        Delivery::MirrorAll => {
+            installed.forget();
+            files_under(&options.root)
+        }
+    };
     let shipped = Shipped {
         root: &options.root,
         folder: &folder,
         public_folder: &settings.public_folder,
         entrypoints_folder: &settings.entrypoints_folder,
     };
-    // Other patterns may let in files that did not change
-    let is_ignore_change = changed.contains(&options.root.join(IGNORE_FILE));
-    let all = is_ignore_change.then(|| files_under(&options.root));
-    let copied = shipped.mirror(all.as_deref().unwrap_or(changed))?;
+    let copied = shipped.mirror(&files)?;
+    installed.record(&observed);
     if copied.is_empty() {
         return Ok(());
     }
@@ -74,23 +97,24 @@ fn summary(files: &[String]) -> String {
 mod tests {
     use std::path::PathBuf;
 
-    use super::Assets;
+    use super::take;
+    use crate::session::deliver::delivery::Pending;
     use crate::support::error::Error;
 
     #[test]
     fn keeps_what_it_could_not_deliver_for_the_next_change() {
-        let mut assets = Assets::default();
+        let mut pending = Pending::default();
         let (first, second) = (PathBuf::from("a"), PathBuf::from("b"));
-        assets.take(std::slice::from_ref(&first), |_| {
+        take(&mut pending, std::slice::from_ref(&first), |_| {
             Err(Error::Failed("copying"))
         });
         let mut seen = Vec::new();
-        assets.take(std::slice::from_ref(&second), |files| {
+        take(&mut pending, std::slice::from_ref(&second), |files| {
             seen = files.to_vec();
             Ok(())
         });
         assert_eq!(seen, [first, second]);
-        assets.take(&[], |files| {
+        take(&mut pending, &[], |files| {
             assert_eq!(files, <[PathBuf; 0]>::default());
             Ok(())
         });

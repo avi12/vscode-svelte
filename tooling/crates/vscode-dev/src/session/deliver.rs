@@ -2,7 +2,9 @@
 //! build of this program.
 
 pub(super) mod assets;
+pub(super) mod delivery;
 pub(super) mod side;
+pub(super) mod signal;
 pub(super) mod successor;
 pub(super) mod sync;
 pub(super) mod web;

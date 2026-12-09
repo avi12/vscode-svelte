@@ -1,0 +1,7 @@
+{"request":{"id":1,"generation":1,"scope":"entry","method":"POST","url":"https://example.com/a?b=1","headers":[["content-type","application/json"]],"body":"eyJhIjoxfQ==","identity":{"key":"k","principal":"p"},"route":{"through":{"url":"http://proxy:8080","authorization":"Basic eDp5"}}}}
+{"request":{"id":2,"generation":3,"method":"GET","url":"http://localhost:3000/","headers":[],"route":"direct"}}
+{"request":{"id":3,"generation":1,"scope":null,"method":"GET","url":"https://example.com/","headers":[],"body":null,"identity":null,"route":"system"}}
+{"abort":{"id":1,"upstream":"cancel"}}
+{"abort":{"id":2,"upstream":"keep"}}
+{"delivered":{"id":1}}
+{"pull":{"id":1,"bytes":65536}}

@@ -1,0 +1,110 @@
+{
+  "name": "host-only",
+  "displayName": "Host Only",
+  "version": "0.0.1",
+  "private": true,
+  "description": "A vscode-svelte example with no webviews: a command, a status bar item and TODO highlights, each swapped live",
+  "categories": ["Other"],
+  "license": "Apache-2.0",
+  "publisher": "vscode-svelte-examples",
+  "type": "module",
+  "sideEffects": false,
+  "main": "./out/extension.cjs",
+  "browser": "./out/web.cjs",
+  "scripts": {
+    "build": "node ./node_modules/vscode-svelte/src/cli.ts build",
+    "dev": "cargo build --release --manifest-path ../../tooling/Cargo.toml --target-dir ../../tooling/target && ../../tooling/target/release/vscode-dev",
+    "install:dev": "node ./node_modules/vscode-svelte/src/cli.ts install",
+    "check": "tsc -p tsconfig.json",
+    "package": "node ./node_modules/vscode-svelte/src/cli.ts build && bunx @vscode/vsce package --no-dependencies --skip-license --allow-missing-repository"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "@types/vscode": "~1.105.0",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.1",
+    "vscode-svelte": "workspace:*",
+    "zod": "4.6.7"
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "hostOnly.nextTodo",
+        "title": "Go to Next TODO",
+        "category": "Host Only",
+        "icon": "$(arrow-down)"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "hostOnly.nextTodo",
+        "key": "ctrl+alt+n"
+      }
+    ],
+    "views": {
+      "hostOnly": [
+        {
+          "id": "hostOnly.todos",
+          "name": "TODOs"
+        }
+      ]
+    },
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "hostOnly",
+          "title": "Host Only",
+          "icon": "$(checklist)"
+        }
+      ]
+    },
+    "menus": {
+      "view/title": [
+        {
+          "command": "hostOnly.nextTodo",
+          "when": "view == hostOnly.todos",
+          "group": "navigation"
+        }
+      ]
+    },
+    "configuration": {
+      "properties": {
+        "hostOnly.isStatusShown": {
+          "default": true,
+          "description": "Show the number of TODOs in the status bar",
+          "type": "boolean"
+        }
+      },
+      "title": "Host Only"
+    },
+    "colors": [
+      {
+        "id": "hostOnly.todoForeground",
+        "description": "The color of TODO and FIXME comments",
+        "defaults": {
+          "dark": "editorWarning.foreground",
+          "light": "editorWarning.foreground",
+          "highContrast": "editorWarning.foreground",
+          "highContrastLight": "editorWarning.foreground"
+        }
+      }
+    ]
+  },
+  "activationEvents": ["onStartupFinished"],
+  "engines": {
+    "vscode": "^1.105.0"
+  },
+  "vscodeSvelte": {
+    "commands": ["hostOnly.nextTodo"],
+    "commandIcons": ["hostOnly.nextTodo"],
+    "keybindings": ["hostOnly.nextTodo | ctrl+alt+n"],
+    "settings": ["hostOnly.isStatusShown"],
+    "views": ["hostOnly.todos"],
+    "viewsContainers": ["hostOnly"],
+    "menus": ["view/title | hostOnly.nextTodo | view == hostOnly.todos | navigation"],
+    "typescriptServerPlugins": [],
+    "customEditors": [],
+    "notebooks": [],
+    "activationEvents": []
+  }
+}

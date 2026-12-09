@@ -15,34 +15,19 @@ const { bindCore, createCore } = require("./core.cjs");
 const { createGenerations } = require("./generations.cjs");
 const { recording, sweep } = require("./guard/ledger.cjs");
 const { guardStart } = require("./guard/start.cjs");
-const { addPending, loaderLine, settlePending } = require("./guard/takeover.cjs");
+const { checkTakeover, runSteps } = require("./guard/steps.cjs");
+const { addPending, loaderLine, replacement, settlePending } = require("./guard/takeover.cjs");
 const { describeError, logDisposeErrors } = require("./log.cjs");
 const { createOwnerLookup } = require("./module-graph.cjs");
+const { PlanKind, planSwap, restartOf, RestartScope } = require("./changes/plan.cjs");
 const { listenForSignals } = require("./signals.cjs");
+const { failedNames } = require("./state/states.cjs");
 const { createSwapper } = require("./swapper.cjs");
-const { staleUnits } = require("./units.cjs");
 
-/** @typedef {import("./core.cjs").Core} Core */
-/**
- * @typedef {object} Change What a signal says of a change of the runtime
- * @property {string[]} modules The changed ones, from the runtime's folder
- * @property {boolean} isRestartNeeded Whether the host modules must start anew as well
- */
-/**
- * @typedef {object} Startup
- * @property {import("../native/options.cjs").LoaderOptions} options  As the installed entry or the last signal gave them
- * @property {import("./generations.cjs").ExtensionContext} context  The one VS Code activated the extension with
- * @property {import("../swap/public-api.cjs").ApiSlot} exports  Where the extension's `exports` live
- * @property {(change: Change) => void} replace  Hands over to the session of the modules as they are on disk now
- * @property {Core | undefined} [handed]  What the previous session left running
- */
-/**
- * @typedef {object} Session
- * @property {(message: string) => void} log  Writes to the output channel
- * @property {(change: Change) => Promise<Core | undefined>} release  Ends this session's code, leaving running what the
- *   change does not touch, which it returns
- * @property {() => Promise<void>} stop  Ends everything
- */
+/** @typedef {import("./state/session-types.cjs").Core} Core */
+/** @typedef {import("./state/session-types.cjs").Change} Change */
+/** @typedef {import("./state/session-types.cjs").Startup} Startup */
+/** @typedef {import("./state/session-types.cjs").Session} Session */
 
 /**
  * @param {Startup & import("./guard/start.cjs").Guarded} startup
@@ -163,7 +148,10 @@ async function startSession({ options, context, exports, replace, handed: releas
     }
   };
 
-  /** Ends everything but the output channel, which says why. One failing step does not leave the rest running. */
+  /**
+   * Ends everything but the output channel, which says why. One failing step does not leave the rest running.
+   * @returns {Promise<import("./state/result.cjs").Result<undefined>>} A failure when a step threw
+   */
   async function end() {
     const steps = [
       () => listening.detach(),
@@ -178,13 +166,10 @@ async function startSession({ options, context, exports, replace, handed: releas
       closeRelay,
       unhookRequire
     ];
-    for (const step of steps) {
-      try {
-        await step();
-      } catch (error) {
-        log(describeError(error));
-      }
-    }
+    return runSteps({
+      steps,
+      log
+    });
   }
 
   async function discardCore() {
@@ -221,6 +206,10 @@ async function startSession({ options, context, exports, replace, handed: releas
       core.host = next;
       await previous?.runner.close();
       await previous?.server.close();
+    }
+    /** @param {string} name */
+    function isFailed(name) {
+      return failedNames(/** @type {import("./state/states.cjs").SwapperState} */ (core.swapper)).includes(name);
     }
     const swapper = createSwapper({
       runner: () => Object(core.host).runner,
@@ -273,10 +262,10 @@ async function startSession({ options, context, exports, replace, handed: releas
         replace(
           addPending({
             ledger,
-            change: {
-              modules: change?.modules ?? [],
-              isRestartNeeded: Boolean(change?.isRestartNeeded) || JSON.stringify(options) !== before
-            }
+            change: replacement({
+              change,
+              isOptionsChanged: JSON.stringify(options) !== before
+            })
           })
         );
       },
@@ -327,10 +316,15 @@ async function startSession({ options, context, exports, replace, handed: releas
     }
 
     if (isTakeover) {
-      const running = new Set(generations.names().filter(name => !core.swapper.failedNames.has(name)));
-      const lost = discover().filter(({ name }) => ledger.expected.includes(name) && !running.has(name));
-      if (lost.length > 0) {
-        throw new Error(`${lost.map(({ name }) => name).join(", ")} did not activate`);
+      const running = new Set(generations.names().filter(name => !isFailed(name)));
+      const checked = checkTakeover({
+        discovered: discover(),
+        expected: ledger.expected,
+        running
+      });
+      if (!checked.ok) {
+        // The guard answers a failed takeover with the previous runtime, which only a throw tells the loader
+        throw new Error(checked.error.message);
       }
     }
 
@@ -349,19 +343,30 @@ async function startSession({ options, context, exports, replace, handed: releas
     }
 
     /** @param {Change} change */
-    async function release({ modules, isRestartNeeded }) {
+    async function release(change) {
       graph.adopt();
-      ledger.expected = generations.names().filter(name => !core.swapper.failedNames.has(name));
-      const stale = staleUnits(modules);
-      if (stale.isEverything) {
+      ledger.expected = generations.names().filter(name => !isFailed(name));
+      const plan = planSwap({
+        changes: {
+          modules: change.modules,
+          restart: restartOf(change)
+        }
+      });
+      if (plan.kind === PlanKind.PENDING_RELOAD) {
+        log(plan.reason);
+      }
+
+      const isEverythingStale = plan.kind === PlanKind.RESTART_HOST && plan.scope === RestartScope.EVERYTHING;
+      if (isEverythingStale) {
         await stop();
         return undefined;
       }
 
       await detach();
-      core.swapper.isReconfigureNeeded ||= isRestartNeeded || stale.isRunner;
+      core.swapper.isReconfigureNeeded ||= plan.kind === PlanKind.RESTART_HOST;
 
-      if (stale.isRelay) {
+      const isRelayStale = plan.kind !== PlanKind.PENDING_RELOAD && plan.closesRelay;
+      if (isRelayStale) {
         await closeRelay();
       }
 

@@ -6,7 +6,7 @@ import { WINDOW_EVENT } from "#webview/window/schema/names.ts";
 import type { WindowSubscription } from "#webview/window/schema/workspace.ts";
 
 import { editorSnapshot } from "./editor.ts";
-import { watchFiles } from "./watch.ts";
+import { watchFiles } from "./watching/watch.ts";
 
 /** What to listen to, and where each event's value goes. */
 interface Listening {
