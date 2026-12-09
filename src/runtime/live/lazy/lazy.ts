@@ -19,6 +19,32 @@ export function lazily<T>(build: () => T) {
 }
 
 /**
+ * Makes holders as `lazily` does, and remembers by name in the store which were built. `rebuild` builds those of the
+ * version before: what VS Code already holds calls into them through stand-ins that run the old code until the new
+ * version of a surface is made, and nothing else may touch it.
+ * @param built - The names, which outlive a swap
+ */
+export function createSurfaceHolders(built: Set<string>) {
+  const holders = new Map<string, { get: () => unknown }>();
+  return {
+    hold<T>({ name, build }: { name: string; build: () => T }) {
+      const holder = lazily(() => {
+        const value = build();
+        built.add(name);
+        return value;
+      });
+      holders.set(name, holder);
+      return holder;
+    },
+    rebuild() {
+      for (const name of built) {
+        holders.get(name)?.get();
+      }
+    }
+  };
+}
+
+/**
  * An object that stands for one built at its first touch: reading, writing or listing any member builds it, so passing
  * it around loads nothing. A getter or a method runs with the built object as its receiver.
  * @param holder - Builds the object, as `lazily` does.

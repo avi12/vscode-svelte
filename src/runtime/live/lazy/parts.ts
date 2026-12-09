@@ -12,7 +12,7 @@ import type { createShownPages } from "#runtime/live/webviews/shown-pages.ts";
 import { isObject } from "#runtime/shared/zod/shapes.ts";
 import type { Store } from "#runtime/swap/kernel.ts";
 
-import { deferred, lazily, withLazyMembers } from "./lazy.ts";
+import { createSurfaceHolders, deferred, lazily, withLazyMembers } from "./lazy.ts";
 import { EXTENSION_MEMBERS, KEPT_MEMBERS } from "./members.ts";
 import {
   backupsModule,
@@ -57,6 +57,13 @@ export function createLazyParts(parts: {
 }) {
   const { vscode, swapMessage, store, ownerOf, panelState, note, treeItem, manifest, ownId } = parts;
 
+  const { hold, rebuild } = createSurfaceHolders(
+    store.state({
+      name: "builtSurfaces",
+      create: () => new Set<string>()
+    })
+  );
+
   const generationBuilt = lazily(() => {
     const built = generationModule().createGeneration({
       ...(ownerOf && {
@@ -85,140 +92,159 @@ export function createLazyParts(parts: {
 
   /** The operations in flight, made at their first use. */
   const operations = deferred(
-    lazily(() =>
-      operationsModule().createOperations({
-        handles,
-        store
-      })
-    )
+    hold({
+      name: "operations",
+      build: () =>
+        operationsModule().createOperations({
+          handles,
+          store
+        })
+    })
   );
 
   const pages = deferred(
-    lazily(() => {
-      const { createCommandLinks } = commandLinksModule();
-      const sources = `${swapMessage}${SOURCES_SUFFIX}`;
+    hold({
+      name: "pages",
+      build() {
+        const { createCommandLinks } = commandLinksModule();
+        const sources = `${swapMessage}${SOURCES_SUFFIX}`;
 
-      const shown: ReturnType<typeof createShownPages> = shownPagesModule().createShownPages({
-        note,
-        store,
-        sources,
-        ...(parts.hasPageClient && {
-          client: clientsModule().createPageClients({
+        const shown: ReturnType<typeof createShownPages> = shownPagesModule().createShownPages({
+          note,
+          store,
+          sources,
+          ...(parts.hasPageClient && {
+            client: clientsModule().createPageClients({
+              vscode,
+              swapMessage,
+              note,
+              store
+            })
+          }),
+          widen: documentOptionsModule().createWidening({
+            vscode,
+            ownId
+          }),
+          links: createCommandLinks({
             vscode,
             swapMessage,
             note,
-            store
+            store,
+            shell: `<meta name="${sources}"`,
+            optionsOf: webview => shown.readOptions(webview)
           })
-        }),
-        widen: documentOptionsModule().createWidening({
-          vscode,
-          ownId
-        }),
-        links: createCommandLinks({
-          vscode,
-          swapMessage,
-          note,
-          store,
-          shell: `<meta name="${sources}"`,
-          optionsOf: webview => shown.readOptions(webview)
-        })
-      });
-      return shown;
+        });
+        return shown;
+      }
     })
   );
 
   const surfaces = deferred(
-    lazily(() =>
-      surfacesModule().createSurfaces({
-        vscode,
-        generation,
-        swapMessage,
-        store,
-        pages
-      })
-    )
+    hold({
+      name: "surfaces",
+      build: () =>
+        surfacesModule().createSurfaces({
+          vscode,
+          generation,
+          swapMessage,
+          store,
+          pages
+        })
+    })
   );
 
   const storage = deferred(lazily(() => backupsModule().backupStorage(store)));
   const panels = deferred(
-    lazily(() =>
-      orphanPanelsModule().createOrphanPanels({
-        window: vscode.window,
-        state: panelState,
-        store
-      })
-    )
+    hold({
+      name: "panels",
+      build: () =>
+        orphanPanelsModule().createOrphanPanels({
+          window: vscode.window,
+          state: panelState,
+          store
+        })
+    })
   );
   const linkCommands = deferred(
-    lazily(() =>
-      commandLinksModule().createLinkCommands({
-        vscode,
-        ownId,
-        store
-      })
-    )
+    hold({
+      name: "linkCommands",
+      build: () =>
+        commandLinksModule().createLinkCommands({
+          vscode,
+          ownId,
+          store
+        })
+    })
   );
 
   const kept = deferred(
-    lazily(() =>
-      keptModule().createKept({
+    hold({
+      name: "kept",
+      build: () =>
+        keptModule().createKept({
+          vscode,
+          generation,
+          surfaces,
+          createPanel: panels.overrides.createWebviewPanel,
+          registerSerializer: panels.overrides.registerWebviewPanelSerializer,
+          swapMessage,
+          store,
+          lasting: handles.lasting,
+          ...(treeItem && {
+            treeItem
+          }),
+          isContributed(viewId) {
+            const description = manifest();
+            const contributes = isObject(description) ? description["contributes"] : undefined;
+            // With no description there is nothing to tell by
+            return (
+              !isObject(contributes) ||
+              contributionsModule()
+                .entriesAt({
+                  contributes,
+                  key: "views"
+                })
+                .some((view: { id?: unknown }) => view.id === viewId)
+            );
+          }
+        })
+    })
+  );
+
+  const views = hold({
+    name: "views",
+    build: () =>
+      viewsModule().createViewRegistrar({
+        window: vscode.window,
+        surfaces,
+        store
+      })
+  });
+  const customEditors = hold({
+    name: "customEditors",
+    build: () =>
+      customEditorsModule().createCustomEditorRegistrar({
+        destination: backupsModule().backupDestination({
+          vscode,
+          storage
+        }),
         vscode,
         generation,
         surfaces,
-        createPanel: panels.overrides.createWebviewPanel,
-        registerSerializer: panels.overrides.registerWebviewPanelSerializer,
-        swapMessage,
-        store,
-        lasting: handles.lasting,
-        ...(treeItem && {
-          treeItem
-        }),
-        isContributed(viewId) {
-          const description = manifest();
-          const contributes = isObject(description) ? description["contributes"] : undefined;
-          // With no description there is nothing to tell by
-          return (
-            !isObject(contributes) ||
-            contributionsModule()
-              .entriesAt({
-                contributes,
-                key: "views"
-              })
-              .some((view: { id?: unknown }) => view.id === viewId)
-          );
-        }
+        owners: handles,
+        note,
+        store
       })
-    )
-  );
-
-  const views = lazily(() =>
-    viewsModule().createViewRegistrar({
-      window: vscode.window,
-      surfaces,
-      store
-    })
-  );
-  const customEditors = lazily(() =>
-    customEditorsModule().createCustomEditorRegistrar({
-      destination: backupsModule().backupDestination({
-        vscode,
-        storage
-      }),
-      vscode,
-      generation,
-      surfaces,
-      owners: handles,
-      note,
-      store
-    })
-  );
-  const insets = lazily(() =>
-    insetsModule().createInsetKeeper({
-      window: vscode.window,
-      store,
-      pages
-    })
-  );
+  });
+  const insets = hold({
+    name: "insets",
+    build: () =>
+      insetsModule().createInsetKeeper({
+        window: vscode.window,
+        store,
+        pages
+      })
+  });
   const commandCaller = lazily(() => {
     const { commands } = vscode;
     const method = commands?.executeCommand;
@@ -238,15 +264,17 @@ export function createLazyParts(parts: {
 
     return vscode.extensions;
   }
-  const lookups = lazily(() =>
-    ownModule().createExtensionLookups({
-      extensions: requireExtensions(),
-      generation,
-      store,
-      manifest,
-      ownId
-    })
-  );
+  const lookups = hold({
+    name: "lookups",
+    build: () =>
+      ownModule().createExtensionLookups({
+        extensions: requireExtensions(),
+        generation,
+        store,
+        manifest,
+        ownId
+      })
+  });
 
   /** The functions the live API answers in place of each namespace's own; those of `live/kept/` are read lazily. */
   function overridesByNamespace() {
@@ -338,6 +366,8 @@ export function createLazyParts(parts: {
       }
     }
   }
+
+  rebuild();
 
   return {
     generation,
