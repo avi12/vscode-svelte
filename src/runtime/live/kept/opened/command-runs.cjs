@@ -2,6 +2,10 @@
 // Which command run opened what is on screen, so that the new code can be asked for it again.
 "use strict";
 const { AsyncLocalStorage } = require("node:async_hooks");
+const { invoke: runInvocation } = require("../../invocations.cjs");
+
+/** How a command is named as what started an operation. */
+const COMMAND_ORIGIN = "command.";
 const { createStore } = require("../../../swap/kernel.cjs");
 
 /**
@@ -47,8 +51,13 @@ function createCommandRuns({ commands, generation, store = createStore() }) {
   /** @param {{ registered: Registered, run: Run }} parts */
   function perform({ registered: { scope, callback, thisArg }, run }) {
     return running.run(run, () => {
+      // A command is an invocation: what it starts while pending stays over a swap
       function task() {
-        return callback.apply(thisArg, run.args);
+        return runInvocation({
+          label: `${COMMAND_ORIGIN}${run.command}`,
+          scope,
+          task: () => callback.apply(thisArg, run.args)
+        });
       }
       return scope === undefined
         ? task()
