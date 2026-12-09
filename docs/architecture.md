@@ -52,6 +52,14 @@ Planned: `createPluginCompiler` is still one large closure; its `transform` and 
 
 Each subcommand's modules are loaded with `import()` when it runs, so a call that only prints the usage loads none of them (`src/commands/cli.test.ts`, "loads none of the commands' modules"). `cli.ts` stays in `sideEffects` of `package.json`: importing it runs it.
 
+## Rename, handoff and proposed APIs (`install/companions/`, `src/runtime/live/webviews/handoff.cjs`)
+
+- Pinned ids: `pinned.json` in the companions folder holds the publisher and name the companions were first named by, so a rename changes none of their ids and VS Code closes nothing they hold. `Source.identity` is the pinned one, `Source.current` the extension's own, which the docs links (`openWalkthrough`, `openSettings`) are rewritten from.
+- Handoff: the old loader leaves its kept webview view types on a shared `Symbol.for` shelf; the successor binds its providers to them and resolves the open views again, so the rename no longer waits for the views to close.
+- `isBuiltin`: only the carrier companion (`gated-*`, holding `chatSessions` and `languageModelChatProviders`) of an extension with `enabledApiProposals` gets the top-level `isBuiltin` key, which keeps its proposals with no flag. Trade-off: VS Code counts it as built in, so `--disable-extensions` does not disable it, and a keybinding, theme, renderer, editor or debugger it held would rank as built in; it holds none of those. Other companions never get the key, so none changes its name for it. The installed manifest holds no `chatSessions`, so a window started with `--enable-proposed-api` for the installed id cannot register a type twice.
+- Probe fallback: `companions/proposals-probe.cjs` looks for the carrier in `vscode.extensions.all` and compares its proposals with the source's; `chat-sessions.cjs` shows a status bar stand-in per added type until it passes.
+- argv fallback: `install/argv.rs` edits `argv.json` text in place (comments and trailing commas stay) to list the installed id, only with `--enable-proposed-api` on `dev` or `install`; it prints a restart notice once.
+
 ## Folders
 
 - `src/native/`: `native.ts` is the public entry (`vscode-svelte/native`); `common/` (severity, markdown), `dialogs/` (input, quick pick, notify, progress), `views/` (comment thread, status bar, tree).
