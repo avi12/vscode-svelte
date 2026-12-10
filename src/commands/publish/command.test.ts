@@ -4,9 +4,10 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 
-import { ZipFile } from "yazl";
-
 import { publishExtension } from "./command.ts";
+
+/** A ZIP with no entries: its end of central directory record alone. */
+const EMPTY_ZIP = Buffer.from("504b0506000000000000000000000000000000000000", "hex");
 
 test("publishing builds first, then passes the arguments on to vsce", async () => {
   const steps: unknown[] = [];
@@ -71,10 +72,7 @@ test("with a TypeScript server plugin, the package is made first and published a
       runs.push(args);
 
       if (args[0] === "package") {
-        const empty = new ZipFile();
-        empty.end();
-        const content = await Array.fromAsync(empty.outputStream, chunk => Buffer.from(chunk));
-        writeFileSync(path.join(args.at(-1) ?? "", "hints.vsix"), Buffer.concat(content));
+        writeFileSync(path.join(args.at(-1) ?? "", "hints.vsix"), EMPTY_ZIP);
       }
 
       return 0;
