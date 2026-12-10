@@ -38,10 +38,26 @@ function isFactory(value: unknown): value is Factory {
   return typeof value === "function";
 }
 
+/** A plugin's configuration, which is none unless it was sent as an object. */
+function asConfiguration(sent: unknown) {
+  return typeof sent === "object" ? sent : undefined;
+}
+
+/** Calls the method of a language service as it is now, on that service. */
+function callService({ service, key, parameters }: { service: LanguageService; key: string; parameters: unknown[] }) {
+  const method: unknown = Object.entries(service).find(([name]) => name === key)?.[1];
+  if (typeof method !== "function") {
+    throw new TypeError(`The language service has no ${key} now`);
+  }
+
+  return method.apply(service, parameters);
+}
+
 /** The plugins listed now, none while the file is half written. */
 function readListed(file: string) {
   try {
-    const plugins: unknown = Object(JSON.parse(readFileSync(file, "utf8"))).plugins ?? [];
+    const parsed: unknown = JSON.parse(readFileSync(file, "utf8"));
+    const plugins = (typeof parsed === "object" && parsed !== null && "plugins" in parsed && parsed.plugins) || [];
     return Array.isArray(plugins) && plugins.every(isListed) ? plugins : undefined;
   } catch {
     return undefined;
@@ -103,7 +119,7 @@ export function createProxy(modules: Parameters<Factory>[0] & { listFile?: strin
               ...info,
               languageService: service,
               config: {
-                ...Object(configurations[plugin.name]),
+                ...asConfiguration(configurations[plugin.name]),
                 name: plugin.name
               }
             },
@@ -163,7 +179,12 @@ export function createProxy(modules: Parameters<Factory>[0] & { listFile?: strin
       // Every method asks the services as they are at the call
       const forwarded = Object.keys(info.languageService).map(key => [
         key,
-        (...parameters: unknown[]) => Object(decorated.service)[key](...parameters)
+        (...parameters: unknown[]) =>
+          callService({
+            service: decorated.service,
+            key,
+            parameters
+          })
       ]);
       return Object.assign({ ...info.languageService }, Object.fromEntries(forwarded));
     },

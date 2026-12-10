@@ -1,3 +1,5 @@
+import { membersOf } from "#runtime/shared/zod/shapes.ts";
+
 // Under dev, what the extension contributes belongs to its companions. Commands that take the extension's id, as the
 // docs write them, are given the companion that holds what they ask for
 
@@ -93,12 +95,12 @@ export function rewriteArguments(args: unknown[]) {
     return [command, rewrite(first), ...rest];
   }
 
-  const value = Object(first)[field];
+  const value = membersOf(first)[field];
   return typeof value === "string"
     ? [
         command,
         {
-          ...Object(first),
+          ...membersOf(first),
           [field]: rewrite(value)
         },
         ...rest

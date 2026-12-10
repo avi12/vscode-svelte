@@ -3,8 +3,9 @@
 
 import type { Uri, Webview, WebviewOptions } from "vscode";
 
+import { isUriClass } from "#runtime/live/kept/api-guards.ts";
 import { lazyGuard } from "#runtime/shared/zod/guard.ts";
-import { isObject } from "#runtime/shared/zod/shapes.ts";
+import { isObject, method } from "#runtime/shared/zod/shapes.ts";
 
 type Options = WebviewOptions;
 /** What serves the addresses that begin one way. */
@@ -42,8 +43,9 @@ const isRequest = lazyGuard(z =>
     url: z.string(),
     id: z.unknown(),
     method: z.optional(z.string()),
-    headers: z.optional(z.custom<[string, string][]>(value => Array.isArray(value))),
-    body: z.optional(z.custom<ArrayBuffer>())
+    headers: z.optional(z.array(z.tuple([z.string(), z.string()]))),
+    // By its tag, as the message may come from another realm
+    body: z.optional(z.custom<ArrayBuffer>(value => Object.prototype.toString.call(value) === "[object ArrayBuffer]"))
   })
 );
 
@@ -58,18 +60,12 @@ interface PageRequest {
 /** What serving a file of a local root takes of `vscode`. */
 type FilesHost = Partial<Record<"Uri" | "workspace", unknown>>;
 
-/** VS Code's URI class, as far as a file in a root is named. */
-const isUriClass = lazyGuard(z =>
-  z.custom<{ joinPath(base: Uri, ...segments: string[]): Uri }>(
-    value => (typeof value === "function" || typeof value === "object") && value !== null && "joinPath" in value
-  )
-);
-
-const isFilesWorkspace = lazyGuard(z =>
-  z.custom<{
+const isFilesWorkspace = lazyGuard(z => {
+  const shape = z.looseObject({ fs: z.looseObject({ readFile: method(z) }) });
+  return z.custom<{
     fs: { readFile(uri: Uri): PromiseLike<Uint8Array> };
-  }>(value => typeof value === "object" && value !== null && "fs" in value)
-);
+  }>(value => shape.safeParse(value).success);
+});
 
 const ORIGIN = /\bhttps?:\/\/[^\s;'"*]+/gu;
 

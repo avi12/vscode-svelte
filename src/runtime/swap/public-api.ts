@@ -3,7 +3,7 @@
 // answers what it returns now
 
 import { describeError } from "#runtime/host/log.ts";
-import { lazyGuard } from "#runtime/shared/zod/guard.ts";
+import { extensionOf } from "#runtime/shared/zod/manifest.ts";
 import { isObject } from "#runtime/shared/zod/shapes.ts";
 
 import { redirectExports } from "./exports-getter.ts";
@@ -31,18 +31,9 @@ export interface ApiSlot {
   isRedirected?: boolean;
 }
 
-/** What is read here of the context VS Code activated the extension with. */
-const isDescribed = lazyGuard(z => z.object({ extension: z.custom<object>(value => typeof value === "object") }));
-
-/** The context's `extension`, if it has one. */
-function extensionOf(context: unknown) {
-  return isDescribed(context) ? context.extension : undefined;
-}
-
 /** The installed manifest, as VS Code describes the extension. */
 function manifestOf(context: unknown) {
-  const extension = extensionOf(context);
-  const description = isObject(extension) ? extension["packageJSON"] : undefined;
+  const description = extensionOf(context)?.packageJSON;
   return isObject(description) ? description : undefined;
 }
 
@@ -182,8 +173,8 @@ function redirect({
   extensions?: ExtensionLookup | undefined;
 }) {
   const own = extensionOf(context);
-  const id = isObject(own) ? own["id"] : undefined;
-  if (typeof id !== "string") {
+  const id = own?.id;
+  if (!own || id === undefined) {
     return;
   }
 

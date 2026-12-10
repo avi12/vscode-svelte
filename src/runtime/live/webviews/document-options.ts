@@ -3,22 +3,19 @@
 import type { Uri, WebviewOptions } from "vscode";
 
 import { lazyGuard } from "#runtime/shared/zod/guard.ts";
+import { isUri, membersOf } from "#runtime/shared/zod/shapes.ts";
 
 type Options = WebviewOptions;
 
-const isUri = lazyGuard(z => z.custom<Uri>(value => typeof value === "object" || typeof value === "string"));
-
 /** What widening reads of `vscode.extensions`. */
 const isExtensions = lazyGuard(z =>
-  z.custom<{ getExtension(id: string): unknown }>(
-    value => typeof value === "object" && value !== null && "getExtension" in value
-  )
+  z.custom<{ getExtension(id: string): unknown }>(value => typeof membersOf(value)["getExtension"] === "function")
 );
 
 const isExtension = lazyGuard(z => z.object({ extensionUri: z.optional(z.unknown()) }));
 
 const isWorkspace = lazyGuard(z =>
-  z.object({ workspaceFolders: z.optional(z.array(z.object({ uri: z.custom<Uri>() }))) })
+  z.object({ workspaceFolders: z.optional(z.array(z.object({ uri: z.custom<Uri>(isUri) }))) })
 );
 
 /** What VS Code compares to tell whether options need a new document. */

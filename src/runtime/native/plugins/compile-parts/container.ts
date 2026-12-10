@@ -1,16 +1,20 @@
 // A plugin container of the host Vite config, with the plugins of Vite's own that it needs
 
-/**
- * Vite's plugins that run beside the config's: resolution and TypeScript. The rest of what Vite does, such as
- * `define`, globs and the environment, is the server's.
- */
 import type * as viteTypes from "vite";
 import type { InlineConfig, Plugin, UserConfig } from "vite";
 
 import { lazyGuard } from "#runtime/shared/zod/guard.ts";
+/**
+ * Vite's plugins that run beside the config's: resolution and TypeScript. The rest of what Vite does, such as
+ * `define`, globs and the environment, is the server's.
+ */
+import { membersOf } from "#runtime/shared/zod/shapes.ts";
 
 /** A list of plugins as an environment holds it, which its type offers only to read. */
-export const isPluginList = lazyGuard(z => z.custom<Plugin[]>(value => Array.isArray(value)));
+export const isPluginList = lazyGuard(z => {
+  const shape = z.array(z.looseObject({ name: z.string() }));
+  return z.custom<Plugin[]>(value => shape.safeParse(value).success);
+});
 
 export const VITE_PLUGINS = [
   "alias",
@@ -67,7 +71,7 @@ export async function pluginNames(written: unknown) {
     return nested.flat();
   }
 
-  const name = plugin ? String(Object(plugin).name) : "";
+  const name = plugin ? String(membersOf(plugin)["name"]) : "";
   return name && !name.startsWith(SVELTE_PLUGIN) ? [name] : [];
 }
 

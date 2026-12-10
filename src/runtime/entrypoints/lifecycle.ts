@@ -15,12 +15,20 @@ type Kinds = typeof EntrypointKind;
 /** The one kind that registers nothing itself. */
 const EXTENSION = "extension" satisfies Kinds["EXTENSION"];
 
+/**
+ * What a define function returns: its `kind` says which, and so what else it holds. Checked without zod, which a built
+ * extension, where this runs too, does not give the runtime.
+ */
+function isEntrypoint(value: unknown): value is Entrypoint {
+  const kinds: Set<unknown> = new Set([EXTENSION, ...Object.keys(REGISTRATIONS)]);
+  return typeof value === "object" && value !== null && "kind" in value && kinds.has(value.kind);
+}
+
 /** The definition an entrypoint module exports by default. */
 export function definitionOf({ name, exported }: { name: string; exported: unknown }) {
-  const definition = Object(exported).default;
-
-  const kinds: Set<unknown> = new Set([EXTENSION, ...Object.keys(REGISTRATIONS)]);
-  if (!kinds.has(Object(definition).kind)) {
+  const definition =
+    typeof exported === "object" && exported !== null && "default" in exported ? exported.default : undefined;
+  if (!isEntrypoint(definition)) {
     throw new Error(`The entrypoint ${name} must export by default what a define function of vscode-svelte returns`);
   }
 

@@ -5,10 +5,11 @@ import type { CancellationToken, TestRunRequest } from "vscode";
 
 import type { Generation } from "#runtime/live/generation/generation.ts";
 import { lazyGuard } from "#runtime/shared/zod/guard.ts";
+import { membersOf } from "#runtime/shared/zod/shapes.ts";
 import { createStore } from "#runtime/swap/kernel.ts";
 import type { Store } from "#runtime/swap/kernel.ts";
 
-import { callMember, isCancellationSourceClass, membersOf } from "./api-guards.ts";
+import { callMember, isCancellationSourceClass } from "./api-guards.ts";
 
 declare module "#runtime/swap/kept-states.ts" {
   interface KeptStates {

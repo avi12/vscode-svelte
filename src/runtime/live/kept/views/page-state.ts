@@ -3,7 +3,7 @@
 
 import type { Webview } from "vscode";
 
-import { membersOf } from "#runtime/live/kept/api-guards.ts";
+import { membersOf } from "#runtime/shared/zod/shapes.ts";
 
 /** How long a page that does not answer, one without `vscode-svelte/page`, holds the swap up. */
 const ANSWER_WAIT_MS = 500;

@@ -18,8 +18,9 @@ import { createLiveApi } from "#runtime/live-api.ts";
 import { isImageFile } from "#runtime/live/kept/views/icon-files.ts";
 import { createOperationsPort } from "#runtime/live/operations/host-port.ts";
 import { createGenerationClock } from "#runtime/relay/generation-clock.ts";
-import { lazyGuard } from "#runtime/shared/zod/guard.ts";
+import { lazyShape } from "#runtime/shared/zod/guard.ts";
 import { provideZod } from "#runtime/shared/zod/instance.ts";
+import { method } from "#runtime/shared/zod/shapes.ts";
 import { CORE_VERSION, takeOver } from "#runtime/swap/handover.ts";
 import { createStore } from "#runtime/swap/kernel.ts";
 
@@ -53,9 +54,16 @@ interface WebCore {
   epoch: number;
 }
 
-const isWebCore = lazyGuard(z =>
-  z.custom<WebCore>(value => typeof value === "object" && value !== null && "version" in value)
-);
+const isWebCore = lazyShape<WebCore>(z => ({
+  version: z.number(),
+  discard: z.optional(method(z)),
+  store: z.looseObject({ state: method(z) }),
+  ports: z.looseObject({ ownerOf: method(z) }),
+  runner: z.optional(z.looseObject({})),
+  generations: z.looseObject({ running: z.instanceof(Map) }),
+  swapper: z.looseObject({}),
+  epoch: z.number()
+}));
 
 /** What outlives a session, for the next one to take over. */
 function createWebCore(hello: Hello) {
@@ -96,8 +104,8 @@ export async function start({ url, context, exports, log, replace, handed: relea
     ownerOf: () => ports.ownerOf(),
     note: log,
     panelState: context.workspaceState,
-    manifest: () => Object(context).extension?.packageJSON,
-    ownId: () => Object(context).extension?.id,
+    manifest: () => context.extension?.packageJSON,
+    ownId: () => context.extension?.id,
     store
   });
   const clock = createGenerationClock(store);

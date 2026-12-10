@@ -15,7 +15,7 @@ const PROXY_SUPPORT_OFF = "off";
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "[::ffff:7f00:1]"]);
 /** A proxy address VS Code takes; any other is ignored. */
 const PROXY_URL = /^(?:http|https|socks|socks4|socks4a|socks5|socks5h):\/\//iu;
-const DEFAULT_PORTS = Object.freeze({
+const DEFAULT_PORTS: Readonly<Partial<Record<string, string>>> = Object.freeze({
   "http:": "80",
   "https:": "443"
 });
@@ -24,7 +24,7 @@ const EVERY_HOST = "*";
 /** Whether a `noProxy` list names the host: each entry is a domain, with its subdomains, and maybe a port. */
 function isBypassed({ entries, url }: { entries: string[]; url: URL }) {
   const host = `.${url.hostname.toLowerCase()}`;
-  const port = url.port || Object(DEFAULT_PORTS)[url.protocol];
+  const port = url.port || DEFAULT_PORTS[url.protocol];
   return entries.some(entry => {
     const [name = "", only] = entry.trim().toLowerCase().split(":");
     if (name === EVERY_HOST) {

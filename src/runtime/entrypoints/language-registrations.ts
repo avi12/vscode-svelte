@@ -1,9 +1,16 @@
 // How the language feature entrypoints register: each names one `languages.register...` function
 
+import type { Disposable } from "vscode";
+
 import type { Register } from "./registrations.ts";
 
 type RegisterFeature = Register<"languageFeature">;
 type RegisterWorkspaceSymbols = Register<"workspaceSymbolProvider">;
+
+/** A function of `vscode.languages` that registers a provider. */
+function isProviderRegistration(value: unknown): value is (...args: unknown[]) => Disposable {
+  return typeof value === "function";
+}
 
 /** Registers an entrypoint that provides a language feature for a selector of documents. */
 export function languageFeature({
@@ -11,8 +18,9 @@ export function languageFeature({
   definition: { feature, selector, createProvider, extra = [] },
   context
 }: Parameters<RegisterFeature>[0]) {
-  const register = Object(vscode.languages)[feature];
-  if (typeof register !== "function") {
+  const languages: Partial<Record<string, unknown>> = vscode.languages;
+  const register = languages[feature];
+  if (!isProviderRegistration(register)) {
     throw new TypeError(`This VS Code has no languages.${feature}`);
   }
 

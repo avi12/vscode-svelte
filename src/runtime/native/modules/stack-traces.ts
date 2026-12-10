@@ -44,8 +44,25 @@ interface State {
   format: (parameters: FormatterArguments) => unknown;
 }
 
+function isState(value: unknown): value is State {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "modules" in value &&
+    value.modules instanceof Map &&
+    "runs" in value &&
+    typeof value.runs === "number" &&
+    "previous" in value &&
+    "hook" in value &&
+    typeof value.hook === "function" &&
+    "format" in value &&
+    typeof value.format === "function"
+  );
+}
+
 function installed() {
-  return Object(globalThis)[STATE_KEY];
+  const found: unknown = Object.getOwnPropertyDescriptor(globalThis, STATE_KEY)?.value;
+  return isState(found) ? found : undefined;
 }
 
 /** The source map of a module, parsed at its first use. */
@@ -121,7 +138,7 @@ function install() {
       return state.format(parameters);
     }
   };
-  Object(globalThis)[STATE_KEY] = state;
+  Object.assign(globalThis, { [STATE_KEY]: state });
   Error.prepareStackTrace = state.hook;
   return state;
 }
@@ -134,7 +151,7 @@ function uninstall(state: State) {
 
   // `previous` may be none at all, which the property's type does not say
   Object.assign(Error, { prepareStackTrace: state.previous });
-  Object(globalThis)[STATE_KEY] = undefined;
+  Object.assign(globalThis, { [STATE_KEY]: undefined });
 }
 
 let isHooked: boolean | undefined;

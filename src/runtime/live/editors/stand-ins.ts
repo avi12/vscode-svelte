@@ -16,9 +16,9 @@ import type {
 import type { createCustomDocuments } from "#runtime/live/custom/custom-documents.ts";
 import type { ChangeEmitter } from "#runtime/live/custom/document-record.ts";
 import { found, Missing, missing, orThrow } from "#runtime/live/custom/outcome.ts";
+import { isDocumentProvider, isEditableProvider } from "#runtime/live/kept/api-guards.ts";
 import type { Surfaces } from "#runtime/live/surfaces/surfaces.ts";
 import type { KeptType, ResolveParts } from "#runtime/live/surfaces/surfaces.ts";
-import { lazyGuard } from "#runtime/shared/zod/guard.ts";
 import type { Store } from "#runtime/swap/kernel.ts";
 
 type TextProvider = CustomTextEditorProvider;
@@ -28,10 +28,6 @@ type EditableProvider = CustomEditorProvider;
 type Token = CancellationToken;
 
 type Documents = ReturnType<typeof createCustomDocuments>;
-
-const isDocumentProvider = lazyGuard(z =>
-  z.custom<EditableProvider>(value => typeof value === "object" && value !== null)
-);
 
 /** Names how each stand-in's webview is resolved. */
 const Resolver = Object.freeze({
@@ -87,7 +83,7 @@ export function documentStandIns({
     call: (parts: { provider: EditableProvider; document: CustomDocument }) => Result | PromiseLike<Result>;
   }) {
     const { provider } = kept;
-    if (!isDocumentProvider(provider)) {
+    if (!isEditableProvider(provider)) {
       return missing({
         reason: Missing.EDITOR,
         uri: handle.uri

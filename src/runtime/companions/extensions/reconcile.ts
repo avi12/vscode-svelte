@@ -6,6 +6,9 @@ import type * as vscodeTypes from "vscode";
 
 import { Route, RouteError } from "#runtime/companions/route-failure.ts";
 import type { RouteName } from "#runtime/companions/route-failure.ts";
+import { messageOf } from "#runtime/shared/zod/errors.ts";
+import { contributesOf } from "#runtime/shared/zod/manifest.ts";
+import { itemsOf, membersOf } from "#runtime/shared/zod/shapes.ts";
 
 import type { Entry } from "./extensions-list.ts";
 
@@ -195,7 +198,7 @@ export function createReconciler({
         route: Route.COLORS,
         expected: "take the default that has it apply the theme again",
         isDone: () =>
-          Object(vscode.workspace.getConfiguration(COLOR_SECTION).inspect(COLOR_SETTING)?.defaultValue)[
+          membersOf(vscode.workspace.getConfiguration(COLOR_SECTION).inspect(COLOR_SETTING)?.defaultValue)[
             RESTYLE_SCOPE
           ] !== undefined
       });
@@ -226,7 +229,7 @@ export function createReconciler({
       try {
         await vscode.commands.executeCommand(`${view}.focus`, { preserveFocus: true });
       } catch (error) {
-        throw new RouteError(Route.VIEWS, `${view}: ${Object(error).message}`);
+        throw new RouteError(Route.VIEWS, `${view}: ${messageOf(error)}`);
       }
     }
   }
@@ -258,17 +261,17 @@ export function createReconciler({
    * longer lists is known by nothing else. A host that sees no companion reads none, and swaps one at a time.
    */
   function holdsOf(id: string) {
-    const contributes = Object(Object(vscode.extensions.getExtension(id)?.packageJSON).contributes);
-    const places = Object(contributes.views);
+    const contributes = contributesOf(vscode.extensions.getExtension(id)?.packageJSON);
+    const places = membersOf(contributes["views"]);
 
     function ids(list: unknown) {
-      return (Array.isArray(list) ? list : []).map(entry => String(Object(entry).id));
+      return itemsOf(list).map(entry => String(membersOf(entry)["id"]));
     }
 
     return {
       views: new Set(Object.values(places).flatMap(ids)),
       viewContainers: new Set(Object.keys(places)),
-      containers: new Set(Object.values(Object(contributes.viewsContainers)).flatMap(ids))
+      containers: new Set(Object.values(membersOf(contributes["viewsContainers"])).flatMap(ids))
     };
   }
 

@@ -2,6 +2,7 @@
 // while it was first evaluated
 
 import type { Handles } from "#runtime/live/handles/registry.ts";
+import { processWide } from "#runtime/shared/process-wide.ts";
 
 import { claimWith } from "./process-handles.ts";
 import { createStackOwner } from "./stack-owner.ts";
@@ -20,9 +21,21 @@ interface Version {
 
 /** The tracked functions of the graphs in this process, by token. */
 function registries() {
-  const shared = Object(globalThis);
-  shared[HANDLE_REGISTRY] ??= new Map();
-  return shared[HANDLE_REGISTRY];
+  return processWide({
+    key: HANDLE_REGISTRY,
+    is: isRegistries,
+    create: () => new Map<string, Reached>()
+  });
+}
+
+/** What a graph's modules reach by its token. */
+interface Reached {
+  modules: ReturnType<typeof createTrackedBuiltins>["modules"];
+  timersOf(url: string): unknown;
+}
+
+function isRegistries(value: unknown): value is Map<string, Reached> {
+  return value instanceof Map;
 }
 
 /** Keeps the handles each module opened, so that they can be closed when it is swapped out. */

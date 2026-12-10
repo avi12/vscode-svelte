@@ -2,6 +2,7 @@
 // so it is the one place where a later value can be answered
 
 import { lazyGuard } from "#runtime/shared/zod/guard.ts";
+import { membersOf } from "#runtime/shared/zod/shapes.ts";
 
 /** On the replaced getter: who answers for which extension, shared by every copy of this module. */
 const READERS = Symbol.for("vscode-svelte.exports-readers");
@@ -10,7 +11,9 @@ type Reader = (held: unknown) => unknown;
 
 /** A getter this module already replaced, whichever copy of it did. */
 const isReplaced = lazyGuard(z =>
-  z.custom<{ [READERS]: Map<string, Reader> }>(value => typeof value === "function" && READERS in value)
+  z.custom<{ [READERS]: Map<string, Reader> }>(
+    value => typeof value === "function" && membersOf(value)[READERS] instanceof Map
+  )
 );
 
 /**

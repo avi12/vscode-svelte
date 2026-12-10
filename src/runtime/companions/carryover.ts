@@ -6,7 +6,9 @@ import { cp } from "node:fs/promises";
 
 import type { ExtensionContext } from "vscode";
 
-import { lazyGuard } from "#runtime/shared/zod/guard.ts";
+import { codeOf, ErrorCode, messageOf } from "#runtime/shared/zod/errors.ts";
+import { lazyShape } from "#runtime/shared/zod/guard.ts";
+import { isMapOf } from "#runtime/shared/zod/shapes.ts";
 
 /** What waits for each successor, by its id; a symbol every copy of the loader shares. */
 const CARRIED = Symbol.for("vscode-svelte.carried-state");
@@ -23,7 +25,12 @@ interface Carried {
   folders: Partial<Record<(typeof FOLDERS)[number], string>>;
 }
 
-const isWaiting = lazyGuard(z => z.custom<Map<string, Carried>>(value => value instanceof Map));
+const isCarried = lazyShape<Carried>(z => ({
+  state: z.array(z.tuple([z.enum(MEMENTOS), z.string(), z.unknown()])),
+  hasSecrets: z.boolean(),
+  folders: z.record(z.string(), z.optional(z.string()))
+}));
+const isWaiting = isMapOf(isCarried);
 
 function waiting() {
   const found: unknown = Object.getOwnPropertyDescriptor(globalThis, CARRIED)?.value;
@@ -83,7 +90,7 @@ export async function receive({ context, log }: { context: Context; log: (line: 
           force: false
         }).catch(error => {
           // The old one never wrote any file
-          if (Object(error).code !== "ENOENT") {
+          if (codeOf(error) !== ErrorCode.MISSING) {
             throw error;
           }
         });
@@ -92,6 +99,6 @@ export async function receive({ context, log }: { context: Context; log: (line: 
     const left = carried.hasSecrets ? "; its secrets stay with the old id, so enter them again" : "";
     log(`Took over the state and storage of the extension before the rename${left}`);
   } catch (error) {
-    log(`Could not take over all of the renamed extension's data: ${Object(error).message}`);
+    log(`Could not take over all of the renamed extension's data: ${messageOf(error)}`);
   }
 }

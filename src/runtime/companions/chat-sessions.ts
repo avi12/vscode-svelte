@@ -9,7 +9,8 @@
 
 import type { StatusBarItem } from "vscode";
 
-import { lazyGuard } from "#runtime/shared/zod/guard.ts";
+import { lazyShape } from "#runtime/shared/zod/guard.ts";
+import { chatSessionsOf } from "#runtime/shared/zod/manifest.ts";
 import { isObject } from "#runtime/shared/zod/shapes.ts";
 
 import { declaresGated } from "./gated.ts";
@@ -34,7 +35,7 @@ interface StandInHost extends ProbedHost, Record<"Uri", UriMaker> {
 }
 interface ChatSession {
   type: string;
-  displayName?: string;
+  displayName?: string | undefined;
 }
 interface StandIns {
   /** The types the window loaded with */
@@ -56,14 +57,15 @@ interface StandIns {
   description: Record<PropertyKey, unknown>;
 }
 
-const isStandIns = lazyGuard(z =>
-  z.custom<StandIns>(value => typeof value === "object" && value !== null && "loaded" in value)
-);
-
-function sessionsOf(contributes: unknown) {
-  const sessions = Object(contributes).chatSessions;
-  return Array.isArray(sessions) ? sessions.filter(session => typeof session?.type === "string") : [];
-}
+const isStandIns = lazyShape<StandIns>(z => ({
+  loaded: z.instanceof(Set),
+  isLoadedEnabled: z.boolean(),
+  items: z.instanceof(Map),
+  carried: z.instanceof(Set),
+  generation: z.number(),
+  pending: z.instanceof(Promise),
+  description: z.record(z.string(), z.unknown())
+}));
 
 /**
  * Notes the types the window loaded with. Call it before the description takes the sources' contributions.
@@ -75,7 +77,7 @@ export function loadedSessions(description: Record<PropertyKey, unknown>) {
     // Not enumerable: no part of the manifest others read
     Object.defineProperty(description, STAND_INS, {
       value: {
-        loaded: new Set(sessionsOf(description["contributes"]).map(({ type }) => type)),
+        loaded: new Set(chatSessionsOf(description["contributes"]).map(({ type }) => type)),
         // VS Code clears the proposals of an extension it does not enable them for, so they survive only where they
         // were enabled
         isLoadedEnabled: declaresGated(description["contributes"]) && proposalsOf(description).length > 0,
@@ -143,7 +145,7 @@ export function standInForSessions({
   waitMilliseconds?: number | undefined;
 }) {
   const { loaded, items, carried } = standIns;
-  const added = sessionsOf(contributes).filter(({ type }) => !loaded.has(type));
+  const added = chatSessionsOf(contributes).filter(({ type }) => !loaded.has(type));
   const generation = ++standIns.generation;
   for (const type of [...items.keys(), ...carried]) {
     if (!added.some(session => session.type === type)) {

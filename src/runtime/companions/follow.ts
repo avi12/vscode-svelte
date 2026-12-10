@@ -8,6 +8,8 @@ import path from "node:path";
 import type * as vscodeTypes from "vscode";
 import type { ExtensionContext } from "vscode";
 
+import { messageOf } from "#runtime/shared/zod/errors.ts";
+
 import { createPlanApplier } from "./apply.ts";
 import { leave, receive } from "./carryover.ts";
 import { changeList, listFile, readList } from "./extensions/extensions-list.ts";
@@ -142,7 +144,7 @@ export function followCompanions(parts: {
   function takeBundles({ bundles, onBundles }: { bundles: string[]; onBundles: (files: string[]) => void }) {
     if (bundles.some(isPluginEntry)) {
       Promise.resolve(vscode.commands.executeCommand(RESTART_TYPESCRIPT)).catch(error =>
-        log(`Run "TypeScript: Restart TS Server" yourself: ${Object(error).message}`)
+        log(`Run "TypeScript: Restart TS Server" yourself: ${messageOf(error)}`)
       );
     }
 

@@ -3,6 +3,10 @@
 
 import type * as vscodeTypes from "vscode";
 
+import { describeError } from "#runtime/host/log.ts";
+import { messageOf } from "#runtime/shared/zod/errors.ts";
+import { extensionOf } from "#runtime/shared/zod/manifest.ts";
+import { membersOf } from "#runtime/shared/zod/shapes.ts";
 import { adoptMarkdown, reloadMarkdown } from "#runtime/swap/public-api.ts";
 
 import type * as chatSessionsTypes from "./chat-sessions.ts";
@@ -130,7 +134,7 @@ function adopt({
     );
     return isToggled;
   } catch (error) {
-    throw new RouteError(Route.MANIFEST, Object(error).message);
+    throw new RouteError(Route.MANIFEST, messageOf(error));
   }
 }
 
@@ -139,8 +143,8 @@ function adopt({
  * host, which VS Code may keep apart.
  */
 function descriptionsOf({ vscode, context }: { vscode: typeof vscodeTypes; context: object }) {
-  const own = Object(context).extension;
-  const listed = own && vscode.extensions?.getExtension(own.id)?.packageJSON;
+  const own = extensionOf(context);
+  const listed = own?.id === undefined ? undefined : vscode.extensions?.getExtension(own.id)?.packageJSON;
   return [...new Set([own?.packageJSON, listed])];
 }
 
@@ -149,7 +153,7 @@ function descriptionsOf({ vscode, context }: { vscode: typeof vscodeTypes; conte
  * of this host, so it would load each one the companions contribute a second time.
  */
 function ownContributions(contributes: unknown) {
-  const entries = Object.entries(Object(contributes));
+  const entries = Object.entries(membersOf(contributes));
   return Object.fromEntries(entries.filter(([key]) => key !== "typescriptServerPlugins"));
 }
 
@@ -193,9 +197,7 @@ export function createPlanApplier(parts: {
     try {
       await io.refreshListing?.();
     } catch (error) {
-      log(
-        `Reload the window to see the new name, icon or description in the Extensions view: ${Object(error).message}`
-      );
+      log(`Reload the window to see the new name, icon or description in the Extensions view: ${messageOf(error)}`);
     }
   }
 
@@ -234,8 +236,11 @@ export function createPlanApplier(parts: {
     const { text, plan } = next;
     settled = text;
     current = plan;
+    const ownId = extensionOf(context)?.id;
     noteCompanions({
-      id: Object(context).extension?.id,
+      ...(ownId !== undefined && {
+        id: ownId
+      }),
       extensions: plan.extensions
     });
     try {
@@ -306,7 +311,7 @@ export function createPlanApplier(parts: {
         log(message);
         void vscode.window.showWarningMessage(message);
       } else {
-        log(`Could not swap the contributions: ${Object(error).stack ?? error}`);
+        log(`Could not swap the contributions: ${describeError(error)}`);
         // Not settled: the next look tries again
         settled = "";
       }
@@ -345,7 +350,7 @@ export function createPlanApplier(parts: {
         log(`Handed over to ${successor.id}`);
       }
     } catch (error) {
-      log(`Reload the window to run ${successor.id}: ${Object(error).message}`);
+      log(`Reload the window to run ${successor.id}: ${messageOf(error)}`);
     }
   }
 

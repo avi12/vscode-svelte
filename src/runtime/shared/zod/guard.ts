@@ -16,6 +16,17 @@ export function createGuard<Schema extends z.ZodType | ZodMiniType>(schema: Sche
 }
 
 /**
+ * A guard of a declared type that checks every member the type names, which a member added to the type must join. The
+ * value is used as it is.
+ */
+export function lazyShape<Typed>(build: (z: typeof mini) => { [Key in keyof Required<Typed>]: ZodMiniType }) {
+  return lazyGuard(z => {
+    const shape = z.looseObject(build(z));
+    return z.custom<Typed>(value => shape.safeParse(value).success);
+  });
+}
+
+/**
  * A guard whose schema is built at its first use, since the runtime gets zod only once a session starts:
  * `const isEntry = lazyGuard(z => z.object({ name: z.string() }));`
  */

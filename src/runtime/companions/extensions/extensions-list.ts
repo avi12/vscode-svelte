@@ -7,6 +7,8 @@ import { setTimeout as delay } from "node:timers/promises";
 
 import { LIST_FILE } from "#runtime/companions/files.ts";
 import { Route, RouteError } from "#runtime/companions/route-failure.ts";
+import { codeOf, ErrorCode, messageOf } from "#runtime/shared/zod/errors.ts";
+import { lazyGuard } from "#runtime/shared/zod/guard.ts";
 
 /** The folder of the profiles other than the default one, which the profile's global storage is under. */
 const PROFILES_FOLDER = "profiles";
@@ -31,9 +33,8 @@ export interface Entry {
   location?: { path?: string };
 }
 
-function isEntry(entry: unknown): entry is Entry {
-  return typeof Object(entry).identifier?.id === "string";
-}
+/** An entry is rewritten whole, so only what is read of it is checked. */
+const isEntry = lazyGuard(z => z.looseObject({ identifier: z.looseObject({ id: z.string() }) }));
 
 /**
  * The entries now.
@@ -44,7 +45,7 @@ export async function readList(file: string) {
   try {
     list = JSON.parse(await readFile(file, "utf8"));
   } catch (error) {
-    throw new RouteError(Route.CONTRIBUTIONS, `cannot read ${file}: ${Object(error).message}`);
+    throw new RouteError(Route.CONTRIBUTIONS, `cannot read ${file}: ${messageOf(error)}`);
   }
 
   const parsed: unknown = list;
@@ -66,7 +67,7 @@ async function locked({ file, task }: { file: string; task: () => Promise<void> 
       await writeFile(lock, "", { flag: "wx" });
       break;
     } catch (error) {
-      if (Object(error).code !== "EEXIST") {
+      if (codeOf(error) !== ErrorCode.EXISTS) {
         throw error;
       }
     }
@@ -92,7 +93,7 @@ async function replace({ from, to }: { from: string; to: string }) {
       await rename(from, to);
       return;
     } catch (error) {
-      const isGivenUp = attempt === REPLACE_ATTEMPTS || !BUSY_CODES.has(Object(error).code);
+      const isGivenUp = attempt === REPLACE_ATTEMPTS || !BUSY_CODES.has(codeOf(error) ?? "");
       if (isGivenUp) {
         await rm(from, { force: true });
         throw error;

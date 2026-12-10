@@ -3,6 +3,7 @@ import type { ExtensionMode as vscodeExtensionMode } from "vscode";
 import type * as pluginConfigurationsTypes from "#runtime/companions/manifest/plugin-configurations.ts";
 import type { Generation } from "#runtime/live/generation/generation.ts";
 import { lazyGuard } from "#runtime/shared/zod/guard.ts";
+import { membersOf } from "#runtime/shared/zod/shapes.ts";
 import type { Store } from "#runtime/swap/kernel.ts";
 
 declare module "#runtime/swap/kept-states.ts" {
@@ -25,11 +26,16 @@ interface Extension {
   id?: unknown;
   packageJSON?: unknown;
   exports?: unknown;
-  activate(): unknown;
+  activate?(): unknown;
 }
 
 // Checked by `in` alone, as reading `exports` runs VS Code's getter
-const isExtension = lazyGuard(z => z.custom<Extension>(value => typeof value === "object" && value !== null));
+const isExtension = lazyGuard(z =>
+  z.custom<Extension>(value => {
+    const activate = membersOf(value)["activate"];
+    return typeof value === "object" && value !== null && (activate === undefined || typeof activate === "function");
+  })
+);
 
 const isTypescriptExports = lazyGuard(z =>
   z.custom<{ getAPI(version: number): unknown }>(
@@ -38,7 +44,9 @@ const isTypescriptExports = lazyGuard(z =>
 );
 
 const isPluginApi = lazyGuard(z =>
-  z.custom<{ configurePlugin(...args: unknown[]): unknown }>(value => typeof value === "object" && value !== null)
+  z.custom<{ configurePlugin(...args: unknown[]): unknown }>(
+    value => typeof membersOf(value)["configurePlugin"] === "function"
+  )
 );
 
 /** Where the context's mode differs from what developing the extension natively gives. */
@@ -132,7 +140,7 @@ export function createExtensionLookups({
         get exports() {
           return configurableExports(extension.exports);
         },
-        activate: async () => configurableExports(await extension.activate())
+        activate: async () => configurableExports(await extension.activate?.())
       }
     });
   }

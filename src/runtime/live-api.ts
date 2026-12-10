@@ -7,7 +7,6 @@
 
 import type { EventEmitter, ExtensionMode } from "vscode";
 
-import type { backupStorage } from "./live/custom/backups.ts";
 import type { Register as customEditorsRegister } from "./live/custom/custom-editors.ts";
 import type * as ownTypes from "./live/extensions/own.ts";
 import type { Disposable } from "./live/generation/disposables.ts";
@@ -21,7 +20,7 @@ import type { createOrphanPanels, PanelWindow } from "./live/surfaces/orphan-pan
 import type { Register } from "./live/surfaces/views.ts";
 import type { MarkdownClass } from "./live/webviews/markdown-string.ts";
 import type * as markdownStringTypes from "./live/webviews/markdown-string.ts";
-import { lazyGuard } from "./shared/zod/guard.ts";
+import { isUri } from "./shared/zod/shapes.ts";
 import { createStore } from "./swap/kernel.ts";
 import type { Store } from "./swap/kernel.ts";
 import { isStandInFor } from "./swap/stand-in.ts";
@@ -87,10 +86,6 @@ export type VscodeModule = VscodeClasses & {
   } & KeptWindow &
     Partial<PanelWindow>;
 };
-
-const isStorageUri = lazyGuard(z =>
-  z.custom<NonNullable<ReturnType<typeof backupStorage>["uri"]>>(value => value !== undefined && value !== null)
-);
 
 /**
  * Wraps the `vscode` module so each generation of a live-developed extension can be disposed as a whole, while its
@@ -252,7 +247,7 @@ export function createLiveApi<Module extends VscodeModule>(parts: {
     context: Context;
     subscriptions?: unknown[];
   }) {
-    if ("globalStorageUri" in context && isStorageUri(context.globalStorageUri)) {
+    if ("globalStorageUri" in context && isUri(context.globalStorageUri)) {
       storage.uri = context.globalStorageUri;
     }
 

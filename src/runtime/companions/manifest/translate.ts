@@ -1,3 +1,5 @@
+import { membersOf } from "#runtime/shared/zod/shapes.ts";
+
 // The manifest's `%key%` texts as VS Code would show them: from the translations of the window's language, else of the
 // default one
 
@@ -29,7 +31,7 @@ export function translate({ value, messages }: { value: unknown; messages: Recor
     }
 
     const message = messages[key];
-    return typeof message === "string" ? message : Object(message).message;
+    return typeof message === "string" ? message : membersOf(message)["message"];
   }
 
   if (Array.isArray(value)) {

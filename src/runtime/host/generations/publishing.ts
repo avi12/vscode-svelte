@@ -1,7 +1,7 @@
 // What the running generations say to the outside: the `exports` they make together, and what the manifest lacks
 
 import { reportProblems } from "#runtime/host/state/generation/teardown.ts";
-import { isObject } from "#runtime/shared/zod/shapes.ts";
+import { extensionOf } from "#runtime/shared/zod/manifest.ts";
 
 import { lifecycle } from "./scope.ts";
 import type { GenerationsScope } from "./scope.ts";
@@ -10,9 +10,8 @@ import type { GenerationsScope } from "./scope.ts";
 export function createPublishing({ context, slot, running, reported, log }: GenerationsScope) {
   /** Says what the running entrypoints need that the installed manifest does not hold. */
   function reportManifest() {
-    const extension = "extension" in context ? context.extension : undefined;
     reportProblems({
-      manifest: isObject(extension) ? extension["packageJSON"] : undefined,
+      manifest: extensionOf(context)?.packageJSON,
       definitions: [...running.values()].flatMap(({ definition }) => (definition === undefined ? [] : [definition])),
       reported,
       log

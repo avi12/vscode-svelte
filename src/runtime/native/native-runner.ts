@@ -10,6 +10,7 @@ import path from "node:path";
 import type * as esModuleLexerTypes from "es-module-lexer";
 
 import { importFromFolder } from "#runtime/host/import-from-folder.ts";
+import { describeError } from "#runtime/host/log.ts";
 import { dependencyFiles } from "#runtime/require-hook.ts";
 
 import { createHotContexts } from "./modules/hot-context.ts";
@@ -108,7 +109,7 @@ export async function createNativeRunner(parts: RunnerParts) {
         return;
       } catch (error) {
         // Whoever imports it starts anew instead
-        log(`Could not apply an accepted update: ${Object(error).stack ?? error}`);
+        log(`Could not apply an accepted update: ${describeError(error)}`);
       }
     }
 

@@ -4,13 +4,8 @@
 // closed, so its command runs again once it is answered
 
 import type { Generation } from "#runtime/live/generation/generation.ts";
-import {
-  callMember,
-  isCancellationSourceClass,
-  isCancellationToken,
-  membersOf
-} from "#runtime/live/kept/api-guards.ts";
-import { isFunction, isObject } from "#runtime/shared/zod/shapes.ts";
+import { callMember, isCancellationSourceClass, isCancellationToken } from "#runtime/live/kept/api-guards.ts";
+import { isFunction, isObject, membersOf } from "#runtime/shared/zod/shapes.ts";
 import { createStore } from "#runtime/swap/kernel.ts";
 import type { Store } from "#runtime/swap/kernel.ts";
 

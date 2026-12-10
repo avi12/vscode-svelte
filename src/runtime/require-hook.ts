@@ -6,7 +6,17 @@ import { realpathSync } from "node:fs";
 import Module from "node:module";
 import path from "node:path";
 
+import { lazyGuard } from "#runtime/shared/zod/guard.ts";
+import { membersOf } from "#runtime/shared/zod/shapes.ts";
+
 const DEPENDENCIES_FOLDER = "node_modules";
+
+/** Node's `Module`, as what loads each `require`. */
+const isModuleLoader = lazyGuard(z =>
+  z.custom<{ _load(this: unknown, ...args: unknown[]): unknown }>(
+    value => typeof membersOf(value)["_load"] === "function"
+  )
+);
 
 /**
  * Answers `require(specifier)` with `api` for the files under a `node_modules` folder of `root` or of a folder above
@@ -16,7 +26,11 @@ const DEPENDENCIES_FOLDER = "node_modules";
 export function hookRequire({ root, specifier, api }: { root: string; specifier: string; api: unknown }) {
   const isDependencyFile = dependencyFiles(root);
   /** Node's loader function, which every `require` goes through and VS Code itself patches. */
-  const loader: { _load(this: unknown, ...args: unknown[]): unknown } = Object(Module);
+  const loader: unknown = Module;
+  if (!isModuleLoader(loader)) {
+    throw new TypeError("This Node has no module loader to hook");
+  }
+
   const previous = loader._load;
   let isActive = true;
 

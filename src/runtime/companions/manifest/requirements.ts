@@ -3,6 +3,9 @@
 
 import type * as vscodeTypes from "vscode";
 
+import { messageOf } from "#runtime/shared/zod/errors.ts";
+import { membersOf } from "#runtime/shared/zod/shapes.ts";
+
 const INSTALL_COMMAND = "workbench.extensions.installExtension";
 /** The first version a range such as `^1.90.0` or `>=1.90.0` names. */
 const VERSION = /(\d+)\.(\d+)(?:\.(\d+))?/u;
@@ -44,7 +47,7 @@ export function createRequirements({ vscode, log }: { vscode: typeof vscodeTypes
       log(`Installed ${id}, which the manifest now names`);
       return true;
     } catch (error) {
-      log(`Could not install ${id}, which the manifest names: ${Object(error).message}`);
+      log(`Could not install ${id}, which the manifest names: ${messageOf(error)}`);
       return false;
     }
   }
@@ -60,7 +63,7 @@ export function createRequirements({ vscode, log }: { vscode: typeof vscodeTypes
    * @returns whether a dependency was added, which the running code may now use
    */
   return async function meet(manifest: Record<string, unknown>) {
-    const range = String(Object(manifest["engines"]).vscode ?? "");
+    const range = String(membersOf(manifest["engines"])["vscode"] ?? "");
     const isUnmet =
       range !== warned &&
       isTooOld({
@@ -86,7 +89,7 @@ export function createRequirements({ vscode, log }: { vscode: typeof vscodeTypes
       try {
         await vscode.extensions.getExtension(id)?.activate();
       } catch (error) {
-        log(`Could not activate ${id}: ${Object(error).message}`);
+        log(`Could not activate ${id}: ${messageOf(error)}`);
       }
     }
     for (const id of newlyPacked.filter(isMissing)) {

@@ -4,6 +4,7 @@
 import type { Handles } from "#runtime/live/handles/registry.ts";
 import { createTimers } from "#runtime/live/handles/timers.ts";
 import { timersPreamble } from "#runtime/native/modules/preambles/timers-preamble.ts";
+import { membersOf } from "#runtime/shared/zod/shapes.ts";
 
 import { builtinModule } from "./builtin-modules.ts";
 import { AWAIT_HOOKS } from "./protocol.ts";
@@ -195,7 +196,7 @@ export function createWebRunner({ fetchModule, fetchDependency, api, preamble, f
     function exportAll(source: object) {
       for (const name of Object.keys(source)) {
         if (name !== "default" && !(name in exports)) {
-          exportName(name, () => Object(source)[name]);
+          exportName(name, () => membersOf(source)[name]);
         }
       }
     }

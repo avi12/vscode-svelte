@@ -1,8 +1,7 @@
 // `import.meta.hot` of the host modules, as Vite defines it: what a module accepts goes to the server, which then names
 // it as the boundary of an update, and the module's callbacks take the new version
 
-import { lazyGuard } from "#runtime/shared/zod/guard.ts";
-import { isFunction } from "#runtime/shared/zod/shapes.ts";
+import { isFunction, isMapOf } from "#runtime/shared/zod/shapes.ts";
 
 /** The global by which each graph's modules reach their hot contexts. */
 const HOT_REGISTRY = "vscodeHotContexts";
@@ -20,7 +19,7 @@ interface Registered {
   listeners: [string, Callback][];
 }
 
-const isRegistry = lazyGuard(z => z.custom<Map<string, (id: string) => unknown>>(value => value instanceof Map));
+const isRegistry = isMapOf((value): value is (id: string) => unknown => typeof value === "function");
 
 /** The hot records of every module, shared by all versions of the runtime. */
 export function hotRegistry() {

@@ -3,6 +3,7 @@
 // handed it. What the host modules hold are stand-ins, so a new version of this module serves them as they run
 
 import { retiredUnlessPending } from "#runtime/live/operations/invocations.ts";
+import { isStreamBody } from "#runtime/relay/body.ts";
 import type { Tag } from "#runtime/relay/generation-clock.ts";
 import type { GenerationClock } from "#runtime/relay/generation-clock.ts";
 import { createStore } from "#runtime/swap/kernel.ts";
@@ -43,8 +44,7 @@ interface WebRelayParts {
 
 /** Whether the arguments hold all of the body: a stream is read once. */
 function isReplayable({ input, init }: { input: RequestInfo | URL; init: Init }) {
-  const body = Object(init?.body);
-  const isStream = Symbol.asyncIterator in body || body instanceof ReadableStream;
+  const isStream = isStreamBody(init?.body);
   const isRequestBody = input instanceof Request && input.body !== null && init?.body === undefined;
   return !isStream && !isRequestBody;
 }

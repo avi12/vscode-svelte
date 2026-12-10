@@ -4,6 +4,8 @@ import { appendFileSync, readFileSync, unwatchFile, watchFile } from "node:fs";
 import path from "node:path";
 
 import { POLL_MILLISECONDS } from "#runtime/companions/poll-file.ts";
+import { lazyGuard } from "#runtime/shared/zod/guard.ts";
+import { isObject } from "#runtime/shared/zod/shapes.ts";
 
 import { announceReader } from "./reader-announcement.ts";
 
@@ -20,10 +22,35 @@ function read(file: string) {
   }
 }
 
+/** A signal as one line of JSON. */
+const isEnvelope = lazyGuard(z =>
+  z.object({
+    name: z.string(),
+    options: z.optional(z.unknown()),
+    change: z.optional(z.unknown())
+  })
+);
+/** What a change of the runtime names. */
+const isChange = lazyGuard(z =>
+  z.looseObject({
+    modules: z.optional(z.array(z.string())),
+    isRestartNeeded: z.optional(z.boolean())
+  })
+);
+
+function asOptions(options: unknown) {
+  return isObject(options) ? options : undefined;
+}
+
+function asChange(change: unknown) {
+  return isChange(change) ? change : undefined;
+}
+
 /** What a line of a signal carries, none when it was only partly written or carries none. */
 function readJson(json: string | undefined) {
   try {
-    return json === undefined ? undefined : Object(JSON.parse(json));
+    const parsed: unknown = json === undefined ? undefined : JSON.parse(json);
+    return parsed;
   } catch {
     return undefined;
   }
@@ -41,27 +68,26 @@ export function parseSignal(signal: string) {
     const [name = ""] = head.split(" ");
     return {
       name,
-      options: readJson(options),
-      change: readJson(change)
+      options: asOptions(readJson(options)),
+      change: asChange(readJson(change))
     };
   }
 
   const envelope = readJson(signal);
-  if (envelope === undefined || typeof envelope.name !== "string") {
+  if (!isEnvelope(envelope)) {
     return undefined;
   }
 
   const { change } = envelope;
   return {
     name: envelope.name,
-    options: typeof envelope.options === "object" ? (envelope.options ?? undefined) : undefined,
-    change:
-      typeof change === "object" && change !== null
-        ? {
-            modules: Array.isArray(change.modules) ? change.modules : undefined,
-            isRestartNeeded: change.kind === "restart"
-          }
-        : undefined
+    options: asOptions(envelope.options),
+    change: isObject(change)
+      ? {
+          modules: asChange(change)?.modules,
+          isRestartNeeded: change["kind"] === "restart"
+        }
+      : undefined
   };
 }
 

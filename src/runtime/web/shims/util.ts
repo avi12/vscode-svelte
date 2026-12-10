@@ -15,13 +15,14 @@ export function isDeepStrictEqual(...[first, second]: [first: unknown, second: u
     return false;
   }
 
-  const keys = Object.keys(first);
-  if (keys.length !== Object.keys(second).length) {
+  const entries = Object.entries(first);
+  const others = new Map(Object.entries(second));
+  if (entries.length !== others.size) {
     return false;
   }
 
-  for (const key of keys) {
-    const isSame: boolean = key in second && Boolean(isDeepStrictEqual(Object(first)[key], Object(second)[key]));
+  for (const [key, value] of entries) {
+    const isSame: boolean = others.has(key) && Boolean(isDeepStrictEqual(value, others.get(key)));
     if (!isSame) {
       return false;
     }

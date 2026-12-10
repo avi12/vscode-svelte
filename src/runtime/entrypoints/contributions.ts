@@ -3,6 +3,8 @@
 // only then are their definitions known
 
 import type { Entrypoint } from "#entrypoint/define.ts";
+import { contributesOf } from "#runtime/shared/zod/manifest.ts";
+import { isString, itemsOf, membersOf } from "#runtime/shared/zod/shapes.ts";
 
 /**
  * Which contribution each registration kind names, and by which field. `key` is the place in `contributes`, a dotted
@@ -157,24 +159,24 @@ const MANUAL_ACTIVATIONS: readonly {
 export function entriesAt({ contributes, key }: { contributes: object; key: string }) {
   let found: unknown = contributes;
   for (const step of key.split(".")) {
-    found = Object(found)[step];
+    found = membersOf(found)[step];
   }
 
-  const lists = Array.isArray(found) ? [found] : Object.values(Object(found));
-  return lists.flat().map(entry => Object(entry));
+  const lists = Array.isArray(found) ? [found] : Object.values(membersOf(found));
+  return lists.flat().map(membersOf);
 }
 
 /** The text of `field` of every definition of `kind`. */
 function valuesOf({ definitions, kind, field }: { definitions: readonly object[]; kind: string; field: string }) {
   return definitions.flatMap(definition => {
-    const value = Object(definition)[field];
-    const isNamed = Object(definition).kind === kind && typeof value === "string";
+    const value = membersOf(definition)[field];
+    const isNamed = membersOf(definition)["kind"] === kind && typeof value === "string";
     return isNamed ? [value] : [];
   });
 }
 
 interface Reading {
-  contributes: Record<string, unknown>;
+  contributes: Readonly<Record<PropertyKey, unknown>>;
   activationEvents: string[];
   definitions: readonly object[];
 }
@@ -209,7 +211,7 @@ function missingActivations({ activationEvents, definitions }: Reading) {
   return MANUAL_ACTIVATIONS.flatMap(({ kind, field, event }) => {
     const values =
       field === undefined
-        ? definitions.filter(definition => Object(definition).kind === kind).map(() => "")
+        ? definitions.filter(definition => membersOf(definition)["kind"] === kind).map(() => "")
         : valuesOf({
             definitions,
             kind,
@@ -230,7 +232,7 @@ function strayCommands({ contributes, definitions }: Reading) {
     entriesAt({
       contributes,
       key: "commands"
-    }).map(({ command }) => command)
+    }).map(entry => entry["command"])
   );
   const registered = new Set(
     COMMAND_KINDS.flatMap(kind =>
@@ -243,23 +245,23 @@ function strayCommands({ contributes, definitions }: Reading) {
   );
   const prefix = String([...commands][0] ?? "").split(".")[0] ?? "";
   const referrals = [
-    ...Object.entries(Object(contributes["menus"])).flatMap(([menu, items]) =>
+    ...Object.entries(membersOf(contributes["menus"])).flatMap(([menu, items]) =>
       [items].flat().map(item => ({
         where: `menu ${menu}`,
-        command: Object(item).command
+        command: membersOf(item)["command"]
       }))
     ),
     ...entriesAt({
       contributes,
       key: "keybindings"
-    }).map(({ command }) => ({
+    }).map(entry => ({
       where: "a keybinding",
-      command
+      command: entry["command"]
     }))
   ];
   return referrals
     .filter(({ command }) => prefix !== "" && String(command).startsWith(`${prefix}.`))
-    .filter(({ command }) => !commands.has(command) && !registered.has(command))
+    .filter(({ command }) => !commands.has(command) && !registered.has(String(command)))
     .map(
       ({ where, command }) =>
         `${where} runs "${command}", which is not in contributes.commands and no command entrypoint registers`
@@ -272,10 +274,9 @@ function strayCommands({ contributes, definitions }: Reading) {
  * @returns One line each
  */
 export function checkContributions({ manifest, definitions }: { manifest: unknown; definitions: readonly object[] }) {
-  const { contributes = {}, activationEvents = [] } = Object(manifest);
   const reading = {
-    contributes,
-    activationEvents,
+    contributes: contributesOf(manifest),
+    activationEvents: itemsOf(membersOf(manifest)["activationEvents"]).filter(isString),
     definitions
   };
   return [...missingContributions(reading), ...missingActivations(reading), ...strayCommands(reading)];

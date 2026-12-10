@@ -13,7 +13,7 @@ export const PlanKind = Object.freeze({
   RESTART_HOST: "restart-host",
   /** Only a window reload applies it. */
   PENDING_RELOAD: "pending-reload"
-});
+} as const);
 /** How far a restart reaches. */
 export const RestartScope = Object.freeze({
   /** What the entrypoints hold the code of changed, so they all start anew along with the session. */
@@ -112,7 +112,7 @@ export interface RuntimeChange {
 }
 interface SwapPlan {
   /** Which plan it is. */
-  kind: "swap";
+  kind: typeof PlanKind.SWAP;
   /** Entrypoints no longer on disk. */
   stop: string[];
   /** Entrypoints to run a new generation of. */
@@ -129,7 +129,7 @@ interface SwapPlan {
 }
 interface RestartPlan {
   /** Which plan it is. */
-  kind: "restart-host";
+  kind: typeof PlanKind.RESTART_HOST;
   /** One of `RestartScope`. */
   scope: string;
   /** Why. */
@@ -139,7 +139,7 @@ interface RestartPlan {
 }
 interface ReloadPlan {
   /** Which plan it is. */
-  kind: "pending-reload";
+  kind: typeof PlanKind.PENDING_RELOAD;
   /** What waits for the reload. */
   reason: string;
 }
@@ -234,6 +234,31 @@ function planOf({ state, changes }: { state?: EditState; changes: { ids: string[
 }
 
 /** What a step answered with, checked to be a plan. */
-export const isPlan = lazyGuard(z =>
-  z.custom<ReturnType<typeof planSwap>>(value => typeof value === "object" && value !== null && "kind" in value)
-);
+export const isPlan = lazyGuard(z => {
+  const shape = z.union([
+    z.looseObject({
+      kind: z.literal(PlanKind.SWAP),
+      stop: z.array(z.string()),
+      start: z.array(
+        z.looseObject({
+          name: z.string(),
+          file: z.string()
+        })
+      ),
+      invalidate: z.array(z.string()),
+      isNoop: z.boolean(),
+      closesRelay: z.boolean()
+    }),
+    z.looseObject({
+      kind: z.literal(PlanKind.RESTART_HOST),
+      scope: z.string(),
+      restart: z.looseObject({}),
+      closesRelay: z.boolean()
+    }),
+    z.looseObject({
+      kind: z.literal(PlanKind.PENDING_RELOAD),
+      reason: z.string()
+    })
+  ]);
+  return z.custom<ReturnType<typeof planSwap>>(value => shape.safeParse(value).success);
+});

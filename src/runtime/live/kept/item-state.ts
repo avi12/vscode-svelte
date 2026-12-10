@@ -5,7 +5,7 @@
 import { isDeepStrictEqual } from "node:util";
 
 import type { Disposable } from "#runtime/live/generation/disposables.ts";
-import { membersOf } from "#runtime/live/kept/api-guards.ts";
+import { membersOf } from "#runtime/shared/zod/shapes.ts";
 import { createStore } from "#runtime/swap/kernel.ts";
 import type { Store } from "#runtime/swap/kernel.ts";
 

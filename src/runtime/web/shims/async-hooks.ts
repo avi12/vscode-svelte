@@ -1,3 +1,5 @@
+import { processWide } from "#runtime/shared/process-wide.ts";
+
 // What the runtime asks of `async_hooks`, in a web worker, which has none. The scope holds for the synchronous part of
 // what runs in it; the bridge has each `await` of a host module carry it on (`pauseScopes`, `resumeScopes`)
 
@@ -7,22 +9,15 @@ const STORAGES = Symbol.for("vscode-svelte.storages");
  * Every storage, whose stores an `await` carries. Shared by each version of the runtime, since what one of them made
  * is handed to the next.
  */
-const storages = sharedStorages();
+const storages = processWide({
+  key: STORAGES,
+  is: isStorages,
+  create: () => new Set<AsyncLocalStorage<unknown>>()
+});
 
 // Checked here rather than with zod, which the session provides only after this module has run
 function isStorages(value: unknown): value is Set<AsyncLocalStorage<unknown>> {
   return value instanceof Set;
-}
-
-function sharedStorages() {
-  const found: unknown = Object.getOwnPropertyDescriptor(globalThis, STORAGES)?.value;
-  if (isStorages(found)) {
-    return found;
-  }
-
-  const made = new Set<AsyncLocalStorage<unknown>>();
-  Object.assign(globalThis, { [STORAGES]: made });
-  return made;
 }
 
 /** The web worker's stand-in for Node's `AsyncLocalStorage`. */

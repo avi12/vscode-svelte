@@ -7,8 +7,9 @@ import type { CancellationToken, CustomDocument, CustomReadonlyEditorProvider, U
 
 import type { HandoffCustomEditorProvider } from "#entrypoint/define.ts";
 import type { OwningModule } from "#runtime/live/handles/registry.ts";
-import { isBackupProvider, isHandoffProvider, membersOf } from "#runtime/live/kept/api-guards.ts";
+import { isEditableProvider, isHandoffProvider } from "#runtime/live/kept/api-guards.ts";
 import { NEVER_CANCELLED } from "#runtime/live/surfaces/surfaces.ts";
+import { membersOf } from "#runtime/shared/zod/shapes.ts";
 
 import type { DocumentRecord } from "./document-record.ts";
 
@@ -58,7 +59,7 @@ export function canRestore({
 }) {
   const versions = [previous, next].map(provider => membersOf(provider)["handoffVersion"]);
   const isRefused = versions.every(version => typeof version === "number") && versions[0] !== versions[1];
-  return !isRefused && isBackupProvider(previous) && destination() !== undefined;
+  return !isRefused && isEditableProvider(previous) && destination() !== undefined;
 }
 
 /** `source` as `provider` opens it from its backup. */
@@ -77,7 +78,7 @@ async function openFromBackup({
 }) {
   const opener = record.openers.get(source);
   const folder = destination();
-  const canBackUp = isBackupProvider(opener) && folder !== undefined;
+  const canBackUp = isEditableProvider(opener) && folder !== undefined;
   if (!canBackUp) {
     throw new TypeError(`No backup can be taken of ${record.handle.uri}`);
   }

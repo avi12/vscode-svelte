@@ -4,6 +4,7 @@
 import * as vscode from "vscode";
 
 import type { ExtensionContext } from "#runtime/host/generations.ts";
+import { describeError } from "#runtime/host/log.ts";
 import type { ApiSlot } from "#runtime/swap/public-api.ts";
 
 import { ROUTE } from "./protocol.ts";
@@ -104,7 +105,7 @@ export function createWebLoader({ url }: { url: string }) {
         try {
           next = await fetchStart(url);
         } catch (error) {
-          startup.log(`Could not apply the changed web runtime\n${Object(error).stack ?? error}`);
+          startup.log(`Could not apply the changed web runtime\n${describeError(error)}`);
           // The running session stopped following only if released, so it starts to again
           const handed = await session.release([]);
           running = {
@@ -127,7 +128,7 @@ export function createWebLoader({ url }: { url: string }) {
             })
           };
         } catch (error) {
-          startup.log(`Could not apply the changed web runtime\n${Object(error).stack ?? error}`);
+          startup.log(`Could not apply the changed web runtime\n${describeError(error)}`);
           running = {
             start,
             session: await start({
@@ -145,7 +146,7 @@ export function createWebLoader({ url }: { url: string }) {
         };
       } catch (error) {
         startup.log(
-          `Could not start; run \`vscode-svelte dev --web\`, then reload the window\n${Object(error).stack ?? error}`
+          `Could not start; run \`vscode-svelte dev --web\`, then reload the window\n${describeError(error)}`
         );
         throw error;
       }

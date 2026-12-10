@@ -2,7 +2,8 @@
 
 import type { Uri } from "vscode";
 
-import { isUriClass, membersOf } from "#runtime/live/kept/api-guards.ts";
+import { isUriClass } from "#runtime/live/kept/api-guards.ts";
+import { membersOf } from "#runtime/shared/zod/shapes.ts";
 import type { Store } from "#runtime/swap/kernel.ts";
 
 declare module "#runtime/swap/kept-states.ts" {

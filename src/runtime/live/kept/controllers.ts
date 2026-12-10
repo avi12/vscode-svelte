@@ -2,10 +2,10 @@
 // and runs, comment threads, the commit message and resource groups, the picked kernel.
 
 import type { Generation } from "#runtime/live/generation/generation.ts";
+import { membersOf } from "#runtime/shared/zod/shapes.ts";
 import { createStore } from "#runtime/swap/kernel.ts";
 import type { Store } from "#runtime/swap/kernel.ts";
 
-import { membersOf } from "./api-guards.ts";
 import { createKeptResources, required } from "./resources.ts";
 import type { Entry, Resource } from "./resources.ts";
 

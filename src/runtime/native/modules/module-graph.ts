@@ -8,6 +8,7 @@ import { pathToFileURL } from "node:url";
 import type { HostModule } from "#runtime/host/module-graph.ts";
 import type { Handles } from "#runtime/live/handles/registry.ts";
 import type { PushedModule } from "#runtime/native/server/protocol.ts";
+import { processWide } from "#runtime/shared/process-wide.ts";
 
 import { graphHooks } from "./hooks.ts";
 import { hotPreamble, hotRegistry } from "./hot-context.ts";
@@ -68,9 +69,15 @@ interface GraphParts {
 
 /** The APIs of the graphs in this process, by token. */
 function apis() {
-  const shared = Object(globalThis);
-  shared[API_REGISTRY] ??= new Map();
-  return shared[API_REGISTRY];
+  return processWide({
+    key: API_REGISTRY,
+    is: isApis,
+    create: () => new Map<string, unknown>()
+  });
+}
+
+function isApis(value: unknown): value is Map<string, unknown> {
+  return value instanceof Map;
 }
 
 /** Whether a specifier names a file of the project rather than a package or a builtin. */

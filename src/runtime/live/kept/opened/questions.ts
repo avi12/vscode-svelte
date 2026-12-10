@@ -1,6 +1,6 @@
 // The kinds of questions, how two are told to be the same, and how an old answer maps onto what new code offers
 
-import { membersOf } from "#runtime/live/kept/api-guards.ts";
+import { membersOf } from "#runtime/shared/zod/shapes.ts";
 
 /** What a message shows after its text: options, then buttons. */
 const MESSAGE_EXTRAS = 1;

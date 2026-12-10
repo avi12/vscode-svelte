@@ -7,11 +7,11 @@ import { note } from "#runtime/native/modules/tracked/note-handle.ts";
 import type { OwnerOf } from "#runtime/native/modules/tracked/process-handles.ts";
 import type { Patch } from "#runtime/native/modules/tracked/process-handles.ts";
 import { lazyGuard } from "#runtime/shared/zod/guard.ts";
-import { isFunction, isObject } from "#runtime/shared/zod/shapes.ts";
+import { isFunction, isObject, membersOf } from "#runtime/shared/zod/shapes.ts";
 
 const isWatcher = lazyGuard(z =>
   z.custom<Pick<fileSystem.FSWatcher, "close" | "once">>(
-    value => typeof value === "object" && value !== null && "close" in value && "once" in value
+    value => typeof membersOf(value)["close"] === "function" && typeof membersOf(value)["once"] === "function"
   )
 );
 
@@ -20,9 +20,7 @@ const isConstructor = lazyGuard(z =>
 );
 
 const isEvents = lazyGuard(z =>
-  z.custom<AsyncIterable<unknown>>(
-    value => typeof value === "object" && value !== null && Symbol.asyncIterator in value
-  )
+  z.custom<AsyncIterable<unknown>>(value => typeof membersOf(value)[Symbol.asyncIterator] === "function")
 );
 
 /** Makes watchers and workers that a module starts end with it. */

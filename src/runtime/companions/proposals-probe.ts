@@ -1,3 +1,6 @@
+import { chatSessionsOf, contributesOf } from "#runtime/shared/zod/manifest.ts";
+import { isString, itemsOf, membersOf } from "#runtime/shared/zod/shapes.ts";
+
 // A dev companion that carries a gated contribution is written as a built-in extension (`isBuiltin`), which VS Code keeps
 // the proposed APIs of without a flag. This checks that it did: the companion is found in the extension host, and its
 // manifest still names the proposals the source declares
@@ -30,8 +33,7 @@ export interface ProbedHost {
 
 /** The API proposals that a manifest enables. */
 export function proposalsOf(packageJson: unknown) {
-  const proposals = Object(packageJson).enabledApiProposals;
-  return Array.isArray(proposals) ? proposals.filter(name => typeof name === "string") : [];
+  return itemsOf(membersOf(packageJson)["enabledApiProposals"]).filter(isString);
 }
 
 /** An installed extension that enables the proposals a probe can ask for. */
@@ -49,8 +51,7 @@ function findCarrier({
   const all = vscode.extensions?.all ?? [];
   return all.find(extension => {
     const isOwn = String(extension.id).toLowerCase() === ownId?.toLowerCase();
-    const sessions = Object(Object(extension.packageJSON).contributes).chatSessions;
-    return !isOwn && Array.isArray(sessions) && sessions.some(session => session?.type === type);
+    return !isOwn && chatSessionsOf(contributesOf(extension.packageJSON)).some(session => session.type === type);
   });
 }
 

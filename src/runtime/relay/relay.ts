@@ -8,6 +8,7 @@ import { retiredUnlessPending } from "#runtime/live/operations/invocations.ts";
 import { runnableCopy } from "#runtime/native/runnable-copy.ts";
 import type { Zod } from "#runtime/native/server/protocol.ts";
 
+import { isStreamBody } from "./body.ts";
 import { createConnection } from "./connection.ts";
 import type { Connection } from "./connection.ts";
 import { attempt, attemptAsync, RelayFailure } from "./failure.ts";
@@ -46,10 +47,9 @@ interface RelayParts {
 
 /** Whether what is asked can be sent again from its arguments: a stream cannot. */
 function isReplayable([input, init]: FetchArguments) {
-  const body = Object(init?.body);
-  const isStream = Symbol.asyncIterator in body || body instanceof ReadableStream;
+  const isStream = isStreamBody(init?.body);
   const isRequestBody = input instanceof Request && input.body !== null && init?.body === undefined;
-  const isNodeOnly = NODE_ONLY_OPTIONS.some(option => option in Object(init));
+  const isNodeOnly = NODE_ONLY_OPTIONS.some(option => option in (init ?? {}));
   return !isStream && !isRequestBody && !isNodeOnly;
 }
 

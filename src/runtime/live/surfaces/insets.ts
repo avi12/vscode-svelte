@@ -6,7 +6,8 @@ import type { Uri, Webview } from "vscode";
 import { createShownPages } from "#runtime/live/webviews/shown-pages.ts";
 import { pageSetters } from "#runtime/live/webviews/shown-pages.ts";
 import type { ShownPages } from "#runtime/live/webviews/shown-pages.ts";
-import { lazyGuard } from "#runtime/shared/zod/guard.ts";
+import { lazyShape } from "#runtime/shared/zod/guard.ts";
+import { method } from "#runtime/shared/zod/shapes.ts";
 import { createStore } from "#runtime/swap/kernel.ts";
 import type { Store } from "#runtime/swap/kernel.ts";
 
@@ -33,16 +34,14 @@ interface Inset {
   dispose(): unknown;
 }
 
-const isInset = lazyGuard(z =>
-  z.custom<Inset>(
-    value =>
-      typeof value === "object" &&
-      value !== null &&
-      "webview" in value &&
-      "onDidDispose" in value &&
-      typeof value.onDidDispose === "function"
-  )
-);
+const isInset = lazyShape<Inset>(z => ({
+  editor: z.optional(z.unknown()),
+  line: z.optional(z.unknown()),
+  height: z.optional(z.unknown()),
+  webview: z.looseObject({}),
+  onDidDispose: method(z),
+  dispose: method(z)
+}));
 
 /** The editor an inset is asked for in. */
 interface InsetEditor {

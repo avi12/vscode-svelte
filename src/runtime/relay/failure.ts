@@ -2,6 +2,7 @@
 // demands one at: `fetch` rejecting, a stream erroring, a handler of the extension's code
 
 import { ok } from "#runtime/host/state/result.ts";
+import { membersOf } from "#runtime/shared/zod/shapes.ts";
 
 import { FailureReason } from "./wire.generated.ts";
 
@@ -47,7 +48,7 @@ export type RelayResult<T> =
 
 /** A failed result with its reason. */
 export function fail({ reason, cause, message }: { reason: RelayReason; cause?: unknown; message?: string }) {
-  const [first = ""] = String(message ?? Object(cause).message ?? cause ?? reason).split("\n");
+  const [first = ""] = String(message ?? membersOf(cause)["message"] ?? cause ?? reason).split("\n");
 
   const error: Failed = {
     reason,

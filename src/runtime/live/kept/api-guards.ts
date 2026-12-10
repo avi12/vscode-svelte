@@ -4,25 +4,20 @@ import type {
   CancellationToken,
   CancellationTokenSource,
   CustomEditorProvider,
+  CustomReadonlyEditorProvider,
   Pseudoterminal,
   Uri,
   WebviewPanel
 } from "vscode";
+import type * as mini from "zod/mini";
 
 import type { HandoffCustomEditorProvider } from "#entrypoint/define.ts";
 import type { HandoffPseudoterminal } from "#entrypoint/registrations/ui.ts";
-import { lazyGuard } from "#runtime/shared/zod/guard.ts";
-import { isFunction, isObject } from "#runtime/shared/zod/shapes.ts";
+import { lazyGuard, lazyShape } from "#runtime/shared/zod/guard.ts";
+import { isFunction, membersOf, method } from "#runtime/shared/zod/shapes.ts";
 
 import type { Register } from "./opened/command-runs.ts";
 import type { Resource } from "./resources.ts";
-
-const NO_MEMBERS: Readonly<Record<PropertyKey, unknown>> = Object.freeze({});
-
-/** The members of a value whose shape is unknown; one that is no object has none. */
-export function membersOf(value: unknown) {
-  return isObject(value) ? value : NO_MEMBERS;
-}
 
 /** Calls the member of this name on its own object. */
 export function callMember({ target, name, args }: { target: unknown; name: string; args: unknown[] }) {
@@ -34,79 +29,103 @@ export function callMember({ target, name, args }: { target: unknown; name: stri
   return member.apply(target, args);
 }
 
-function hasMethods({ value, names }: { value: unknown; names: readonly string[] }) {
-  const members = membersOf(value);
-  return names.every(name => typeof members[name] === "function");
+/** Members that are called, by name. */
+function methods<Name extends string>({ z, names }: { z: typeof mini; names: readonly Name[] }) {
+  const shape = method(z);
+  return Object.fromEntries(names.map(name => [name, shape]));
 }
 
-function hasHandoff({ value, names }: { value: unknown; names: readonly string[] }) {
-  const hasVersion = typeof membersOf(value)["handoffVersion"] === "number";
-  return (
-    hasVersion &&
-    hasMethods({
-      value,
-      names
+const DOCUMENT_METHODS = ["openCustomDocument", "resolveCustomEditor"] as const;
+const EDIT_METHODS = [
+  "saveCustomDocument",
+  "saveCustomDocumentAs",
+  "revertCustomDocument",
+  "backupCustomDocument",
+  "onDidChangeCustomDocument"
+] as const;
+
+export const isDocumentProvider = lazyGuard(z => {
+  const shape = z.looseObject(
+    methods({
+      z,
+      names: DOCUMENT_METHODS
     })
   );
-}
+  return z.custom<CustomReadonlyEditorProvider>(value => shape.safeParse(value).success);
+});
 
-export const isResource = lazyGuard(z =>
-  z.custom<Resource>(value =>
-    hasMethods({
-      value,
-      names: ["dispose"]
+export const isEditableProvider = lazyGuard(z => {
+  const shape = z.looseObject(
+    methods({
+      z,
+      names: [...DOCUMENT_METHODS, ...EDIT_METHODS]
     })
-  )
-);
+  );
+  return z.custom<CustomEditorProvider>(value => shape.safeParse(value).success);
+});
+
+export const isResource = lazyShape<Resource>(z => ({
+  dispose: method(z),
+  exitStatus: z.optional(z.unknown()),
+  selector: z.optional(z.unknown())
+}));
 
 export const isCancellationSourceClass = lazyGuard(z =>
   z.custom<new () => CancellationTokenSource>(value => typeof value === "function")
 );
 
-export const isCancellationToken = lazyGuard(z =>
-  z.custom<CancellationToken>(value =>
-    hasMethods({
-      value,
-      names: ["onCancellationRequested"]
-    })
-  )
-);
+export const isCancellationToken = lazyShape<CancellationToken>(z => ({
+  isCancellationRequested: z.boolean(),
+  onCancellationRequested: method(z)
+}));
 
-export const isCommands = lazyGuard(z => z.custom<{ registerCommand?: Register }>(value => isObject(value)));
+export const isCommands = lazyShape<{ registerCommand?: Register }>(z => ({
+  registerCommand: z.optional(method(z))
+}));
 
-export const isPseudoterminal = lazyGuard(z => z.custom<Pseudoterminal>(value => isObject(value)));
+function pseudoterminalShape(z: typeof mini) {
+  return {
+    onDidWrite: method(z),
+    onDidOverrideDimensions: z.optional(method(z)),
+    onDidClose: z.optional(method(z)),
+    onDidChangeName: z.optional(method(z)),
+    open: method(z),
+    close: method(z),
+    handleInput: z.optional(method(z)),
+    setDimensions: z.optional(method(z))
+  };
+}
 
-export const isHandoffPseudoterminal = lazyGuard(z =>
-  z.custom<HandoffPseudoterminal>(value =>
-    hasHandoff({
-      value,
-      names: ["handoff", "adopt"]
-    })
-  )
-);
+export const isPseudoterminal = lazyShape<Pseudoterminal>(pseudoterminalShape);
 
-export const isHandoffProvider = lazyGuard(z =>
-  z.custom<HandoffCustomEditorProvider>(value =>
-    hasHandoff({
-      value,
-      names: ["handoff", "adopt", "undoEdit", "redoEdit"]
-    })
-  )
-);
+export const isHandoffPseudoterminal = lazyShape<HandoffPseudoterminal>(z => ({
+  ...pseudoterminalShape(z),
+  handoffVersion: z.number(),
+  handoff: method(z),
+  adopt: method(z)
+}));
 
-export const isBackupProvider = lazyGuard(z =>
-  z.custom<CustomEditorProvider>(value =>
-    hasMethods({
-      value,
-      names: ["backupCustomDocument"]
-    })
-  )
-);
+export const isHandoffProvider = lazyGuard(z => {
+  const shape = z.looseObject({
+    ...methods({
+      z,
+      names: [...DOCUMENT_METHODS, ...EDIT_METHODS, "handoff", "adopt", "undoEdit", "redoEdit"]
+    }),
+    handoffVersion: z.number()
+  });
+  return z.custom<HandoffCustomEditorProvider>(value => shape.safeParse(value).success);
+});
 
-export const isWebviewPanel = lazyGuard(z => z.custom<WebviewPanel>(value => isObject(value)));
+export const isWebviewPanel = lazyGuard(z => {
+  // Each is read only where it is there
+  const shape = z.looseObject({
+    webview: z.optional(z.looseObject({})),
+    onDidDispose: z.optional(method(z)),
+    dispose: z.optional(method(z))
+  });
+  return z.custom<WebviewPanel>(value => shape.safeParse(value).success);
+});
 
 export const isUriClass = lazyGuard(z =>
-  z.custom<Pick<typeof Uri, "joinPath">>(
-    value => (typeof value === "function" || isObject(value)) && "joinPath" in value
-  )
+  z.custom<Pick<typeof Uri, "joinPath">>(value => typeof membersOf(value)["joinPath"] === "function")
 );

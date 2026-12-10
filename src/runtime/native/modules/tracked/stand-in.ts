@@ -1,3 +1,5 @@
+import { membersOf } from "#runtime/shared/zod/shapes.ts";
+
 // The source of a module that stands for an object the loader holds, such as `vscode` or a tracked builtin
 
 /**
@@ -7,7 +9,7 @@
  */
 export function standInSource({ expression, value }: { expression: string; value: unknown }) {
   const names = Object.getOwnPropertyNames(value).filter(name => name !== "default");
-  const fallback = Object(value).default;
+  const fallback = membersOf(value)["default"];
   const hasOwnDefault = fallback !== undefined && fallback !== value;
   return [
     `const api = ${expression};`,

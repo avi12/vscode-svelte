@@ -5,8 +5,7 @@
 import { syncBuiltinESMExports } from "node:module";
 import timers from "node:timers";
 
-import { lazyGuard } from "#runtime/shared/zod/guard.ts";
-import { isFunction, isObject } from "#runtime/shared/zod/shapes.ts";
+import { isFunction, isMapOf, isObject } from "#runtime/shared/zod/shapes.ts";
 
 import { note } from "./note-handle.ts";
 import { patchProcesses } from "./patches/patch-processes.ts";
@@ -32,7 +31,7 @@ type Method = (this: unknown, ...args: unknown[]) => unknown;
 /** Where the patched functions find who asks, shared by every copy of this module. */
 const CLAIMANTS = Symbol.for("vscode-svelte.handle-claimants");
 
-const isClaimants = lazyGuard(z => z.custom<Map<string, Claimant>>(value => value instanceof Map));
+const isClaimants = isMapOf((value): value is Claimant => typeof value === "function");
 
 function installed() {
   const found: unknown = Object.getOwnPropertyDescriptor(globalThis, CLAIMANTS)?.value;
