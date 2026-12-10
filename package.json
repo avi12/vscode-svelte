@@ -21,7 +21,6 @@
     "./src/launch.ts",
     "./src/register-typescript.ts",
     "./src/commands/pages/runes/compiler-hook.ts",
-    "./scripts/release/bin-modules.ts",
     "./src/cli.ts",
     "./scripts/start.ts",
     "./src/commands/tasks/dev-task.ts",
@@ -91,8 +90,8 @@
     "gen:api": "cargo run --quiet --manifest-path tooling/Cargo.toml -p vscode-dev -- gen api",
     "gen:api:check": "cargo run --quiet --manifest-path tooling/Cargo.toml -p vscode-dev -- gen api --check",
     "matrix": "node scripts/hot-matrix/main.ts",
-    "pack": "node scripts/pack.ts",
-    "release:platform-package": "node scripts/release/platform-package.ts"
+    "pack": "cargo run --quiet --manifest-path tooling/Cargo.toml -p vscode-dev -- pack",
+    "release:platform-package": "cargo run --quiet --manifest-path tooling/Cargo.toml -p vscode-dev -- release platform-package"
   },
   "dependencies": {
     "@vscode/test-electron": "3.1.0",

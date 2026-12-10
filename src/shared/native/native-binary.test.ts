@@ -4,7 +4,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
 
-import { ensureServerBinary, refreshServerBinaries } from "./native-binary.ts";
+import { Binary, ensureServerBinary, refreshServerBinaries } from "./native-binary.ts";
+import distribution from "./platforms.json" with { type: "json" };
 import { executableName, platformPackageName } from "./platforms.ts";
 
 const workspace = mkdtempSync(path.join(tmpdir(), "vscode-hot-binary-"));
@@ -109,6 +110,10 @@ test("prefers the binary of the platform package over a build", () => {
     recursive: true,
     force: true
   });
+});
+
+test("the platform packages carry every binary", () => {
+  assert.deepEqual(distribution.binaries.toSorted(), Object.values(Binary).toSorted());
 });
 
 test("names the platform package when a published install has no binary", () => {

@@ -13,8 +13,6 @@
     "src/commands/build/side/task.ts",
     "src/shared/hot/*.ts",
     "scripts/start.ts",
-    "scripts/pack.ts",
-    "scripts/release/*.ts",
     "src/register-typescript.ts",
     "src/typescript-hook.ts",
     // Loaded by path into the pages server's processes
