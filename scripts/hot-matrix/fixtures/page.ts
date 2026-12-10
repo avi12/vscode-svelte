@@ -63,6 +63,7 @@ if (target) {
 
   import icon from "@/assets/page.svg";
 
+  import Badge from "./Badge.svelte";
   import { LOGIC } from "./logic.ts";
   import Scene from "./Scene.svelte";
 
@@ -117,6 +118,8 @@ if (target) {
 <img id="asset" src={icon} alt="" />
 <img id="public" src={publicUrl("public.svg")} alt="" />
 <button id="count" onclick={() => (count += 1)}>{count}</button>
+<p id="importer">importer-v1</p>
+<Badge />
 <Scene />
 
 <style>
@@ -124,6 +127,20 @@ if (target) {
     color: rgb(255 0 0);
   }
 </style>
+`,
+  "entrypoints/page/Badge.svelte": `<script lang="ts">
+  import { BADGE } from "./badge.ts";
+</script>
+
+<p id="badge">badge-v1 {BADGE}</p>
+
+<style>
+  #badge {
+    color: rgb(255 0 0);
+  }
+</style>
+`,
+  "entrypoints/page/badge.ts": `export const BADGE = "export-v1";
 `,
   "entrypoints/page/Scene.svelte": `<script lang="ts">
   import { keep, keepCanvas, placeCanvas, renderLoop, startWorker } from "vscode-svelte/page";
