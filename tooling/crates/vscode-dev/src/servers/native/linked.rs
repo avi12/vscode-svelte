@@ -1,5 +1,6 @@
-//! Which crates this program is built from: its own and each local one it links, as cargo resolves
-//! them, so an edit of a library builds it anew as an edit of its own sources does.
+//! Which crates a program is built from: its own and each local one it links, as cargo resolves
+//! them, so an edit of a library counts as an edit of the program's own sources, and an edit of
+//! any other crate does not.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -11,10 +12,12 @@ use vscode_sources::normalize;
 use crate::servers::native::sources::CRATES;
 use crate::support::framework;
 
-const PACKAGE: &str = env!("CARGO_PKG_NAME");
+/// This program's package.
+pub(super) const OWN: &str = env!("CARGO_PKG_NAME");
 
+/// The workspace's packages and what each depends on.
 #[derive(Deserialize)]
-struct Metadata {
+pub(super) struct Metadata {
     packages: Vec<Package>,
     resolve: Resolve,
 }
@@ -52,16 +55,19 @@ struct DependencyKind {
     kind: Option<String>,
 }
 
-/// The folders of this program's crate and the local ones it links, in `workspace`; `None` when
-/// cargo cannot say.
-pub(super) fn folders(workspace: &Path) -> Option<Vec<PathBuf>> {
+/// What cargo knows of `workspace`; `None` when it cannot say.
+pub(super) fn metadata(workspace: &Path) -> Option<Metadata> {
     let output = framework::background("cargo")
         .args(["metadata", "--format-version", "1", "--offline"])
         .current_dir(workspace)
         .stderr(Stdio::inherit())
         .output()
         .ok()?;
-    let metadata: Metadata = serde_json::from_slice(&output.stdout).ok()?;
+    serde_json::from_slice(&output.stdout).ok()
+}
+
+/// The folders of `package`'s crate and the local ones it links; `None` for an unknown package.
+pub(super) fn folders(metadata: &Metadata, package: &str) -> Option<Vec<PathBuf>> {
     let local = |id: &str| {
         metadata
             .packages
@@ -71,7 +77,7 @@ pub(super) fn folders(workspace: &Path) -> Option<Vec<PathBuf>> {
     let own = metadata
         .packages
         .iter()
-        .find(|package| package.name == PACKAGE && package.source.is_none())?;
+        .find(|found| found.name == package && found.source.is_none())?;
     let mut seen = BTreeSet::new();
     let mut pending = vec![own.id.as_str()];
     let mut found = Vec::new();
@@ -89,7 +95,7 @@ pub(super) fn folders(workspace: &Path) -> Option<Vec<PathBuf>> {
     Some(found)
 }
 
-/// Whether one of the `changed` sources of `workspaces` goes into this program: a file of a linked
+/// Whether one of the `changed` sources of `workspaces` goes into a program: a file of a linked
 /// crate, or of no crate, such as the lockfile. Any does while `linked` is unknown.
 pub(super) fn is_linked(
     changed: &[PathBuf],
@@ -109,7 +115,7 @@ pub(super) fn is_linked(
 
 #[cfg(test)]
 mod tests {
-    use crate::servers::native::linked::{folders, is_linked};
+    use crate::servers::native::linked::{folders, is_linked, metadata, OWN};
     use crate::servers::native::WORKSPACES;
     use crate::support::framework::{self, TOOLING_FOLDER};
 
@@ -117,7 +123,10 @@ mod tests {
     fn an_edit_of_a_linked_library_is_one_of_this_program() {
         let workspaces = WORKSPACES.map(|workspace| framework::folder().join(workspace));
         let [own, shared] = &workspaces;
-        let linked = folders(&framework::folder().join(TOOLING_FOLDER)).unwrap_or_default();
+        let found = metadata(&framework::folder().join(TOOLING_FOLDER));
+        let linked = found
+            .and_then(|found| folders(&found, OWN))
+            .unwrap_or_default();
         let is_own = |file| is_linked(&[file], &workspaces, Some(&linked));
         for file in [
             own.join("crates/vscode-dev/src/main.rs"),

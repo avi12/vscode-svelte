@@ -1,6 +1,10 @@
 //! An edit of the dev servers' Rust sources, vscode-svelte's or the core's, builds them again, and
 //! `dev` takes each rebuilt one live. One build runs at a time, with at most one waiting. An edit of
 //! what this program links is said too, so it builds itself anew.
+//!
+//! A server counts as rebuilt only when what it links was edited: cargo unifies the features of the
+//! packages one run selects, so a run of other packages than the last one writes a different binary
+//! from the same sources.
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Sender};
@@ -25,7 +29,7 @@ use sources::{server_sources, setting_folders, CARGO_FOLDER};
 const WORKSPACES: [&str; 2] = [TOOLING_FOLDER, "../intellij-svelte/tooling"];
 
 /// Which servers a build made anew.
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) struct Built {
     pub(crate) is_host_rebuilt: bool,
     pub(crate) is_pages_rebuilt: bool,
@@ -56,6 +60,16 @@ fn build(workspace: &Path, servers: &Servers) -> Option<Built> {
         is_pages_rebuilt: next_pages != pages,
         is_own_changed: false,
     })
+}
+
+/// What the edit of `changed` means of what cargo wrote: a program that links none of it is the
+/// same, whatever cargo did to its file.
+fn of_edit(written: Built, servers: &Servers, is_edited: impl Fn(&str) -> bool) -> Built {
+    Built {
+        is_host_rebuilt: written.is_host_rebuilt && is_edited(&servers.host.name),
+        is_pages_rebuilt: written.is_pages_rebuilt && is_edited(&servers.pages.name),
+        is_own_changed: is_edited(linked::OWN),
+    }
 }
 
 fn is_edit(path: &Path) -> bool {
@@ -109,18 +123,52 @@ pub(crate) fn watch_servers<T: Send + 'static>(
             }
             let built = build(&own, &servers);
             // Read after the build, which brings the lockfile up to date
-            let is_own = linked::is_linked(&changed, &workspaces, linked::folders(&own).as_deref());
-            let Some(built) = built.or_else(|| is_own.then(Built::default)) else {
-                continue;
+            let metadata = linked::metadata(&own);
+            let is_edited = |package: &str| {
+                let folders = metadata
+                    .as_ref()
+                    .and_then(|found| linked::folders(found, package));
+                linked::is_linked(&changed, &workspaces, folders.as_deref())
             };
-            let message = to_message(Built {
-                is_own_changed: is_own,
-                ..built
-            });
-            if sender.send(message).is_err() {
+            let next = of_edit(built.unwrap_or_default(), &servers, is_edited);
+            // A failed build still has this program build itself, which says what is wrong with it
+            if built.is_none() && !next.is_own_changed {
+                continue;
+            }
+            if sender.send(to_message(next)).is_err() {
                 return;
             }
         }
     });
     watchers
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tasks::answer::Server;
+
+    #[test]
+    fn a_server_that_links_none_of_the_edit_is_not_rebuilt() {
+        let server = |name: &str| Server {
+            name: name.to_owned(),
+            file: PathBuf::from(name),
+        };
+        let servers = Servers {
+            host: server("host"),
+            pages: server("pages"),
+            relay: server("relay"),
+        };
+        let written = Built {
+            is_host_rebuilt: true,
+            is_pages_rebuilt: true,
+            is_own_changed: false,
+        };
+        let expected = Built {
+            is_host_rebuilt: false,
+            is_pages_rebuilt: true,
+            is_own_changed: false,
+        };
+        assert_eq!(of_edit(written, &servers, |name| name == "pages"), expected);
+    }
 }
