@@ -18,7 +18,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { needsItsFiles } from "./detect.ts";
-import { createShipment, SHIPPED_MARKER } from "./shipment.ts";
+import { createShipment } from "./shipment.ts";
 
 const CLI = fileURLToPath(new URL("../../../cli.ts", import.meta.url));
 /** Where the fixture's packages really are, as in Bun's isolated layout. */
@@ -199,7 +199,7 @@ test("detection and shipping: unchanged files stay, stale ones go, a foreign nod
     await assert.rejects(ship(["wasm"]), /no build wrote/u);
     await ship([]);
     assert.ok(existsSync(path.join(out, "node_modules")));
-    assert.ok(!existsSync(path.join(out, "node_modules", SHIPPED_MARKER)));
+    assert.ok(!existsSync(path.join(out, "node_modules/.vscode-svelte-shipped")));
   } finally {
     rmSync(root, {
       recursive: true,

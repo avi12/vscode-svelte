@@ -10,7 +10,7 @@ const GYP_FILE = "binding.gyp";
 const PREBUILDS_FOLDER = "prebuilds";
 
 /** Native addons and WebAssembly modules. */
-export const BinaryExtension = {
+const BinaryExtension = {
   ADDON: ".node",
   WASM: ".wasm"
 } as const;
