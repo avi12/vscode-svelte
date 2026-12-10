@@ -84,7 +84,7 @@ export function createCore(vscode: typeof vscodeTypes) {
  * The running session's code over the core's store: what the entrypoints hold keeps its identity and runs this code.
  */
 export function bindCore({
-  core: { store, ports },
+  core,
   vscode,
   context,
   options
@@ -94,6 +94,9 @@ export function bindCore({
   context: ExtensionContext;
   options: LoaderOptions;
 }) {
+  // This version's kernel over what the previous one kept
+  core.store = createStore(core.store.data);
+  const { store, ports } = core;
   const l10n = createL10n({
     vscode,
     root: options.root,

@@ -188,7 +188,7 @@ function defineGuardTests() {
       change: original =>
         `${original}\nmodule.exports.activateEntrypoint = () => { throw new Error("no activation"); };\n`,
       // Held by the entrypoints too, so they start anew under it
-      modules: ["entrypoints/lifecycle.cjs", "swap/kernel.cjs"]
+      modules: ["entrypoints/lifecycle.cjs", "swap/store-data.cjs"]
     });
     await saveFixed("entrypoints/lifecycle.cjs");
   });

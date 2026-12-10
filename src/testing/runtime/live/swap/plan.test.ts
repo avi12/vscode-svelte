@@ -103,8 +103,8 @@ const RUNTIME: Record<string, RuntimeChange> = {
     modules: ["live/surfaces/views.cjs"],
     restart: SWAP
   },
-  "the kernel the entrypoints hold": {
-    modules: ["swap/kernel.cjs"],
+  "the store data the entrypoints hold": {
+    modules: ["swap/store-data.cjs"],
     restart: SWAP
   },
   "the module runner": {
@@ -192,11 +192,11 @@ describe("planSwap decisions", () => {
       }
     ],
     [
-      "the kernel restarts everything",
+      "the store data restarts everything",
       () =>
         planSwap({
           changes: {
-            modules: ["swap/kernel.cjs"],
+            modules: ["swap/store-data.cjs"],
             restart: SWAP
           }
         }),

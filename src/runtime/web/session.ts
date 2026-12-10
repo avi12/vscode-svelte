@@ -96,6 +96,7 @@ export async function start({ url, context, exports, log, replace, handed: relea
   let hello = await bridge.hello();
   const handed = await takeOver(isWebCore(released) ? released : undefined);
   const core = handed ?? createWebCore(hello);
+  core.store = createStore(core.store.data);
   const { store, ports } = core;
   const live = createLiveApi({
     hasPageClient: true,
@@ -110,7 +111,7 @@ export async function start({ url, context, exports, log, replace, handed: relea
   });
   const clock = createGenerationClock(store);
   const relay = createWebRelay({
-    store: core.store,
+    store,
     clock,
     currentScope: live.currentScope
   });

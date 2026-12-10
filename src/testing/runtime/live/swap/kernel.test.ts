@@ -129,3 +129,21 @@ test("a proxy's traps and a facade's members follow the newest implementation", 
   assert.equal(facade.html, "second two");
   assert.equal(facade.read(), "second two");
 });
+
+test("what a store handed out runs through the kernel that takes its data over", () => {
+  const first = createStore();
+  const { greet } = first.escape({
+    prefix: "taken",
+    functions: {
+      greet: () => "first"
+    }
+  });
+  const next = createStore(first.data);
+  next.escape({
+    prefix: "taken",
+    functions: {
+      greet: () => "next"
+    }
+  });
+  assert.equal(greet(), "next");
+});

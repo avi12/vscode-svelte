@@ -70,7 +70,7 @@ ${JSON.stringify(change)}`
 
   it("starts the entrypoints anew when what they hold changes", async () => {
     await replaceRuntime({
-      modules: ["swap/kernel.cjs"],
+      modules: ["swap/store-data.cjs"],
       signal: 2
     });
     await waitFor({

@@ -114,7 +114,7 @@ async function takenOver(context: Context) {
   }
 
   await answers("before-the-swap");
-  for (const file of ["src/runtime/host/session.ts", "src/runtime/relay/relay.ts"]) {
+  for (const file of ["src/runtime/host/session.ts", "src/runtime/relay/relay.ts", "src/runtime/swap/kernel.ts"]) {
     const marker = `matrix-${path.basename(file, ".ts")}`;
     await whileAppended({
       file,
@@ -235,7 +235,7 @@ export const frameworkCases: Case[] = [
     run: liveModuleTakenOver
   },
   {
-    change: "loader runtime: modules taken over under the running entrypoints (host/, relay/)",
+    change: "loader runtime: modules taken over under the running entrypoints (host/, relay/, swap/)",
     run: takenOver
   },
   {

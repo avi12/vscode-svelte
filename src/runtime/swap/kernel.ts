@@ -1,21 +1,32 @@
 // What lets the live modules be swapped under the running entrypoints: their state, and a stable stand-in for every
 // function that leaves them, which looks up the newest implementation by name. Running code and VS Code hold the
-// stand-ins made here, so a change of this file restarts the entrypoints
+// stand-ins, which forward to the store's data, so a newer version of this file takes the store over
 
 import type { Facade, Getters, Methods, Setters, Traps } from "./facade-types.ts";
 import type { KeptStates } from "./kept-states.ts";
 import { hasMembers, isStandInFor } from "./stand-in.ts";
+import { standIn, trapOf } from "./store-data.ts";
+import type { Call, StoreData } from "./store-data.ts";
 
-/** Any function, as far as calling it with a `this` goes. */
-interface Invocable {
-  apply(self: unknown, args: unknown[]): unknown;
+function emptyData() {
+  const data: StoreData = {
+    states: {},
+    implementations: new Map(),
+    escaped: new Map(),
+    run(call) {
+      throw new TypeError(`No kernel runs ${call.name}`);
+    }
+  };
+  return data;
 }
 
-/** The state and implementations handed from one version of the live modules to the next. Names are global to a store. */
-export function createStore() {
-  const states: { [Name in keyof KeptStates]?: KeptStates[Name] } = {};
-  const implementations: Map<string, Invocable> = new Map();
-  const escaped: Map<string, (...args: unknown[]) => unknown> = new Map();
+/**
+ * A store over `data`, which an earlier version's store made: what that one handed out runs through this one from now
+ * on.
+ */
+export function createStore(data = emptyData()) {
+  const { states, implementations, escaped } = data;
+  data.run = ({ name, leading, self, args }: Call) => latest(name).apply(self, [...leading, ...args]);
 
   function latest(name: string) {
     const implementation = implementations.get(name);
@@ -24,13 +35,6 @@ export function createStore() {
     }
 
     return implementation;
-  }
-
-  /** A function that runs the newest implementation of `name`, with `leading` before its own arguments. */
-  function calling({ name, leading }: { name: string; leading: unknown[] }) {
-    return function (this: unknown, ...args: unknown[]) {
-      return latest(name).apply(this, [...leading, ...args]);
-    };
   }
 
   /** The state of this name, made once for the store's lifetime. */
@@ -50,7 +54,8 @@ export function createStore() {
   }) {
     implementations.set(name, implementation);
     return (record: Bound) => {
-      const bound: unknown = calling({
+      const bound: unknown = standIn({
+        data,
         name,
         leading: [record]
       });
@@ -68,16 +73,15 @@ export function createStore() {
 
   /** The one stand-in of the function of this name. */
   function standInOf(name: string) {
-    let standIn = escaped.get(name);
-    if (!standIn) {
-      standIn = calling({
+    const found =
+      escaped.get(name) ??
+      standIn({
+        data,
         name,
         leading: []
       });
-      escaped.set(name, standIn);
-    }
-
-    return standIn;
+    escaped.set(name, found);
+    return found;
   }
 
   /** One stand-in per function, the same for every version. */
@@ -124,13 +128,7 @@ export function createStore() {
       functions: traps
     });
     return <Target extends object>({ record, target }: { record: Bound; target: Target }) => {
-      const handler = Object.fromEntries(
-        [...makers].map(([trap, make]) => {
-          const run = make(record);
-          // Past the target, which the record stands for
-          return [trap, (_target: unknown, ...args: unknown[]) => run(...args)];
-        })
-      );
+      const handler = Object.fromEntries([...makers].map(([trap, make]) => [trap, trapOf(make(record))]));
       return new Proxy<Target>(target, handler);
     };
   }
@@ -186,6 +184,7 @@ export function createStore() {
   }
 
   return {
+    data,
     state,
     delegating,
     escape,
