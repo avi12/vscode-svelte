@@ -699,8 +699,9 @@ From `vscode-svelte/components`. Each also takes its element's own attributes, e
 | `Checkbox`         | `checked?` (bind), `indeterminate?` (bind), `description?`, `children`                    |
 | `RadioGroup`       | `label`, `options`, `value?` (bind)                                                       |
 | `SegmentedControl` | `label`, `options` (`Segment[]`), `value?` (bind), `onselect?`                            |
-| `Select`           | `label`, `options` (`Option[]`), `value?` (bind), `description?`, `error?`                |
+| `Select`           | `label`, `hideLabel?`, `options` (`(Option \| OptionGroup)[]`), `value?`, `icon?`         |
 | `TextField`        | `label`, `value?` (bind), `type?` (`TextFieldType`), `description?`, `error?`             |
+| `TreeSelect`       | `label`, `options`, `value?` (bind), `icon?`, `onselect?`, `search?`                      |
 | `TextArea`         | `label`, `hideLabel?`, `value?` (bind), `element?`, `autoGrow?`, `description?`, `error?` |
 | `Badge`            | `children`                                                                                |
 | `ProgressBar`      | `label`, `value?` (omit while unknown), `max?` (100)                                      |
@@ -712,6 +713,8 @@ From `vscode-svelte/components`. Each also takes its element's own attributes, e
 | `MenuItem`         | `checked?`, `keepOpen?`, `label?`, `description?`, `children`                             |
 | `Table`            | `columns` (`TableColumn[]`), `rows`, `caption?`, `hideCaption?`, `heading?`, `cell?`      |
 | `Tabs`             | `label`, `tabs` (`TabItem[]`), `selected?` (bind), `panel(id)`                            |
+
+`tooltip(text)` is an attachment, VS Code’s hover in place of `title`: `<button {@attach tooltip(text)}>`
 
 Value sets: `ButtonAppearance`, `TextFieldType`, `MenuDirection`, `MenuAlign`, `LiveRegionRole`; shapes: `Option`,
 `Segment`, `TabItem`, `TableColumn`
