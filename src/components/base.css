@@ -65,3 +65,60 @@
   font-family: var(--vscode-font-family);
   font-size: var(--vscode-font-size);
 }
+
+/* VS Code's own wait before a hover shows, and the time the pointer has to move onto it */
+[interestfor^="vscode-svelte-tooltip-"] {
+  interest-delay: 500ms 100ms;
+}
+
+/* `tooltip`: VS Code's hover, above its element, or below when there is no room */
+.vscode-svelte-tooltip {
+  position: fixed;
+  inset: auto;
+
+  /* A popover clips by default, which would cut off what covers the gap below */
+  overflow: visible;
+  max-width: min(calc(100vw - 8px), 50em);
+  margin: 4px;
+  padding-block: 2px;
+  padding-inline: 8px;
+  border: 1px solid var(--vscode-editorHoverWidget-border, var(--vscode-contrastBorder, transparent));
+  border-radius: 3px;
+  background: var(--vscode-editorHoverWidget-background);
+  color: var(--vscode-editorHoverWidget-foreground);
+  box-shadow: 0 2px 8px var(--vscode-widget-shadow, transparent);
+  font-family: var(--vscode-svelte-font-family, var(--vscode-font-family));
+  font-size: calc(var(--vscode-svelte-font-size, var(--vscode-font-size)) - 1px);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  position-area: block-start;
+  position-try-fallbacks: flip-block, --vscode-svelte-tooltip-start, --vscode-svelte-tooltip-end;
+}
+
+/* Covers the gap to the element, so the pointer can move onto the hover */
+.vscode-svelte-tooltip::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset-block: -6px;
+  inset-inline: 0;
+}
+
+/* Where the browser does not show it itself, it has no delay of its own */
+.vscode-svelte-tooltip[data-delayed]:popover-open {
+  animation: vscode-svelte-tooltip-in 0s 500ms backwards;
+}
+
+@keyframes vscode-svelte-tooltip-in {
+  from {
+    visibility: hidden;
+  }
+}
+
+@position-try --vscode-svelte-tooltip-start {
+  position-area: block-start span-inline-end;
+}
+
+@position-try --vscode-svelte-tooltip-end {
+  position-area: block-start span-inline-start;
+}

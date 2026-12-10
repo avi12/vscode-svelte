@@ -3,6 +3,7 @@ export { default as Badge } from "./feedback/Badge.svelte";
 export { default as LiveRegion } from "./feedback/LiveRegion.svelte";
 export { default as ProgressBar } from "./feedback/ProgressBar.svelte";
 export { default as ProgressRing } from "./feedback/ProgressRing.svelte";
+export { tooltip } from "./feedback/tooltip.ts";
 export { default as Button } from "./forms/Button.svelte";
 export { default as Checkbox } from "./forms/Checkbox.svelte";
 export { default as IconButton } from "./forms/IconButton.svelte";
