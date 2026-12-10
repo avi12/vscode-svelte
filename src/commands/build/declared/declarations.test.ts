@@ -155,7 +155,7 @@ test("views, view containers and menus are declared beside their providers and c
   });
 });
 
-test("a view, a container or a menu entry declared twice stops the build", () => {
+test("a view or a container declared twice, or an unknown menu, stops the build", () => {
   const tree = {
     kind: "treeDataProvider",
     viewId: "sample.tree",
@@ -182,19 +182,6 @@ test("a view, a container or a menu entry declared twice stops the build", () =>
         }
       ]),
     /view container box/u
-  );
-  assert.throws(
-    () =>
-      declarationsOf([
-        {
-          kind: "command",
-          command: "sample.go",
-          menus: {
-            "editor/title": [{ group: "navigation" }, { group: "navigation" }]
-          }
-        }
-      ]),
-    /menu entry/u
   );
   assert.throws(() =>
     declarationsOf([

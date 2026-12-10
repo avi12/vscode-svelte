@@ -13,8 +13,8 @@ import { rootAliases } from "#runtime/host/root-alias.ts";
 import { hostConfigFile } from "#shared/config.ts";
 import type { ConfiguredExtension } from "#shared/config.ts";
 import { entrypointsOf } from "#shared/entrypoints.ts";
-import { writeDeclarations } from "#shared/manifest/declared.ts";
 import { MANIFEST_FILE, readManifest } from "#shared/manifest/manifest.ts";
+import { writeDeclarations } from "#shared/manifest/write.ts";
 import { sideEntrypointsOf, SideKind } from "#shared/side-entries.ts";
 import { importHostVite } from "#shared/vite/own-vite.ts";
 

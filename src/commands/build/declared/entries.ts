@@ -3,7 +3,6 @@
 import * as z from "zod";
 
 import { EntrypointKind, TYPESCRIPT_PLUGIN_KIND } from "#entrypoint/kinds.ts";
-import { menuIdentity } from "#shared/manifest/merge.ts";
 import type { Declarations } from "#shared/manifest/model.ts";
 
 import {
@@ -314,10 +313,6 @@ export function declarationsOf(definitions: readonly unknown[]) {
   assertUnique({
     what: "view container",
     names: viewsContainers.map(({ entry }) => entry.id)
-  });
-  assertUnique({
-    what: "menu entry",
-    names: menus.map(menuIdentity)
   });
   const customEditors = definitions.flatMap(customEditorDeclarations);
   const notebooks = definitions.flatMap(notebookDeclarations);
