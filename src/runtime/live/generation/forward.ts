@@ -69,8 +69,12 @@ export function createForward(store: Store) {
    * A proxy answering for `real` from an empty target: VS Code freezes its namespaces, and the proxy invariants forbid
    * a proxy over a frozen object from answering anything but that object's own values.
    */
-  function forward<Stood extends object = Record<PropertyKey, unknown>>(record: Forwarded) {
-    return proxied<Stood>(record);
+  function forward(record: Forwarded) {
+    const target: Record<PropertyKey, unknown> = {};
+    return proxied({
+      record,
+      target
+    });
   }
 
   return forward;

@@ -12,6 +12,15 @@ import { isObject } from "#runtime/shared/zod/shapes.ts";
 import { createStore } from "#runtime/swap/kernel.ts";
 import type { Store } from "#runtime/swap/kernel.ts";
 
+declare module "#runtime/swap/kept-states.ts" {
+  interface KeptStates {
+    l10n: {
+      location: string | undefined;
+      bundle: Bundle | undefined;
+    };
+  }
+}
+
 /** The display language VS Code loads no bundle for. */
 const DEFAULT_LANGUAGE = "en";
 const MANIFEST_FILE = "package.json";
@@ -88,10 +97,7 @@ export function createL10n({
   }
 
   const manifest = path.join(root, MANIFEST_FILE);
-  const state = store.state<{
-    location: string | undefined;
-    bundle: Bundle | undefined;
-  }>({
+  const state = store.state({
     name: "l10n",
     create: () => ({
       /** Where the manifest says the bundle is, read or not. */

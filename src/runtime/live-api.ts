@@ -24,6 +24,20 @@ import type * as markdownStringTypes from "./live/webviews/markdown-string.ts";
 import { lazyGuard } from "./shared/zod/guard.ts";
 import { createStore } from "./swap/kernel.ts";
 import type { Store } from "./swap/kernel.ts";
+import { isStandInFor } from "./swap/stand-in.ts";
+
+declare module "#runtime/swap/kept-states.ts" {
+  interface KeptStates {
+    "api.shell": {
+      holder: { resolve: () => object };
+      proxy: object;
+    };
+    api: {
+      record: Forwarded;
+      proxy: object;
+    };
+  }
+}
 
 function ownModule() {
   const loaded: typeof ownTypes = require("./live/extensions/own.ts");
@@ -46,7 +60,7 @@ function invocationsModule() {
 }
 /** VS Code's classes the live API makes or extends. */
 type VscodeClasses = Record<"Disposable", new (callOnDispose: () => unknown) => Disposable> &
-  Record<"EventEmitter", new () => EventEmitter<unknown>> &
+  Record<"EventEmitter", new <Fired>() => EventEmitter<Fired>> &
   Partial<Record<"ExtensionMode", typeof ExtensionMode>> &
   Partial<Record<"MarkdownString", MarkdownClass>> &
   Partial<Record<"Uri", unknown>>;
@@ -174,7 +188,15 @@ export function createLiveApi<Module extends VscodeModule>(parts: {
     }
   });
 
+  const isStood = isStandInFor(vscode);
+  function isApi(value: object): value is Api {
+    return isStood(value);
+  }
   const api = shell.proxy;
+  if (!isApi(api)) {
+    throw new TypeError("There is no live API");
+  }
+
   shell.holder.resolve = lazily(() => {
     const { forward, answers } = forwarding.get();
     const root = store.state({
@@ -187,7 +209,7 @@ export function createLiveApi<Module extends VscodeModule>(parts: {
         };
         return {
           record,
-          proxy: forward<Api>(record)
+          proxy: forward(record)
         };
       }
     });
@@ -244,13 +266,20 @@ export function createLiveApi<Module extends VscodeModule>(parts: {
         subscriptions
       })
     };
-    return Object.keys(extra).length === 0
-      ? wrapped
-      : forwarding.get().forward<Context>({
-          real: wrapped,
-          extra,
-          answer: forwarding.get().answers.untouched
-        });
+    if (Object.keys(extra).length === 0) {
+      return wrapped;
+    }
+
+    const overridden = forwarding.get().forward({
+      real: wrapped,
+      extra,
+      answer: forwarding.get().answers.untouched
+    });
+    if (!isStandInFor(wrapped)(overridden)) {
+      throw new TypeError("There is no live context");
+    }
+
+    return overridden;
   }
 
   /**

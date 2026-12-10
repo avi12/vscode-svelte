@@ -3,19 +3,9 @@
 import { describeError } from "#runtime/host/log.ts";
 import type { Log } from "#runtime/host/log.ts";
 import { refreshMarkdown } from "#runtime/swap/public-api.ts";
-import type { ApiSlot, CommandRunner } from "#runtime/swap/public-api.ts";
-import { isTypedAs } from "#runtime/swap/stand-in-type.ts";
+import type { ApiSlot } from "#runtime/swap/public-api.ts";
 
 import type { ExtensionContext, LiveGenerations } from "./types.ts";
-
-/** The live `vscode`, as what runs its commands. */
-function commandRunnerOf(api: unknown) {
-  if (!isTypedAs<CommandRunner>(api)) {
-    throw new TypeError("There is no live API");
-  }
-
-  return api;
-}
 
 /**
  * Makes what moves the open views to the new generation.
@@ -36,7 +26,7 @@ export function createViewAdopter({
     refreshMarkdown({
       slot,
       context,
-      vscode: commandRunnerOf(live.api),
+      vscode: live.api,
       extensions: live.extensions,
       log
     });

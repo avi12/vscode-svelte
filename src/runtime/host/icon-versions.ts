@@ -9,12 +9,12 @@ import path from "node:path";
 import { isImageFile } from "#runtime/live/kept/views/icon-files.ts";
 import { lazyGuard } from "#runtime/shared/zod/guard.ts";
 import { isObject, isString } from "#runtime/shared/zod/shapes.ts";
-import { isTypedAs } from "#runtime/swap/stand-in-type.ts";
+import { hasMembers } from "#runtime/swap/stand-in.ts";
 
 const COPIES_FOLDER = path.join(tmpdir(), "vscode-svelte-icons");
 const HASH_LENGTH = 16;
 
-/** An icon as VS Code is given it: a path becomes the `Uri` of its copy. */
+/** An icon with each image file of it a `Uri`. */
 type VersionedIcon<Icon, Uri> = Icon extends string
   ? Uri
   : Icon extends {
@@ -116,10 +116,10 @@ export function createIconVersions<Uri>({
     return Object.assign(copy, item, { iconPath });
   }
 
-  return <Item>(item: Item) => {
+  return <Item extends object>(item: Item) => {
     const versionedCopy: unknown = versionedItem(item);
-    const isHandedOut = isTypedAs<VersionedItem<Item, Uri>>(versionedCopy);
-    if (!isHandedOut) {
+    const isHandedOut = hasMembers<VersionedItem<Item, Uri>>(Object.keys(item));
+    if (!isHandedOut(versionedCopy)) {
       throw new TypeError("No tree item to hand out");
     }
 

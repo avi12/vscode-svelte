@@ -8,6 +8,12 @@ import type { GenerationClock } from "#runtime/relay/generation-clock.ts";
 import { createStore } from "#runtime/swap/kernel.ts";
 import type { Store } from "#runtime/swap/kernel.ts";
 
+declare module "#runtime/swap/kept-states.ts" {
+  interface KeptStates {
+    "webRelay.inFlight": Map<string, Held>;
+  }
+}
+
 /** The largest request body compared; a request with a larger one, or with a stream, is its caller's alone. */
 const MAX_REQUEST_BYTES = 8 * 1024 * 1024;
 /** How long a response that only a retired generation waited for is held for a later one. */

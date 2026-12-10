@@ -4,6 +4,16 @@
 import { createStore } from "#runtime/swap/kernel.ts";
 import type { Store } from "#runtime/swap/kernel.ts";
 
+declare module "#runtime/swap/kept-states.ts" {
+  interface KeptStates {
+    orphanPanels: {
+      opened: Set<string>;
+      leftBehind: Tab[];
+      restored: Set<string>;
+    };
+  }
+}
+
 /** Where the view types of the opened panels are kept, in the workspace's state. */
 const STATE_KEY = "vscodeSvelte.panelViewTypes";
 /** What VS Code puts before a panel's view type in its tab. */

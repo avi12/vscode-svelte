@@ -13,6 +13,25 @@ import type { Surfaces } from "#runtime/live/surfaces/surfaces.ts";
 import { createStore } from "#runtime/swap/kernel.ts";
 import type { Store } from "#runtime/swap/kernel.ts";
 
+declare module "#runtime/swap/kept-states.ts" {
+  interface KeptStates {
+    panels: {
+      closed: WeakSet<Panel>;
+      entries: Set<Entry<Panel>>;
+      openings: WeakMap<
+        Panel,
+        {
+          viewType: string;
+          origin: Run | undefined;
+        }
+      >;
+      /** By view type. */
+      serializers: Map<string, Serializer>;
+    };
+    "panels.pageStates": WeakMap<Panel, unknown>;
+  }
+}
+
 type Panel = WebviewPanel;
 
 interface Serializer {

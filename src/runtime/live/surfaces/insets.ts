@@ -10,6 +10,16 @@ import { lazyGuard } from "#runtime/shared/zod/guard.ts";
 import { createStore } from "#runtime/swap/kernel.ts";
 import type { Store } from "#runtime/swap/kernel.ts";
 
+declare module "#runtime/swap/kept-states.ts" {
+  interface KeptStates {
+    insets: {
+      insets: Map<string, Held>;
+      isSwapping: boolean;
+      timer: ReturnType<typeof setTimeout> | undefined;
+    };
+  }
+}
+
 /** How long the next generation has to ask for an inset again; it may open its editor first. */
 export const HELD_MILLISECONDS = 3000;
 
@@ -63,11 +73,7 @@ export function createInsetKeeper({
   store?: Store;
   pages?: ShownPages;
 }) {
-  const state = store.state<{
-    insets: Map<string, Held>;
-    isSwapping: boolean;
-    timer: ReturnType<typeof setTimeout> | undefined;
-  }>({
+  const state = store.state({
     name: "insets",
     create: () => ({
       insets: new Map<string, Held>(),

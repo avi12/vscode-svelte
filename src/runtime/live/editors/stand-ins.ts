@@ -8,19 +8,18 @@ import type {
   CustomEditorProvider,
   CustomReadonlyEditorProvider,
   CustomTextEditorProvider,
-  EventEmitter,
   TextDocument,
   Uri,
   WebviewPanel
 } from "vscode";
 
 import type { createCustomDocuments } from "#runtime/live/custom/custom-documents.ts";
+import type { ChangeEmitter } from "#runtime/live/custom/document-record.ts";
 import { found, Missing, missing, orThrow } from "#runtime/live/custom/outcome.ts";
 import type { Surfaces } from "#runtime/live/surfaces/surfaces.ts";
 import type { KeptType, ResolveParts } from "#runtime/live/surfaces/surfaces.ts";
 import { lazyGuard } from "#runtime/shared/zod/guard.ts";
 import type { Store } from "#runtime/swap/kernel.ts";
-import { isTypedAs } from "#runtime/swap/stand-in-type.ts";
 
 type TextProvider = CustomTextEditorProvider;
 type ReadonlyProvider = CustomReadonlyEditorProvider;
@@ -29,7 +28,6 @@ type EditableProvider = CustomEditorProvider;
 type Token = CancellationToken;
 
 type Documents = ReturnType<typeof createCustomDocuments>;
-type ChangeEmitter = EventEmitter<unknown>;
 
 const isDocumentProvider = lazyGuard(z =>
   z.custom<EditableProvider>(value => typeof value === "object" && value !== null)
@@ -233,15 +231,9 @@ export function documentStandIns({
       return readonly;
     }
 
-    const { event } = changes;
-    // What the emitter fires is what VS Code's event takes, as `changeOf` makes it
-    if (!isTypedAs<EditableProvider["onDidChangeCustomDocument"]>(event)) {
-      throw new TypeError("No change event");
-    }
-
     const editable: EditableProvider = {
       ...readonly,
-      onDidChangeCustomDocument: event,
+      onDidChangeCustomDocument: changes.event,
       saveCustomDocument: save(kept),
       saveCustomDocumentAs: saveAs(kept),
       revertCustomDocument: revert(kept),

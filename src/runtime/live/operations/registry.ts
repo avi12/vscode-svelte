@@ -13,6 +13,17 @@ import { currentInvocation, invoke } from "./invocations.ts";
 import { AbortCause, DEFAULT_MAX_OPERATION_MINUTES, OperationKind, SwapPolicy } from "./kinds.ts";
 import type { Operation, OperationKindName, SwapPolicyName } from "./kinds.ts";
 
+declare module "#runtime/swap/kept-states.ts" {
+  interface KeptStates {
+    operations: {
+      slots: Map<number, Entry>;
+      next: number;
+      limit: number;
+      listeners: Set<(operation: Operation) => void>;
+    };
+  }
+}
+
 // The timers as they are when this loads, before any patch, as the bound is no handle of a generation
 const { setTimeout: nativeSetTimeout, clearTimeout: nativeClearTimeout } = globalThis;
 const MINUTE_MS = 60_000;

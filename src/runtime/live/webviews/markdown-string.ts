@@ -1,7 +1,7 @@
 // VS Code's `MarkdownString` as host modules get it under dev: a `command:` link that names the extension reaches the
 // companion that holds what it asks for when it is clicked, as `executeCommand` does
 
-import { isTypedAs } from "#runtime/swap/stand-in-type.ts";
+import { lazyGuard } from "#runtime/shared/zod/guard.ts";
 
 import type { createLinkCommands } from "./command-links.ts";
 
@@ -19,8 +19,15 @@ type Trust = boolean | { readonly enabledCommands: readonly string[] } | undefin
 /** VS Code's class, as the module has it. */
 export type MarkdownClass = new (value?: string, supportThemeIcons?: boolean) => object;
 
-/** The same class as this extends it. */
-type ExtendedClass = new (value?: string, ...rest: unknown[]) => MarkdownBase;
+/**
+ * Whether a subclass can override what this does: VS Code declares those members as fields, which this has as accessors,
+ * which a subclass can override in the types.
+ */
+const isExtendable = lazyGuard(z =>
+  z.custom<new (value?: string, supportThemeIcons?: boolean) => MarkdownBase>(
+    value => typeof value === "function" && typeof value.prototype?.appendMarkdown === "function"
+  )
+);
 
 /** Makes the `MarkdownString` host modules get. */
 export function createMarkdownString({
@@ -35,13 +42,12 @@ export function createMarkdownString({
     return typeof text === "string" ? links.rewrite(text) : text;
   }
 
-  // VS Code declares these as fields, which a subclass cannot override in the types
-  if (!isTypedAs<ExtendedClass>(base)) {
-    throw new TypeError("No class to extend");
+  if (!isExtendable(base)) {
+    throw new TypeError("This VS Code's MarkdownString cannot be extended");
   }
 
   return class MarkdownString extends base {
-    constructor(value?: string, ...rest: unknown[]) {
+    constructor(value?: string, ...rest: [supportThemeIcons?: boolean]) {
       super(rewritten(value), ...rest);
     }
 

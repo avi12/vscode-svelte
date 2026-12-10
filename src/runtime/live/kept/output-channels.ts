@@ -2,7 +2,18 @@ import type { Disposable } from "#runtime/live/generation/disposables.ts";
 import type { Generation } from "#runtime/live/generation/generation.ts";
 import { createStore } from "#runtime/swap/kernel.ts";
 import type { Store } from "#runtime/swap/kernel.ts";
-import { isTypedAs } from "#runtime/swap/stand-in-type.ts";
+
+declare module "#runtime/swap/kept-states.ts" {
+  interface KeptStates {
+    outputChannels: Map<
+      string,
+      {
+        real: Disposable;
+        wrapped: Disposable;
+      }
+    >;
+  }
+}
 
 /** Stands in for a kept output channel's `dispose`: its logs outlive every generation. */
 function ignoreDispose() {}
@@ -57,14 +68,10 @@ export function createOutputChannels({
       }
 
       const real = window.createOutputChannel(name, ...rest);
-      const wrapped: unknown = generation.wrap({
+      const wrapped = generation.wrap({
         real,
         overrides: ignored
       });
-      if (!isTypedAs<Disposable>(wrapped)) {
-        throw new TypeError(`No stand-in of the channel ${name}`);
-      }
-
       const channel = {
         real,
         wrapped

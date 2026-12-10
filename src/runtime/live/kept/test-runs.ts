@@ -10,6 +10,15 @@ import type { Store } from "#runtime/swap/kernel.ts";
 
 import { callMember, isCancellationSourceClass, membersOf } from "./api-guards.ts";
 
+declare module "#runtime/swap/kept-states.ts" {
+  interface KeptStates {
+    testRuns: {
+      profiles: Map<string, Profile>;
+      running: Set<Running>;
+    };
+  }
+}
+
 type Handler = (request: TestRunRequest, token: CancellationToken) => unknown;
 
 const isRun = lazyGuard(z => z.custom<{ end(): void }>(value => typeof membersOf(value)["end"] === "function"));

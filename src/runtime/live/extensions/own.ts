@@ -5,6 +5,12 @@ import type { Generation } from "#runtime/live/generation/generation.ts";
 import { lazyGuard } from "#runtime/shared/zod/guard.ts";
 import type { Store } from "#runtime/swap/kernel.ts";
 
+declare module "#runtime/swap/kept-states.ts" {
+  interface KeptStates {
+    "typescript.configurations": Record<string, unknown>;
+  }
+}
+
 function pluginConfigurationsModule() {
   const loaded: typeof pluginConfigurationsTypes = require("#runtime/companions/manifest/plugin-configurations.ts");
   return loaded;

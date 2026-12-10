@@ -6,7 +6,7 @@ import type { Disposable } from "#runtime/live/generation/disposables.ts";
 import { createForward } from "#runtime/live/generation/forward.ts";
 import { createStore } from "#runtime/swap/kernel.ts";
 import type { Store } from "#runtime/swap/kernel.ts";
-import { isTypedAs } from "#runtime/swap/stand-in-type.ts";
+import { isStandInFor } from "#runtime/swap/stand-in.ts";
 
 import { callMember, isResource } from "./api-guards.ts";
 
@@ -117,7 +117,7 @@ export function createKeptResources<T extends Disposable>({
         },
         answer: untouched
       });
-      if (!isTypedAs<T>(standIn)) {
+      if (!isStandInFor(resource)(standIn)) {
         throw new TypeError(`No stand-in of ${key}`);
       }
 

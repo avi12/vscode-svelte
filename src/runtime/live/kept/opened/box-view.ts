@@ -124,7 +124,10 @@ export function createBoxViews(store: Store) {
         isRevoked: false,
         isTypedKept: isKept
       };
-      const view: Box = proxied(record, box);
+      const view: Box = proxied({
+        record,
+        target: box
+      });
       return {
         view,
         record

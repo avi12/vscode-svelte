@@ -9,7 +9,6 @@ import { isObject } from "#runtime/shared/zod/shapes.ts";
 import { redirectExports } from "./exports-getter.ts";
 import { createForwarder, isForwardable, isPlainData } from "./forwarder.ts";
 import type { Forwarders } from "./forwarder.ts";
-import { isTypedAs } from "./stand-in-type.ts";
 
 /** The contribution by which Markdown asks an extension's `exports` for `extendMarkdownIt`. */
 const MARKDOWN_PLUGINS = "markdown.markdownItPlugins";
@@ -207,7 +206,7 @@ function redirect({
 }
 
 /** What the loader's `activate` returns: VS Code takes it once, so later reads are redirected. */
-export function handOut<Api = unknown>({
+export function handOut({
   slot,
   context,
   log,
@@ -245,12 +244,7 @@ export function handOut<Api = unknown>({
     log("The extension now exports a value of another kind; other extensions see it after a window reload");
   }
 
-  const { api } = slot;
-  if (!isTypedAs<Api>(api)) {
-    throw new TypeError("The extension exports nothing to hand out");
-  }
-
-  return api;
+  return slot.api;
 }
 
 /** Has the Markdown preview call the new `extendMarkdownIt`, after a change of the handed out `exports`. */

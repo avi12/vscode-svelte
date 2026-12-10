@@ -11,6 +11,17 @@ import type { Tag } from "#runtime/relay/generation-clock.ts";
 import type { GenerationClock } from "#runtime/relay/generation-clock.ts";
 import type { Store } from "#runtime/swap/kernel.ts";
 
+declare module "#runtime/swap/kept-states.ts" {
+  interface KeptStates {
+    handles: {
+      owned: Map<unknown, Owned>;
+      contexts: Map<string, Tag>;
+      released: Map<string | undefined, number>;
+    };
+    "handles.keeping": { keeping: AsyncLocalStorage<OwningModule> };
+  }
+}
+
 /** The owner of what a kept object starts, which no swap ends: only the extension's own end does. */
 const LASTING = Object.freeze({
   key: "lasting",

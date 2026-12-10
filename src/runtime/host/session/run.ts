@@ -2,8 +2,6 @@
 
 import { stripVTControlCharacters } from "node:util";
 
-import type { ExtensionContext } from "vscode";
-
 import { followCompanions } from "#runtime/companions/follow.ts";
 import { bindCore, createCore } from "#runtime/host/core.ts";
 import { createGenerations } from "#runtime/host/generations.ts";
@@ -20,7 +18,6 @@ import { VSCODE_SPECIFIER } from "#runtime/native/options.ts";
 import { createRelay } from "#runtime/relay/relay.ts";
 import { hookRequire } from "#runtime/require-hook.ts";
 import { takeOver } from "#runtime/swap/handover.ts";
-import { isTypedAs } from "#runtime/swap/stand-in-type.ts";
 
 import { createEnding, healthyNames } from "./ending.ts";
 import { startEngine } from "./engine.ts";
@@ -36,11 +33,6 @@ export async function startSession(
     }
 ) {
   const { options, context, exports, handed: released, isTakeover, ledger, failure, graph } = startup;
-  // VS Code passes the whole context; the loader's own part of it is all its callers are asked for
-  if (!isTypedAs<ExtensionContext>(context)) {
-    throw new TypeError("The extension has no context");
-  }
-
   const vscode = recording({
     ledger,
     vscode: vscodeModule()

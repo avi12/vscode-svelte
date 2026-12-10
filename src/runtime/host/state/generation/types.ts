@@ -1,6 +1,6 @@
 // The types the generations share: what they use of VS Code, and what they hold of each running entrypoint
 
-import type { Memento, ExtensionContext as vscodeExtensionContext } from "vscode";
+import type * as vscodeTypes from "vscode";
 
 import type { Entrypoint } from "#entrypoint/define.ts";
 import type { Phase } from "#runtime/host/state/states.ts";
@@ -9,14 +9,12 @@ import type { ExtensionLookup } from "#runtime/swap/public-api.ts";
 
 import type { OperationInfo } from "./operation-step.ts";
 
-/** What the loader uses of VS Code's extension context; an entrypoint gets the whole context VS Code passed. */
-export type ExtensionContext = Pick<vscodeExtensionContext, "subscriptions"> & {
-  workspaceState?: Memento;
-};
+/** VS Code's extension context, as it activated the extension with it. */
+export type ExtensionContext = vscodeTypes.ExtensionContext;
 /** What a generation needs of the live API. */
 export interface LiveGenerations {
   /** The live `vscode` module. */
-  api: unknown;
+  api: typeof vscodeTypes;
   /** VS Code's own `extensions`. */
   extensions?: ExtensionLookup | undefined;
   /** The context with its event subscriptions tracked, and its own `subscriptions`. */

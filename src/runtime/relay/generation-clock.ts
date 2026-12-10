@@ -6,6 +6,17 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { createStore } from "#runtime/swap/kernel.ts";
 import type { Store } from "#runtime/swap/kernel.ts";
 
+declare module "#runtime/swap/kept-states.ts" {
+  interface KeptStates {
+    clock: {
+      storage: AsyncLocalStorage<Tag>;
+      /** The oldest generation of each entrypoint that is not retired. */
+      floors: Map<string | undefined, number>;
+      count: number;
+    };
+  }
+}
+
 /** The generation of code that belongs to none: it never takes over a request, and is never retired. */
 export const NO_GENERATION = 0;
 

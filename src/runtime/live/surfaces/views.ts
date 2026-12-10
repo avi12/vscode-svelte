@@ -16,6 +16,12 @@ import type { Store } from "#runtime/swap/kernel.ts";
 import type { Surfaces } from "./surfaces.ts";
 import type { KeptType, ResolveParts } from "./surfaces.ts";
 
+declare module "#runtime/swap/kept-states.ts" {
+  interface KeptStates {
+    views: Map<string, KeptViewType>;
+  }
+}
+
 const isResolveContext = lazyGuard(z =>
   z.custom<WebviewViewResolveContext>(value => typeof value === "object" && value !== null)
 );

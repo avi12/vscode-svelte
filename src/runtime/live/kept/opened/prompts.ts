@@ -18,6 +18,12 @@ import type { Run } from "./command-runs.ts";
 import type { CommandRuns } from "./command-runs.ts";
 import { buttonsOf, kindNamed, KINDS, matched, MESSAGE, MISSING } from "./questions.ts";
 
+declare module "#runtime/swap/kept-states.ts" {
+  interface KeptStates {
+    prompts: { pending: Set<Pending> };
+  }
+}
+
 /** A question VS Code has not answered yet. */
 interface Pending {
   /** What tells it apart */

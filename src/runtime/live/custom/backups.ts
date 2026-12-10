@@ -5,6 +5,12 @@ import type { Uri } from "vscode";
 import { isUriClass, membersOf } from "#runtime/live/kept/api-guards.ts";
 import type { Store } from "#runtime/swap/kernel.ts";
 
+declare module "#runtime/swap/kept-states.ts" {
+  interface KeptStates {
+    storage: Storage;
+  }
+}
+
 /** Where the extension may write, and how many backups were made there. */
 interface Storage {
   uri: Uri | undefined;

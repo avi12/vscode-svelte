@@ -9,6 +9,7 @@ import type * as loaderModule from "#runtime/loader.ts";
 import { ensureServerBinary } from "#shared/native/native-binary.ts";
 import { ENTRYPOINTS_FOLDER, PAGE_ENTRY, RUNTIME_FOLDER } from "#shared/protocol.ts";
 import { HOST_VITE_FOLDER } from "#shared/vite/own-vite.ts";
+import { fakeOf } from "#testing/runtime/fake-of.ts";
 import { createFixture, ORIGIN_GLOBAL, STATE_GLOBAL } from "#testing/runtime/loader-fixture.ts";
 import type { FixtureState } from "#testing/runtime/loader-fixture.ts";
 
@@ -64,7 +65,7 @@ describe("a host of ES modules under dev", () => {
   const context = {
     extensionPath: fixture.folder,
     subscriptions: new Array<{ dispose(): void }>()
-  } satisfies Parameters<Loader["activate"]>[0] & { extensionPath: string };
+  };
   let extension: Loader;
 
   async function activations(version: number) {
@@ -101,7 +102,7 @@ describe("a host of ES modules under dev", () => {
       origin: "http://localhost:5173",
       serverBinary: ensureServerBinary()
     });
-    await extension.activate(context);
+    await extension.activate(fakeOf(context));
   });
 
   after(async () => {

@@ -21,6 +21,22 @@ import { createKeptResources, required } from "#runtime/live/kept/resources.ts";
 import { createStore } from "#runtime/swap/kernel.ts";
 import type { Store } from "#runtime/swap/kernel.ts";
 
+declare module "#runtime/swap/kept-states.ts" {
+  interface KeptStates {
+    treeViews: {
+      entries: Set<Entry<Resource>>;
+      relays: WeakMap<Disposable, Relay>;
+    };
+    "treeViews.standing": Map<
+      string,
+      {
+        record: Forwarded;
+        proxy: object;
+      }
+    >;
+  }
+}
+
 type Provider = TreeDataProvider<unknown>;
 type DragAndDrop = TreeDragAndDropController<unknown>;
 type Options = TreeViewOptions<unknown>;

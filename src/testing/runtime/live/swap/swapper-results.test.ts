@@ -16,6 +16,7 @@ import {
 import type { LegacySwapperState } from "#runtime/host/state/states.ts";
 import type * as swapperModule from "#runtime/host/swapper.ts";
 import { createGenerationClock } from "#runtime/relay/generation-clock.ts";
+import { fakeOf } from "#testing/runtime/fake-of.ts";
 
 const load = createRequire(import.meta.url);
 const { createGenerations }: typeof generationsModule = load("#runtime/host/generations.ts");
@@ -52,7 +53,7 @@ function setUp() {
     context,
     clock,
     live: {
-      api: {},
+      api: fakeOf({}),
       wrapContext: () => context,
       runInScope: ({ task }) => task(),
       disposeGeneration: () => [],
@@ -154,7 +155,7 @@ describe("generations answer with results", () => {
     const next = createGenerations({
       context,
       live: {
-        api: {},
+        api: fakeOf({}),
         wrapContext: () => context,
         runInScope: ({ task }) => task(),
         disposeGeneration: () => [],

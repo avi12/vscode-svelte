@@ -9,7 +9,22 @@ import { membersOf } from "./api-guards.ts";
 import { createKeptResources, required } from "./resources.ts";
 import type { Entry, Resource } from "./resources.ts";
 
+declare module "#runtime/swap/kept-states.ts" {
+  interface KeptStates {
+    controllers: {
+      entries: Set<Entry<Controller>>;
+      families: Map<Controller, Family>;
+    };
+  }
+}
+
 type Controller = Resource;
+/** The kept children of each controller. */
+interface Family {
+  scope: string | undefined;
+  namespace: string;
+  entries: Set<Entry<Resource>>;
+}
 /** A child a controller creates and the next generation takes over. */
 interface Child {
   /** The controller's function that creates it */
@@ -126,12 +141,6 @@ export function createControllers({
    */
   overrides?: Record<string, (controller: object) => Readonly<Record<string, unknown>>>;
 }) {
-  /** The kept children of each controller. */
-  interface Family {
-    scope: string | undefined;
-    namespace: string;
-    entries: Set<Entry<Resource>>;
-  }
   const { entries, families } = store.state({
     name: "controllers",
     create: () => ({

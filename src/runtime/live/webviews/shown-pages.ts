@@ -11,6 +11,26 @@ import { documentOptions, needsNewDocument } from "./document-options.ts";
 import type { PageClients } from "./page-client/clients.ts";
 import { pinOrigin } from "./pin-origin.ts";
 
+declare module "#runtime/swap/kept-states.ts" {
+  interface KeptStates {
+    shownPages: {
+      /** The page each webview was first shown by its code, without nonces. */
+      first: WeakMap<Webview, string>;
+      /** The webviews a new version has not written its page to yet, by what to call them. */
+      held: WeakMap<Webview, string>;
+      /** The options the code last set. */
+      wanted: WeakMap<Webview, Options>;
+      /** The options, page and policy the new version asks for and the open document lacks. */
+      options: WeakMap<Webview, Options>;
+      pages: WeakMap<Webview, string>;
+      policies: WeakMap<Webview, string>;
+      /** The page each webview shows, as written before the client was put in it. */
+      shown: WeakMap<Webview, string>;
+      discards: { count: number };
+    };
+  }
+}
+
 /** A page's script nonces, new at each rendering of the same page. */
 export const NONCES = /nonce(?:="|-)[^"' ]*/gu;
 /** The policy a page declares. */

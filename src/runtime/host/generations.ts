@@ -166,8 +166,8 @@ export function createGenerations({
       return stopped;
     },
     /** What the loader's `activate` returns, once the entrypoints started. */
-    handOut: <Api = unknown>() =>
-      handOut<Api>({
+    handOut: () =>
+      handOut({
         slot,
         context,
         extensions: live.extensions,

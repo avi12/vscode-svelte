@@ -13,6 +13,15 @@ import type { Store } from "#runtime/swap/kernel.ts";
 import type { Restoring } from "./interrupted.ts";
 import type { Box } from "./shown.ts";
 
+declare module "#runtime/swap/kept-states.ts" {
+  interface KeptStates {
+    commandRuns: {
+      running: AsyncLocalStorage<Run>;
+      callbacks: Map<string, Registered>;
+    };
+  }
+}
+
 /** How a command is named as what started an operation. */
 const COMMAND_ORIGIN = "command.";
 

@@ -12,6 +12,13 @@ import { isObject } from "#runtime/shared/zod/shapes.ts";
 import { createStore } from "#runtime/swap/kernel.ts";
 import type { Store } from "#runtime/swap/kernel.ts";
 
+declare module "#runtime/swap/kept-states.ts" {
+  interface KeptStates {
+    linkCommands: Map<string, Disposable>;
+    commandLinks: WeakSet<Webview>;
+  }
+}
+
 const HEAD = /<head(?:\s[^>]*)?>/iu;
 /** What the swap message's key takes for a link sent to the host. */
 const LINK_SUFFIX = "/link";

@@ -24,6 +24,12 @@ import type { Destination } from "./document-restore.ts";
 import { found, Missing, missing } from "./outcome.ts";
 import type { Outcome } from "./outcome.ts";
 
+declare module "#runtime/swap/kept-states.ts" {
+  interface KeptStates {
+    documents: Record<"byHandle" | "byReal", WeakMap<CustomDocument, DocumentRecord>>;
+  }
+}
+
 type Owner = OwningModule;
 type OpenContext = CustomDocumentOpenContext;
 type Provider = CustomReadonlyEditorProvider;

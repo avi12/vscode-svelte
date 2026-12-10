@@ -5,7 +5,8 @@ import type {
   CustomDocumentContentChangeEvent,
   CustomDocumentEditEvent,
   CustomDocumentOpenContext,
-  CustomReadonlyEditorProvider
+  CustomReadonlyEditorProvider,
+  EventEmitter
 } from "vscode";
 
 import type { Handles, OwningModule } from "#runtime/live/handles/registry.ts";
@@ -15,6 +16,8 @@ export type Owners = Pick<Handles, "keep" | "endOwner">;
 
 /** What a provider reports a change of its document with. */
 export type ChangeEvent = CustomDocumentEditEvent | CustomDocumentContentChangeEvent;
+/** What an editable stand-in reports edits on: an edit event has all a content change has. */
+export type ChangeEmitter = EventEmitter<CustomDocumentContentChangeEvent>;
 
 /** One document VS Code holds, and the extension's documents behind it. */
 export interface DocumentRecord {

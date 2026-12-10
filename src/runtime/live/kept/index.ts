@@ -27,6 +27,18 @@ import { createPageStateReader } from "./views/page-state.ts";
 import { createPanels } from "./views/panels.ts";
 import { createTreeViews } from "./views/tree-views.ts";
 
+declare module "#runtime/swap/kept-states.ts" {
+  interface KeptStates {
+    kept: {
+      relays: WeakMap<Resource, Relay>;
+      entries: Record<
+        "terminals" | "collections" | "statusBarItems" | "languageStatusItems" | "decorationTypes",
+        Set<Kept>
+      >;
+    };
+  }
+}
+
 type Kept = Entry<Resource>;
 
 /** What is kept of the real `vscode.window`. */

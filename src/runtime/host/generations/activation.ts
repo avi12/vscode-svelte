@@ -1,7 +1,5 @@
 // Activating a generation of an entrypoint
 
-import type * as vscodeTypes from "vscode";
-
 import type { Entrypoint } from "#entrypoint/define.ts";
 import type { HostEntrypoint } from "#runtime/entrypoints/discover.ts";
 import { describeError } from "#runtime/host/log.ts";
@@ -13,7 +11,6 @@ import type { Handlers } from "#runtime/host/state/generation/shell.ts";
 import type { Running } from "#runtime/host/state/generation/types.ts";
 import { fail, ok, Reason } from "#runtime/host/state/result.ts";
 import { invoke } from "#runtime/live/operations/invocations.ts";
-import { isTypedAs } from "#runtime/swap/stand-in-type.ts";
 
 import { lifecycle } from "./scope.ts";
 import type { GenerationsScope } from "./scope.ts";
@@ -36,23 +33,16 @@ export function createActivation({
     definition: Entrypoint;
     subscriptions: Running["subscriptions"];
   }) {
-    const vscode = live.api;
-    const wrapped = live.wrapContext({
-      context,
-      subscriptions
-    });
-    const isLive = isTypedAs<typeof vscodeTypes>(vscode) && isTypedAs<vscodeTypes.ExtensionContext>(wrapped);
-    if (!isLive) {
-      throw new TypeError("There is no live API");
-    }
-
     return lifecycle().activateEntrypoint({
-      vscode,
+      vscode: live.api,
       definition,
       ...(fetchAs && {
         fetchAs
       }),
-      context: wrapped
+      context: live.wrapContext({
+        context,
+        subscriptions
+      })
     });
   }
 

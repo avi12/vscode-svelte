@@ -9,6 +9,7 @@ import type * as loaderModule from "#runtime/loader.ts";
 import { ensureServerBinary } from "#shared/native/native-binary.ts";
 import { ENTRYPOINTS_FOLDER, PAGE_ENTRY, RUNTIME_FOLDER, SIGNAL_FILE } from "#shared/protocol.ts";
 import { HOST_VITE_FOLDER } from "#shared/vite/own-vite.ts";
+import { fakeOf } from "#testing/runtime/fake-of.ts";
 import {
   createFixture,
   ORIGIN_GLOBAL,
@@ -58,7 +59,7 @@ function defineGuardTests() {
   const context = {
     extensionPath: fixture.folder,
     subscriptions: new Array<{ dispose(): void }>()
-  } satisfies Parameters<Loader["activate"]>[0] & { extensionPath: string };
+  };
   const { createLoader }: typeof loaderModule = createRequire(import.meta.url)(
     path.join(fixture.folder, RUNTIME_FOLDER, "loader.cjs")
   );
@@ -80,7 +81,7 @@ function defineGuardTests() {
       serverBinary: ensureServerBinary()
     });
     loaders.push(loader);
-    await loader.activate(context);
+    await loader.activate(fakeOf(context));
   }
 
   /** The output since the previous call. */

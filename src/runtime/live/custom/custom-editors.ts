@@ -1,13 +1,7 @@
 // Custom editors, kept like views: VS Code holds one stand-in provider per view type, which forwards to the running
 // generation's provider.
 
-import type {
-  CustomEditorProvider,
-  CustomReadonlyEditorProvider,
-  CustomTextEditorProvider,
-  EventEmitter,
-  window
-} from "vscode";
+import type { CustomEditorProvider, CustomReadonlyEditorProvider, CustomTextEditorProvider, window } from "vscode";
 
 import { documentStandIns, textStandIns } from "#runtime/live/editors/stand-ins.ts";
 import type { Disposable } from "#runtime/live/generation/disposables.ts";
@@ -17,11 +11,19 @@ import type { KeptType } from "#runtime/live/surfaces/surfaces.ts";
 import { editorOptions, wantEditor } from "#runtime/live/webviews/registration-options.ts";
 import { createStore } from "#runtime/swap/kernel.ts";
 import type { Store } from "#runtime/swap/kernel.ts";
-import { isTypedAs } from "#runtime/swap/stand-in-type.ts";
 
 import { createCustomDocuments } from "./custom-documents.ts";
-import type { ChangeEvent, Owners } from "./document-record.ts";
+import type { ChangeEmitter, ChangeEvent, Owners } from "./document-record.ts";
 import type { Destination } from "./document-restore.ts";
+
+declare module "#runtime/swap/kept-states.ts" {
+  interface KeptStates {
+    editors: {
+      errors: unknown[];
+      viewTypes: Map<string, EditorType>;
+    };
+  }
+}
 
 type TextProvider = CustomTextEditorProvider;
 type ReadonlyProvider = CustomReadonlyEditorProvider;
@@ -31,8 +33,6 @@ type EditorOptions = Parameters<typeof window.registerCustomEditorProvider>[2];
 
 /** VS Code's `registerCustomEditorProvider`. */
 export type Register = (viewType: string, provider: Provider, options?: EditorOptions) => Disposable;
-
-type ChangeEmitter = EventEmitter<unknown>;
 
 /** A view type as it is registered. */
 interface EditorType {
@@ -121,26 +121,6 @@ export function createCustomEditorRegistrar(parts: {
     implementation: (viewType: string) => viewTypes.delete(viewType)
   });
 
-  function textFor(type: KeptType<Provider>) {
-    if (!isTypedAs<Parameters<typeof textStandIn>[0]>(type)) {
-      throw new TypeError("No text editor type");
-    }
-
-    return textStandIn(type);
-  }
-
-  function documentFor({ type, changes }: { type: KeptType<Provider>; changes: ChangeEmitter | undefined }) {
-    const parts: unknown = {
-      kept: type,
-      changes
-    };
-    if (!isTypedAs<Parameters<typeof documentStandIn>[0]>(parts)) {
-      throw new TypeError("No document editor type");
-    }
-
-    return documentStandIn(parts);
-  }
-
   /** The stand-in VS Code is given for a view type of this kind. */
   function standInFor({
     type,
@@ -151,17 +131,13 @@ export function createCustomEditorRegistrar(parts: {
     kind: EditorKind;
     changes: ChangeEmitter | undefined;
   }) {
-    const standIn: unknown =
+    const standIn: Provider =
       kind === EditorKind.TEXT
-        ? textFor(type)
-        : documentFor({
-            type,
+        ? textStandIn(type)
+        : documentStandIn({
+            kept: type,
             changes
           });
-    if (!isTypedAs<Provider>(standIn)) {
-      throw new TypeError(`No stand-in for a ${kind} editor`);
-    }
-
     return standIn;
   }
 

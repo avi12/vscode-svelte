@@ -6,12 +6,34 @@ import { invoke } from "#runtime/live/operations/invocations.ts";
 import { isFunction } from "#runtime/shared/zod/shapes.ts";
 import { createStore } from "#runtime/swap/kernel.ts";
 import type { Store } from "#runtime/swap/kernel.ts";
-import { isTypedAs } from "#runtime/swap/stand-in-type.ts";
+import { isStandInFor } from "#runtime/swap/stand-in.ts";
 
 import { disposeAll, isDisposable } from "./disposables.ts";
 import type { Disposable } from "./disposables.ts";
 import { createForward, isEventSource } from "./forward.ts";
 import type { Forwarded } from "./forward.ts";
+
+declare module "#runtime/swap/kept-states.ts" {
+  interface KeptStates {
+    generation: {
+      /** Everything created, oldest first, with the entrypoint it belongs to. */
+      created: {
+        scope: string | undefined;
+        value: Disposable;
+      }[];
+      /** The entrypoint whose code is running; it follows its promises and timers. */
+      storage: AsyncLocalStorage<string | undefined>;
+      /** Wrappers by the real object they forward to, so each keeps one identity. */
+      wrappers: WeakMap<
+        object,
+        {
+          record: Wrapped;
+          proxy: object;
+        }
+      >;
+    };
+  }
+}
 
 /** What `createGeneration` makes. */
 export type Generation = ReturnType<typeof createGeneration>;
@@ -47,7 +69,7 @@ export function createGeneration({
           object,
           {
             record: Wrapped;
-            proxy: unknown;
+            proxy: object;
           }
         >()
       };
@@ -171,7 +193,10 @@ export function createGeneration({
     const known = wrappers.get(real);
     if (known !== undefined) {
       known.record.extra = overrides ?? known.record.extra;
-      return standingFor<T>(known.proxy);
+      return standingFor({
+        real,
+        proxy: known.proxy
+      });
     }
 
     const record: Wrapped = {
@@ -186,12 +211,17 @@ export function createGeneration({
       record,
       proxy
     });
-    return standingFor<T>(proxy);
+    return standingFor({
+      real,
+      proxy
+    });
   }
 
   /** The wrapper as what it stands for. */
-  function standingFor<Stood>(proxy: unknown) {
-    if (!isTypedAs<Stood>(proxy)) {
+  function standingFor<Real extends object>({ real, proxy }: { real: Real; proxy: object }) {
+    // A function's wrapper is an object, whose members are what is asked of it
+    const isWrapper = isStandInFor(real);
+    if (!isWrapper(proxy)) {
       throw new TypeError("No wrapper");
     }
 

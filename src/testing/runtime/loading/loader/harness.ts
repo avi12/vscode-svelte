@@ -7,6 +7,7 @@ import type * as loaderModule from "#runtime/loader.ts";
 import { ensureServerBinary } from "#shared/native/native-binary.ts";
 import { ENTRYPOINTS_FOLDER, PAGE_ENTRY, RUNTIME_FOLDER, SIGNAL_FILE } from "#shared/protocol.ts";
 import { HOST_VITE_FOLDER } from "#shared/vite/own-vite.ts";
+import { fakeOf } from "#testing/runtime/fake-of.ts";
 import { createFixture, ORIGIN_GLOBAL, OUTPUT_CHANNEL_NAME, STATE_GLOBAL } from "#testing/runtime/loader-fixture.ts";
 import type { FixtureState } from "#testing/runtime/loader-fixture.ts";
 import { until as waitFor } from "#testing/runtime/relay/upstream-server.ts";
@@ -47,9 +48,6 @@ export function setUpLoader() {
     extensionPath: fixture.folder,
     subscriptions: new Array<{ dispose(): void }>(),
     secrets
-  } satisfies Parameters<Loader["activate"]>[0] & {
-    secrets: unknown;
-    extensionPath: string;
   };
   const { createLoader }: typeof loaderModule = createRequire(import.meta.url)(
     path.join(fixture.folder, RUNTIME_FOLDER, "loader.cjs")
@@ -115,7 +113,7 @@ export function setUpLoader() {
       origin: "http://localhost:5173",
       serverBinary: ensureServerBinary()
     });
-    await extension.activate(context);
+    await extension.activate(fakeOf(context));
   });
 
   after(async () => {

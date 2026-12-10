@@ -10,6 +10,20 @@ import { answer, routesFor } from "./bridge.ts";
 import type { Route } from "./bridge.ts";
 import { CLIENT_MARK, withClient } from "./inject.ts";
 
+declare module "#runtime/swap/kept-states.ts" {
+  interface KeptStates {
+    pageClients: WeakMap<
+      Webview,
+      {
+        nonce: string;
+        isFind: boolean;
+        routes: Route[];
+        isHeard: boolean;
+      }
+    >;
+  }
+}
+
 /** What the swap message's key takes for the client's messages. */
 const PAGE_SUFFIX = "/page";
 

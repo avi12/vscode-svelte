@@ -17,6 +17,15 @@ import type { Host, KeptType, Resolving, Surface } from "./types.ts";
 
 export type { KeptType, ResolveParts } from "./types.ts";
 
+declare module "#runtime/swap/kept-states.ts" {
+  interface KeptStates {
+    surfaces: {
+      types: Set<KeptType<unknown>>;
+      resolvers: Map<string, Resolving["resolve"]>;
+    };
+  }
+}
+
 /** Re-resolving a webview that is already showing is never cancelled. */
 export const NEVER_CANCELLED: CancellationToken = Object.freeze({
   isCancellationRequested: false,

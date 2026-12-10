@@ -5,7 +5,7 @@
 import type { RestartRequest } from "#runtime/host/changes/plan.ts";
 import { lazyGuard } from "#runtime/shared/zod/guard.ts";
 import { isFunction, isObject } from "#runtime/shared/zod/shapes.ts";
-import { isTypedAs } from "#runtime/swap/stand-in-type.ts";
+import { isMirrorOf } from "#runtime/swap/stand-in.ts";
 
 const LEDGERS = Symbol.for("vscode-svelte.runtime");
 /** What the namespaces register with VS Code. */
@@ -138,7 +138,7 @@ export function recording<Api extends object>({ ledger, vscode }: { ledger: Ledg
     ledger.recorded.set(vscode, recorded);
   }
 
-  if (!isTypedAs<Api>(recorded)) {
+  if (!isMirrorOf(vscode)(recorded)) {
     throw new TypeError("VS Code's API was not recorded");
   }
 

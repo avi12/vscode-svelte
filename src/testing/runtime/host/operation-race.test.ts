@@ -1,4 +1,3 @@
-// An operation that settles while its generation is being stopped must still release the old module
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import path from "node:path";
@@ -7,6 +6,8 @@ import { setImmediate as turn } from "node:timers/promises";
 
 import type * as generationsModule from "#runtime/host/generations.ts";
 import { createGenerationClock } from "#runtime/relay/generation-clock.ts";
+// An operation that settles while its generation is being stopped must still release the old module
+import { fakeOf } from "#testing/runtime/fake-of.ts";
 
 const { createGenerations }: typeof generationsModule = createRequire(import.meta.url)("#runtime/host/generations.ts");
 
@@ -33,7 +34,7 @@ test("one that settles between the stop's look and its watch does not leave deac
     context,
     clock: createGenerationClock(),
     live: {
-      api: {},
+      api: fakeOf({}),
       wrapContext: () => context,
       runInScope: ({ task }) => task(),
       disposeGeneration: () => [],
@@ -80,7 +81,7 @@ test("an operation two swaps pass over is waited for by the first generation onl
     context,
     clock: createGenerationClock(),
     live: {
-      api: {},
+      api: fakeOf({}),
       wrapContext: () => context,
       runInScope: ({ task }) => task(),
       disposeGeneration: () => [],

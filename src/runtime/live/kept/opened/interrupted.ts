@@ -9,6 +9,22 @@ import { shownIn } from "./shown.ts";
 import type { Box } from "./shown.ts";
 import type { Shown } from "./shown.ts";
 
+declare module "#runtime/swap/kept-states.ts" {
+  interface KeptStates {
+    boxes: {
+      interrupted: Map<string, Interrupted>;
+      standing: Map<
+        Box,
+        {
+          scope: string | undefined;
+          isStale: boolean;
+        }
+      >;
+      records: WeakMap<Box, Opened>;
+    };
+  }
+}
+
 export type { Box };
 
 export type { Run };

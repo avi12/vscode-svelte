@@ -9,6 +9,16 @@ import { membersOf } from "#runtime/live/kept/api-guards.ts";
 import { createStore } from "#runtime/swap/kernel.ts";
 import type { Store } from "#runtime/swap/kernel.ts";
 
+declare module "#runtime/swap/kept-states.ts" {
+  interface KeptStates {
+    items: {
+      records: WeakMap<Item, ItemRecord>;
+      pending: Set<Item>;
+      isSwapping: boolean;
+    };
+  }
+}
+
 /** What the user sees of a status bar item. */
 export const STATUS_BAR_FIELDS = [
   "name",

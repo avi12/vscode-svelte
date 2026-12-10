@@ -3,7 +3,8 @@
 // stand-ins made here, so a change of this file restarts the entrypoints
 
 import type { Facade, Getters, Methods, Setters, Traps } from "./facade-types.ts";
-import { isTypedAs } from "./stand-in-type.ts";
+import type { KeptStates } from "./kept-states.ts";
+import { hasMembers, isStandInFor } from "./stand-in.ts";
 
 /** Any function, as far as calling it with a `this` goes. */
 interface Invocable {
@@ -12,7 +13,7 @@ interface Invocable {
 
 /** The state and implementations handed from one version of the live modules to the next. Names are global to a store. */
 export function createStore() {
-  const states: Map<string, unknown> = new Map();
+  const states: { [Name in keyof KeptStates]?: KeptStates[Name] } = {};
   const implementations: Map<string, Invocable> = new Map();
   const escaped: Map<string, (...args: unknown[]) => unknown> = new Map();
 
@@ -33,16 +34,9 @@ export function createStore() {
   }
 
   /** The state of this name, made once for the store's lifetime. */
-  function state<T>({ name, create }: { name: string; create: () => T }) {
-    if (!states.has(name)) {
-      states.set(name, create());
-    }
-
-    const kept = states.get(name);
-    if (!isTypedAs<T>(kept)) {
-      throw new TypeError(`No state of ${name}`);
-    }
-
+  function state<Name extends keyof KeptStates>({ name, create }: { name: Name; create: () => KeptStates[Name] }) {
+    const kept = states[name] ?? create();
+    states[name] = kept;
     return kept;
   }
 
@@ -60,7 +54,11 @@ export function createStore() {
         name,
         leading: [record]
       });
-      if (!isTypedAs<(...args: Args) => T>(bound)) {
+      function direct(...args: Args) {
+        return implementation(record, ...args);
+      }
+
+      if (!isStandInFor(direct)(bound)) {
         throw new TypeError(`No delegate of ${name}`);
       }
 
@@ -88,7 +86,7 @@ export function createStore() {
     const standIns = keys.map(key => {
       const name = `${prefix}.${String(key)}`;
       const implementation: unknown = Object.getOwnPropertyDescriptor(functions, key)?.value;
-      if (isTypedAs<Invocable>(implementation)) {
+      if (typeof implementation === "function") {
         implementations.set(name, implementation);
       }
 
@@ -100,9 +98,9 @@ export function createStore() {
 
   /** The makers of one kind of member, by key. */
   function makersOf<Bound>({ prefix, functions }: { prefix: string; functions: object }) {
-    const makers = Object.entries(functions).map(([key, implementation]) => {
+    const makers = Object.entries(functions).map(([key, member]: [string, unknown]) => {
       const name = `${prefix}.${key}`;
-      if (!isTypedAs<(record: Bound, ...args: unknown[]) => unknown>(implementation)) {
+      if (typeof member !== "function") {
         throw new TypeError(`No implementation of ${name}`);
       }
 
@@ -110,7 +108,9 @@ export function createStore() {
         key,
         delegating({
           name,
-          implementation
+          implementation(this: unknown, record: Bound, ...args: unknown[]) {
+            return member.apply(this, [record, ...args]);
+          }
         })
       ] as const;
     });
@@ -123,7 +123,7 @@ export function createStore() {
       prefix: name,
       functions: traps
     });
-    return <Target extends object = Record<PropertyKey, unknown>>(record: Bound, target?: Target) => {
+    return <Target extends object>({ record, target }: { record: Bound; target: Target }) => {
       const handler = Object.fromEntries(
         [...makers].map(([trap, make]) => {
           const run = make(record);
@@ -131,12 +131,7 @@ export function createStore() {
           return [trap, (_target: unknown, ...args: unknown[]) => run(...args)];
         })
       );
-      const proxy: unknown = new Proxy<object>(target ?? {}, handler);
-      if (!isTypedAs<Target>(proxy)) {
-        throw new TypeError(`No proxy of ${name}`);
-      }
-
-      return proxy;
+      return new Proxy<Target>(target, handler);
     };
   }
 
@@ -181,7 +176,8 @@ export function createStore() {
         });
       }
       const made: unknown = facade;
-      if (!isTypedAs<Facade<Get, Write, Call>>(made)) {
+      const isWhole = hasMembers<Facade<Get, Write, Call>>([...methods.keys(), ...getters.keys(), ...setters.keys()]);
+      if (!isWhole(made)) {
         throw new TypeError(`No facade of ${name}`);
       }
 
