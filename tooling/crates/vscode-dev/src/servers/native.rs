@@ -132,7 +132,8 @@ pub(crate) fn watch_servers<T: Send + 'static>(
             };
             let next = of_edit(built.unwrap_or_default(), &servers, is_edited);
             // A failed build still has this program build itself, which says what is wrong with it
-            if built.is_none() && !next.is_own_changed {
+            let is_nothing_to_take = built.is_none() && !next.is_own_changed;
+            if is_nothing_to_take {
                 continue;
             }
             if sender.send(to_message(next)).is_err() {
