@@ -38,6 +38,10 @@
       "types": "./src/components/base-css.d.ts",
       "default": "./src/components/base.css"
     },
+    "#components/forms/dropdown.css": {
+      "types": "./src/components/base-css.d.ts",
+      "default": "./src/components/forms/dropdown.css"
+    },
     "#*": "./src/*"
   },
   "exports": {

@@ -24,6 +24,7 @@ const { default: SegmentedControl } = await import("#components/forms/SegmentedC
 const { default: Select } = await import("#components/forms/Select.svelte");
 const { default: TextArea } = await import("#components/forms/TextArea.svelte");
 const { default: TextField } = await import("#components/forms/TextField.svelte");
+const { default: TreeSelect } = await import("#components/forms/TreeSelect.svelte");
 const { default: Divider } = await import("#components/navigation/Divider.svelte");
 const { default: Link } = await import("#components/navigation/Link.svelte");
 const { default: Table } = await import("#components/navigation/Table.svelte");
@@ -175,6 +176,21 @@ const SAMPLES = new Map([
       }).body
   ],
   [
+    "TreeSelect",
+    () =>
+      render(TreeSelect, {
+        props: {
+          label: "Model",
+          options: [
+            {
+              label: "Agent",
+              options: OPTIONS
+            }
+          ]
+        }
+      }).body
+  ],
+  [
     "TextArea",
     () =>
       render(TextArea, {
@@ -215,8 +231,11 @@ const SAMPLES = new Map([
   ["Tabs", samples]
 ]);
 
-/** Parts of other components, which the samples of those cover: `Field` wraps `TextField`, `TextArea` and `Select`. */
-const INTERNAL = new Set(["Field"]);
+/**
+ * Parts of other components, which the samples of those cover: `Field` wraps `TextField`, `TextArea` and `Select`;
+ * `TreeSelect` draws `OptionContent` and `TreeList`.
+ */
+const INTERNAL = new Set(["Field", "OptionContent", "TreeList"]);
 
 function componentNames() {
   return readdirSync(COMPONENTS_FOLDER, {
