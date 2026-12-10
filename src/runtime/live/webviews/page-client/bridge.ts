@@ -61,7 +61,7 @@ interface PageRequest {
 type FilesHost = Partial<Record<"Uri" | "workspace", unknown>>;
 
 const isFilesWorkspace = lazyGuard(z => {
-  const shape = z.looseObject({ fs: z.looseObject({ readFile: method(z) }) });
+  const shape = z.object({ fs: z.object({ readFile: method(z) }) });
   return z.custom<{
     fs: { readFile(uri: Uri): PromiseLike<Uint8Array> };
   }>(value => shape.safeParse(value).success);

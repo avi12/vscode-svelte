@@ -57,11 +57,11 @@ interface WebCore {
 const isWebCore = lazyShape<WebCore>(z => ({
   version: z.number(),
   discard: z.optional(method(z)),
-  store: z.looseObject({ state: method(z) }),
-  ports: z.looseObject({ ownerOf: method(z) }),
-  runner: z.optional(z.looseObject({})),
-  generations: z.looseObject({ running: z.instanceof(Map) }),
-  swapper: z.looseObject({}),
+  store: z.object({ state: method(z) }),
+  ports: z.object({ ownerOf: method(z) }),
+  runner: z.optional(z.object({})),
+  generations: z.object({ running: z.instanceof(Map) }),
+  swapper: z.object({}),
   epoch: z.number()
 }));
 

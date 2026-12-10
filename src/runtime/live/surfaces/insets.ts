@@ -38,7 +38,7 @@ const isInset = lazyShape<Inset>(z => ({
   editor: z.optional(z.unknown()),
   line: z.optional(z.unknown()),
   height: z.optional(z.unknown()),
-  webview: z.looseObject({}),
+  webview: z.object({}),
   onDidDispose: method(z),
   dispose: method(z)
 }));

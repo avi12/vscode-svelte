@@ -17,11 +17,12 @@ export function createGuard<Schema extends z.ZodType | ZodMiniType>(schema: Sche
 
 /**
  * A guard of a declared type that checks every member the type names, which a member added to the type must join. The
- * value is used as it is.
+ * value is used as it is. Only the named members are read, so an object of VS Code is checked with `z.object`:
+ * `z.looseObject` reads every member, and a getter of a proposed API throws.
  */
 export function lazyShape<Typed>(build: (z: typeof mini) => { [Key in keyof Required<Typed>]: ZodMiniType }) {
   return lazyGuard(z => {
-    const shape = z.looseObject(build(z));
+    const shape = z.object(build(z));
     return z.custom<Typed>(value => shape.safeParse(value).success);
   });
 }

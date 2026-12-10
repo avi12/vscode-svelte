@@ -45,7 +45,7 @@ const EDIT_METHODS = [
 ] as const;
 
 export const isDocumentProvider = lazyGuard(z => {
-  const shape = z.looseObject(
+  const shape = z.object(
     methods({
       z,
       names: DOCUMENT_METHODS
@@ -55,7 +55,7 @@ export const isDocumentProvider = lazyGuard(z => {
 });
 
 export const isEditableProvider = lazyGuard(z => {
-  const shape = z.looseObject(
+  const shape = z.object(
     methods({
       z,
       names: [...DOCUMENT_METHODS, ...EDIT_METHODS]
@@ -106,7 +106,7 @@ export const isHandoffPseudoterminal = lazyShape<HandoffPseudoterminal>(z => ({
 }));
 
 export const isHandoffProvider = lazyGuard(z => {
-  const shape = z.looseObject({
+  const shape = z.object({
     ...methods({
       z,
       names: [...DOCUMENT_METHODS, ...EDIT_METHODS, "handoff", "adopt", "undoEdit", "redoEdit"]
@@ -118,8 +118,8 @@ export const isHandoffProvider = lazyGuard(z => {
 
 export const isWebviewPanel = lazyGuard(z => {
   // Each is read only where it is there
-  const shape = z.looseObject({
-    webview: z.optional(z.looseObject({})),
+  const shape = z.object({
+    webview: z.optional(z.object({})),
     onDidDispose: z.optional(method(z)),
     dispose: z.optional(method(z))
   });
