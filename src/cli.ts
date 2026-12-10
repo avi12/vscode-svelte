@@ -237,29 +237,17 @@ async function publish({ rest }: CommandOptions) {
   });
 }
 
-/** Makes the extension folder `<name>` in the current folder. */
+/** Makes the extension folder `<name>` in the current folder, which `vscode-dev` does in Rust. */
 async function create({ rest }: CommandOptions) {
-  const { createExtension } = await import("./commands/create/create.ts");
   const [name, ...extra] = rest;
   const isMisused = name === undefined || extra.length > 0;
-  try {
-    if (isMisused) {
-      throw new Error("Usage: vscode-svelte create <name>");
-    }
-
-    const root = createExtension({
-      name,
-      parent: ROOT,
-      version: PACKAGE_VERSION
-    });
-    console.log(
-      `Created ${root}
-Next: cd ${name}, bun install, bun run dev`
-    );
-  } catch (error) {
-    console.error(error instanceof Error ? error.message : error);
+  if (isMisused) {
+    console.error("Usage: vscode-svelte create <name>");
     process.exitCode = 1;
+    return;
   }
+
+  await handOver(["create", name, "--version", PACKAGE_VERSION]);
 }
 
 function isCommand(name: string | undefined): name is CommandName {
