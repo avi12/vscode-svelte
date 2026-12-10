@@ -6,7 +6,7 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import { setTimeout } from "node:timers/promises";
 
-import createProxy from "#runtime/companions/typescript-proxy.cjs";
+import { createProxy } from "#runtime/companions/typescript-proxy.ts";
 
 const POLL_MILLISECONDS = 25;
 const WAIT_MILLISECONDS = 10_000;

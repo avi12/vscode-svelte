@@ -5,10 +5,11 @@ import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import { setTimeout } from "node:timers/promises";
 
-import type * as loaderModule from "#runtime/loader.cjs";
+import type * as loaderModule from "#runtime/loader.ts";
 import { ensureServerBinary } from "#shared/native/native-binary.ts";
 import { ENTRYPOINTS_FOLDER, PAGE_ENTRY, RUNTIME_FOLDER, SIGNAL_FILE } from "#shared/protocol.ts";
 import { HOST_VITE_FOLDER } from "#shared/vite/own-vite.ts";
+import { fakeOf } from "#testing/runtime/fake-of.ts";
 import {
   createFixture,
   ORIGIN_GLOBAL,
@@ -58,7 +59,7 @@ function defineGuardTests() {
   const context = {
     extensionPath: fixture.folder,
     subscriptions: new Array<{ dispose(): void }>()
-  } satisfies Parameters<Loader["activate"]>[0] & { extensionPath: string };
+  };
   const { createLoader }: typeof loaderModule = createRequire(import.meta.url)(
     path.join(fixture.folder, RUNTIME_FOLDER, "loader.cjs")
   );
@@ -80,7 +81,7 @@ function defineGuardTests() {
       serverBinary: ensureServerBinary()
     });
     loaders.push(loader);
-    await loader.activate(context);
+    await loader.activate(fakeOf(context));
   }
 
   /** The output since the previous call. */
@@ -166,11 +167,11 @@ function defineGuardTests() {
   it("leaves it untouched when a module is cut short where it still parses", async () => {
     const events = state.events.length;
     await saveBroken({
-      name: "live/views.cjs",
+      name: "live/surfaces/views.cjs",
       change: () => `"use strict";\n`
     });
     assert.equal(state.events.length, events);
-    await saveFixed("live/views.cjs");
+    await saveFixed("live/surfaces/views.cjs");
   });
 
   it("rolls back when the new runtime fails to start", async () => {
@@ -187,7 +188,7 @@ function defineGuardTests() {
       change: original =>
         `${original}\nmodule.exports.activateEntrypoint = () => { throw new Error("no activation"); };\n`,
       // Held by the entrypoints too, so they start anew under it
-      modules: ["entrypoints/lifecycle.cjs", "swap/kernel.cjs"]
+      modules: ["entrypoints/lifecycle.cjs", "swap/store-data.cjs"]
     });
     await saveFixed("entrypoints/lifecycle.cjs");
   });

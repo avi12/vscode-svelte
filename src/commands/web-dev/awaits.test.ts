@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { keepScopeOverAwaits } from "#commands/web-dev/awaits.ts";
-import { AWAIT_HOOKS } from "#runtime/web/protocol.cjs";
-import { AsyncLocalStorage, pauseScopes, resumeScopes } from "#runtime/web/shims/async-hooks.cjs";
+import { AWAIT_HOOKS } from "#runtime/web/protocol.ts";
+import { AsyncLocalStorage, pauseScopes, resumeScopes } from "#runtime/web/shims/async-hooks.ts";
 
 const LOOPS = `const seen = [];
 async function* values(){ await wait(); yield 1; await wait(); yield 2; }

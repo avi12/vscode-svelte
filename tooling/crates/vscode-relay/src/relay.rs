@@ -84,7 +84,10 @@ impl Relay {
 
     async fn refuse(&self, Refused { id, message }: Refused) {
         let Some(id) = id else {
-            eprintln!("vscode-relay: a message that names no request was refused");
+            eprintln!(
+                "{}: a message that names no request was refused",
+                crate::PROGRAM
+            );
             return;
         };
         // A closed pipe ends the relay by itself
@@ -165,7 +168,8 @@ impl Relay {
             .readers
             .values()
             .any(|other| Arc::ptr_eq(&other.body, &reader.body));
-        if abort.upstream == OnAbort::Cancel && !is_shared {
+        let should_cancel = abort.upstream == OnAbort::Cancel && !is_shared;
+        if should_cancel {
             self.entries
                 .retain(|entry| !Arc::ptr_eq(&entry.hold.0, &reader.body));
         }

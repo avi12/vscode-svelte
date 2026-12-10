@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { tryLoadGraph, verify } from "#runtime/host/guard/graph.cjs";
-import { Reason } from "#runtime/host/state/result.cjs";
+import { COMPLETE_MARK, tryLoadGraph, verify } from "#runtime/host/guard/graph.ts";
+import { Reason } from "#runtime/host/state/result.ts";
 
 /** A script no other test has verified, so the cache holds nothing of it yet. */
 function uniqueScript(label: string) {
@@ -71,7 +71,7 @@ describe("the graph checks a source once per content", () => {
     assert.equal(parses, 1);
   });
 
-  it("calls a module without its exports partly written, and a script is judged by its syntax alone", () => {
+  it("calls a module without its last line partly written, and a script is judged by its syntax alone", () => {
     assert.match(
       verify({
         source: uniqueScript("cut"),
@@ -81,7 +81,9 @@ describe("the graph checks a source once per content", () => {
     );
     assert.equal(
       verify({
-        source: `${uniqueScript("whole")}module.exports = {};`,
+        source: `${uniqueScript("whole")}
+${COMPLETE_MARK}
+`,
         isScript: false
       }),
       undefined

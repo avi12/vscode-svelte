@@ -23,6 +23,10 @@ import { pageHtml } from "#webview/webview.ts";
 
 import type { EditorHost, HostFiles, HostTab } from "./core/host.ts";
 
+const FILE_SCHEME = "file";
+/** `FileSystemError.code` of a missing file. */
+const FILE_NOT_FOUND = "FileNotFound";
+
 function parse(url: string) {
   return Uri.parse(url, true);
 }
@@ -38,7 +42,7 @@ const files = {
         mtime
       };
     } catch (error) {
-      if (error instanceof FileSystemError && error.code === "FileNotFound") {
+      if (error instanceof FileSystemError && error.code === FILE_NOT_FOUND) {
         return undefined;
       }
 
@@ -135,7 +139,7 @@ export function vscodeHost(extensionUri: ExtensionContext["extensionUri"]) {
     async pickSavePath(defaultPath) {
       return (await window.showSaveDialog({ defaultUri: Uri.file(defaultPath) }))?.fsPath;
     },
-    workspacePath: () => workspace.workspaceFolders?.find(({ uri }) => uri.scheme === "file")?.uri.fsPath,
+    workspacePath: () => workspace.workspaceFolders?.find(({ uri }) => uri.scheme === FILE_SCHEME)?.uri.fsPath,
     revealInOs: path => commands.executeCommand("revealFileInOS", Uri.file(path)),
     openFolder: path => env.openExternal(Uri.file(path)),
     executeCommand: ({ command, args }) => commands.executeCommand(command, ...args),

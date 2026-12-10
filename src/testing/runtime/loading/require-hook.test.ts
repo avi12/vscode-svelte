@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 
-import { hookRequire } from "#runtime/require-hook.cjs";
+import { hookRequire } from "#runtime/require-hook.ts";
 
 const SPECIFIER = "vscode";
 const API = Object.freeze({ isLive: true });

@@ -10,12 +10,12 @@ use crate::support::error::{Error, Result};
 /// the extension's after a version change in the sources.
 pub(in crate::install) fn find_installed(
     identity: &manifest::Identity,
-    extensions_dir: &Path,
+    extensions_directory: &Path,
 ) -> Result<PathBuf> {
     let extension = format!("{}.{}", identity.publisher, identity.name).to_lowercase();
     let id = format!("{extension}-{}", identity.version.to_lowercase());
     let prefix = format!("{extension}-");
-    let names: Vec<String> = fs::read_dir(extensions_dir).map_or_else(
+    let names: Vec<String> = fs::read_dir(extensions_directory).map_or_else(
         |_| Vec::new(),
         |entries| {
             entries
@@ -32,10 +32,10 @@ pub(in crate::install) fn find_installed(
     };
     exact
         .or(single)
-        .map(|name| extensions_dir.join(name))
+        .map(|name| extensions_directory.join(name))
         .ok_or_else(|| Error::NotInstalled {
             id,
-            folder: extensions_dir.to_path_buf(),
+            folder: extensions_directory.to_path_buf(),
         })
 }
 

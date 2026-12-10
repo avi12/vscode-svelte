@@ -3,18 +3,20 @@
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { moduleRunnerTransform } from "vite";
 import * as z from "zod/mini";
 
 import { keepScopeOverAwaits } from "#commands/web-dev/awaits.ts";
-import type * as runner from "#runtime/native/options.cjs";
-import { startPluginSidecar } from "#runtime/native/plugins/link.cjs";
-import { ENTRY_FILE, entrySource, serverArguments } from "#runtime/native/server/server-command.cjs";
-import { createServerSession } from "#runtime/native/server/server-session.cjs";
+import type * as runner from "#runtime/native/options.ts";
+import { startPluginSidecar } from "#runtime/native/plugins/link.ts";
+import { ENTRY_FILE, entrySource, serverArguments } from "#runtime/native/server/server-command.ts";
+import { createServerSession } from "#runtime/native/server/server-session.ts";
 
 /** The flag with which `vscode-hot` resolves dependencies for a web worker. */
 const WEB_FLAG = "--web";
+const SIDECAR_SOURCE = fileURLToPath(import.meta.resolve("#runtime/native/plugins/sidecar.ts"));
 
 /** What {@link startHot} works with. */
 interface HotParts {
@@ -38,6 +40,7 @@ export async function startHot({ options, log, onEdited, onOutdated }: HotParts)
   const plugins = isCompilingScripts
     ? startPluginSidecar({
         root,
+        entry: SIDECAR_SOURCE,
         packageFolder: options.packageFolder,
         configFile: options.pluginConfig,
         stubFolder: scratch,

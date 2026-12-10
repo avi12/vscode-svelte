@@ -5,7 +5,7 @@ import type * as z from "zod/mini";
 
 import type { showTextDocumentSchema, TextEditor as Snapshot } from "#webview/window/schema/workspace.ts";
 
-import { locateFile } from "./files.ts";
+import { locateFile } from "./files/files.ts";
 import { withoutUndefined } from "./values.ts";
 
 /** The editor as data, which is all that crosses to a page. */

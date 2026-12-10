@@ -3,7 +3,7 @@
 import * as z from "zod";
 
 import { loadDevSettings } from "#commands/vite-config.ts";
-import type * as runner from "#runtime/native/options.cjs";
+import type * as runner from "#runtime/native/options.ts";
 import { hostConfigFile, pagesOrigin } from "#shared/config.ts";
 import type { ConfiguredExtension } from "#shared/config.ts";
 import { loaderEntryOf, mainSchema, readManifest } from "#shared/manifest/manifest.ts";
@@ -48,6 +48,7 @@ export async function loaderFor({ root, config }: ConfiguredExtension) {
       serverBinary: ensureServerBinary(),
       relayBinary: ensureServerBinary({ name: Binary.RELAY }),
       rootAlias: config.rootAlias,
+      maxOperationMinutes: config.maxOperationMinutes,
       aliases,
       defines,
       ...(hasPlugins && file ? { pluginConfig: file } : {}),

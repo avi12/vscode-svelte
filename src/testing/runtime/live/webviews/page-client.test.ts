@@ -5,11 +5,11 @@ import { test } from "node:test";
 
 import type * as vscode from "vscode";
 
-import { answer, routesFor } from "#runtime/live/webviews/page-client/bridge.cjs";
-import { createPageClients } from "#runtime/live/webviews/page-client/clients.cjs";
-import { withClient } from "#runtime/live/webviews/page-client/inject.cjs";
-import { originOf, pinOrigin, PUBLIC_BASE_META } from "#runtime/live/webviews/pin-origin.cjs";
-import { createShownPages } from "#runtime/live/webviews/shown-pages.cjs";
+import { answer, routesFor } from "#runtime/live/webviews/page-client/bridge.ts";
+import { createPageClients } from "#runtime/live/webviews/page-client/clients.ts";
+import { withClient } from "#runtime/live/webviews/page-client/inject.ts";
+import { originOf, pinOrigin, PUBLIC_BASE_META } from "#runtime/live/webviews/pin-origin.ts";
+import { createShownPages } from "#runtime/live/webviews/shown-pages.ts";
 import { PUBLIC_BASE_META as PROTOCOL_BASE_META } from "#shared/protocol.ts";
 import { fakeUri } from "#testing/window/fake-uri.ts";
 import { useFakeVscode } from "#testing/window/fake-vscode-module.ts";

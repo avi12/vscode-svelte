@@ -21,6 +21,9 @@ export interface MessageEntry {
 export type Catalog = Record<string, MessageEntry>;
 
 const MAX_SUBSTITUTIONS = 9;
+const DOLLAR = "$";
+/** `$0` names no substitution. */
+const UNUSED_POSITION = "0";
 const TOKEN = /\$(\$|\d|[\w@]+\$)/gu;
 
 /** The `$1`..`$9` of `text`, taken from `substitutions`; a missing one is empty. */
@@ -44,12 +47,12 @@ export function formatMessage({
     Object.entries(entry.placeholders ?? {}).map(([name, { content }]) => [name.toLowerCase(), content])
   );
   return entry.message.replaceAll(TOKEN, (match, body: string) => {
-    if (body === "$") {
-      return "$";
+    if (body === DOLLAR) {
+      return DOLLAR;
     }
 
     if (body.length === 1) {
-      return body === "0" ? match : (substitutions[Number(body) - 1] ?? "");
+      return body === UNUSED_POSITION ? match : (substitutions[Number(body) - 1] ?? "");
     }
 
     const content = named[body.slice(0, -1).toLowerCase()];

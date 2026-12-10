@@ -2,8 +2,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { createCustomDocuments } from "#runtime/live/custom/custom-documents.cjs";
-import { describe, found, Missing, missing, orThrow } from "#runtime/live/custom/outcome.cjs";
+import { createCustomDocuments } from "#runtime/live/custom/custom-documents.ts";
+import { describe, found, Missing, missing, orThrow } from "#runtime/live/custom/outcome.ts";
 import { fakeUri } from "#testing/window/fake-uri.ts";
 
 const uri = fakeUri({ filePath: "/a.txt" });

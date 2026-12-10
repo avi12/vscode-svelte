@@ -4,6 +4,7 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::install::is_runtime_source;
 use crate::support::names::TYPESCRIPT_EXTENSION;
 use crate::tasks::answer::Settings;
 
@@ -63,9 +64,10 @@ impl<Key: PartialEq> SyncGate<Key> {
         }
     }
 
-    /// Notes an edited file.
+    /// Notes an edited file. A module of vscode-svelte's runtime is code too, but the installed
+    /// copy is made from it.
     pub(crate) fn note(&mut self, file: &Path) {
-        self.is_forced |= !is_code(file);
+        self.is_forced |= !is_code(file) || is_runtime_source(file);
     }
 
     /// For a change with no file, or a sync that failed.
@@ -107,6 +109,13 @@ mod tests {
         gate.note(Path::new("host.ts"));
         gate.note(Path::new("Panel.svelte"));
         assert!(!gate.take("a"));
+    }
+
+    #[test]
+    fn a_module_of_the_runtime_is_the_installed_copys_source() {
+        let mut gate = SyncGate::new("a");
+        gate.note(&crate::support::framework::folder().join("src/runtime/live/a.ts"));
+        assert!(gate.take("a"));
     }
 
     #[test]

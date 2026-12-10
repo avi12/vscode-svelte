@@ -78,7 +78,7 @@ pub(super) fn events(source: &Manifest, is_lazy: bool) -> Value {
 mod tests {
     use serde_json::{json, Value};
 
-    use super::events;
+    use crate::install::manifest::activation::events;
     use crate::install::manifest::Manifest;
 
     #[test]

@@ -6,28 +6,28 @@ import { fileURLToPath } from "node:url";
 
 import type * as vscode from "vscode";
 
-import type { createLiveApi } from "#runtime/live-api.cjs";
-import { createStore } from "#runtime/swap/kernel.cjs";
+import type { createLiveApi } from "#runtime/live-api.ts";
+import { createStore } from "#runtime/swap/kernel.ts";
 import { createFakeVscode } from "#testing/runtime/fake-vscode.ts";
 
 const RUNTIME_FOLDER = fileURLToPath(new URL("../../../../runtime/", import.meta.url));
-const KERNEL = path.join(RUNTIME_FOLDER, "swap", "kernel.cjs");
+const STORE_DATA = path.join(RUNTIME_FOLDER, "swap", "store-data.ts");
 const VIEW_TYPE = "sample.view";
 const COMMAND = "sample.run";
 const SCOPE = "sample";
 
 const nodeRequire = createRequire(import.meta.url);
 
-/** The live modules as the loader requires them anew after an edit: all but the kernel, which the entrypoints hold. */
+/** The live modules as the loader requires them anew after an edit: all but the store's data, which the entrypoints hold. */
 function requireLiveApiAnew() {
   for (const file of Object.keys(nodeRequire.cache)) {
-    const isReloaded = file.startsWith(RUNTIME_FOLDER) && file !== KERNEL;
+    const isReloaded = file.startsWith(RUNTIME_FOLDER) && file !== STORE_DATA;
     if (isReloaded) {
       delete nodeRequire.cache[file];
     }
   }
 
-  const loaded: { createLiveApi: typeof createLiveApi } = nodeRequire(path.join(RUNTIME_FOLDER, "live-api.cjs"));
+  const loaded: { createLiveApi: typeof createLiveApi } = nodeRequire(path.join(RUNTIME_FOLDER, "live-api.ts"));
   return loaded;
 }
 

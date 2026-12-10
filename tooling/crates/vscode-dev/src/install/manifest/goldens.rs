@@ -1,8 +1,8 @@
-//! The contract with the TypeScript writer. `tooling/contract/manifest/<example>/` holds what an
-//! example's entrypoints declare and the manifest `withDeclarations` writes from it, which is
-//! what the TypeScript test pins. The two writers do different jobs: TypeScript merges the
-//! declarations into the source manifest at build time; [`sync`] starts from that result and
-//! makes the installed one. What they share is the hand-over, so each fixture's TypeScript output
+//! The contract with the manifest writer. `tooling/contract/manifest/<example>/` holds what an
+//! example's entrypoints declare and the manifest `vscode-build` writes from it, which its test
+//! pins. The two do different jobs: `vscode-build` merges the declarations into the source
+//! manifest at build time; [`sync`] starts from that result and
+//! makes the installed one. What they share is the hand-over, so each fixture's expected manifest
 //! (the source manifest when it wrote nothing, `null`) goes through [`sync`] and the result must
 //! be that manifest with exactly what installing changes: the contributions only the extension
 //! can serve, the loader as `main`, the installed version and identity, the activation events.
@@ -14,7 +14,9 @@ use std::path::{Path, PathBuf};
 use serde_json::{json, Map, Value};
 use tempfile::TempDir;
 
-use super::{sync, Manifest, Written, MARKDOWN_PLUGINS as MARKDOWN_FLAG, OWN_CONTRIBUTIONS};
+use crate::install::manifest::{
+    sync, Manifest, Written, MARKDOWN_PLUGINS as MARKDOWN_FLAG, OWN_CONTRIBUTIONS,
+};
 use crate::support::names::key;
 
 const FIXTURES: &str = "../../contract/manifest";

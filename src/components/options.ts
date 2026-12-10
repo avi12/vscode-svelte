@@ -28,7 +28,15 @@ export type TextFieldType = (typeof TextFieldType)[keyof typeof TextFieldType];
 export interface Option<Value extends string = string> {
   value: Value;
   label: string;
+  /** Muted text after the label. */
+  detail?: string;
   disabled?: boolean;
+}
+
+/** Choices of a `Select` under one heading. */
+export interface OptionGroup<Value extends string = string> {
+  label: string;
+  options: readonly Option<Value>[];
 }
 
 /** A choice of a `SegmentedControl`. */

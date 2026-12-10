@@ -5,7 +5,7 @@ import path from "node:path";
 import { test } from "node:test";
 import type { TestContext } from "node:test";
 
-import { discoverEntrypoints, HostTarget } from "#runtime/entrypoints/discover.cjs";
+import { discoverEntrypoints, HostTarget } from "#runtime/entrypoints/discover.ts";
 
 import { entrypointsOf } from "./entrypoints.ts";
 

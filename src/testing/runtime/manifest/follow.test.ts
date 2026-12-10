@@ -7,9 +7,9 @@ import { test } from "node:test";
 import type { TestContext } from "node:test";
 import { setTimeout as wait } from "node:timers/promises";
 
-import { leave, receive } from "#runtime/companions/carryover.cjs";
-import { BUNDLES_FILE as bundlesFile, PLAN_PATH as planPath } from "#runtime/companions/files.cjs";
-import { followCompanions } from "#runtime/companions/follow.cjs";
+import { leave, receive } from "#runtime/companions/carryover.ts";
+import { BUNDLES_FILE as bundlesFile, PLAN_PATH as planPath } from "#runtime/companions/files.ts";
+import { followCompanions } from "#runtime/companions/follow.ts";
 
 function folder(context: TestContext) {
   const root = mkdtempSync(path.join(tmpdir(), "vscode-svelte-follow-"));

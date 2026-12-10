@@ -4,9 +4,9 @@ import path from "node:path";
 import { ModuleFormat } from "#commands/build/format.ts";
 import { nodeBuiltinsPlugin } from "#commands/build/node-builtins.ts";
 import { loadConfig } from "#commands/load-config.ts";
-import { HostTarget } from "#runtime/entrypoints/discover.cjs";
-import type { Target } from "#runtime/entrypoints/discover.cjs";
-import { rootAliases } from "#runtime/host/root-alias.cjs";
+import { HostTarget } from "#runtime/entrypoints/discover.ts";
+import type { Target } from "#runtime/entrypoints/discover.ts";
+import { rootAliases } from "#runtime/host/root-alias.ts";
 import { hostConfigFile } from "#shared/config.ts";
 import { importHostVite } from "#shared/vite/own-vite.ts";
 

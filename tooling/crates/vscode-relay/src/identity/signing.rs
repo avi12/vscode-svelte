@@ -76,6 +76,8 @@ const USER_PARAMETERS: [&str; 4] = [
     "oauth_token",
     "access_token",
 ];
+/// Where a credential scope, split at its slashes, holds its date.
+const SCOPE_DATE_PART: usize = 1;
 const OAUTH_1_VOLATILE: [&str; 3] = ["oauth_nonce", "oauth_timestamp", "oauth_signature"];
 const BOUNDARY_PARAMETER: &str = "boundary=";
 const MULTIPART: &str = "multipart/";
@@ -110,7 +112,7 @@ fn without_date(scope: &str) -> String {
     let kept: Vec<&str> = scope
         .split('/')
         .enumerate()
-        .filter_map(|(index, part)| (index != 1).then_some(part))
+        .filter_map(|(index, part)| (index != SCOPE_DATE_PART).then_some(part))
         .collect();
     kept.join("/")
 }
@@ -250,7 +252,9 @@ impl<'request> Signing<'request> {
         let is_scoped = is_among(&SCOPED_PARAMETERS, name);
         let is_replaced =
             self.principal.is_some() && (is_scoped || is_among(&CREDENTIAL_PARAMETERS, name));
-        if is_replaced || self.is_volatile(name, &SIGNATURE_PARAMETERS, &TIMING_PARAMETERS) {
+        let is_ignored =
+            is_replaced || self.is_volatile(name, &SIGNATURE_PARAMETERS, &TIMING_PARAMETERS);
+        if is_ignored {
             return None;
         }
         Some(if is_scoped {

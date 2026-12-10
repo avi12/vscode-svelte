@@ -1,6 +1,6 @@
 // What the loader hears from the bridge when it asks for the next event, held until there is one
-import { EVENT, planKey } from "#runtime/web/protocol.cjs";
-import type { BridgeEvent } from "#runtime/web/protocol.cjs";
+import { EVENT, planKey } from "#runtime/web/protocol.ts";
+import type { BridgeEvent } from "#runtime/web/protocol.ts";
 
 /** How long a request for the next event is held. */
 const HOLD_MILLISECONDS = 20_000;

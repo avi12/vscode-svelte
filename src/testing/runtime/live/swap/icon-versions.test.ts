@@ -5,8 +5,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 
-import { createIconVersions } from "#runtime/host/icon-versions.cjs";
-import { createLiveApi } from "#runtime/live-api.cjs";
+import { createIconVersions } from "#runtime/host/icon-versions.ts";
+import { createLiveApi } from "#runtime/live-api.ts";
 import { createFakeVscode } from "#testing/runtime/fake-vscode.ts";
 
 const Uri = {

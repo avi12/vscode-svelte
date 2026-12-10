@@ -174,7 +174,7 @@ exports[`planSwap of the runtime's modules > golden plan: nothing changed 1`] = 
 }
 `;
 
-exports[`planSwap of the runtime's modules > golden plan: the kernel the entrypoints hold 1`] = `
+exports[`planSwap of the runtime's modules > golden plan: the store data the entrypoints hold 1`] = `
 {
   "kind": "restart-host",
   "scope": "everything",

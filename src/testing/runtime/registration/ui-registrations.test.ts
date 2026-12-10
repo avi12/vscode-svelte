@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { describe, it } from "node:test";
 
-import type * as lifecycle from "#runtime/entrypoints/lifecycle.cjs";
+import type * as lifecycle from "#runtime/entrypoints/lifecycle.ts";
 
 const load = createRequire(import.meta.url);
-const { activateEntrypoint, definitionOf }: typeof lifecycle = load("#runtime/entrypoints/lifecycle.cjs");
+const { activateEntrypoint, definitionOf }: typeof lifecycle = load("#runtime/entrypoints/lifecycle.ts");
 
 type Callback = (...args: unknown[]) => unknown;
 

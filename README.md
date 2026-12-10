@@ -812,8 +812,9 @@ and a page bundles only what it imports
 | `Checkbox`         | `children`, the label                                                          | `checked`, `indeterminate` |
 | `RadioGroup`       | `label`, `options` (`Option[]`)                                                | `value`                    |
 | `SegmentedControl` | `label`, `options` (`Segment[]`), `onselect`                                   | `value`                    |
-| `Select`           | `label`, `options`, `description`, `error`                                     | `value`                    |
+| `Select`           | `label`, `hideLabel`, `options`, `icon` snippet, `description`, `error`        | `value`                    |
 | `TextField`        | `label`, `type` (`TextFieldType`), `description`, `error`                      | `value`                    |
+| `TreeSelect`       | `label`, `options` (as `Select`'s), `icon` snippet, `onselect`, `search`       | `value`                    |
 | `TextArea`         | `label`, `hideLabel`, `autoGrow`, `description`, `error`, `rows`               | `value`, `element`         |
 | `Menu`             | `label`, `trigger` and `children` snippets, `appearance`, `direction`, `align` | `open`                     |
 | `MenuItem`         | `checked`, `keepOpen`, `label`, `description`, `children`; inside a `Menu`     |                            |
@@ -826,17 +827,24 @@ and a page bundles only what it imports
 | `ProgressBar`      | `label`, `value` (omit while unknown), `max`                                   |                            |
 | `ProgressRing`     | `label`                                                                        |                            |
 
+`Select`'s `options` take `OptionGroup`s (`{ label, options }`) beside plain options. Where the browser has
+customizable selects the list is drawn as VS Code's, and elsewhere it is the system's. The list cannot leave its page: it
+takes the room above or below the control and scrolls in it. `--vscode-svelte-select-list-area` (a `position-area`) says
+which side it opens on first
+
 ### Accessibility
 
 Every control has an accessible name and the keyboard behaviour of its pattern in the
 [WAI-ARIA authoring practices](https://www.w3.org/WAI/ARIA/apg/): `Menu` (menu button), `Tabs` (tab list, arrow keys,
-one tab stop), `SegmentedControl` and `RadioGroup` (native radios), `Table` (a captioned table)
+one tab stop), `SegmentedControl` and `RadioGroup` (native radios), `Select` (a native `select`), `TreeSelect` (a button opening a tree view, whose groups open and close), `Table` (a captioned table)
 
 - A control with text takes its name from it. One without (an icon) takes `label`, which `IconButton` requires by its type
   (a `Button` takes it too); a `Link`, `Checkbox` and `MenuItem` take `label` too, for text that does
   not say enough ("here"). Give the name without the role: "Close", not "Close button"
 - `description` is what is said after the name (`aria-description`); a `TextField`, `TextArea` and `Select` tie theirs
   and their `error` to the control with `aria-describedby`, and an `error` is announced as an alert
+- For a hover, use `{@attach tooltip(text)}`, not `title`: it looks as VS Code’s, shows on keyboard focus too, and
+  closes with Escape
 - `LiveRegion` announces what changes in it without moving the focus: `status` (the default) for a state, `log` for
   messages that are added, `alert` for what cannot wait. Mount it before its content appears, and keep it in the page
   rather than inside what is added and removed
@@ -861,8 +869,7 @@ Set these on the component or on any element around it
 | `ProgressRing`     | `progress-ring-` + `size`, `color`, `track`, `width`, `radius` (of a 16 unit view box), `dasharray` (of 100), `dashoffset`, `linecap`, `duration`                      |
 
 Each `Button` carries its appearance as a class, and a menu, its button and its items carry `vscode-svelte-menu`,
-`vscode-svelte-menu-trigger` and `vscode-svelte-menu-item`. An anchor of your own on a menu's button keeps the
-menu's: `anchor-name: --yours, var(--vscode-svelte-menu-anchor)`
+`vscode-svelte-menu-trigger` and `vscode-svelte-menu-item`
 
 The [`ui-kit` example](examples/ui-kit/README.md) shows both
 

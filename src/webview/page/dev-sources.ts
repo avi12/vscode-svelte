@@ -11,6 +11,8 @@ const DIRECTIVES: Record<string, string> = {
   audio: "media-src",
   iframe: "frame-src"
 };
+/** Any source, or any port, as a policy writes it. */
+const WILDCARD = "*";
 /** Where a webview's own resources load from. */
 const WEBVIEW_HOST = ".vscode-cdn.net";
 
@@ -23,14 +25,15 @@ interface Load {
 
 /** Whether `source`, as a policy writes it, covers `url`. */
 function covers({ source, url }: { source: string; url: URL }) {
-  if (source === "*" || source === url.protocol) {
+  const isAnyOrScheme = source === WILDCARD || source === url.protocol;
+  if (isAnyOrScheme) {
     return true;
   }
 
   const [, scheme, host = "", port] = /^(?:([a-z][\w+.-]*):\/\/)?([^/:]+)(?::(\d+|\*))?/iu.exec(source) ?? [];
   const isScheme = scheme === undefined || `${scheme}:` === url.protocol;
   const isHost = host.startsWith("*.") ? url.hostname.endsWith(host.slice(1)) : url.hostname === host;
-  const isPort = port === "*" || (port ?? "") === url.port;
+  const isPort = port === WILDCARD || (port ?? "") === url.port;
   return isScheme && isHost && isPort;
 }
 

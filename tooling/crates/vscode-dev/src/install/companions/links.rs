@@ -137,7 +137,7 @@ impl Links<'_> {
 
 #[cfg(test)]
 mod tests {
-    use super::{mentions, Links};
+    use crate::install::companions::links::{mentions, Links};
     use crate::tasks::answer::IdCommands;
 
     #[test]

@@ -1,5 +1,3 @@
-// Hot swaps in the real loader while host modules wait on the web: the server is asked once, and the new code, or
-// the new request handler, gets the whole response
 import assert from "node:assert/strict";
 import { rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -7,10 +5,13 @@ import path from "node:path";
 import { test } from "node:test";
 import type { TestContext } from "node:test";
 
-import type * as loaderModule from "#runtime/loader.cjs";
+import type * as loaderModule from "#runtime/loader.ts";
 import { Binary, ensureServerBinary } from "#shared/native/native-binary.ts";
 import { ENTRYPOINTS_FOLDER, PAGE_ENTRY, RUNTIME_FOLDER } from "#shared/protocol.ts";
 import { HOST_VITE_FOLDER } from "#shared/vite/own-vite.ts";
+// Hot swaps in the real loader while host modules wait on the web: the server is asked once, and the new code, or
+// the new request handler, gets the whole response
+import { fakeOf } from "#testing/runtime/fake-of.ts";
 import { createFixture, ORIGIN_GLOBAL, STATE_GLOBAL } from "#testing/runtime/loader-fixture.ts";
 import { until, upstream } from "#testing/runtime/relay/upstream-server.ts";
 
@@ -108,7 +109,7 @@ async function start(context: TestContext) {
       force: true
     });
   });
-  await extension.activate({ subscriptions: [] });
+  await extension.activate(fakeOf({ subscriptions: [] }));
   function seen(event: string) {
     return until({
       condition: () => state.events.includes(event),

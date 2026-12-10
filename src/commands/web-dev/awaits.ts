@@ -3,7 +3,7 @@
 import { parseAst } from "vite";
 import * as z from "zod/mini";
 
-import { AWAIT_HOOKS } from "#runtime/web/protocol.cjs";
+import { AWAIT_HOOKS } from "#runtime/web/protocol.ts";
 
 /** The words around which the parser is run for a function's body, which a top-level `return` or `await` is part of. */
 const WRAP_START = "async()=>{";

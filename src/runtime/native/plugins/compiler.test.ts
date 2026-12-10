@@ -6,7 +6,7 @@ import { test } from "node:test";
 import type { TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import compiler from "./compiler.cjs";
+import * as compiler from "./compiler.ts";
 
 const PACKAGE_FOLDER = fileURLToPath(new URL("../../../..", import.meta.url));
 

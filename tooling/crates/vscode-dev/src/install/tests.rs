@@ -15,12 +15,15 @@ use crate::watching::contents::files_under;
 mod live;
 
 const RUNTIME_FOLDER: &str = "vscode-svelte-runtime";
+/// The port the dev server of a sample loader serves on, and one it moves to.
+const PORT: u16 = 5173;
+const MOVED_PORT: u16 = 5000;
 const ENTRY_SUFFIX: &str = ");\n";
 
 struct Fixture {
     _base: TempDir,
     root: PathBuf,
-    extensions_dir: PathBuf,
+    extensions_directory: PathBuf,
     installed: PathBuf,
 }
 
@@ -44,8 +47,8 @@ fn as_installed(manifest: &Value) -> Value {
 fn fixture(manifest: &Value) -> io::Result<Fixture> {
     let base = tempfile::tempdir()?;
     let root = base.path().join("project");
-    let extensions_dir = base.path().join("extensions");
-    let installed = extensions_dir.join("me.sample-1.0.0");
+    let extensions_directory = base.path().join("extensions");
+    let installed = extensions_directory.join("me.sample-1.0.0");
     fs::create_dir(&root)?;
     fs::create_dir_all(installed.join("dist"))?;
     fs::write(root.join("package.json"), manifest.to_string())?;
@@ -56,7 +59,7 @@ fn fixture(manifest: &Value) -> io::Result<Fixture> {
     Ok(Fixture {
         _base: base,
         root,
-        extensions_dir,
+        extensions_directory,
         installed,
     })
 }
@@ -72,7 +75,7 @@ impl Fixture {
     fn install_with(&self, loader: &Loader) -> crate::support::error::Result<Installed> {
         install(&Install {
             root: &self.root,
-            extensions_dir: &self.extensions_dir,
+            extensions_directory: &self.extensions_directory,
             loader,
             runtime_folder: RUNTIME_FOLDER,
             companion_files: &CompanionFiles::sample(),
@@ -81,7 +84,7 @@ impl Fixture {
     }
 
     fn install(&self) -> Result<Installed, Box<dyn std::error::Error>> {
-        Ok(self.install_with(&loader(5173)?)?)
+        Ok(self.install_with(&loader(PORT)?)?)
     }
 
     fn runtime(&self) -> PathBuf {
@@ -101,7 +104,11 @@ impl Fixture {
 fn relative_modules(folder: &Path) -> Vec<PathBuf> {
     files_under(folder)
         .into_iter()
-        .filter(|file| file.extension().is_some_and(|found| found == "cjs"))
+        .filter(|file| file.extension().is_some_and(|found| found == "ts"))
+        .filter(|file| {
+            !file.to_string_lossy().ends_with(".test.ts")
+                && !file.to_string_lossy().ends_with(".d.ts")
+        })
         .filter_map(|file| file.strip_prefix(folder).ok().map(Path::to_path_buf))
         .collect()
 }
@@ -128,10 +135,7 @@ fn copies_the_runtime_beside_the_entry_which_starts_the_loader(
     let modules = relative_modules(&source);
     assert!(modules.iter().any(|name| name.starts_with("live")));
     for name in &modules {
-        assert_eq!(
-            fs::read(fixture.runtime().join(name))?,
-            fs::read(source.join(name))?
-        );
+        assert!(fixture.runtime().join(name.with_extension("cjs")).is_file());
     }
     let text = fs::read_to_string(entry)?;
     let options = text
@@ -140,7 +144,7 @@ fn copies_the_runtime_beside_the_entry_which_starts_the_loader(
         .ok_or("not the loader's entry")?;
     assert_eq!(
         serde_json::from_str::<Value>(options)?,
-        loader(5173)?.options
+        loader(PORT)?.options
     );
     Ok(())
 }
@@ -153,7 +157,7 @@ fn leaves_the_contributions_to_companions_and_activates_the_extension(
     manifest["activationEvents"] = json!(["onUri"]);
     let fixture = fixture(&manifest)?;
     let names = CompanionFiles::sample();
-    let list = fixture.extensions_dir.join(names.list);
+    let list = fixture.extensions_directory.join(names.list);
     fs::write(&list, "[]")?;
     fs::File::options()
         .write(true)
@@ -322,17 +326,17 @@ fn the_running_loader_takes_new_options_and_names_the_changed_modules(
             "// as an older install left it",
         )
     };
-    changes(5173)?;
+    changes(PORT)?;
     assert_eq!(
-        changes(5000)?,
+        changes(MOVED_PORT)?,
         (LoaderChange::Reconfigured, false, Vec::new())
     );
-    edit("live/views.cjs")?;
+    edit("live/surfaces/views.cjs")?;
     let replaced = |name: &str| (LoaderChange::Replaced, false, vec![name.to_owned()]);
-    assert_eq!(changes(5000)?, replaced("live/views.cjs"));
+    assert_eq!(changes(MOVED_PORT)?, replaced("live/surfaces/views.cjs"));
     edit("loader.cjs")?;
     assert_eq!(
-        changes(5000)?,
+        changes(MOVED_PORT)?,
         (LoaderChange::Same, true, vec!["loader.cjs".to_owned()])
     );
     Ok(())

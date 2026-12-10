@@ -20,7 +20,6 @@ use crate::tasks::{self, Request};
 
 mod argv;
 mod companions;
-mod contributed;
 mod files;
 mod folder;
 mod manifest;
@@ -28,12 +27,17 @@ mod registry;
 mod runtime;
 #[cfg(test)]
 mod tests;
-mod translations;
+mod transpile;
 
 pub(crate) use argv::{apply as enable_proposed_api, Consent};
 use folder::find_installed;
 pub(crate) use folder::{announce, place, running_folder, stage, withdraw, Shipped, IGNORE_FILE};
+use manifest::contributed;
 use registry::{relist, rename};
+pub(crate) use runtime::{
+    compile_command as compile_runtime_command, is_source as is_runtime_source,
+};
+pub(crate) use transpile::Failures;
 
 /// The runtime module the installed entry requires.
 const LOADER_FILE: &str = "loader.cjs";
@@ -47,7 +51,7 @@ pub(crate) struct Install<'a> {
     /// The extension folder, absolute.
     pub(crate) root: &'a Path,
     /// The folder of the installed extensions, absolute.
-    pub(crate) extensions_dir: &'a Path,
+    pub(crate) extensions_directory: &'a Path,
     /// The entry and the options the task worked out.
     pub(crate) loader: &'a Loader,
     /// The folder beside the entry that holds the copied runtime.
@@ -108,7 +112,8 @@ fn entry_prefix(runtime_folder: &str) -> String {
 
 /// Writes the entry where it differs from `before`.
 fn write_entry(entry: &Path, before: &str, next: &str) -> Result<()> {
-    if before == next {
+    let is_unchanged = before == next;
+    if is_unchanged {
         return Ok(());
     }
     if let Some(parent) = entry.parent() {
@@ -151,14 +156,14 @@ fn locate(request: &Install<'_>, identity: &manifest::Identity, prefix: &str) ->
         text.starts_with(prefix) && own_root.as_ref().is_some_and(|found| text.contains(found))
     };
     let files = request.companion_files;
-    let copies = rename::copies(request.extensions_dir, files, is_ours);
-    let (folder, renamed) = match find_installed(identity, request.extensions_dir) {
+    let copies = rename::copies(request.extensions_directory, files, is_ours);
+    let (folder, renamed) = match find_installed(identity, request.extensions_directory) {
         Ok(folder) => (folder, None),
         Err(error) => {
             let Some(previous) = copies.first() else {
                 return Err(error);
             };
-            let folder = rename::succeed(previous, request.extensions_dir, identity, files)?;
+            let folder = rename::succeed(previous, request.extensions_directory, identity, files)?;
             let id = format!("{}.{}", identity.publisher, identity.name);
             (folder, Some(id))
         }
@@ -168,6 +173,13 @@ fn locate(request: &Install<'_>, identity: &manifest::Identity, prefix: &str) ->
         copies,
         renamed,
     })
+}
+
+/// The folder of the running entry in the installed `folder`, beside which the loader's signal
+/// and report files are. None when the manifest there names no entry.
+pub(crate) fn entry_folder_of(folder: &Path) -> Option<PathBuf> {
+    let entry = normalize(&folder.join(rename::main_of(folder)?));
+    entry.parent().map(Path::to_path_buf)
 }
 
 /// Installs the loader; see the module's documentation. The runtime, the manifest and the
@@ -238,12 +250,16 @@ pub(crate) fn install(request: &Install<'_>) -> Result<Installed> {
     let is_manifest_changed = changes.is_read_changed || is_any_file_changed?;
     rename::retire(&copies, &folder, &identity, files)?;
     if is_manifest_changed {
-        expire_manifest_cache(&request.extensions_dir.join(&request.companion_files.list))?;
+        expire_manifest_cache(
+            &request
+                .extensions_directory
+                .join(&request.companion_files.list),
+        )?;
     }
     let is_waiting = changes.is_activation_changed
         && !relist::is_active(&folder.join(&files.folder).join(&files.active));
     if is_waiting {
-        let list = request.extensions_dir.join(&files.list);
+        let list = request.extensions_directory.join(&files.list);
         relist::relist(&list, &format!("{}.{}", identity.publisher, identity.name))?;
     }
     // An entry that was not this loader, such as a packaged build's, is not running it
@@ -252,11 +268,12 @@ pub(crate) fn install(request: &Install<'_>) -> Result<Installed> {
         .iter()
         .map(|name| name.to_string_lossy().replace('\\', "/"))
         .collect();
+    let is_reconfigured = before != next;
     let loader = if !is_already_loader {
         LoaderChange::NotRunning
     } else if changed_modules.iter().any(|name| name != LOADER_FILE) {
         LoaderChange::Replaced
-    } else if before != next {
+    } else if is_reconfigured {
         LoaderChange::Reconfigured
     } else {
         LoaderChange::Same
@@ -288,7 +305,7 @@ pub(crate) fn install_once(options: &Options) -> Result<()> {
         .ok_or(Error::Failed("working out the loader"))?;
     let installed = install(&Install {
         root: &options.root,
-        extensions_dir: &options.extensions_dir,
+        extensions_directory: &options.extensions_directory,
         loader: &loader,
         runtime_folder: &answer.settings.runtime_folder,
         companion_files: &answer.settings.companion_files,

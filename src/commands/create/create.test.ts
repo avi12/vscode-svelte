@@ -1,23 +1,11 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  symlinkSync
-} from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, symlinkSync } from "node:fs";
 import path from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import * as z from "zod";
-
-import { createExtension } from "./create.ts";
-
+// What `vscode-svelte create` writes is a working extension; its files and refusals are tested in `vscode-scaffold`
 const REPOSITORY = fileURLToPath(new URL("../../..", import.meta.url));
 const CLI = path.join(REPOSITORY, "src", "cli.ts");
 const TSC = path.join(REPOSITORY, "node_modules", "typescript", "lib", "tsc.js");
@@ -59,44 +47,6 @@ function node({ args, cwd }: { args: string[]; cwd: string }) {
     encoding: "utf8"
   });
 }
-
-test("scaffolds the minimal extension with its names filled in", () => {
-  const root = createExtension({
-    name: "my-first-ext",
-    parent,
-    version: "1.2.3"
-  });
-  const text = readFileSync(path.join(root, "package.json"), "utf8");
-  const manifest = z.object({ name: z.string() }).parse(JSON.parse(text));
-  assert.equal(manifest.name, "my-first-ext");
-  assert.match(text, /"myFirstExt\.hello"/u);
-  assert.match(text, /"vscode-svelte": "\^1\.2\.3"/u);
-  assert.doesNotMatch(readFileSync(path.join(root, "entrypoints", "main", "index.ts"), "utf8"), /__/u);
-  for (const file of [".gitignore", ".vscodeignore", "vscode-svelte.config.ts", "entrypoints/main/App.svelte"]) {
-    assert.ok(existsSync(path.join(root, file)), file);
-  }
-});
-
-test("refuses a bad name and an existing folder", () => {
-  assert.throws(
-    () =>
-      createExtension({
-        name: "Bad Name",
-        parent,
-        version: "1.0.0"
-      }),
-    /not a name/u
-  );
-  assert.throws(
-    () =>
-      createExtension({
-        name: "my-first-ext",
-        parent,
-        version: "1.0.0"
-      }),
-    /already exists/u
-  );
-});
 
 test("the scaffold type-checks and builds offline", () => {
   const { status, stderr } = node({

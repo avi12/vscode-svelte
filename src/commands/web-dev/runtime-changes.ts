@@ -6,6 +6,8 @@ import { fileURLToPath } from "node:url";
 const RUNTIME_FOLDER = fileURLToPath(new URL("../../runtime", import.meta.url));
 /** The bootstrap runs in the window until it reloads. */
 const BOOTSTRAP = "web/loader.cjs";
+/** A module of the runtime; its tests and declarations are none. */
+const SOURCE = /(?<!\.test|\.d)\.ts$/u;
 const SETTLE_MILLISECONDS = 100;
 
 function read(file: string) {
@@ -20,10 +22,10 @@ function sources(folder: string) {
   return readdirSync(folder, {
     recursive: true,
     encoding: "utf8"
-  }).filter(name => name.endsWith(".cjs"));
+  }).filter(name => SOURCE.test(name));
 }
 
-/** Calls `onChanged` with the changed modules, by their paths from the runtime's folder. */
+/** Calls `onChanged` with the changed modules, by their installed paths from the runtime's folder. */
 export function watchRuntime({
   folder = RUNTIME_FOLDER,
   onChanged,
@@ -43,7 +45,7 @@ export function watchRuntime({
       seen.set(name, text);
       return isChanged;
     });
-    const modules = changed.map(name => name.replaceAll("\\", "/"));
+    const modules = changed.map(name => name.replaceAll("\\", "/").replace(SOURCE, ".cjs"));
     if (modules.includes(BOOTSTRAP)) {
       log("Pending until you reload the window: the changed web loader bootstrap");
     }

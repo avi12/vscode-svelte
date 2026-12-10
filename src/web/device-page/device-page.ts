@@ -29,11 +29,47 @@ interface Parts {
   servers: Map<string, Promise<DeviceServer>>;
 }
 
-/** Serves `page`, taking over from the generation before; nothing shows until `show`. */
-export async function serveDevicePage({ disposal, host, servers, page, allow = [] }: Parts & DevicePageOptions) {
+/** The page's server, started once; a start that failed is forgotten, so the next call tries again. */
+async function serverOf({ servers, page }: Pick<Parts, "servers"> & { page: string }) {
   const serving = servers.get(page) ?? listen();
   servers.set(page, serving);
-  const entry = await serving;
+
+  function forget() {
+    if (servers.get(page) === serving) {
+      servers.delete(page);
+    }
+  }
+
+  try {
+    return {
+      entry: await serving,
+      forget
+    };
+  } catch (error) {
+    forget();
+    throw error;
+  }
+}
+
+/** Serves `page`, taking over from the generation before; nothing shows until `show`. */
+export async function serveDevicePage({ disposal, host, servers, page, allow = [] }: Parts & DevicePageOptions) {
+  let isOver = false;
+  const releases: (() => void)[] = [];
+
+  /** Ends this generation's listeners; the server and the open page stay. */
+  function dispose() {
+    isOver = true;
+    for (const release of releases.splice(0)) {
+      release();
+    }
+  }
+
+  // Before the first await: the generation may end while the server starts
+  disposal.add(dispose);
+  const { entry, forget } = await serverOf({
+    servers,
+    page
+  });
   const local = localOrigin(entry);
   const url = await host.externalUrl(`${local}/${entry.token}/`);
   const handle = answerWith({
@@ -47,11 +83,13 @@ export async function serveDevicePage({ disposal, host, servers, page, allow = [
         base: `${new URL(url).href}${FILES_PATH}`
       })
   });
-  entry.handle = handle;
-  const subscriptions = new Set<(isDisposal: boolean) => void>();
+  // A generation that has ended must not take the page back from the one after it
+  if (!isOver) {
+    entry.handle = handle;
+  }
 
-  /** Ends this generation's listeners; the server and the open page stay. */
-  function dispose() {
+  const subscriptions = new Set<(isDisposal: boolean) => void>();
+  releases.push(() => {
     for (const unsubscribe of subscriptions) {
       unsubscribe(true);
     }
@@ -61,9 +99,7 @@ export async function serveDevicePage({ disposal, host, servers, page, allow = [
     if (entry.handle === handle) {
       entry.handle = undefined;
     }
-  }
-
-  disposal.add(dispose);
+  });
 
   const webview: BridgedWebview = {
     async postMessage(message) {
@@ -75,6 +111,10 @@ export async function serveDevicePage({ disposal, host, servers, page, allow = [
       return entry.clients.size > 0;
     },
     onDidReceiveMessage(listener) {
+      if (isOver) {
+        return { dispose: () => undefined };
+      }
+
       const unsubscribe = subscribe({
         channel: entry.incoming,
         listener
@@ -116,7 +156,7 @@ export async function serveDevicePage({ disposal, host, servers, page, allow = [
     close() {
       dispose();
       disposal.delete(dispose);
-      servers.delete(page);
+      forget();
       closeServer(entry);
     }
   };

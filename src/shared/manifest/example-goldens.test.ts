@@ -7,13 +7,11 @@ import { fileURLToPath } from "node:url";
 import { collectDeclarations } from "#commands/build/declared/declarations.ts";
 import { loadConfig } from "#commands/load-config.ts";
 
-import { withDeclarations } from "./declared.ts";
-
 const REPOSITORY = fileURLToPath(new URL("../../..", import.meta.url));
 const EXAMPLES = path.join(REPOSITORY, "examples");
-/** Both manifest writers, this one and `vscode-dev`'s, are held to these files. */
+/** What each example declares; the tests of `vscode-build` and `vscode-dev` write and read the manifests from these. */
 const FIXTURES = path.join(REPOSITORY, "tooling/contract/manifest");
-/** Set to rewrite the fixtures from what the examples declare now; review the diff before committing. */
+/** Set to rewrite the fixtures from what the examples declare now, then run `cargo test -p vscode-build` with it. */
 const UPDATE_ENV = "UPDATE_MANIFEST_GOLDENS";
 const JSON_INDENT = 2;
 const EXAMPLE_NAMES = [
@@ -45,25 +43,19 @@ function jsonText(value: unknown) {
 }
 
 for (const name of EXAMPLE_NAMES) {
-  test(`${name}: what its entrypoints declare, written into its package.json, is the golden manifest`, async () => {
+  test(`${name}: what its entrypoints declare is what the golden manifest is written from`, async () => {
     const root = path.join(EXAMPLES, name);
     const { declared, skipped } = await collectDeclarations({
       root,
       config: await loadConfig(root)
     });
     assert.equal(skipped, undefined);
-    const written = withDeclarations({
-      source: read(path.join(root, "package.json")),
-      declared
-    });
     const fixture = path.join(FIXTURES, name);
     if (process.env[UPDATE_ENV] !== undefined) {
       mkdirSync(fixture, { recursive: true });
       writeFileSync(path.join(fixture, "declared.json"), jsonText(declared));
-      writeFileSync(path.join(fixture, "expected.package.json"), jsonText(written));
     }
 
     assert.deepEqual(asJson(declared), read(path.join(fixture, "declared.json")));
-    assert.deepEqual(asJson(written), read(path.join(fixture, "expected.package.json")));
   });
 }

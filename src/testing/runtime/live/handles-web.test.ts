@@ -2,8 +2,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { createLiveApi } from "#runtime/live-api.cjs";
-import { createWebRunner } from "#runtime/web/runner.cjs";
+import { createLiveApi } from "#runtime/live-api.ts";
+import { createWebRunner } from "#runtime/web/runner.ts";
 import { createFakeVscode } from "#testing/runtime/fake-vscode.ts";
 
 const MODULE = "/extension/lib/poll.ts";

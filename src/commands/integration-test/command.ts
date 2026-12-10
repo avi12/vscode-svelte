@@ -7,7 +7,7 @@ import path from "node:path";
 import type { runTests, runVSCodeCommand } from "@vscode/test-electron";
 import * as z from "zod";
 
-import { HostTarget } from "#runtime/entrypoints/discover.cjs";
+import { HostTarget } from "#runtime/entrypoints/discover.ts";
 import { isolatedVscode } from "#shared/isolated-vscode.ts";
 import { readManifest } from "#shared/manifest/manifest.ts";
 

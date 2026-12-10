@@ -1,0 +1,7 @@
+Swapped; 1 operation still running: "download" (progress, started by command.download, 12 s)
+Swapped; 2 operations still running: "download" (detached, started by command.download, 3 s), "index" (resource, started by lib/index.ts, 40 s)
+Swapped
+Operation "download" finished; old module released
+Operation "download" finished; old module released
+Cut off: "download" ran past maxOperationMinutes
+Swapped; 1 operation still running: "x" (other, started by o, 1 s)

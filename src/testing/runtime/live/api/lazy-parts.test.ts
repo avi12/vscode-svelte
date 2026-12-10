@@ -3,20 +3,21 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { test } from "node:test";
 
-import { createLiveApi } from "#runtime/live-api.cjs";
-import { createStore } from "#runtime/swap/kernel.cjs";
+import { createLiveApi } from "#runtime/live-api.ts";
+import { createStore } from "#runtime/swap/kernel.ts";
 import { createFakeVscode } from "#testing/runtime/fake-vscode.ts";
+import { replaceModule } from "#testing/runtime/replace-module.ts";
 
 const require = createRequire(import.meta.url);
 const SURFACES = {
-  generation: "generation.cjs",
-  forward: "forward.cjs",
-  handles: "handles/registry.cjs",
-  kept: "kept/index.cjs",
-  surfaces: "surfaces.cjs",
-  shownPages: "webviews/shown-pages.cjs",
-  pageClient: "webviews/page-client/clients.cjs",
-  own: "extensions/own.cjs"
+  generation: "generation/generation.ts",
+  forward: "generation/forward.ts",
+  handles: "handles/registry.ts",
+  kept: "kept/index.ts",
+  surfaces: "surfaces/surfaces.ts",
+  shownPages: "webviews/shown-pages.ts",
+  pageClient: "webviews/page-client/clients.ts",
+  own: "extensions/own.ts"
 };
 const files = new Map(Object.entries(SURFACES).map(([name, path]) => [name, require.resolve(`#runtime/live/${path}`)]));
 
@@ -96,19 +97,20 @@ test("the handles load on their first touch, without the generation they ask onl
 
 test("a module swapped in before its first touch is the one used", () => {
   unloadAll();
-  const exported: {
-    createExtensionLookups: unknown;
-  } = require(require.resolve("#runtime/live/extensions/own.cjs"));
-  const original = exported.createExtensionLookups;
   const live = setUp();
-  exported.createExtensionLookups = () => ({
-    getExtension: () => "swapped",
-    all: []
+  const restore = replaceModule({
+    file: require.resolve("#runtime/live/extensions/own.ts"),
+    overrides: {
+      createExtensionLookups: () => ({
+        getExtension: () => "swapped",
+        all: []
+      })
+    }
   });
   try {
     assert.equal(live.api.extensions.getExtension("a.b"), "swapped");
   } finally {
-    exported.createExtensionLookups = original;
+    restore();
   }
 });
 

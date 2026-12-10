@@ -8,10 +8,10 @@ use rayon::prelude::*;
 use serde_json::Value;
 use vscode_sources::{normalize, MANIFEST_FILE};
 
-use crate::install::contributed::is_manifest_translation;
 use crate::install::files::copy_if_different;
 use crate::install::folder::packaged::Packaged;
 use crate::install::manifest;
+use crate::install::manifest::contributed::is_manifest_translation;
 use crate::support::error::{Error, Result};
 
 /// The folders mirrored whole, besides the public folder. Elsewhere a file is mirrored when the
@@ -62,7 +62,8 @@ impl Shipped<'_> {
         let is_hidden = relative
             .components()
             .any(|part| part.as_os_str().to_string_lossy().starts_with('.'));
-        if is_code || is_hidden {
+        let is_never_shipped = is_code || is_hidden;
+        if is_never_shipped {
             return false;
         }
         let is_in_shipped_folder = relative
@@ -76,7 +77,8 @@ impl Shipped<'_> {
     fn prune(&self, relative: &Path) {
         for parent in relative.ancestors().skip(1) {
             let is_gone = !parent.as_os_str().is_empty() && !self.root.join(parent).exists();
-            if !is_gone || fs::remove_dir(self.folder.join(parent)).is_err() {
+            let is_pruned = is_gone && fs::remove_dir(self.folder.join(parent)).is_ok();
+            if !is_pruned {
                 return;
             }
         }

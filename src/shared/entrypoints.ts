@@ -1,4 +1,4 @@
-import { discoverEntrypoints } from "#runtime/entrypoints/discover.cjs";
+import { discoverEntrypoints } from "#runtime/entrypoints/discover.ts";
 
 import { ENTRYPOINTS_FOLDER, PAGE_ENTRY } from "./protocol.ts";
 

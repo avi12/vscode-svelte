@@ -157,7 +157,8 @@ pub(crate) struct Head {
     pub(crate) status_text: String,
     /// Where the redirects ended.
     pub(crate) url: String,
-    pub(crate) redirected: bool,
+    #[serde(rename = "redirected")]
+    pub(crate) is_redirected: bool,
     /// Each value's bytes as Latin-1, as `fetch` reads them.
     pub(crate) headers: Vec<(String, String)>,
 }

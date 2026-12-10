@@ -48,7 +48,8 @@ fn try_deliver(
     installed: &mut Installed,
     changed: &[PathBuf],
 ) -> Result<()> {
-    let folder = install::running_folder(&options.root, &options.extensions_dir, options.is_web)?;
+    let folder =
+        install::running_folder(&options.root, &options.extensions_directory, options.is_web)?;
     installed.follow(&folder);
     let ignore_file = options.root.join(IGNORE_FILE);
     let observed: Vec<Observed<'_>> = changed
@@ -87,7 +88,8 @@ fn summary(files: &[String]) -> String {
     let shown: Vec<&str> = files.iter().take(SHOWN).map(String::as_str).collect();
     let more = files.len().saturating_sub(shown.len());
     let list = shown.join(", ");
-    if more == 0 {
+    let is_all_shown = more == 0;
+    if is_all_shown {
         return list;
     }
     format!("{list} and {more} more")
@@ -97,7 +99,7 @@ fn summary(files: &[String]) -> String {
 mod tests {
     use std::path::PathBuf;
 
-    use super::take;
+    use crate::session::deliver::assets::take;
     use crate::session::deliver::delivery::Pending;
     use crate::support::error::Error;
 

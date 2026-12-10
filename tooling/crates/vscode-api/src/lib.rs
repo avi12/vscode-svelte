@@ -2,7 +2,7 @@
 //! by the decision table `src/shared/api/decisions.json`. The tool is Rust; what it emits is the
 //! `TypeScript` that extension code and the page client import.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -17,10 +17,10 @@ mod parse;
 mod render;
 mod typescript;
 
-pub use error::{Error, Result};
+pub use error::{Error, FileAction, Result};
 
 use model::DecisionEntry;
-use render::Output;
+use render::{api_path, Output, GENERATED_FOLDER};
 
 /// The proposed API snapshot the tables were built from, compiled in so a check can name its proposals.
 const SNAPSHOT: &str = include_str!("../../../../scripts/api/proposed/bundle.d.ts");
@@ -37,8 +37,7 @@ pub fn proposal_names() -> Vec<&'static str> {
 
 const STABLE_TYPES: &str = "node_modules/@types/vscode/index.d.ts";
 const PROPOSED_BUNDLE: &str = "scripts/api/proposed/bundle.d.ts";
-const DECISIONS_FILE: &str = "src/shared/api/decisions.json";
-const GENERATED_FOLDER: &str = "src/shared/api/generated";
+const DECISIONS_FILE: &str = api_path!("decisions.json");
 
 /// What a run does with the generated files.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -52,7 +51,7 @@ pub enum Mode {
 fn read(root: &Path, relative: &str) -> Result<String> {
     let path = root.join(relative);
     fs::read_to_string(&path).map_err(|source| Error::File {
-        action: "cannot read",
+        action: FileAction::Read,
         path,
         source,
     })
@@ -97,13 +96,13 @@ fn write(root: &Path, output: &Output) -> Result<()> {
     let path = root.join(&output.path);
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent).map_err(|source| Error::File {
-            action: "cannot create",
+            action: FileAction::Create,
             path: parent.to_path_buf(),
             source,
         })?;
     }
     fs::write(&path, &output.text).map_err(|source| Error::File {
-        action: "cannot write",
+        action: FileAction::Write,
         path,
         source,
     })
@@ -114,11 +113,16 @@ pub fn run(root: &Path, mode: Mode) -> Result<usize> {
     let wanted = outputs(root)?;
     let mut present = Vec::new();
     generated_files(&root.join(GENERATED_FOLDER), &mut present);
+    let generated: HashSet<PathBuf> = wanted
+        .iter()
+        .map(|output| root.join(&output.path))
+        .collect();
     let stale: Vec<PathBuf> = present
         .into_iter()
-        .filter(|path| !wanted.iter().any(|output| root.join(&output.path) == *path))
+        .filter(|path| !generated.contains(path))
         .collect();
-    if mode == Mode::Check {
+    let is_check = mode == Mode::Check;
+    if is_check {
         let mut problems: Vec<String> = wanted
             .par_iter()
             .filter(|output| {
@@ -139,7 +143,7 @@ pub fn run(root: &Path, mode: Mode) -> Result<usize> {
     }
     for path in stale {
         fs::remove_file(&path).map_err(|source| Error::File {
-            action: "cannot remove",
+            action: FileAction::Remove,
             path,
             source,
         })?;

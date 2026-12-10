@@ -3,6 +3,8 @@ import path from "node:path";
 
 import * as z from "zod";
 
+import { DEFAULT_MAX_OPERATION_MINUTES } from "#shared/native/operations/types.ts";
+
 /** The pages' Vite config file looked for when none is configured. */
 const DEFAULT_PAGES_CONFIG_FILE = "vite.config.ts";
 /** Vite's own default port. */
@@ -30,6 +32,11 @@ export const devConfigSchema = z
      * window. A changed event applies at the next window reload.
      */
     lazyActivation: z.boolean().default(false),
+    /**
+     * How long, in minutes, work a hot swap left running (a download with its progress, a detached operation) may go
+     * on before it is cut off. A swap never interrupts it before then.
+     */
+    maxOperationMinutes: z.number().positive().default(DEFAULT_MAX_OPERATION_MINUTES),
     /**
      * Opens the webviews' server to other machines, which it is closed to by default (loopback only). Every request then
      * needs a token: yours, or a random one the server prints once.

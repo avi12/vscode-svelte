@@ -5,6 +5,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use reqwest::StatusCode;
 use schemars::schema_for;
 
 use crate::protocol::{parse, Command, Event, Failure, Head, RequestId};
@@ -57,6 +58,11 @@ fn every_command_fixture_parses() {
     }
 }
 
+/// The requests `events.jsonl` has each failure answer.
+const UPSTREAM_FAILED: u64 = 3;
+const TAKEN_OVER: u64 = 4;
+const STALLED: u64 = 5;
+
 /// The event a failure is sent as.
 fn failed(id: u64, failure: &Failure) -> Event {
     Event::Error {
@@ -73,10 +79,10 @@ fn events_serialize_to_the_fixtures() {
         Event::Head {
             id,
             head: Arc::new(Head {
-                status: 200,
+                status: StatusCode::OK.as_u16(),
                 status_text: "OK".into(),
                 url: "https://example.com/a".into(),
-                redirected: false,
+                is_redirected: false,
                 headers: vec![("content-type".into(), "text/plain".into())],
             }),
         },
@@ -90,9 +96,12 @@ fn events_serialize_to_the_fixtures() {
             message: "connection refused".into(),
             reason: None,
         },
-        failed(3, &Failure::Upstream("connection refused".into())),
-        failed(4, &Failure::TakenOver),
-        failed(5, &Failure::Stalled),
+        failed(
+            UPSTREAM_FAILED,
+            &Failure::Upstream("connection refused".into()),
+        ),
+        failed(TAKEN_OVER, &Failure::TakenOver),
+        failed(STALLED, &Failure::Stalled),
     ];
     let written: Vec<String> = events
         .iter()

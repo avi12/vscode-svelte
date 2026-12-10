@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 
-import { runnableCopy } from "#runtime/native/runnable-copy.cjs";
+import { runnableCopy } from "#runtime/native/runnable-copy.ts";
 
 test("a binary is copied once per build, removing the older copy", context => {
   const folder = mkdtempSync(path.join(tmpdir(), "runnable-copy-"));

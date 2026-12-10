@@ -1,6 +1,6 @@
 // Edits of vscode-svelte's own sources while it develops an extension: the loader's runtime, and `vscode-dev`. Each
 // edit is of this repository, and the file's bytes are put back whatever happens
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import { COMMAND } from "#matrix/fixtures/ids.ts";
@@ -70,7 +70,7 @@ function whileReplaced({
 
 /** A loader module edit, seen by the global it sets once the module is required anew. */
 function runtimeModule({ change, file }: { change: string; file: string }) {
-  const marker = path.basename(file, ".cjs");
+  const marker = path.basename(file, ".ts");
   return {
     change,
     isRestartingAll: true,
@@ -114,8 +114,8 @@ async function takenOver(context: Context) {
   }
 
   await answers("before-the-swap");
-  for (const file of ["src/runtime/host/session.cjs", "src/runtime/relay/relay.cjs"]) {
-    const marker = `matrix-${path.basename(file, ".cjs")}`;
+  for (const file of ["src/runtime/host/session.ts", "src/runtime/relay/relay.ts", "src/runtime/swap/kernel.ts"]) {
+    const marker = `matrix-${path.basename(file, ".ts")}`;
     await whileAppended({
       file,
       added: `\nglobalThis["${marker}"] = "applied";\n`,
@@ -138,9 +138,10 @@ async function takenOver(context: Context) {
 async function liveModuleTakenOver(context: Context) {
   await openPage(context);
   const marker = "matrix-perform";
-  const from = "function perform({ registered: { scope, callback, thisArg }, run }) {";
+  const from =
+    "function perform({ registered: { scope, callback, thisArg }, run }: { registered: Registered; run: Run }) {";
   await whileReplaced({
-    file: "src/runtime/live/kept/opened/command-runs.cjs",
+    file: "src/runtime/live/kept/opened/command-runs.ts",
     from,
     to: `${from} globalThis["${marker}"] = run.command;`,
     async check() {
@@ -186,24 +187,62 @@ async function rebuilt(context: Context) {
   });
 }
 
+/**
+ * A runtime module written in TypeScript: `dev` compiles it into the installed copy, and an edit of it is swapped in
+ * as one of any module is.
+ */
+async function typeScriptModule(context: Context) {
+  const source = path.join(REPOSITORY, "src/runtime/entrypoints/matrix-probe.ts");
+  function probe(version: string) {
+    const text = `const version: string = "${version}";\nObject.assign(globalThis, { matrixProbe: version });\n`;
+    return writeFile(source, text);
+  }
+
+  async function loads(version: string) {
+    await probe(version);
+    await whileAppended({
+      file: "src/runtime/entrypoints/lifecycle.ts",
+      added: `\nrequire("./matrix-probe.ts"); // ${version}\n`,
+      async check() {
+        await context.host({
+          code: "return globalThis.matrixProbe",
+          expected: version
+        });
+      }
+    });
+  }
+
+  try {
+    await loads("typescript-v1");
+    await loads("typescript-v2");
+  } finally {
+    await rm(source, { force: true });
+  }
+}
+
 export const frameworkCases: Case[] = [
+  {
+    change: "loader runtime: a new module, compiled into the installed copy and swapped in",
+    isRestartingAll: true,
+    run: typeScriptModule
+  },
   runtimeModule({
     change: "loader runtime: a module without state (entrypoints/)",
-    file: "src/runtime/entrypoints/lifecycle.cjs"
+    file: "src/runtime/entrypoints/lifecycle.ts"
   }),
   {
     change: "loader runtime: a module that holds what is on screen (live/), its open view and command kept",
     run: liveModuleTakenOver
   },
   {
-    change: "loader runtime: modules taken over under the running entrypoints (host/, relay/)",
+    change: "loader runtime: modules taken over under the running entrypoints (host/, relay/, swap/)",
     run: takenOver
   },
   {
     change: "loader runtime: its bootstrap waits for a reload",
     run: context =>
       whileAppended({
-        file: "src/runtime/loader.cjs",
+        file: "src/runtime/loader.ts",
         added: "\n// the hot swap matrix touched this\n",
         async check() {
           await until({

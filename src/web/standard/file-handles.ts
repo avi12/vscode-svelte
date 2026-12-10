@@ -6,25 +6,36 @@ const HandleKind = {
   DIRECTORY: "directory"
 } as const;
 
+/** The commands of the web's `WriteParams`. */
+const WriteCommand = {
+  WRITE: "write",
+  SEEK: "seek",
+  TRUNCATE: "truncate"
+} as const;
+
+/** What can be written as bytes. */
+type Writable = string | Blob | ArrayBuffer | ArrayBufferView<ArrayBuffer>;
+
 /** The web's `FileSystemWriteChunkType`. */
 type WriteChunk =
-  | string
-  | Blob
-  | ArrayBuffer
-  | ArrayBufferView<ArrayBuffer>
+  | Writable
   | {
-      type: "write";
-      data: string | Blob | ArrayBuffer | ArrayBufferView<ArrayBuffer>;
+      type: typeof WriteCommand.WRITE;
+      data: Writable;
       position?: number;
     }
   | {
-      type: "seek";
+      type: typeof WriteCommand.SEEK;
       position: number;
     }
   | {
-      type: "truncate";
+      type: typeof WriteCommand.TRUNCATE;
       size: number;
     };
+
+function isCommand(chunk: WriteChunk): chunk is Exclude<Extract<WriteChunk, { type: string }>, Blob> {
+  return typeof chunk === "object" && "type" in chunk && !(chunk instanceof Blob);
+}
 
 function fail({ name, message }: { name: string; message: string }): never {
   throw new DOMException(message, name);
@@ -36,7 +47,7 @@ function assertName(name: string) {
   }
 }
 
-async function bytesOf(data: string | Blob | ArrayBuffer | ArrayBufferView<ArrayBuffer>) {
+async function bytesOf(data: Writable) {
   return new Uint8Array(await new Blob([data]).arrayBuffer());
 }
 
@@ -51,6 +62,14 @@ export async function createWritable({
   let content = new Uint8Array(initial);
   let position = 0;
   let isClosed = false;
+  /** Settles when every operation asked for so far has: each runs after the one before, as in a stream. */
+  let settled: Promise<unknown> = Promise.resolve();
+
+  function enqueue(task: () => unknown) {
+    const done = settled.then(task);
+    settled = done.catch(() => undefined);
+    return done;
+  }
 
   function assertOpen() {
     if (isClosed) {
@@ -64,22 +83,10 @@ export async function createWritable({
     content = next;
   }
 
-  async function write(chunk: WriteChunk) {
-    assertOpen();
-    const isCommand = typeof chunk === "object" && "type" in chunk && !(chunk instanceof Blob);
-    if (isCommand && chunk.type === "seek") {
-      ({ position } = chunk);
-      return;
-    }
-
-    if (isCommand && chunk.type === "truncate") {
-      resize(chunk.size);
-      position = Math.min(position, chunk.size);
-      return;
-    }
-
-    const bytes = await bytesOf(isCommand ? chunk.data : chunk);
-    position = (isCommand ? chunk.position : undefined) ?? position;
+  /** Writes at `at`, or where the cursor is, and leaves the cursor after the bytes. */
+  async function writeBytes({ data, at }: { data: Writable; at?: number | undefined }) {
+    const bytes = await bytesOf(data);
+    position = at ?? position;
 
     if (position + bytes.length > content.length) {
       resize(position + bytes.length);
@@ -89,22 +96,50 @@ export async function createWritable({
     position += bytes.length;
   }
 
+  async function apply(chunk: WriteChunk) {
+    if (!isCommand(chunk)) {
+      await writeBytes({ data: chunk });
+      return;
+    }
+
+    if (chunk.type === WriteCommand.SEEK) {
+      ({ position } = chunk);
+      return;
+    }
+
+    if (chunk.type === WriteCommand.TRUNCATE) {
+      resize(chunk.size);
+      position = Math.min(position, chunk.size);
+      return;
+    }
+
+    await writeBytes({
+      data: chunk.data,
+      at: chunk.position
+    });
+  }
+
+  async function write(chunk: WriteChunk) {
+    assertOpen();
+    await enqueue(() => apply(chunk));
+  }
+
   return {
     write,
     seek: (to: number) =>
       write({
-        type: "seek",
+        type: WriteCommand.SEEK,
         position: to
       }),
     truncate: (size: number) =>
       write({
-        type: "truncate",
+        type: WriteCommand.TRUNCATE,
         size
       }),
     async close() {
       assertOpen();
       isClosed = true;
-      await commit(content);
+      await enqueue(() => commit(content));
     },
     async abort() {
       isClosed = true;
@@ -144,7 +179,16 @@ export function fileHandle({ files, url, name }: { files: HostFiles; url: string
 }
 
 /** The handle of a file. */
-export type FileHandle = ReturnType<typeof fileHandle>;
+type FileHandle = ReturnType<typeof fileHandle>;
+
+/** The entries being made now: a second maker would empty what the first one's caller writes. */
+const creating = new Map<string, Promise<void>>();
+
+function createOnce({ key, create }: { key: string; create: () => Promise<void> }) {
+  const running = creating.get(key) ?? create().finally(() => creating.delete(key));
+  creating.set(key, running);
+  return running;
+}
 
 /** A `FileSystemDirectoryHandle` of the folder at `url`. */
 export function directoryHandle({ files, url, name }: { files: HostFiles; url: string; name: string }) {
@@ -163,28 +207,40 @@ export function directoryHandle({ files, url, name }: { files: HostFiles; url: s
       url,
       name: entry
     });
-    const stat = await files.stat(target);
-    if (stat !== undefined && stat.isDirectory !== isDirectory) {
-      fail({
-        name: "TypeMismatchError",
-        message: `${entry} is of the other kind`
-      });
-    }
-
-    if (stat === undefined) {
-      if (!isCreating) {
+    /** Refuses an entry of the other kind, and makes an absent one when asked to. */
+    async function ensure() {
+      const stat = await files.stat(target);
+      if (stat !== undefined && stat.isDirectory !== isDirectory) {
         fail({
-          name: "NotFoundError",
-          message: `${entry} is not there`
+          name: "TypeMismatchError",
+          message: `${entry} is of the other kind`
         });
       }
 
-      await (isDirectory
-        ? files.makeDirectory(target)
-        : files.write({
-            url: target,
-            data: new Uint8Array()
-          }));
+      if (stat === undefined) {
+        if (!isCreating) {
+          fail({
+            name: "NotFoundError",
+            message: `${entry} is not there`
+          });
+        }
+
+        await (isDirectory
+          ? files.makeDirectory(target)
+          : files.write({
+              url: target,
+              data: new Uint8Array()
+            }));
+      }
+    }
+
+    if (isCreating) {
+      await createOnce({
+        key: `${isDirectory} ${target}`,
+        create: ensure
+      });
+    } else {
+      await ensure();
     }
 
     return {
@@ -271,7 +327,7 @@ export function directoryHandle({ files, url, name }: { files: HostFiles; url: s
 }
 
 /** The handle of a folder. */
-export interface DirectoryHandle {
+interface DirectoryHandle {
   kind: typeof HandleKind.DIRECTORY;
   name: string;
   url: string;

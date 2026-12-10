@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { createLiveApi } from "#runtime/live-api.cjs";
+import { createLiveApi } from "#runtime/live-api.ts";
 import { createFakeVscode } from "#testing/runtime/fake-vscode.ts";
 
 const SWAPS = 5;

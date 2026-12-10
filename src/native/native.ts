@@ -18,3 +18,15 @@ export { showStatus, Standing } from "./views/status-bar.ts";
 export type { StatusView } from "./views/status-bar.ts";
 export { createDataTree, NodeChildren } from "./views/tree.ts";
 export type { DataTree, NodeView } from "./views/tree.ts";
+export { operations, runDetached } from "./operations/detached.ts";
+export { holdResource } from "./operations/resource.ts";
+export { Continuity, DEFAULT_MAX_OPERATION_MINUTES, Reuse } from "#shared/native/operations/types.ts";
+export type {
+  DetachedContext,
+  DetachedHandle,
+  DetachedParts,
+  HeldResource,
+  OperationPort,
+  OperationView,
+  ResourceSpec
+} from "#shared/native/operations/types.ts";

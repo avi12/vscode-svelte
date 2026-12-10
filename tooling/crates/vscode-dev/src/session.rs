@@ -18,6 +18,7 @@ use crate::watching::folders::{watch, Folders};
 mod deliver;
 mod detect;
 mod edits;
+mod report;
 mod task;
 
 use deliver::assets::Assets;
@@ -105,6 +106,7 @@ pub(crate) fn develop(options: Options) -> Result<()> {
         return Err(Error::Failed("reading the pages' settings"));
     }
     let settings = answer.settings.clone();
+    report::follow(&options, &settings.signal_file);
     let print = fingerprint(&options.root, &settings.config_file, Fingerprint(None));
     let servers = watch_servers(settings.servers.clone(), sender.clone(), Message::Built);
     let mut declarations = DeclarationsGate::default();

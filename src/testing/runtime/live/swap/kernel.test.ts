@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { createStore } from "#runtime/swap/kernel.cjs";
+import { createStore } from "#runtime/swap/kernel.ts";
+
+declare module "#runtime/swap/kept-states.ts" {
+  interface KeptStates {
+    counter: { count: number };
+  }
+}
 
 test("a stand-in made before a swap runs the implementation given after it", () => {
   const store = createStore();
@@ -80,10 +86,14 @@ test("a proxy's traps and a facade's members follow the newest implementation", 
       get: (held: typeof record, key: PropertyKey) => `${label} ${String(key)} ${held.value}`
     };
   }
+  const target: Record<string, unknown> = {};
   const proxy = store.proxying({
     name: "view",
     traps: trapsOf("first")
-  })(record);
+  })({
+    record,
+    target
+  });
   const facade = store.facading({
     name: "page",
     get: {
@@ -98,7 +108,7 @@ test("a proxy's traps and a facade's members follow the newest implementation", 
       read: (held: typeof record) => held.value
     }
   })(record);
-  assert.equal(proxy.anything, "first anything one");
+  assert.equal(proxy["anything"], "first anything one");
   assert.equal(facade.html, "first one");
 
   store.proxying({
@@ -115,7 +125,25 @@ test("a proxy's traps and a facade's members follow the newest implementation", 
     }
   });
   facade.html = "two";
-  assert.equal(proxy.anything, "second anything two");
+  assert.equal(proxy["anything"], "second anything two");
   assert.equal(facade.html, "second two");
   assert.equal(facade.read(), "second two");
+});
+
+test("what a store handed out runs through the kernel that takes its data over", () => {
+  const first = createStore();
+  const { greet } = first.escape({
+    prefix: "taken",
+    functions: {
+      greet: () => "first"
+    }
+  });
+  const next = createStore(first.data);
+  next.escape({
+    prefix: "taken",
+    functions: {
+      greet: () => "next"
+    }
+  });
+  assert.equal(greet(), "next");
 });

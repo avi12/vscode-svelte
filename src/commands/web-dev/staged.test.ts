@@ -4,8 +4,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 
-import { ASSETS_FILE, HOT_FOLDER } from "#runtime/companions/files.cjs";
-import { planKey } from "#runtime/web/protocol.cjs";
+import { ASSETS_FILE, HOT_FOLDER } from "#runtime/companions/files.ts";
+import { planKey } from "#runtime/web/protocol.ts";
 
 import { createEventQueue } from "./bridge/events.ts";
 import { watchStaged } from "./staged.ts";

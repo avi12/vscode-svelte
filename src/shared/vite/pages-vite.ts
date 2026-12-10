@@ -1,6 +1,6 @@
 import path from "node:path";
 
-import { rootAliases } from "#runtime/host/root-alias.cjs";
+import { rootAliases } from "#runtime/host/root-alias.ts";
 import type { ConfiguredExtension } from "#shared/config.ts";
 import { PUBLIC_FOLDER } from "#shared/protocol.ts";
 

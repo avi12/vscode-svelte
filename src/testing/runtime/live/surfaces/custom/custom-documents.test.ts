@@ -4,7 +4,7 @@ import { test } from "node:test";
 import type * as vscode from "vscode";
 
 import type { HandoffCustomEditorProvider, HandoffEditEvent } from "#entrypoint/define.ts";
-import { createLiveApi } from "#runtime/live-api.cjs";
+import { createLiveApi } from "#runtime/live-api.ts";
 import { createEventEmitter, createFakeVscode, createPanel, fakeUri } from "#testing/runtime/fake-vscode.ts";
 
 const VIEW_TYPE = "sample.editor";

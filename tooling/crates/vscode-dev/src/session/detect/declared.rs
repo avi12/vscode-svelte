@@ -20,7 +20,8 @@ impl DeclarationsGate {
         changed: &[PathBuf],
         entrypoints: Vec<PathBuf>,
     ) -> bool {
-        if entrypoints != self.entrypoints {
+        let is_entrypoints_change = entrypoints != self.entrypoints;
+        if is_entrypoints_change {
             self.entrypoints = entrypoints;
             self.forget();
         }

@@ -1,6 +1,6 @@
 use std::fs;
 
-use crate::install::argv::{enable_proposed_api, Argv, Consent};
+use crate::install::argv::{apply, enable_proposed_api, Argv, Consent, RESTART_NOTICE};
 
 const VS_CODE_FILE: &str = r#"// This configuration file allows you to pass permanent command line arguments to VS Code.
 {
@@ -191,7 +191,7 @@ fn the_flag_lists_the_installed_id_once_and_no_flag_touches_nothing(
     let options = |consent| Options {
         mode: Mode::Install,
         root: root.clone(),
-        extensions_dir: base.path().join("vscode/extensions"),
+        extensions_directory: base.path().join("vscode/extensions"),
         entrypoints: None,
         is_web: false,
         consent,
@@ -201,25 +201,25 @@ fn the_flag_lists_the_installed_id_once_and_no_flag_touches_nothing(
         manifest(r#"["chatSessionsProvider"]"#),
     )?;
     let found = installed_at(&installed, None);
-    assert_eq!(super::apply(&options(Consent::Withheld), &found)?, None);
+    assert_eq!(apply(&options(Consent::Withheld), &found)?, None);
     assert!(!argv.exists());
     assert_eq!(
-        super::apply(&options(Consent::Given), &found)?,
-        Some(super::RESTART_NOTICE)
+        apply(&options(Consent::Given), &found)?,
+        Some(RESTART_NOTICE)
     );
     assert!(fs::read_to_string(&argv)?.contains("\"me.sample\""));
-    assert_eq!(super::apply(&options(Consent::Given), &found)?, None);
+    assert_eq!(apply(&options(Consent::Given), &found)?, None);
     // A rename lists the successor's id
     let successor = installed_at(&installed, Some("me.successor"));
     assert_eq!(
-        super::apply(&options(Consent::Given), &successor)?,
-        Some(super::RESTART_NOTICE)
+        apply(&options(Consent::Given), &successor)?,
+        Some(RESTART_NOTICE)
     );
     assert!(fs::read_to_string(&argv)?.contains("\"me.successor\""));
     // Nothing is listed for an extension that declares no proposals
     fs::remove_file(&argv)?;
     fs::write(root.join("package.json"), manifest("[]"))?;
-    assert_eq!(super::apply(&options(Consent::Given), &found)?, None);
+    assert_eq!(apply(&options(Consent::Given), &found)?, None);
     assert!(!argv.exists());
     Ok(())
 }

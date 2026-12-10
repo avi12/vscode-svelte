@@ -8,17 +8,6 @@
     "id-length": [
       "error",
       { "min": 3, "exceptions": ["_", "i", "j", "x", "y", "z", "id", "to", "on", "ok", "T"], "properties": "never" }
-    ],
-    "naming/convention": [
-      "error",
-      {
-        "allowedNames": [
-          {
-            "reason": "VS Code's undocumented flag on a contributed theme that makes it watch the theme file",
-            "names": ["_watch"]
-          }
-        ]
-      }
     ]
   },
   // `src/commands/build/` is the build command's source, which the shared `**/build/**` ignore would hide
@@ -33,7 +22,27 @@
   ],
   "overrides": [
     {
-      "files": ["src/typescript-hook.mjs"],
+      "files": [
+        "src/runtime/companions/apply.ts",
+        "src/runtime/companions/typescript-proxy.ts",
+        "src/runtime/host/generations/scope.ts",
+        "src/runtime/host/guard/graph.ts",
+        "src/runtime/host/guard/vscode-module.ts",
+        "src/runtime/host/session.ts",
+        "src/runtime/host/session/modules.ts",
+        "src/runtime/host/state/generation/teardown.ts",
+        "src/runtime/live-api.ts",
+        "src/runtime/live/extensions/own.ts",
+        "src/runtime/live/lazy/modules.ts",
+        "src/runtime/live/webviews/command-links.ts",
+        "src/runtime/loader.ts"
+      ],
+      "rules": {
+        "typescript/no-require-imports": "off"
+      }
+    },
+    {
+      "files": ["src/typescript-hook.ts"],
       "rules": {
         "house/positional-parameters": "off"
       }
@@ -42,12 +51,6 @@
       "files": ["examples/*/entrypoints/*.ts", "examples/*/entrypoints/*/index.ts"],
       "rules": {
         "no-restricted-exports": "off"
-      }
-    },
-    {
-      "files": ["src/runtime/**/*.cjs", "scripts/hot-matrix/probe/*.cjs"],
-      "rules": {
-        "typescript/no-require-imports": "off"
       }
     },
     {
@@ -71,10 +74,11 @@
     {
       "files": [
         "src/cli.ts",
-        "scripts/start.ts",
-        "scripts/hot-matrix/main.ts",
-        "scripts/hot-matrix/suite.ts",
-        "src/commands/tasks/dev-task.ts"
+        "src/commands/tasks/dev-task.ts",
+        "src/launch.ts",
+        "src/register-typescript.ts",
+        "src/commands/pages/runes/compiler-hook.ts",
+        "src/testing/runtime/module-globals.ts"
       ],
       "rules": {
         "house/tree-shaking": "off"

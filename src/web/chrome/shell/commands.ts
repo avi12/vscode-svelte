@@ -4,7 +4,7 @@ import * as z from "zod";
 import { ChromeEvent } from "#web/core/event.ts";
 import type { Disposal } from "#web/core/event.ts";
 import type { EditorHost } from "#web/core/host.ts";
-import { platformName } from "#web/core/platform.ts";
+import { Platform, platformName } from "#web/core/platform.ts";
 
 const manifest = z.looseObject({
   contributes: z.looseObject({
@@ -30,11 +30,11 @@ const keybinding = z.looseObject({
 /** The manifest's field with the platform's own key. */
 function platformField() {
   const platform = platformName();
-  if (platform === "win32") {
+  if (platform === Platform.WINDOWS) {
     return "win";
   }
 
-  return platform === "darwin" ? "mac" : "linux";
+  return platform === Platform.MAC ? "mac" : "linux";
 }
 
 /** `chrome.commands` for one generation. */

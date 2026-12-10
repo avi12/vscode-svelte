@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { setImmediate as nextTurn } from "node:timers/promises";
 
-import { LISTENER_REGISTRATIONS } from "#runtime/entrypoints/listener-registrations.cjs";
-import { REGISTRATIONS } from "#runtime/entrypoints/registrations.cjs";
-import { UI_REGISTRATIONS } from "#runtime/entrypoints/ui-registrations.cjs";
-import { createLiveApi } from "#runtime/live-api.cjs";
+import { LISTENER_REGISTRATIONS } from "#runtime/entrypoints/listener-registrations.ts";
+import { REGISTRATIONS } from "#runtime/entrypoints/registrations.ts";
+import { UI_REGISTRATIONS } from "#runtime/entrypoints/ui-registrations.ts";
+import { createLiveApi } from "#runtime/live-api.ts";
 import { createFakeVscode } from "#testing/runtime/fake-vscode.ts";
 
 const SCOPE = "background";

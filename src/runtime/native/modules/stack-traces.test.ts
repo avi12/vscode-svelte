@@ -7,7 +7,7 @@ import type { TestContext } from "node:test";
 
 import typescript from "typescript";
 
-import { createModuleGraph } from "./module-graph.cjs";
+import { createModuleGraph } from "./module-graph.ts";
 
 const FILE = path.join(tmpdir(), "vscode-hot-traces", "fail.ts");
 const MODULE_ID = FILE.replaceAll("\\", "/");

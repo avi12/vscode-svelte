@@ -1,20 +1,14 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { runEffects } from "#runtime/host/state/effects.cjs";
-import {
-  ClockGeneration,
-  Effect,
-  GenerationEvent,
-  step,
-  stepSwitch,
-  SwitchEvent,
-  SwitchPhase
-} from "#runtime/host/state/generation-step.cjs";
-import type { EffectData } from "#runtime/host/state/generation-step.cjs";
-import { Reason } from "#runtime/host/state/result.cjs";
-import { GENERATION_MOVES, GenerationPhase, isLegalPhase } from "#runtime/host/state/states.cjs";
-import type { Phase } from "#runtime/host/state/states.cjs";
+import { runEffects } from "#runtime/host/state/effects.ts";
+import { ClockGeneration, Effect, GenerationEvent } from "#runtime/host/state/generation/names.ts";
+import type { EffectData } from "#runtime/host/state/generation/names.ts";
+import { step } from "#runtime/host/state/generation/step.ts";
+import { stepSwitch, SwitchEvent, SwitchPhase } from "#runtime/host/state/generation/switch.ts";
+import { Reason } from "#runtime/host/state/result.ts";
+import { GENERATION_MOVES, GenerationPhase, isLegalPhase } from "#runtime/host/state/states.ts";
+import type { Phase } from "#runtime/host/state/states.ts";
 
 const PHASES: (Phase | undefined)[] = [undefined, ...Object.values(GenerationPhase)];
 const GENERATION = 3;

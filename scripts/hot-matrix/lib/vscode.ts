@@ -1,19 +1,19 @@
 // A VS Code of the matrix's own: temporary user data and extensions, never the user's, and in portable mode so it
 // leaves the shared data folder and the taskbar's jump list alone
 import { spawn } from "node:child_process";
-import { cp, mkdir, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { downloadAndUnzipVSCode } from "@vscode/test-electron";
 
+import { PROBE } from "#matrix/probe/names.ts";
 import { isolatedVscode } from "#shared/isolated-vscode.ts";
 
+import { installProbe } from "./install-probe.ts";
 import { DISPLAY_LANGUAGE, prepareLanguage } from "./language.ts";
-import { PROBE } from "./probe.ts";
 
-const PROBE_FOLDER = path.resolve(import.meta.dirname, "..", "probe");
 const PROBE_ID = "matrix.hot-matrix-probe-0.0.1";
 const CACHE = path.join(homedir(), ".cache", "vscode-svelte", "vscode-test");
 
@@ -59,7 +59,7 @@ export async function prepare({ userData, extensions, workspace }: Sandbox) {
   await mkdir(workspace, { recursive: true });
   await prepareLanguage(userData);
   await writeFile(path.join(user, "settings.json"), JSON.stringify(SETTINGS));
-  await cp(PROBE_FOLDER, path.join(extensions, PROBE_ID), { recursive: true });
+  await installProbe(path.join(extensions, PROBE_ID));
 }
 
 /** Starts VS Code on the workspace; it inherits this process's desktop. */

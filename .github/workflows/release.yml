@@ -51,7 +51,8 @@ jobs:
         working-directory: vscode-svelte
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
-          node scripts/release/platform-package.ts ${{ matrix.platform }} ${{ matrix.arch }} \
+          tooling/target/${{ matrix.target }}/release/vscode-dev release platform-package \
+            ${{ matrix.platform }} ${{ matrix.arch }} \
             tooling/target/${{ matrix.target }}/release "$RUNNER_TEMP/package" "$VERSION"
       - uses: actions/upload-artifact@v7
         with:
@@ -85,11 +86,22 @@ jobs:
           path: packages
       - run: bun install --frozen-lockfile
         working-directory: vscode-svelte
+      # An uploaded artifact loses the mode that lets a file run
+      - run: chmod +x packages/bin-linux-x64/bin/*
       - name: Version the package and its platform packages from the tag
         working-directory: vscode-svelte
-        run: node scripts/release/set-version.ts "${GITHUB_REF_NAME#v}"
-      - run: bun run pack
+        run: ${{ github.workspace }}/packages/bin-linux-x64/bin/vscode-dev release set-version "${GITHUB_REF_NAME#v}"
+      - name: Check the tarball, with the runtime compiled by the Linux build of vscode-dev
         working-directory: vscode-svelte
+        run: ${{ github.workspace }}/packages/bin-linux-x64/bin/vscode-dev pack
+      - name: Compile the runtime's TypeScript modules into the .cjs files the package ships
+        working-directory: vscode-svelte
+        env:
+          VSCODE_SVELTE_FOLDER: ${{ github.workspace }}/vscode-svelte
+        run: ${{ github.workspace }}/packages/bin-linux-x64/bin/vscode-dev compile runtime
+      - name: Compile the command line's entry modules
+        working-directory: vscode-svelte
+        run: ${{ github.workspace }}/packages/bin-linux-x64/bin/vscode-dev release bin-modules
       - name: Publish the platform packages, then the main package
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

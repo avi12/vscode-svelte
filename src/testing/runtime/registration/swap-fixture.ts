@@ -1,13 +1,14 @@
-// A VS Code whose UI the swap tests can look at, with the real live API and generations over it
 import { createRequire } from "node:module";
 import { setImmediate as nextTurn } from "node:timers/promises";
 
-import type * as generationsModule from "#runtime/host/generations.cjs";
-import { createLiveApi } from "#runtime/live-api.cjs";
+import type * as generationsModule from "#runtime/host/generations.ts";
+import { createLiveApi } from "#runtime/live-api.ts";
+// A VS Code whose UI the swap tests can look at, with the real live API and generations over it
+import { fakeOf } from "#testing/runtime/fake-of.ts";
 import { createFakeVscode } from "#testing/runtime/fake-vscode.ts";
 
 const load = createRequire(import.meta.url);
-const { createGenerations }: typeof generationsModule = load("#runtime/host/generations.cjs");
+const { createGenerations }: typeof generationsModule = load("#runtime/host/generations.ts");
 
 const SCOPE = "background";
 
@@ -190,7 +191,7 @@ export function setUpSwaps() {
   context.subscriptions = [];
   const generations = createGenerations({
     context,
-    live,
+    live: fakeOf(live),
     log(message: string) {
       throw new Error(message);
     }

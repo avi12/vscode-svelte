@@ -14,8 +14,8 @@ use serde_json::{Map, Value};
 use xxhash_rust::xxh3::Xxh3;
 
 use crate::install::files::write_if_different;
+use crate::install::manifest::translations::{self, Translations};
 use crate::install::manifest::{Identity, Manifest};
-use crate::install::translations::{self, Translations};
 use crate::support::contributions::{ContributionKind, ThemeContribution};
 use crate::support::error::{Error, Result};
 use crate::support::names::key;

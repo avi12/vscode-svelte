@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { createOrphanPanels } from "#runtime/live/orphan-panels.cjs";
+import { createOrphanPanels } from "#runtime/live/surfaces/orphan-panels.ts";
 
 test("only the tabs of earlier panels that no serializer restores are closed", async () => {
   function tab(viewType: string) {
@@ -20,7 +20,7 @@ test("only the tabs of earlier panels that no serializer restores are closed", a
       registerWebviewPanelSerializer: () => undefined,
       tabGroups: {
         all: [{ tabs: [dead, tab("sample.restored"), tab("other.panel"), { input: undefined }] }],
-        close: tabs => closed.push(...tabs)
+        close: (...args) => closed.push(...args.flat())
       }
     },
     state: {

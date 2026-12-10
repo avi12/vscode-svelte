@@ -4,7 +4,7 @@ import path from "node:path";
 import { before, describe, it } from "node:test";
 import { setTimeout } from "node:timers/promises";
 
-import { ASSETS_FILE, HOT_FOLDER, PLAN_FILE } from "#runtime/companions/files.cjs";
+import { ASSETS_FILE, HOT_FOLDER, PLAN_FILE } from "#runtime/companions/files.ts";
 import { ORIGIN_GLOBAL } from "#testing/runtime/loader-fixture.ts";
 
 import { globals, setUpLoader, waitFor } from "./harness.ts";

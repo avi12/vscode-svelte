@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { createReconciler } from "#runtime/companions/extensions/reconcile.cjs";
+import { createReconciler } from "#runtime/companions/extensions/reconcile.ts";
 
 const PREFIX = "me.sample-hot-";
 const TIMEOUT_MILLISECONDS = 200;

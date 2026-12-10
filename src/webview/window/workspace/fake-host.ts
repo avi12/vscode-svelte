@@ -8,7 +8,7 @@ import type { Webview } from "vscode";
 import { HOST_SWAP_MESSAGE } from "#shared/protocol.ts";
 import { fakeEditor, useFakeVscode } from "#testing/window/fake-vscode-module.ts";
 import type { WindowAllowance } from "#webview/window/host/allowance.ts";
-import { BATCH_MILLISECONDS } from "#webview/window/host/watching/batch.ts";
+import { BATCH_MILLISECONDS } from "#webview/window/host/files/batch.ts";
 
 /** The globals: the fake `vscode`, and where VS Code defines a page's window and webview API. */
 const GLOBALS: Record<string, unknown> = globalThis;

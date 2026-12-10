@@ -2,10 +2,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { noteCompanions, rewriteArguments, rewriteLinks } from "#runtime/companions/manifest/documented-ids.cjs";
-import { createRequirements } from "#runtime/companions/manifest/requirements.cjs";
-import { blockedReason } from "#runtime/companions/manifest/support.cjs";
-import { messagesFor, translate } from "#runtime/companions/manifest/translate.cjs";
+import { noteCompanions, rewriteArguments, rewriteLinks } from "#runtime/companions/manifest/documented-ids.ts";
+import { createRequirements } from "#runtime/companions/manifest/requirements.ts";
+import { blockedReason } from "#runtime/companions/manifest/support.ts";
+import { messagesFor, translate } from "#runtime/companions/manifest/translate.ts";
 
 describe("the manifest's texts", () => {
   const translations = {

@@ -4,6 +4,7 @@
 import * as z from "zod/mini";
 
 import { createGuard } from "#lib/zod-guard.ts";
+import { Kind } from "#shared/api/api.ts";
 import { denialOf } from "#webview/api/denylist.ts";
 import { isCallable, isObject } from "#webview/api/guards.ts";
 import { MEMBERS } from "#webview/api/members.ts";
@@ -69,7 +70,7 @@ export function createPort(scope: ApiScope = pageScope()) {
         return Promise.resolve(scoped(...args));
       }
 
-      return MEMBERS.get(member)?.member.kind === "value" ? caller.get(member) : caller.call(member, ...args);
+      return MEMBERS.get(member)?.member.kind === Kind.VALUE ? caller.get(member) : caller.call(member, ...args);
     },
     subscribe(member, listener) {
       const scoped = scopedFunction(member);

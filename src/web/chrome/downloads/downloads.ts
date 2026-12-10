@@ -11,14 +11,14 @@ import { parseOrThrow } from "#web/core/parse.ts";
 
 import { isTaken, safeSegments } from "./filename.ts";
 import { selectItems } from "./query.ts";
-import { Intent, update } from "./record.ts";
+import { DownloadRedirect, Intent, update } from "./record.ts";
 import type { DownloadRecord, DownloadsState } from "./record.ts";
 import { interrupt, transfer } from "./transfer.ts";
 import { DownloadLocation, downloadOptions, downloadQuery, DownloadState, InterruptReason } from "./types.ts";
 import type { DownloadOptions, DownloadQuery } from "./types.ts";
 
 /** What `createDownloads` needs. */
-export interface DownloadsParts {
+interface DownloadsParts {
   disposal: Disposal;
   state: DownloadsState;
   host: Pick<EditorHost, "confirm" | "pickSavePath" | "workspacePath" | "revealInOs" | "openFolder">;
@@ -139,13 +139,13 @@ export function createDownloads({ disposal, state, host, location = DownloadLoca
     download: (options: DownloadOptions) =>
       begin({
         options,
-        redirect: "follow"
+        redirect: DownloadRedirect.FOLLOW
       }),
     /** For a page, whose allowance a redirect could leave; not part of `chrome.downloads`. */
     downloadWithoutRedirects: (options: DownloadOptions) =>
       begin({
         options,
-        redirect: "error"
+        redirect: DownloadRedirect.ERROR
       }),
     async pause(downloadId: number) {
       const record = recordOf(downloadId);
@@ -158,6 +158,12 @@ export function createDownloads({ disposal, state, host, location = DownloadLoca
         record,
         intent: Intent.PAUSE
       });
+
+      // It may have ended before the abort reached it
+      if (record.item.state !== DownloadState.IN_PROGRESS) {
+        return;
+      }
+
       update({
         state,
         record,

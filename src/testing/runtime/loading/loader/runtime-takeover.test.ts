@@ -20,7 +20,13 @@ function defineTests() {
 
   it("takes over changed runtime modules, the live ones too, with the entrypoints left running", async () => {
     await replaceRuntime({
-      modules: ["host/swapper.cjs", "relay/relay.cjs", "live/views.cjs", "live-api.cjs", "relay/generation-clock.cjs"],
+      modules: [
+        "host/swapper.cjs",
+        "relay/relay.cjs",
+        "live/surfaces/views.cjs",
+        "live-api.cjs",
+        "relay/generation-clock.cjs"
+      ],
       signal: 1
     });
     assert.deepEqual(sinceLastStep().events, []);
@@ -64,7 +70,7 @@ ${JSON.stringify(change)}`
 
   it("starts the entrypoints anew when what they hold changes", async () => {
     await replaceRuntime({
-      modules: ["swap/kernel.cjs"],
+      modules: ["swap/store-data.cjs"],
       signal: 2
     });
     await waitFor({

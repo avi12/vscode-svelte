@@ -10,8 +10,8 @@ import {
   announceReader,
   READER_FORMAT,
   READER_SUFFIX
-} from "#runtime/host/signal/reader-announcement.cjs";
-import { listenForSignals } from "#runtime/host/signal/signals.cjs";
+} from "#runtime/host/signal/reader-announcement.ts";
+import { listenForSignals } from "#runtime/host/signal/signals.ts";
 
 const FIXTURE = fileURLToPath(new URL("../../../../../tooling/contract/signal/reader.json", import.meta.url));
 interface ReaderFixture {

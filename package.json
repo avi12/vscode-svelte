@@ -18,9 +18,9 @@
   ],
   "type": "module",
   "sideEffects": [
-    "./src/launch.mjs",
-    "./src/register-typescript.mjs",
-    "./src/commands/pages/runes/compiler-hook.mjs",
+    "./src/launch.ts",
+    "./src/register-typescript.ts",
+    "./src/commands/pages/runes/compiler-hook.ts",
     "./src/cli.ts",
     "./scripts/start.ts",
     "./src/commands/tasks/dev-task.ts",
@@ -37,6 +37,10 @@
     "#components/base.css": {
       "types": "./src/components/base-css.d.ts",
       "default": "./src/components/base.css"
+    },
+    "#components/forms/dropdown.css": {
+      "types": "./src/components/base-css.d.ts",
+      "default": "./src/components/forms/dropdown.css"
     },
     "#*": "./src/*"
   },
@@ -80,15 +84,18 @@
   "scripts": {
     "dev": "cargo build --release --manifest-path tooling/Cargo.toml --target-dir tooling/target && ./tooling/target/release/vscode-dev start",
     "check": "tsc && svelte-check --tsconfig src/components/tsconfig.json --fail-on-warnings && bun run gen:api:check",
-    "test": "node --import=\"data:text/javascript,setTimeout(process.exit,600000,1).unref()\" --test --test-timeout=120000 --test-force-exit \"src/**/*.test.ts\"",
+    "test": "node --import=\"data:text/javascript,setTimeout(process.exit,600000,1).unref()\" --import=./src/testing/runtime/module-globals.ts --test --test-timeout=120000 --test-force-exit \"src/**/*.test.ts\" \"scripts/**/*.test.ts\"",
     "lint": "avi12-lint",
     "lint:fix": "avi12-lint --fix",
+    "lint:rust": "cargo fmt --manifest-path tooling/Cargo.toml --check && cargo clippy --manifest-path tooling/Cargo.toml --all-targets -- -D warnings",
+    "lint:size": "cargo run --quiet --manifest-path tooling/Cargo.toml -p vscode-dev -- file-size",
+    "lint:all": "bun run --parallel --no-exit-on-error lint lint:size fallow",
     "fallow": "fallow audit",
     "gen:api": "cargo run --quiet --manifest-path tooling/Cargo.toml -p vscode-dev -- gen api",
     "gen:api:check": "cargo run --quiet --manifest-path tooling/Cargo.toml -p vscode-dev -- gen api --check",
     "matrix": "node scripts/hot-matrix/main.ts",
-    "pack": "node scripts/pack.ts",
-    "release:platform-package": "node scripts/release/platform-package.ts"
+    "pack": "cargo run --quiet --manifest-path tooling/Cargo.toml -p vscode-dev -- pack",
+    "release:platform-package": "cargo run --quiet --manifest-path tooling/Cargo.toml -p vscode-dev -- release platform-package"
   },
   "dependencies": {
     "@vscode/test-electron": "3.1.0",
@@ -98,11 +105,10 @@
     "pade-ide-bridge": "file:../pade/packages/ide-bridge-client",
     "pathe": "^2.0.3",
     "vite": "^8.4.1",
-    "yauzl": "3.4.0",
-    "yazl": "3.3.1",
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@ast-grep/cli": "^0.44.0",
     "@types/chrome": "0.3.10",
     "@types/node": "^24.19.4",
     "@types/vscode": "~1.105.0",
@@ -112,6 +118,7 @@
     "eslint-plugin-svelte": "3.24.1",
     "fallow": "3.54.0",
     "globals": "^17.15.0",
+    "jiti": "^2.7.0",
     "lint-config": "github:avi12/lint-config#v0.13.4",
     "oxfmt": "^0.82.0",
     "oxlint": "1.97.0",
@@ -122,7 +129,9 @@
     "svelte-check": "^4.7.9",
     "svelte-eslint-parser": "1.13.0",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.75.0"
+    "typescript-eslint": "^8.75.0",
+    "yauzl": "3.4.0",
+    "yazl": "3.3.1"
   },
   "peerDependencies": {
     "@types/chrome": "0.3.10",
@@ -150,5 +159,8 @@
   },
   "engines": {
     "node": ">=24"
-  }
+  },
+  "trustedDependencies": [
+    "@ast-grep/cli"
+  ]
 }

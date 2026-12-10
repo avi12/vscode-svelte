@@ -170,7 +170,8 @@ fn settings_problems(manifest: &Manifest) -> Vec<Problem> {
         .extension_kind
         .iter()
         .any(|kind| matches!(kind, ExtensionKind::Web));
-    if manifest.browser.is_none() && is_web_listed {
+    let is_web_without_entry = manifest.browser.is_none() && is_web_listed;
+    if is_web_without_entry {
         problems.push(Problem::warning(
             "extensionKind lists \"web\", but the manifest has no `browser` entry for the web extension host",
         ));

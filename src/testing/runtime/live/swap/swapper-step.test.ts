@@ -1,15 +1,15 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { PlanKind } from "#runtime/host/changes/plan.cjs";
-import { runEffects } from "#runtime/host/state/effects.cjs";
-import { Reason } from "#runtime/host/state/result.cjs";
-import { EDIT_MOVES, EditStatus, ENTRY_MOVES, EntryStatus } from "#runtime/host/state/states.cjs";
-import type { EditState, Status } from "#runtime/host/state/states.cjs";
-import { SwapperEffect, SwapperEvent } from "#runtime/host/state/swapper/names.cjs";
-import type { SwapperEffectData, SwapperEventData } from "#runtime/host/state/swapper/names.cjs";
-import { apply, dispatch } from "#runtime/host/state/swapper/shell.cjs";
-import { step } from "#runtime/host/state/swapper/step.cjs";
+import { PlanKind } from "#runtime/host/changes/plan.ts";
+import { runEffects } from "#runtime/host/state/effects.ts";
+import { Reason } from "#runtime/host/state/result.ts";
+import { EDIT_MOVES, EditStatus, ENTRY_MOVES, EntryStatus } from "#runtime/host/state/states.ts";
+import type { EditState, Status } from "#runtime/host/state/states.ts";
+import { SwapperEffect, SwapperEvent } from "#runtime/host/state/swapper/names.ts";
+import type { SwapperEffectData, SwapperEventData } from "#runtime/host/state/swapper/names.ts";
+import { apply, dispatch } from "#runtime/host/state/swapper/shell.ts";
+import { step } from "#runtime/host/state/swapper/step.ts";
 
 const STATUSES: (Status | undefined)[] = [undefined, ...Object.values(EntryStatus)];
 const EDIT_STATUSES: (EditState | undefined)[] = [undefined, ...Object.values(EditStatus)];

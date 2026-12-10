@@ -5,12 +5,12 @@ import { describe, it } from "node:test";
 
 import * as z from "zod/mini";
 
-import { createAnswerSchema, OnAbort, RelayCommand, RelayEvent } from "#runtime/relay/protocol.cjs";
-import { ProxyRoute } from "#runtime/relay/route.cjs";
+import { createAnswerSchema, OnAbort, RelayCommand, RelayEvent } from "#runtime/relay/protocol.ts";
+import { ProxyRoute } from "#runtime/relay/route.ts";
 import { generateWireModule } from "#testing/runtime/relay/wire-module.ts";
 
 const CONTRACT = new URL("../../../../tooling/contract/relay/", import.meta.url);
-const GENERATED = new URL("../../../runtime/relay/wire.generated.cjs", import.meta.url);
+const GENERATED = new URL("../../../runtime/relay/wire.generated.ts", import.meta.url);
 const UPDATE_VARIABLE = "UPDATE_CONTRACT";
 
 function lines(file: string) {

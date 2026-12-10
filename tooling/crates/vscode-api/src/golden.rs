@@ -12,6 +12,63 @@ use crate::{read, Mode, DECISIONS_FILE, PROPOSED_BUNDLE, STABLE_TYPES};
 /// Set to rewrite the committed schema instead of comparing to it.
 const UPDATE_VARIABLE: &str = "UPDATE_CONTRACT";
 
+/// Each namespace's members, apart by whether only a proposal declares them.
+const MEMBERS_PER_NAMESPACE: &[(&str, usize)] = &[
+    ("ai:proposed", 4),
+    ("authentication:proposed", 1),
+    ("authentication:stable", 4),
+    ("chat:proposed", 9),
+    ("chat:stable", 1),
+    ("commands:proposed", 1),
+    ("commands:stable", 4),
+    ("comments:stable", 1),
+    ("debug:proposed", 2),
+    ("debug:stable", 18),
+    ("env:proposed", 7),
+    ("env:stable", 20),
+    ("extensions:proposed", 1),
+    ("extensions:stable", 3),
+    ("interactive:proposed", 1),
+    ("l10n:stable", 3),
+    ("languages:proposed", 5),
+    ("languages:stable", 40),
+    ("lm:proposed", 7),
+    ("lm:stable", 7),
+    ("notebooks:proposed", 2),
+    ("notebooks:stable", 3),
+    ("scm:stable", 2),
+    ("speech:proposed", 1),
+    ("tasks:proposed", 2),
+    ("tasks:stable", 8),
+    ("tests:proposed", 5),
+    ("tests:stable", 1),
+    ("vscode:proposed", 325),
+    ("vscode:stable", 505),
+    ("window:proposed", 14),
+    ("window:stable", 57),
+    ("workspace:proposed", 22),
+    ("workspace:stable", 45),
+];
+
+/// The stable members of each kind.
+const STABLE_MEMBERS_PER_KIND: &[(&str, usize)] = &[
+    ("Class", 121),
+    ("Enum", 63),
+    ("Event", 55),
+    ("Function", 121),
+    ("Interface", 301),
+    ("Type", 20),
+    ("Value", 41),
+];
+
+/// The members of each decision; the flag is whether only a proposal declares them.
+const MEMBERS_PER_DECISION: &[((&str, bool), usize)] = &[
+    (("Chrome", false), 5),
+    (("Vscode", false), 706),
+    (("Vscode", true), 409),
+    (("Web", false), 11),
+];
+
 fn root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..")
 }
@@ -58,44 +115,9 @@ fn members_per_namespace_and_origin() {
             }
         )
     });
-    let expected = [
-        ("ai:proposed", 4),
-        ("authentication:proposed", 1),
-        ("authentication:stable", 4),
-        ("chat:proposed", 9),
-        ("chat:stable", 1),
-        ("commands:proposed", 1),
-        ("commands:stable", 4),
-        ("comments:stable", 1),
-        ("debug:proposed", 2),
-        ("debug:stable", 18),
-        ("env:proposed", 7),
-        ("env:stable", 20),
-        ("extensions:proposed", 1),
-        ("extensions:stable", 3),
-        ("interactive:proposed", 1),
-        ("l10n:stable", 3),
-        ("languages:proposed", 5),
-        ("languages:stable", 40),
-        ("lm:proposed", 7),
-        ("lm:stable", 7),
-        ("notebooks:proposed", 2),
-        ("notebooks:stable", 3),
-        ("scm:stable", 2),
-        ("speech:proposed", 1),
-        ("tasks:proposed", 2),
-        ("tasks:stable", 8),
-        ("tests:proposed", 5),
-        ("tests:stable", 1),
-        ("vscode:proposed", 325),
-        ("vscode:stable", 505),
-        ("window:proposed", 14),
-        ("window:stable", 57),
-        ("workspace:proposed", 22),
-        ("workspace:stable", 45),
-    ];
-    let expected: BTreeMap<String, usize> = expected
-        .into_iter()
+    let expected: BTreeMap<String, usize> = MEMBERS_PER_NAMESPACE
+        .iter()
+        .copied()
         .map(|(key, count)| (key.to_owned(), count))
         .collect();
     assert_eq!(counts, expected);
@@ -114,18 +136,11 @@ fn stable_members_per_kind() {
             .entry(format!("{:?}", member.kind))
             .or_insert(0_usize) += 1;
     }
-    let expected: BTreeMap<String, usize> = [
-        ("Class", 121),
-        ("Enum", 63),
-        ("Event", 55),
-        ("Function", 121),
-        ("Interface", 301),
-        ("Type", 20),
-        ("Value", 41),
-    ]
-    .into_iter()
-    .map(|(key, count)| (key.to_owned(), count))
-    .collect();
+    let expected: BTreeMap<String, usize> = STABLE_MEMBERS_PER_KIND
+        .iter()
+        .copied()
+        .map(|(key, count)| (key.to_owned(), count))
+        .collect();
     assert_eq!(counts, expected);
     assert!(tables
         .iter()
@@ -138,15 +153,11 @@ fn members_per_decision() {
     let counts = counted(&real_tables(&root()), |_, member| {
         (format!("{:?}", member.decision), member.proposal.is_some())
     });
-    let expected: BTreeMap<(String, bool), usize> = [
-        (("Chrome", false), 5),
-        (("Vscode", false), 706),
-        (("Vscode", true), 409),
-        (("Web", false), 11),
-    ]
-    .into_iter()
-    .map(|((word, proposed), count)| ((word.to_owned(), proposed), count))
-    .collect();
+    let expected: BTreeMap<(String, bool), usize> = MEMBERS_PER_DECISION
+        .iter()
+        .copied()
+        .map(|((word, is_proposed), count)| ((word.to_owned(), is_proposed), count))
+        .collect();
     assert_eq!(counts, expected);
 }
 
@@ -157,7 +168,7 @@ fn a_decision_for_a_missing_member_fails() {
         DecisionEntry {
             decision: Decision::Web,
             parity: "web-1".into(),
-            handle: false,
+            is_handle: false,
         },
     )]);
     let stable =

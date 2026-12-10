@@ -1,5 +1,3 @@
-// Hot swaps in the real loader: what a generation left running outside its `subscriptions` ends with it, and what an
-// unchanged module made when it was evaluated goes on, as do child processes
 import assert from "node:assert/strict";
 import type { ChildProcess } from "node:child_process";
 import { appendFileSync, copyFileSync, rmSync, writeFileSync } from "node:fs";
@@ -8,10 +6,13 @@ import path from "node:path";
 import { test } from "node:test";
 import { setTimeout } from "node:timers/promises";
 
-import type * as loaderModule from "#runtime/loader.cjs";
+import type * as loaderModule from "#runtime/loader.ts";
 import { ensureServerBinary } from "#shared/native/native-binary.ts";
 import { ENTRYPOINTS_FOLDER, PAGE_ENTRY, RUNTIME_FOLDER } from "#shared/protocol.ts";
 import { HOST_VITE_FOLDER } from "#shared/vite/own-vite.ts";
+// Hot swaps in the real loader: what a generation left running outside its `subscriptions` ends with it, and what an
+// unchanged module made when it was evaluated goes on, as do child processes
+import { fakeOf } from "#testing/runtime/fake-of.ts";
 import { createFixture, ORIGIN_GLOBAL, STATE_GLOBAL } from "#testing/runtime/loader-fixture.ts";
 import { until } from "#testing/runtime/relay/upstream-server.ts";
 
@@ -116,7 +117,7 @@ test("a swap ends the timers and context keys of the generation before, not a ha
       force: true
     });
   });
-  await extension.activate({ subscriptions: [] });
+  await extension.activate(fakeOf({ subscriptions: [] }));
 
   function ticking(name: string) {
     const from = state.ticks[name] ?? 0;

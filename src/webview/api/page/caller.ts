@@ -1,5 +1,5 @@
 import type { HandleDto } from "#webview/api/dto.ts";
-import { API_OP } from "#webview/api/protocol.ts";
+import { API_OP, API_TARGET_KIND } from "#webview/api/protocol.ts";
 import type { PageDisposable } from "#webview/api/types.ts";
 
 // The page's untyped calls into the generic api: the typed client and the parity layers are both made of these
@@ -45,7 +45,7 @@ export function createCaller(scope: ApiScope) {
       return invokeApi({
         scope: scope.id,
         target: {
-          kind: "handle",
+          kind: API_TARGET_KIND.HANDLE,
           op,
           handle,
           member,
@@ -105,7 +105,7 @@ export function createCaller(scope: ApiScope) {
     return invokeApi({
       scope: scope.id,
       target: {
-        kind: "member",
+        kind: API_TARGET_KIND.MEMBER,
         op,
         path,
         args: args.map(encode)

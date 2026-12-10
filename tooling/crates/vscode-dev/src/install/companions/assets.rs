@@ -8,7 +8,7 @@ use serde_json::{Map, Value};
 use vscode_sources::{normalize, read_jsonc};
 
 use crate::install::companions::uri::uri_relative;
-use crate::install::contributed::strings_in;
+use crate::install::manifest::contributed::strings_in;
 use crate::support::contributions::{ContributionKind, ThemeContribution};
 use crate::support::entries::{plugin_entry, EntryKind};
 use crate::support::names::key;
@@ -97,7 +97,8 @@ pub(super) fn assets(root: &Path, contributes: &Map<String, Value>) -> Assets {
         if ThemeContribution::named(key).is_some() {
             continue;
         }
-        if key == ContributionKind::TypeScriptServerPlugins.key() {
+        let is_plugin_list = key == ContributionKind::TypeScriptServerPlugins.key();
+        if is_plugin_list {
             named.extend(plugins(root, value).map(|file| (file, Reach::InPlace)));
             continue;
         }

@@ -6,7 +6,7 @@ import { test } from "node:test";
 
 import typescript from "typescript";
 
-import { createLiveApi } from "#runtime/live-api.cjs";
+import { createLiveApi } from "#runtime/live-api.ts";
 import { createFakeVscode } from "#testing/runtime/fake-vscode.ts";
 
 /** What a function answers, as far as the live API cares. */

@@ -40,9 +40,9 @@ impl FromIterator<Message> for Batch {
                 Message::Source(Seen::Unknown) => batch.is_unknown = true,
                 Message::Lockfile => batch.is_lockfile = true,
                 Message::Built(built) => {
-                    batch.built.host |= built.host;
-                    batch.built.pages |= built.pages;
-                    batch.built.own |= built.own;
+                    batch.built.is_host_rebuilt |= built.is_host_rebuilt;
+                    batch.built.is_pages_rebuilt |= built.is_pages_rebuilt;
+                    batch.built.is_own_changed |= built.is_own_changed;
                 }
             }
         }

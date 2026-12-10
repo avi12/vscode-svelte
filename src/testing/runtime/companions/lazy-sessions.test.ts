@@ -5,8 +5,8 @@ import { createRequire } from "node:module";
 import { test } from "node:test";
 
 const require = createRequire(import.meta.url);
-const SESSIONS = require.resolve("#runtime/companions/chat-sessions.cjs");
-const { createPlanApplier } = require("#runtime/companions/apply.cjs");
+const SESSIONS = require.resolve("#runtime/companions/chat-sessions.ts");
+const { createPlanApplier } = require("#runtime/companions/apply.ts");
 
 /** An applier of `plan`, over a window whose own description is `description`. */
 function applier({ plan, description }: { plan: object; description: object }) {

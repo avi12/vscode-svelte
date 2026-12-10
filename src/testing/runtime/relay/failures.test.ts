@@ -4,11 +4,11 @@ import { describe, it } from "node:test";
 
 import * as z from "zod/mini";
 
-import { attempt, attemptAsync, fail, ok, RelayFailure } from "#runtime/relay/failure.cjs";
-import { createAnswerSchema, FailureReason, RelayEvent } from "#runtime/relay/protocol.cjs";
-import { receiveResponse } from "#runtime/relay/response.cjs";
+import { attempt, attemptAsync, fail, ok, RelayFailure } from "#runtime/relay/failure.ts";
+import { createAnswerSchema, FailureReason, RelayEvent } from "#runtime/relay/protocol.ts";
+import { receiveResponse } from "#runtime/relay/response.ts";
 
-type Listener = (answer: Record<string, unknown>) => void;
+type Listener = Parameters<Parameters<typeof receiveResponse>[0]["connection"]["listen"]>[0]["listener"];
 
 /** A connection whose pipe is open or closed, and whose answers the test speaks. */
 function fakeConnection({ isOpen }: { isOpen: boolean }) {
@@ -20,8 +20,12 @@ function fakeConnection({ isOpen }: { isOpen: boolean }) {
     close: () => Promise.resolve(),
     sent,
     listeners,
-    listen: ({ id, listener }: { id: number; listener: Listener }) => listeners.set(id, listener),
-    forget: (id: number) => listeners.delete(id),
+    listen({ id, listener }: { id: number; listener: Listener }) {
+      listeners.set(id, listener);
+    },
+    forget(id: number) {
+      listeners.delete(id);
+    },
     send(message: unknown) {
       sent.push(message);
       return isOpen

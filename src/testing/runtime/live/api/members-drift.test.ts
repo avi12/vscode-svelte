@@ -3,14 +3,14 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { test } from "node:test";
 
-import { createStore } from "#runtime/swap/kernel.cjs";
+import { createStore } from "#runtime/swap/kernel.ts";
 import { createFakeVscode } from "#testing/runtime/fake-vscode.ts";
 
 const require = createRequire(import.meta.url);
-const { EXTENSION_MEMBERS, KEPT_MEMBERS } = require("#runtime/live/lazy/members.cjs");
-const { createGeneration } = require("#runtime/live/generation.cjs");
-const { createKept } = require("#runtime/live/kept/index.cjs");
-const { createExtensionLookups } = require("#runtime/live/extensions/own.cjs");
+const { EXTENSION_MEMBERS, KEPT_MEMBERS } = require("#runtime/live/lazy/members.ts");
+const { createGeneration } = require("#runtime/live/generation/generation.ts");
+const { createKept } = require("#runtime/live/kept/index.ts");
+const { createExtensionLookups } = require("#runtime/live/extensions/own.ts");
 
 function realKept() {
   const store = createStore();

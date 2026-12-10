@@ -1,50 +1,6 @@
-// The shapes of what the entrypoints declare of the manifest, and of the manifest it is written into
-import * as z from "zod";
-
+// The shapes of what the entrypoints declare of the manifest, which `vscode-dev build manifest` reads
 import type { CommandIcon, Keybinding, MenuPlacement } from "#entrypoint/define.ts";
 import type { TypeScriptPlugin } from "#entrypoint/typescript-plugin.ts";
-
-/** The manifest's key for what was written from the entrypoints. */
-export const RECORD_KEY = "vscodeSvelte";
-
-export const namedSchema = z.looseObject({ command: z.string() });
-/** Lists of entries by where they go, as `views`, `viewsContainers` and `menus` hold them. */
-const placedSchema = z.record(z.string(), z.array(z.looseObject({})));
-export const configurationSchema = z.looseObject({ properties: z.record(z.string(), z.unknown()).default({}) });
-const recordSchema = z
-  .looseObject({
-    commands: z.array(z.string()).default([]),
-    commandIcons: z.array(z.string()).default([]),
-    keybindings: z.array(z.string()).default([]),
-    settings: z.array(z.string()).default([]),
-    views: z.array(z.string()).default([]),
-    viewsContainers: z.array(z.string()).default([]),
-    menus: z.array(z.string()).default([]),
-    typescriptServerPlugins: z.array(z.string()).default([]),
-    customEditors: z.array(z.string()).default([]),
-    notebooks: z.array(z.string()).default([]),
-    activationEvents: z.array(z.string()).default([])
-  })
-  .prefault({});
-export const manifestSchema = z.looseObject({
-  displayName: z.string().optional(),
-  name: z.string().optional(),
-  activationEvents: z.array(z.string()).optional(),
-  contributes: z
-    .looseObject({
-      commands: z.array(namedSchema).optional(),
-      keybindings: z.array(namedSchema).optional(),
-      views: placedSchema.optional(),
-      viewsContainers: placedSchema.optional(),
-      menus: placedSchema.optional(),
-      typescriptServerPlugins: z.array(z.looseObject({ name: z.string() })).optional(),
-      customEditors: z.array(z.looseObject({ viewType: z.string() })).optional(),
-      notebooks: z.array(z.looseObject({ type: z.string() })).optional(),
-      configuration: z.union([configurationSchema, z.array(configurationSchema)]).optional()
-    })
-    .optional(),
-  [RECORD_KEY]: recordSchema
-});
 
 /** What the entrypoints declare. */
 export interface Declarations {

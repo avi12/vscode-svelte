@@ -4,17 +4,12 @@
 use std::ffi::OsString;
 
 const FLAG: &str = "--protocol";
-/// Read by the build script from the loader's `protocol.cjs`, its one home.
+/// Read by the build script from the loader's `protocol.ts`, its one home.
 const VERSION: &str = env!("VSCODE_HOT_PROTOCOL");
 
 /// Takes the loader's flag out of `arguments`.
 pub(crate) fn take(arguments: &mut Vec<OsString>) -> Result<(), String> {
-    let spoken = arguments
-        .iter()
-        .position(|found| found == FLAG)
-        .filter(|position| position + 1 < arguments.len())
-        .map(|position| arguments.drain(position..position + 2).nth(1));
-    let spoken = spoken.flatten();
+    let spoken = crate::take_value(arguments, FLAG);
     let is_same = spoken.as_deref().is_some_and(|found| found == VERSION);
     if is_same {
         return Ok(());

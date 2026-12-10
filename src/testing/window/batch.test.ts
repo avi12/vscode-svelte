@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 
-import { BATCH_MILLISECONDS, createBatcher } from "#webview/window/host/watching/batch.ts";
+import { BATCH_MILLISECONDS, createBatcher } from "#webview/window/host/files/batch.ts";
 
 test("a repeated event is one, a burst is one batch in first-seen order, and a dropped one never comes", () => {
   mock.timers.enable({ apis: ["setTimeout"] });

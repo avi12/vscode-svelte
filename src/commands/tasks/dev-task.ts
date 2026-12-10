@@ -24,9 +24,9 @@ import {
   PROXY_MODULE,
   REFRESH_SUFFIX,
   SEEDED_FILE
-} from "#runtime/companions/files.cjs";
-import { ID_COMMANDS } from "#runtime/companions/manifest/documented-ids.cjs";
-import { FOLDER_ENTRIES, MODULE_EXTENSIONS } from "#runtime/entrypoints/discover.cjs";
+} from "#runtime/companions/files.ts";
+import { ID_COMMANDS } from "#runtime/companions/manifest/documented-ids.ts";
+import { FOLDER_ENTRIES, MODULE_EXTENSIONS } from "#runtime/entrypoints/discover.ts";
 import { CONFIG_FILE, devConfigSchema, hostConfigFile, pagesConfigFile } from "#shared/config.ts";
 import type { ConfiguredExtension } from "#shared/config.ts";
 import { Binary, serverBinaryPath } from "#shared/native/native-binary.ts";

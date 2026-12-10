@@ -5,6 +5,30 @@ use std::path::PathBuf;
 /// The generator's result.
 pub type Result<T> = std::result::Result<T, Error>;
 
+/// What was being done to a file when it failed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FileAction {
+    /// Reading it.
+    Read,
+    /// Creating its folder.
+    Create,
+    /// Writing it.
+    Write,
+    /// Removing it.
+    Remove,
+}
+
+impl std::fmt::Display for FileAction {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(match self {
+            Self::Read => "cannot read",
+            Self::Create => "cannot create",
+            Self::Write => "cannot write",
+            Self::Remove => "cannot remove",
+        })
+    }
+}
+
 /// What stops the generator.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -12,7 +36,7 @@ pub enum Error {
     #[error("{action} {}: {source}", path.display())]
     File {
         /// What was being done.
-        action: &'static str,
+        action: FileAction,
         /// The file.
         path: PathBuf,
         /// Why not.

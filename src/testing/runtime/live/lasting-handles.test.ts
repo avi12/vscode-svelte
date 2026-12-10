@@ -6,11 +6,11 @@ import { createServer, type ServerResponse } from "node:http";
 import { createRequire } from "node:module";
 import { test } from "node:test";
 
-import type * as processHandles from "#runtime/native/modules/tracked/process-handles.cjs";
+import type * as processHandles from "#runtime/native/modules/tracked/process-handles.ts";
 import { closeServer, listen } from "#web/device-page/server.ts";
 
 const load = createRequire(import.meta.url);
-const { claimWith }: typeof processHandles = load("#runtime/native/modules/tracked/process-handles.cjs");
+const { claimWith }: typeof processHandles = load("#runtime/native/modules/tracked/process-handles.ts");
 /** `createStackOwner`, as far as this test gives it handles. */
 type CreateStackOwner = (parts: {
   handles: {
@@ -22,7 +22,7 @@ type CreateStackOwner = (parts: {
   fetch: undefined;
 }) => { claim: processHandles.Claimant };
 const { createStackOwner }: { createStackOwner: CreateStackOwner } = load(
-  "#runtime/native/modules/tracked/stack-owner.cjs"
+  "#runtime/native/modules/tracked/stack-owner.ts"
 );
 
 /** Claims for the library and this test as the loader does, and answers what ends it all, as a swap does. */

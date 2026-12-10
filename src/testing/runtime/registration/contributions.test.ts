@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { describe, it } from "node:test";
 
-import type * as contributions from "#runtime/entrypoints/contributions.cjs";
+import type * as contributions from "#runtime/entrypoints/contributions.ts";
 
 const { checkContributions }: typeof contributions = createRequire(import.meta.url)(
-  "#runtime/entrypoints/contributions.cjs"
+  "#runtime/entrypoints/contributions.ts"
 );
 
 describe("checkContributions", () => {

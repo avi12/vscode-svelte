@@ -4,9 +4,9 @@ use crate::support::framework;
 
 use crate::support::schema;
 
-use super::answer::Answer;
-use super::bundle::BUNDLE_MODULE;
-use super::{contract_file, run_on, Request, TASK_SCRIPT, WEB_BRIDGE_COMMAND};
+use crate::tasks::answer::Answer;
+use crate::tasks::bundle::BUNDLE_MODULE;
+use crate::tasks::{contract_file, run_on, Request, TASK_SCRIPT, WEB_BRIDGE_COMMAND};
 
 /// An example with host modules and a page, so every part of the answer is filled in.
 const EXAMPLE: &str = "examples/counter-view";

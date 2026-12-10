@@ -9,7 +9,7 @@ use serde_json::Value;
 
 use crate::support::error::{Error, Result};
 
-use super::reader::Format;
+use crate::session::deliver::reader::Format;
 
 /// Why the host modules start anew with a changed runtime.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -109,7 +109,7 @@ mod tests {
 
     use crate::tasks::contract_file;
 
-    use super::{Change, Format, RestartReason, Signal};
+    use crate::session::deliver::signal::{Change, Format, RestartReason, Signal};
 
     const MILLIS: u64 = 1_700_000_000_000;
     const MODULES: [&str; 1] = ["runtime/host/changes/plan.cjs"];

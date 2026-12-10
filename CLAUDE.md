@@ -3,7 +3,10 @@
 - Bun only: `bun.lock` is the lockfile; the examples are Bun workspaces (`examples/*`)
 - Gates after each change: `bun run check` (tsc), `bun run test` (`node --test`), `bun run lint` (`avi12-lint`: oxfmt,
   oxlint, ESLint for Svelte templates, stylelint; the shared setup is `avi12/lint-config` v0.13.4, so fix the code,
-  never the rules), `bun run fallow` dead-code audit; `bun run lint:fix` applies the fixers
+  never the rules), `bun run fallow` dead-code audit; `bun run lint:fix` applies the fixers. `bun run lint:size` fails
+  a file over 500 lines of non-test code, or one that grows past `scripts/file-size-baseline.json` (`--update` tightens
+  it). `bun run lint:rust` is `cargo fmt --check` and clippy on `tooling/`; `bun run lint:all` runs lint (which covers
+  Rust), the size check and fallow in parallel
 - `tooling/crates/vscode-dev`: the dev loop. What of it needs JavaScript is `src/commands/tasks/dev-task.ts`, a Node
   process that ends with its answer; names both sides need are defined in `src/` and sent in that answer
 - `vscode-dev gen api [--check]` (crate `tooling/crates/vscode-api`) writes the VS Code API tables and types under
@@ -14,15 +17,20 @@
 - `tooling/`: the Rust server `vscode-hot`, which takes `hot-core` by path from `../intellij-svelte/tooling`, never a
   copy. After a change there: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`; after a change of the
   core, `cargo test` in its workspace too
-- Publishing: `src/launch.mjs` (the bin) registers a hook that strips `.ts` types, since Node refuses to under
-  `node_modules`; `bun run pack` proves the tarball; the Rust binaries ship in optional `@vscode-svelte/bin-<platform>-<arch>`
+- Publishing: `src/launch.ts` (the bin, compiled to `.mjs` in the tarball) registers a hook that strips `.ts` types,
+  since Node refuses to under `node_modules`; `bun run pack` proves the tarball; the Rust binaries ship in optional `@vscode-svelte/bin-<platform>-<arch>`
   packages (`src/shared/native/platforms.ts` is the one list), made by `scripts/release/` in the release workflow
-- `src/runtime/loader.cjs` is a bootstrap that only a window reload replaces, so keep logic out of it and in the modules
-  that swap (`host/`, `relay/`, `companions/`)
+- `src/runtime/` is TypeScript that `vscode-dev install` compiles to CommonJS (its contract is at the top of
+  `tooling/crates/vscode-dev/src/install/transpile.rs`); it imports through `#runtime/*`
+- `src/runtime/loader.ts` is a bootstrap that only a window reload replaces, so keep logic out of it and in the modules
+  that swap (`host/`, `relay/`, `companions/`, `swap/kernel.ts`). `swap/store-data.ts` and `web/shims/async-hooks.ts`
+  hold what the entrypoints keep, so a change of one restarts them (`host/changes/units.ts`); keep both minimal
+- What the runtime reads from outside its types is checked by a zod guard (`shared/zod/`). `companions/typescript-proxy.ts`
+  (in tsserver), `web/shims/async-hooks.ts` and what a built extension bundles (`entrypoints/lifecycle.ts`) have no zod
 - `src/runtime/web/`: what `dev --web` runs in the web worker extension host; no Node builtins there
 - The examples: `bun run check` and `bun run build` in each folder under `examples/`
-- `src/` runs in Node without a bundler, so its imports stay relative (`./x.ts`); a `../` import is banned, and a test
-  outside `src/` derives a path from its own URL instead
+- `src/` runs in Node without a bundler, so its imports name the file (`./x.ts`, or the `imports` of `package.json`
+  such as `#shared/x.ts`); a `../` import is banned
 - The host modules run on `vscode-hot` and build on this package's own Vite, with tsconfig `paths` resolved by both;
   pages run on `vscode-web` and build on the extension's Vite. An example maps `@/*` to its own root in `tsconfig.json`, and its pages config sets
   `resolve.tsconfigPaths`
@@ -31,15 +39,16 @@ Exemptions live in config with a reason, never as a disable comment:
 
 - `.oxlintrc.json`:
   - `id-length` takes `winui-svelte`'s exceptions, which add `z`: zod is imported as `z` everywhere
-  - `naming/convention` allows `_watch`: VS Code's undocumented flag on a contributed theme, spelled so
-  - `src/runtime/**/*.cjs` may `require`: VS Code loads an extension's `main` as CommonJS, and the runtime is copied
-    beside it and required from there
-  - `src/cli.ts`, `scripts/start.ts` and `src/commands/tasks/dev-task.ts` turn `house/tree-shaking` off: the bin entry,
-    `bun run dev`'s setup and the task `vscode-dev` runs, so
-    importing one runs it (`sideEffects` lists them)
+  - The runtime modules it lists may `require`: they load a module only when they use it, or anew after an edit
+  - `src/cli.ts`, `src/launch.ts`, `src/register-typescript.ts`, `src/commands/tasks/dev-task.ts`,
+    `src/commands/pages/runes/compiler-hook.ts` and `src/testing/runtime/module-globals.ts` turn `house/tree-shaking`
+    off: importing one runs it
   - `src/testing/runtime/fake-vscode.ts` turns `house/positional-parameters` off: its fake `commands` namespace mirrors VS
     Code's positional `registerCommand(id, callback)` and `executeCommand(id, ...args)`
-  - `src/typescript-hook.mjs` turns `house/positional-parameters` off: Node's `load(url, context, next)` hook signature
+  - `src/typescript-hook.ts` turns `house/positional-parameters` off: Node's `load(url, context, next)` hook signature
+  - `src/webview/window/{messages,progress,quick-pick}.ts` turn `house/positional-parameters` off: they mirror VS Code's
+    `window` functions
+  - `examples/*/entrypoints/` turn `no-restricted-exports` off: an entrypoint is its default export
   - `src/i18n/messages.ts` turns `house/positional-parameters` off: `getMessage(name, substitutions)` mirrors
     `chrome.i18n.getMessage`'s positional signature
 - `.oxlintrc.json`, `.oxfmtrc.json` ignore `src/shared/api/**/*.generated.ts` (written by `gen api`) and

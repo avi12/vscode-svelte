@@ -38,7 +38,8 @@ pub(in crate::session) struct Installed {
 impl Installed {
     /// Forgets what another running folder was handed.
     pub(in crate::session) fn follow(&mut self, folder: &Path) {
-        if self.folder.as_deref() == Some(folder) {
+        let is_followed = self.folder.as_deref() == Some(folder);
+        if is_followed {
             return;
         }
         self.folder = Some(folder.to_path_buf());
@@ -133,7 +134,13 @@ impl Pending {
 mod tests {
     use std::path::{Path, PathBuf};
 
-    use super::{plan_delivery, Delivery, Installed, Observed, Pending};
+    use crate::session::deliver::delivery::{
+        plan_delivery, Delivery, Installed, Observed, Pending,
+    };
+
+    /// What a file holds after an edit, and what a new one holds.
+    const EDITED: u64 = 3;
+    const ADDED: u64 = 4;
 
     fn seen(path: &str, hash: Option<u64>) -> Observed<'_> {
         Observed {
@@ -148,7 +155,11 @@ mod tests {
         let mut installed = Installed::default();
         installed.follow(Path::new("running"));
         installed.record(&[seen("a", Some(1)), seen("b", Some(2))]);
-        let changed = [seen("a", Some(1)), seen("b", Some(3)), seen("c", Some(4))];
+        let changed = [
+            seen("a", Some(1)),
+            seen("b", Some(EDITED)),
+            seen("c", Some(ADDED)),
+        ];
         let expected = Delivery::Mirror(vec![Path::new("b"), Path::new("c")]);
         assert_eq!(plan_delivery(&changed, &installed), expected);
         assert_eq!(

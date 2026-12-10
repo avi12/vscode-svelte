@@ -1,6 +1,6 @@
 // What each route below the secret path answers
 import type { companionRoutes } from "#commands/web-dev/staged.ts";
-import { POST, QUERY, ROUTE } from "#runtime/web/protocol.cjs";
+import { POST, QUERY, ROUTE } from "#runtime/web/protocol.ts";
 
 import { hostEntrypoints, portable } from "./entrypoints.ts";
 import type { EventQueue } from "./events.ts";

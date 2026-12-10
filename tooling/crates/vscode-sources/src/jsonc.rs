@@ -37,10 +37,9 @@ fn strip(text: &str) -> String {
                     comma = (next == ',').then_some(plain.len());
                 }
                 plain.push(next);
-                if next == '"' {
-                    State::Text
-                } else {
-                    State::Code
+                match next {
+                    '"' => State::Text,
+                    _ => State::Code,
                 }
             }
             State::Text => {

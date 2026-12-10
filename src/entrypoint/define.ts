@@ -17,25 +17,25 @@ import type { CommandIcon, Menus } from "./declared/menus.ts";
 import type { SettingsEntrypoint } from "./declared/settings.ts";
 import type { defineViewContainer, View } from "./declared/views.ts";
 import { EntrypointKind } from "./kinds.ts";
-import type { defineWorkspaceSymbolProvider, LanguageFeatureEntrypoint } from "./language-features.ts";
-import type { ListenerEntrypoint } from "./listener-registrations.ts";
-import type { PlatformEntrypoint } from "./platform-registrations.ts";
-import type { RegistrationEntrypoint } from "./registrations.ts";
+import type { RegistrationEntrypoint } from "./registrations/core.ts";
+import type { defineWorkspaceSymbolProvider, LanguageFeatureEntrypoint } from "./registrations/language-features.ts";
+import type { ListenerEntrypoint } from "./registrations/listeners.ts";
+import type { PlatformEntrypoint } from "./registrations/platform.ts";
+import type { UiEntrypoint } from "./registrations/ui.ts";
 import type { defineRequest } from "./requests.ts";
-import type { UiEntrypoint } from "./ui-registrations.ts";
 
 export { EntrypointKind } from "./kinds.ts";
-export * from "./language-features.ts";
-export * from "./listener-registrations.ts";
-export * from "./platform-registrations.ts";
-export * from "./registrations.ts";
+export * from "./registrations/language-features.ts";
+export * from "./registrations/listeners.ts";
+export * from "./registrations/platform.ts";
+export * from "./registrations/core.ts";
 export * from "./requests.ts";
 export * from "./declared/editors.ts";
 export * from "./declared/menus.ts";
 export * from "./declared/settings.ts";
 export * from "./declared/views.ts";
 export { swapMemory } from "./swap-memory.ts";
-export * from "./ui-registrations.ts";
+export * from "./registrations/ui.ts";
 
 /** VS Code's extension entry contract. */
 export interface Extension {

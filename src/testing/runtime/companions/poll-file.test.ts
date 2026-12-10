@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { pollContents } from "#runtime/companions/poll-file.cjs";
+import { pollContents } from "#runtime/companions/poll-file.ts";
 
 /** A file system of one file, whose polls the test makes itself. */
 function fakeSystem(initial: string | undefined) {

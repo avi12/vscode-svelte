@@ -30,7 +30,8 @@ fn included(theme: &Path) -> Vec<PathBuf> {
             .filter_map(|key| document.get(key)?.as_str())
         {
             let file = normalize(&folder.join(name));
-            if file.is_file() && !found.contains(&file) {
+            let is_new = file.is_file() && !found.contains(&file);
+            if is_new {
                 found.push(file.clone());
                 pending.push(file);
             }
@@ -84,7 +85,8 @@ pub(super) fn touch_changed(
         }
         seen.insert(path.to_owned(), now);
     }
-    if seen.is_empty() || seen == before {
+    let is_nothing_new = seen.is_empty() || seen == before;
+    if is_nothing_new {
         return Ok(());
     }
     fs::create_dir_all(hot).map_err(Error::on("cannot create", hot))?;

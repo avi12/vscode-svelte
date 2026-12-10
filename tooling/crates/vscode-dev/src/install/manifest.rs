@@ -17,6 +17,8 @@ use crate::support::schema;
 
 mod activation;
 mod changes;
+pub(super) mod contributed;
+pub(super) mod translations;
 
 pub(crate) use changes::Changes;
 
@@ -165,7 +167,8 @@ pub(super) fn sync(folder: &Path, source: &Manifest, written: Written<'_>) -> Re
     if let Some(metadata) = installed.get(key::METADATA) {
         next.insert(key::METADATA.into(), metadata.clone());
     }
-    if installed != next {
+    let is_changed = installed != next;
+    if is_changed {
         let mut text = serde_json::to_string_pretty(&next).map_err(Error::Encode)?;
         text.push('\n');
         fs::write(&file, text).map_err(Error::on("cannot write", &file))?;

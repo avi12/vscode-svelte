@@ -47,7 +47,7 @@ export default {
   {
     change: "web: an edit of the web runtime swaps",
     async run({ log }) {
-      const file = fileURLToPath(new URL("../../../../src/runtime/web/session.cjs", import.meta.url));
+      const file = fileURLToPath(new URL("../../../../src/runtime/web/session.ts", import.meta.url));
       const source = await readFile(file, "utf8");
       try {
         await writeFile(

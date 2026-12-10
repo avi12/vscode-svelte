@@ -14,27 +14,49 @@ pub(crate) const TOP_LEVEL: &str = "vscode";
 pub(crate) const PROPOSAL_MARKER: &str = "//// proposal: ";
 
 /// The folder under `src/shared/api/generated/` of each namespace's file.
-const NAMESPACE_GROUPS: [(&str, &str); 20] = [
-    ("window", "ui"),
-    ("env", "ui"),
-    ("commands", "ui"),
-    ("l10n", "ui"),
-    ("extensions", "ui"),
-    ("authentication", "ui"),
-    ("interactive", "ui"),
-    ("workspace", "workspace"),
-    ("tasks", "workspace"),
-    ("debug", "workspace"),
-    ("scm", "workspace"),
-    ("tests", "workspace"),
-    ("comments", "workspace"),
-    ("languages", "language"),
-    ("notebooks", "language"),
-    ("chat", "language"),
-    ("lm", "language"),
-    ("ai", "language"),
-    ("speech", "language"),
-    (TOP_LEVEL, "types"),
+const STABLE_LABEL: &str = "@types/vscode";
+
+/// The folder of the generated tables a namespace's own goes in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Group {
+    UserInterface,
+    Workspace,
+    Language,
+    Types,
+}
+
+impl Group {
+    pub(crate) const fn folder(self) -> &'static str {
+        match self {
+            Self::UserInterface => "ui",
+            Self::Workspace => "workspace",
+            Self::Language => "language",
+            Self::Types => "types",
+        }
+    }
+}
+
+const NAMESPACE_GROUPS: [(&str, Group); 20] = [
+    ("window", Group::UserInterface),
+    ("env", Group::UserInterface),
+    ("commands", Group::UserInterface),
+    ("l10n", Group::UserInterface),
+    ("extensions", Group::UserInterface),
+    ("authentication", Group::UserInterface),
+    ("interactive", Group::UserInterface),
+    ("workspace", Group::Workspace),
+    ("tasks", Group::Workspace),
+    ("debug", Group::Workspace),
+    ("scm", Group::Workspace),
+    ("tests", Group::Workspace),
+    ("comments", Group::Workspace),
+    ("languages", Group::Language),
+    ("notebooks", Group::Language),
+    ("chat", Group::Language),
+    ("lm", Group::Language),
+    ("ai", Group::Language),
+    ("speech", Group::Language),
+    (TOP_LEVEL, Group::Types),
 ];
 
 /// The members that share a file.
@@ -42,7 +64,7 @@ const NAMESPACE_GROUPS: [(&str, &str); 20] = [
 pub(crate) struct Table {
     /// The `vscode` namespace, or `vscode` for the top level.
     pub(crate) namespace: String,
-    pub(crate) group: &'static str,
+    pub(crate) group: Group,
     /// The file's name before `.generated.ts`.
     pub(crate) stem: String,
     pub(crate) members: Vec<Member>,
@@ -69,7 +91,7 @@ pub(crate) fn split_proposals(bundle: &str) -> Vec<Proposal<'_>> {
         .collect()
 }
 
-fn group_of(namespace: &str) -> Result<&'static str> {
+fn group_of(namespace: &str) -> Result<Group> {
     NAMESPACE_GROUPS
         .iter()
         .find_map(|(name, group)| (*name == namespace).then_some(*group))
@@ -87,7 +109,7 @@ fn member_of(
         kind: declared.kind,
         decision: entry.map_or(Decision::Vscode, |found| found.decision),
         parity: entry.map(|found| found.parity.clone()),
-        handle: entry.is_some_and(|found| found.handle),
+        is_handle: entry.is_some_and(|found| found.is_handle),
         proposal: proposal.map(str::to_owned),
     }
 }
@@ -101,7 +123,7 @@ pub(crate) fn tables(
 ) -> Result<Vec<Table>> {
     let mut seen = HashSet::new();
     let mut by_stem: BTreeMap<String, Vec<Member>> = BTreeMap::new();
-    let sources: Vec<(Option<&str>, &str, &str)> = std::iter::once((None, "@types/vscode", stable))
+    let sources: Vec<(Option<&str>, &str, &str)> = std::iter::once((None, STABLE_LABEL, stable))
         .chain(
             proposals
                 .iter()
