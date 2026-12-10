@@ -10,6 +10,7 @@
 //! `vscode-dev gen api [--check]` writes the API tables from `@types/vscode`, or fails on drift;
 //! `vscode-dev check <manifest|i18n>` prints what is wrong with the extension, and
 //! `vscode-dev check entries --entrypoints <folder>` its entrypoints beside the host modules.
+//! `vscode-dev build <manifest|ship>` runs a step of `build` that `vscode-build` holds.
 //! The one-shot commands `create`, `vsix`, `file-size`, `pack` and `release` are `vscode-scaffold`'s.
 
 use std::process::ExitCode;
@@ -43,6 +44,9 @@ fn run() -> Result<()> {
 
 fn main() -> ExitCode {
     let arguments: Vec<_> = std::env::args_os().skip(1).collect();
+    if let Some(code) = vscode_build::command(&arguments) {
+        return code;
+    }
     if let Some(code) = vscode_scaffold::run(&arguments, support::framework::FOLDER_ENV) {
         return code;
     }

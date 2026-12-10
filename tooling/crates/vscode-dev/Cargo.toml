@@ -24,6 +24,7 @@ serde_path_to_error.workspace = true
 thiserror.workspace = true
 xxhash-rust.workspace = true
 vscode-api.workspace = true
+vscode-build.workspace = true
 vscode-scaffold.workspace = true
 vscode-sources.workspace = true
 vscode-hot = { path = "../vscode-hot", version = "=0.0.1" }

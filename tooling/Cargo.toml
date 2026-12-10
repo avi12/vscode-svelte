@@ -43,6 +43,8 @@ notify = "=9.0.0"
 globset = "=0.4.22"
 # Data-parallel file work: hashing the watched files, installing the runtime and contributed files
 rayon = "=1.12.0"
+# Maps that keep the order the manifest lists its places in
+indexmap = { version = "=2.14.2", features = ["serde"] }
 # Schema errors that name the field at fault
 serde_path_to_error = "=0.1.20"
 # The relay's wire schema, derived from its types and committed under `contract/relay/`
@@ -59,6 +61,7 @@ zip = { version = "=9.9.0", default-features = false, features = ["deflate"] }
 # The shared dev server core, the one copy of it, taken by path from its repository beside this one
 hot-core = { path = "../../intellij-svelte/tooling/crates/hot-core", version = "=0.0.1" }
 vscode-api = { path = "crates/vscode-api", version = "=0.0.1" }
+vscode-build = { path = "crates/vscode-build", version = "=0.0.1" }
 vscode-scaffold = { path = "crates/vscode-scaffold", version = "=0.0.1" }
 vscode-sources = { path = "crates/vscode-sources", version = "=0.0.1" }
 web-hot = { path = "../../intellij-svelte/tooling/crates/web-hot", version = "=0.0.1" }
