@@ -32,7 +32,6 @@
   }: Props = $props();
 
   const id = $props.id();
-  const ANCHOR = `--vscode-svelte-menu-${id}`;
   let menu = $state<HTMLElement>();
 
   function close() {
@@ -85,7 +84,6 @@
 <!-- A native popover: the browser handles light dismiss, Escape and the top layer; CSS anchors it to its button -->
 <Button
   {...rest}
-  style="--vscode-svelte-menu-anchor: {ANCHOR}; {rest.style ?? ''}"
   class={["vscode-svelte-menu-trigger", rest.class]}
   {appearance}
   aria-controls={id}
@@ -99,7 +97,6 @@
 <div
   bind:this={menu}
   {id}
-  style:position-anchor={ANCHOR}
   class={["vscode-svelte-menu", direction, align]}
   aria-label={label}
   {onkeydown}
@@ -112,10 +109,6 @@
 </div>
 
 <style>
-  :global(.vscode-svelte-menu-trigger) {
-    anchor-name: var(--vscode-svelte-menu-anchor);
-  }
-
   .vscode-svelte-menu {
     position: fixed;
     inset: auto;
@@ -135,6 +128,7 @@
     font-size: var(--vscode-svelte-font-size, var(--vscode-font-size));
     white-space: nowrap;
     box-shadow: 0 2px 8px var(--vscode-widget-shadow, transparent);
+    position-anchor: auto;
     position-try-fallbacks: flip-block, flip-inline;
   }
 
