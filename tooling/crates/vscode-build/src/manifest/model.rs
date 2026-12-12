@@ -13,26 +13,26 @@ use crate::manifest::identity::Identity;
 pub(super) const RECORD_KEY: &str = "vscodeSvelte";
 
 /// One contributed entry, with every field it has.
-pub(super) type Entry = Map<String, Value>;
+pub(crate) type Entry = Map<String, Value>;
 
 /// Lists of entries by where they go, as `views`, `viewsContainers` and `menus` hold them.
-pub(super) type Placed = IndexMap<String, Vec<Entry>>;
+pub(crate) type Placed = IndexMap<String, Vec<Entry>>;
 
 /// What the entrypoints declare.
-#[derive(Debug, Default, Deserialize)]
+#[derive(Debug, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub(crate) struct Declarations {
-    pub(super) commands: Vec<Entry>,
-    pub(super) keybindings: Vec<Entry>,
+    pub(crate) commands: Vec<Entry>,
+    pub(crate) keybindings: Vec<Entry>,
     /// By the setting's full name, its JSON schema.
-    pub(super) settings: Entry,
-    pub(super) views: Placed,
-    pub(super) views_containers: Placed,
-    pub(super) menus: Placed,
-    pub(super) typescript_server_plugins: Vec<Entry>,
-    pub(super) custom_editors: Vec<Entry>,
-    pub(super) notebooks: Vec<Entry>,
-    pub(super) activation_events: Vec<String>,
+    pub(crate) settings: Entry,
+    pub(crate) views: Placed,
+    pub(crate) views_containers: Placed,
+    pub(crate) menus: Placed,
+    pub(crate) typescript_server_plugins: Vec<Entry>,
+    pub(crate) custom_editors: Vec<Entry>,
+    pub(crate) notebooks: Vec<Entry>,
+    pub(crate) activation_events: Vec<String>,
 }
 
 impl Declarations {

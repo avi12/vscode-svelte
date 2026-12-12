@@ -2,7 +2,8 @@
 //! entrypoints and runs Vite, then hands plain data here.
 //!
 //! `vscode-dev build manifest` writes what the entrypoints declare into the `package.json` of the
-//! current folder; `vscode-dev build ship` copies the dependencies the bundles require into a
+//! current folder; `vscode-dev build declare` reads what the entrypoints' definitions declare; `vscode-dev build
+//! ship` copies the dependencies the bundles require into a
 //! `node_modules` beside them. Each reads its request as JSON on standard input and prints its
 //! answer.
 
@@ -15,6 +16,7 @@ use serde::de::DeserializeOwned;
 
 use crate::error::{Error, Result};
 
+mod declared;
 mod error;
 mod manifest;
 mod ship;
@@ -26,6 +28,7 @@ const COMMAND: &str = "build";
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Step {
     Manifest,
+    Declare,
     Ship,
 }
 
@@ -33,6 +36,7 @@ impl Step {
     fn named(name: &str) -> Option<Self> {
         match name {
             "manifest" => Some(Self::Manifest),
+            "declare" => Some(Self::Declare),
             "ship" => Some(Self::Ship),
             _ => None,
         }
@@ -74,6 +78,7 @@ pub fn command(arguments: &[OsString]) -> Option<ExitCode> {
 fn run(step: Step, root: &Path, input: &str) -> Result<String> {
     let answer = match step {
         Step::Manifest => serde_json::to_string(&manifest::write(root, &request(input)?)?),
+        Step::Declare => serde_json::to_string(&declared::declare(&request(input)?)?),
         Step::Ship => serde_json::to_string(&ship::ship(&request(input)?)?),
     };
     answer.map_err(Error::Encode)

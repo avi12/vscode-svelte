@@ -3,6 +3,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
+import { startScopeService } from "#commands/web-dev/awaits.ts";
 import { bundleLoader } from "#commands/web-dev/bundles.ts";
 import { WEB_LIMITS } from "#commands/web-dev/limits.ts";
 import { watchRuntime } from "#commands/web-dev/runtime-changes.ts";
@@ -10,6 +11,7 @@ import { companionRoutes, watchStaged } from "#commands/web-dev/staged.ts";
 import type { Stage } from "#commands/web-dev/staged.ts";
 import type * as runner from "#runtime/native/options.ts";
 import { webEntryFiles } from "#shared/manifest/manifest.ts";
+import { Binary, ensureServerBinary } from "#shared/native/native-binary.ts";
 import { importHostVite } from "#shared/vite/own-vite.ts";
 
 import { hostEntrypoints } from "./entrypoints.ts";
@@ -33,10 +35,12 @@ export async function startBridge({ options, staged }: { options: runner.LoaderO
     plan,
     entrypoints: () => hostEntrypoints(serving.options)
   });
+  const scopes = startScopeService(ensureServerBinary({ name: Binary.PAGES }));
   const serving = createServing({
     options,
     events,
-    vite
+    vite,
+    scopes
   });
   const stopWatching = watchRuntime({
     log,
@@ -110,6 +114,7 @@ export async function startBridge({ options, staged }: { options: runner.LoaderO
       stopWatching();
       stopWatchingBundles();
       await serving.close();
+      scopes.close();
     }
   };
 }
