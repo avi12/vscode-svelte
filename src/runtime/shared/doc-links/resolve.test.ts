@@ -26,19 +26,27 @@ describe("resolveDocLink", () => {
   });
 
   it("falls to the WinUI page when MDN has no anchor, then to the MDN property page", () => {
-    const subject = {
-      domain: "css",
-      name: "move",
-      parent: "cursor"
-    } as const;
     assert.equal(
       resolveDocLink({
-        subject,
+        subject: {
+          domain: "css",
+          name: "move",
+          parent: "cursor"
+        },
         vendor
       })?.label,
       "InputSystemCursorShape"
     );
-    assert.equal(resolveDocLink({ subject })?.url, "https://developer.mozilla.org/docs/Web/CSS/cursor");
+    assert.equal(
+      resolveDocLink({
+        subject: {
+          domain: "css",
+          name: "move",
+          parent: "cursor"
+        }
+      })?.url,
+      "https://developer.mozilla.org/docs/Web/CSS/cursor"
+    );
   });
 
   it("gives a plugin-only property no MDN link", () => {

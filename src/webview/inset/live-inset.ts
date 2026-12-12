@@ -14,7 +14,7 @@ import { SLACK_LINES, stickyLine } from "./sticky-line.ts";
 export const SETTLE_MILLISECONDS = 150;
 
 /** Where an inset is wanted. */
-export interface Wanted {
+interface Wanted {
   /** The line the inset is below when nothing holds it. */
   natural: number;
   /** The most lines the inset takes. */
@@ -24,7 +24,7 @@ export interface Wanted {
 }
 
 /** The line an inset is below, and its height in lines. */
-export interface Place {
+interface Place {
   line: number;
   height: number;
 }

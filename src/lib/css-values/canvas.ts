@@ -5,7 +5,7 @@ const FRAME = 'fill="none" stroke="#808080" stroke-opacity=".6"';
 const SWATCH = 8;
 
 /** A picture of a value: SVG markup in a box of {@link WIDTH} by {@link HEIGHT}; `defs` holds the gradients and filters it uses. */
-export interface Picture {
+interface Picture {
   defs?: string;
   body: string;
 }

@@ -48,7 +48,8 @@
   ],
   // `src/commands/build/` is the build command's source, which fallow's built-in `**/build/**` ignore would hide
   // `scripts/api/proposed/` is VS Code's proposed API files as one vendored snapshot, data for the generator
-  "ignorePatterns": ["examples/*/out/**", "!src/commands/build/**", "scripts/api/proposed/**"],
+  // `examples/*/samples/` are files the example opens in the dev host for you to try it on, imported by nothing
+  "ignorePatterns": ["examples/*/out/**", "examples/*/samples/**", "!src/commands/build/**", "scripts/api/proposed/**"],
   // `vscode-dev gen api` writes every shape and guard the Rust model has; consumers (units B to E) pick from them
   "ignoreExports": [{ "file": "src/shared/api/types.generated.ts", "exports": ["*"] }],
   // The platform packages are resolved at run time (native-binary.ts) from the optional dependencies

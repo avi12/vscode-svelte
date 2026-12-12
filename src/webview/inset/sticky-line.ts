@@ -4,7 +4,7 @@
 export const SLACK_LINES = 2;
 
 /** Lines left free under an inset held at the bottom: the horizontal scroll bar lies there, and one line beside it. */
-export const BOTTOM_CLEAR_LINES = 2;
+const BOTTOM_CLEAR_LINES = 2;
 
 /** A span of lines an editor shows, its end line included, as in `TextEditor.visibleRanges`. */
 export interface ShownSpan {

@@ -6,7 +6,7 @@ import { createGuard } from "#lib/zod-guard.ts";
 import { HOST_SWAP_MESSAGE } from "#shared/protocol.ts";
 
 /** How long a page gets to say what state it keeps; one that never took the webview API says nothing. */
-export const STATE_WAIT_MILLISECONDS = 200;
+const STATE_WAIT_MILLISECONDS = 200;
 
 /** How long a new page gets to send its first message before the old one goes anyway. */
 export const LOAD_WAIT_MILLISECONDS = 1500;
