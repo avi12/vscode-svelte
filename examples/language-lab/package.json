@@ -3,7 +3,7 @@
   "displayName": "Language Lab",
   "version": "0.0.1",
   "private": true,
-  "description": "A vscode-svelte example: completions, hovers, diagnostics, quick fixes and CodeLens for a small language",
+  "description": "A vscode-svelte example: completions, hovers, diagnostics, quick fixes and CodeLens and editor previews for a small language",
   "categories": [
     "Programming Languages"
   ],

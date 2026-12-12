@@ -1,0 +1,6 @@
+.card {
+  background: linear-gradient(135deg, #58a6ff, #3fb950);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  transition: all 200ms cubic-bezier(0.16, 1, 0.3, 1);
+  cursor: brush;
+}
