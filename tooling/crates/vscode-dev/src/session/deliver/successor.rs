@@ -115,14 +115,26 @@ pub(in crate::session) fn run(successor: &Successor, options: &Options) -> Resul
     ));
     let mut next = Some(successor.clone());
     while let Some(successor) = next.take() {
-        let _ = std::fs::remove_file(&handover);
+        remove_handover(&handover);
         start(&successor, options, &handover)?;
+        // No file means the successor ended without another to start, which is how a session ends
         next = std::fs::read_to_string(&handover)
             .ok()
             .and_then(|text| Successor::decode(&text));
     }
-    let _ = std::fs::remove_file(&handover);
+    remove_handover(&handover);
     Ok(())
+}
+
+/// Removes the handover file. It is absent before the first successor and after the last, and a
+/// stray one in the temporary folder costs nothing, so a failure to remove it is not an error.
+fn remove_handover(handover: &Path) {
+    if let Err(error) = std::fs::remove_file(handover) {
+        debug_assert!(
+            error.kind() == std::io::ErrorKind::NotFound,
+            "cannot remove the handover file: {error}"
+        );
+    }
 }
 
 /// Runs `successor` on this terminal until it ends: a new build with the arguments this one was
