@@ -27,8 +27,9 @@
     "**/bun.lock",
     // `src/commands/build/` is the build command's source, which the shared `**/build/**` ignore would hide
     "!src/commands/build/**",
-    // Written by `vscode-dev gen api`, checked by `bun run gen:api:check`; and VS Code's vendored proposed API snapshot
+    // Written by `vscode-dev gen api` (checked by `bun run gen:api:check`) and by `vscode-dev` golden manifests (UPDATE_MANIFEST_GOLDENS), byte-compared by cargo test; and VS Code's vendored proposed API snapshot
     "src/shared/api/**/*.generated.ts",
+    "tooling/contract/manifest/*/expected.package.json",
     "scripts/api/proposed/**"
   ]
 }
