@@ -108,6 +108,7 @@
     "@vscode/vsce": "4.1.1",
     "es-module-lexer": "3.0.5",
     "events": "^3.3.0",
+    "ovsx": "1.5.0",
     "pade-ide-bridge": "file:../pade/packages/ide-bridge-client",
     "pathe": "^2.0.3",
     "vite": "^8.4.1",

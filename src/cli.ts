@@ -19,8 +19,8 @@ const USAGE = [
   "       vscode-svelte <dev|install> [--enable-proposed-api]   (consent: list the extension in VS Code's argv.json)",
   `       vscode-svelte test [--tests <file, default ${DEFAULT_TESTS_FILE}>] [--vscode-version <version>]`,
   "                         [--workspace <folder or file>] [--web] [-- <runner arguments>]",
-  "       vscode-svelte package [-- <vsce package arguments>]",
-  "       vscode-svelte publish [-- <vsce publish arguments>]"
+  "       vscode-svelte package [<vsce package arguments>]",
+  "       vscode-svelte publish [--registry <marketplace|openvsx|both>] [--target <target>...] [<vsce publish arguments>]"
 ].join("\n");
 const ROOT = process.cwd();
 const BYTES_PER_KIB = 1024;
@@ -64,6 +64,8 @@ interface Command {
   options: readonly Option[];
   /** Whether it takes arguments of its own. */
   takesArguments?: boolean;
+  /** Whether everything after its name goes to it unread, flags included (a `--` is dropped). */
+  isPassThrough?: boolean;
   /** Whether it makes the extension folder, so it runs outside one. */
   isOutsideExtension?: boolean;
 }
@@ -96,12 +98,14 @@ const COMMANDS = {
   package: {
     run: packageCommand,
     options: [],
-    takesArguments: true
+    takesArguments: true,
+    isPassThrough: true
   },
   publish: {
     run: publish,
     options: [],
-    takesArguments: true
+    takesArguments: true,
+    isPassThrough: true
   },
   create: {
     run: create,
@@ -227,7 +231,7 @@ async function packageCommand({ rest }: CommandOptions) {
   });
 }
 
-/** Builds, then publishes with `vsce`. */
+/** Builds, then publishes with `vsce` and, by `--registry`, `ovsx`. */
 async function publish({ rest }: CommandOptions) {
   const { publishExtension } = await import("./commands/publish/command.ts");
   process.exitCode = await publishExtension({
@@ -255,6 +259,16 @@ function isCommand(name: string | undefined): name is CommandName {
 }
 
 function parseArguments() {
+  const [name, ...given] = process.argv.slice(2);
+  if (isCommand(name) && "isPassThrough" in COMMANDS[name]) {
+    const separator = given.indexOf("--");
+    const rest = separator === -1 ? given : given.filter((_, index) => index !== separator);
+    return {
+      values: {},
+      positionals: [name, ...rest]
+    };
+  }
+
   try {
     return parseArgs({
       allowPositionals: true,

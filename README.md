@@ -112,6 +112,7 @@ The rest each teach one thing; all sixteen are listed in [examples/](examples/RE
 | --------------------------------------------------------------- | ------------------------------------------------------------------------ |
 | [Getting started](docs/guide/getting-started.md)                | `dev` in detail, creating an extension, the commands                     |
 | [Manifest and publishing](docs/guide/manifest.md)               | contributions, the manifest, integration tests, publishing, public API   |
+| [Publishing](docs/guide/publishing.md)                          | Marketplace and Open VSX, one package per target, `web`                  |
 | [Web APIs and hot swaps](docs/guide/web-apis.md)                | renderers, page loading, state, graphics, requests, timers across swaps  |
 | [Entrypoints](docs/guide/entrypoints.md)                        | entrypoint kinds, folders, previews in the editor, cursors, symbol docs  |
 | [More kinds and native surfaces](docs/guide/extension-kinds.md) | language features, platform surfaces, ES module and web extensions       |

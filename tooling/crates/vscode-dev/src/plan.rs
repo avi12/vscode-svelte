@@ -25,6 +25,8 @@ pub(crate) enum Error {
         "Usage: vscode-dev plan <package|publish|test>, with its request as JSON on standard input"
     )]
     Usage,
+    #[error(transparent)]
+    Registry(#[from] publication::UnknownRegistry),
     #[error("cannot read the request: {0}")]
     Input(std::io::Error),
     #[error("unreadable request: {0}")]
@@ -66,8 +68,8 @@ fn print(plan: &impl Serialize) -> Result<()> {
 
 fn run(name: &str) -> Result<()> {
     match name {
-        PACKAGE => print(&publication::plan(publication::Kind::Package, &read()?)),
-        PUBLISH => print(&publication::plan(publication::Kind::Publish, &read()?)),
+        PACKAGE => print(&publication::plan(publication::Kind::Package, &read()?)?),
+        PUBLISH => print(&publication::plan(publication::Kind::Publish, &read()?)?),
         TEST => print(&integration::plan(&read()?)?),
         _ => Err(Error::Usage),
     }

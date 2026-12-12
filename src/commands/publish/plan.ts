@@ -27,6 +27,25 @@ const publishPlanSchema = z.discriminatedUnion("mode", [
       isFile: z.boolean()
     })
   }),
+  /** One VSIX per target, each published to each registry in order. `ovsx` reads its token from `OVSX_PAT` itself. */
+  z.object({
+    mode: z.literal("release"),
+    isOpenVsxTokenNeeded: z.boolean(),
+    releases: z.array(
+      z.object({
+        target: z.string().nullable(),
+        packageArguments: stringsSchema,
+        pluginArguments: stringsSchema,
+        publishes: z.array(
+          z.object({
+            tool: z.enum(["vsce", "ovsx"]),
+            before: stringsSchema,
+            after: stringsSchema
+          })
+        )
+      })
+    )
+  }),
   /** Packages and adds the plugins as above, then runs `vsce` with `before`, the VSIX and `after`. */
   z.object({
     mode: z.literal("publish"),

@@ -99,3 +99,97 @@ test("with a TypeScript server plugin, the package is made first and published a
   assert.deepEqual(publishing.slice(0, 3), ["publish", "--no-dependencies", "--packagePath"]);
   assert.deepEqual(publishing.slice(4), ["--pre-release", "--skip-duplicate"]);
 });
+
+/** Runs `vsce` and `ovsx` as fakes that write a VSIX when packaging; answers what ran. */
+async function release({
+  context,
+  vsceArguments,
+  env,
+  failing
+}: {
+  context: TestContext;
+  vsceArguments: string[];
+  env: NodeJS.ProcessEnv;
+  failing?: string;
+}) {
+  const root = extensionFolder(context);
+  const runs: {
+    tool: string | undefined;
+    args: string[];
+  }[] = [];
+  const status = await publishExtension({
+    root,
+    vsceArguments,
+    env,
+    build: async () => [],
+    async runVsce({ tool, args }) {
+      runs.push({
+        tool,
+        args
+      });
+      const [command = ""] = args;
+      if (command === "package") {
+        const target = args[args.indexOf("--target") + 1] ?? "any";
+        writeFileSync(path.join(args.at(-1) ?? "", `x-${target}.vsix`), EMPTY_ZIP);
+      }
+
+      return failing !== undefined && tool === failing ? 3 : 0;
+    }
+  });
+  return {
+    status,
+    runs
+  };
+}
+
+test("both registries: one VSIX per target, vsce then ovsx, and no token passes through", async context => {
+  const { status, runs } = await release({
+    context,
+    vsceArguments: ["--registry", "both", "--target", "linux-x64", "web", "--skip-duplicate"],
+    env: {
+      OVSX_PAT: "secret"
+    }
+  });
+
+  assert.equal(status, 0);
+  const summary = runs.map(({ tool, args }) =>
+    [tool ?? "vsce", args[0], args.some(argument => argument.includes("web"))].join(" ")
+  );
+  assert.deepEqual(summary, [
+    "vsce package false",
+    "vsce publish false",
+    "ovsx publish false",
+    "vsce package true",
+    "vsce publish true",
+    "ovsx publish true"
+  ]);
+  const ovsx = runs.find(run => run.tool === "ovsx");
+  assert.ok(ovsx?.args[1]?.endsWith("x-linux-x64.vsix"));
+  assert.deepEqual(ovsx?.args.slice(2), ["--skip-duplicate"]);
+  assert.ok(!JSON.stringify(runs).includes("secret"));
+});
+
+test("Open VSX without OVSX_PAT stops before packaging", async context => {
+  const { status, runs } = await release({
+    context,
+    vsceArguments: ["--registry", "openvsx"],
+    env: {}
+  });
+
+  assert.equal(status, 1);
+  assert.deepEqual(runs, []);
+});
+
+test("a failed publish stops the later targets", async context => {
+  const { status, runs } = await release({
+    context,
+    vsceArguments: ["--registry", "openvsx", "--target", "web", "win32-x64"],
+    env: {
+      OVSX_PAT: "x"
+    },
+    failing: "ovsx"
+  });
+
+  assert.equal(status, 3);
+  assert.equal(runs.filter(run => run.args[0] === "package").length, 1);
+});
