@@ -30,3 +30,15 @@ export type {
   OperationView,
   ResourceSpec
 } from "#shared/native/operations/types.ts";
+export {
+  createTerminal,
+  findTerminal,
+  isTerminalAvailable,
+  selectionReference,
+  selectionText,
+  TerminalPlace,
+  TerminalUnavailableError
+} from "./terminal/terminal.ts";
+export type { SendOptions, TerminalHandle, TerminalSpec } from "./terminal/terminal.ts";
+export { defaultReferenceFormat } from "./terminal/reference.ts";
+export type { ReferenceFormat, SelectionSpan } from "./terminal/reference.ts";
