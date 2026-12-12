@@ -48,7 +48,7 @@ pub(in crate::install) fn relist(list: &Path, id: &str) -> Result<()> {
     Ok(())
 }
 
-fn is_of(entry: &Value, id: &str) -> bool {
+pub(super) fn is_of(entry: &Value, id: &str) -> bool {
     entry
         .pointer("/identifier/id")
         .and_then(Value::as_str)
@@ -67,7 +67,7 @@ fn lock_of(list: &Path) -> PathBuf {
 }
 
 /// Rewrites the list whole while no loader changes it; returns what `edit` took out.
-fn change(
+pub(super) fn change(
     list: &Path,
     edit: impl FnOnce(Vec<Value>) -> (Vec<Value>, Vec<Value>),
 ) -> Result<Vec<Value>> {
