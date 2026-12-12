@@ -1,0 +1,243 @@
+{
+  "exclusions": [
+    {
+      "reason": "Element types and their constructors: markup, which the host has none of and a webview has natively",
+      "globals": "^(HTML.*|SVG(?!Matrix).*|MathML.*|Audio|Image|Option)$"
+    },
+    {
+      "reason": "The DOM tree, its traversal, parsing and selection",
+      "globals": "^(Node|NodeList|NodeIterator|NodeFilter|TreeWalker|Element|ElementInternals|Document|DocumentFragment|DocumentType|XMLDocument|document|Attr|Text|Comment|CharacterData|CDATASection|ProcessingInstruction|ShadowRoot|NamedNodeMap|RadioNodeList|DOMImplementation|DOMParser|DOMStringList|DOMStringMap|DOMTokenList|XMLSerializer|XPath.*|XSLTProcessor|Sanitizer|Range|StaticRange|AbstractRange|Selection|getSelection|CaretPosition|MutationObserver|MutationRecord|CustomElementRegistry|customElements|CustomStateSet|ValidityState|FragmentDirective)$"
+    },
+    {
+      "reason": "Style, geometry and fonts of a rendered page",
+      "globals": "^(CSS.*|StyleSheet.*|MediaList|StylePropertyMap.*|DOM(Matrix|Point|Quad|Rect).*|SVGMatrix|WebKitCSSMatrix|Highlight.*|getComputedStyle|ViewTransition.*|FontFace.*|fonts)$"
+    },
+    {
+      "reason": "Drawing, animation and GPU: a page's rendering",
+      "globals": "^(WebGL.*|WEBGL_.*|OES_.*|EXT_.*|ANGLE_.*|KHR_.*|OVR_.*|GPU.*|Canvas(?!CaptureMediaStreamTrack).*|OffscreenCanvas.*|ImageBitmap.*|createImageBitmap|ImageData|Path2D|TextMetrics|Animation.*|KeyframeEffect|DocumentTimeline|ScrollTimeline|ViewTimeline|WGSLLanguageFeatures|requestAnimationFrame|cancelAnimationFrame)$"
+    },
+    {
+      "reason": "Events of input and of a page's own interface",
+      "globals": "^((Clipboard|Command|Composition|Drag|Focus|Input|Keyboard|Mouse|Pointer|Touch|Transition|UI|Wheel|Toggle|Submit|FormData|Text|Track|ContentVisibilityAutoStateChange|HashChange|PopState|PageReveal|PageSwap|PageTransition|BeforeUnload)Event|Touch|TouchList)$"
+    },
+    {
+      "reason": "A browsing window's frame, scrolling, size and history",
+      "globals": "^(BarProp|.*bar|.*bars|inner(Width|Height)|outer(Width|Height)|screen(X|Y|Left|Top)?|Screen.*|scroll.*|page[XY]Offset|devicePixelRatio|visualViewport|VisualViewport|move(By|To)|resize(By|To)|ResizeObserver.*|IntersectionObserver.*|frameElement|frames|parent|top|self|window|Window|opener|length|name|status|closed|close|stop|focus|blur|print|originAgentCluster|orientation|captureEvents|releaseEvents|History|history|Navigation(?!PreloadManager).*|NavigateEvent|navigation|event|requestIdleCallback|cancelIdleCallback|IdleDeadline)$"
+    },
+    {
+      "reason": "Obsolete and legacy interfaces",
+      "globals": "^(External|external|Plugin|PluginArray|MimeType|MimeTypeArray|clientInformation|FileSystem(Entry|DirectoryEntry|DirectoryReader|FileEntry)?|toString|webkitURL)$"
+    }
+  ],
+  "areas": [
+    {
+      "title": "Events and cancellation",
+      "globals": "^(Event|EventTarget|CustomEvent|AbortController|AbortSignal|addEventListener|removeEventListener|dispatchEvent|ErrorEvent|PromiseRejectionEvent|ProgressEvent|reportError|DOMException)$",
+      "counterpart": "host",
+      "members": "EventEmitter CancellationTokenSource CancellationError Disposable"
+    },
+    {
+      "title": "Timers, encoding and basics",
+      "globals": "^(setTimeout|clearTimeout|setInterval|clearInterval|queueMicrotask|structuredClone|atob|btoa|console|TextEncoder|TextDecoder|TextEncoderStream|TextDecoderStream|performance|Performance|EventCounts)$",
+      "counterpart": "host",
+      "members": "workspace.encode workspace.decode"
+    },
+    {
+      "title": "Task scheduling",
+      "globals": "^(Scheduler|scheduler|TaskController|TaskPriorityChangeEvent|TaskSignal)$",
+      "counterpart": "webview",
+      "note": "Node has no global scheduler"
+    },
+    {
+      "title": "Streams and compression",
+      "globals": "^(Readable.*|Writable.*|TransformStream.*|ByteLengthQueuingStrategy|CountQueuingStrategy|CompressionStream|DecompressionStream)$",
+      "counterpart": "host"
+    },
+    {
+      "title": "URLs, blobs and files in memory",
+      "globals": "^(URL|URLPattern|URLSearchParams|Blob|File|FileList|FileReader|FileReaderSync)$",
+      "counterpart": "host",
+      "members": "Uri",
+      "note": "FileReader is in webviews, not in Node"
+    },
+    {
+      "title": "HTTP and sockets",
+      "globals": "^(fetch|Request|Response|Headers|FormData|WebSocket|CloseEvent|EventSource|MessageEvent)$",
+      "counterpart": "host",
+      "note": "A webview's content security policy limits what it can reach"
+    },
+    {
+      "title": "XMLHttpRequest",
+      "globals": "^XMLHttpRequest.*$",
+      "counterpart": "webview"
+    },
+    {
+      "title": "WebTransport and WebRTC",
+      "globals": "^(WebTransport.*|RTC.*|onrtctransform)$",
+      "counterpart": "webview",
+      "note": "Unverified in a webview"
+    },
+    {
+      "title": "Cryptography",
+      "globals": "^(crypto|Crypto|CryptoKey|SubtleCrypto)$",
+      "counterpart": "host"
+    },
+    {
+      "title": "WebAssembly",
+      "globals": "^WebAssembly$",
+      "counterpart": "host"
+    },
+    {
+      "title": "Message channels and workers",
+      "globals": "^(MessageChannel|MessagePort|BroadcastChannel|Worker|SharedWorker|postMessage|importScripts|Worklet|(DedicatedWorker|SharedWorker|Worker)GlobalScope|WorkerLocation|WorkerNavigator)$",
+      "counterpart": "host",
+      "members": "Webview.postMessage Webview.onDidReceiveMessage",
+      "note": "Node has channels and worker_threads, not the web's Worker"
+    },
+    {
+      "title": "Service worker, caches and push",
+      "globals": "^(ServiceWorker.*|Client|Clients|WindowClient|Cache|CacheStorage|caches|Extendable(Event|MessageEvent)|FetchEvent|Push.*|NavigationPreloadManager|NotificationEvent)$",
+      "counterpart": "none",
+      "note": "VS Code uses a webview's service worker itself"
+    },
+    {
+      "title": "Page state, reporting and observation",
+      "globals": "^(Report|ReportBody|ReportingObserver|CSPViolationReportBody|SecurityPolicyViolationEvent|Performance.+|LargestContentfulPaint|isSecureContext|crossOriginIsolated|origin|location|Location|matchMedia|MediaQueryList.*|DeviceMotionEvent|DeviceOrientationEvent|UserActivation)$",
+      "counterpart": "webview",
+      "members": "window.activeColorTheme",
+      "note": "Motion and orientation sensors are refused by the device page"
+    },
+    {
+      "title": "Navigator (language, user agent)",
+      "globals": "^(Navigator|navigator)$",
+      "counterpart": "vscode",
+      "members": "env.language env.appName",
+      "has": "web.navigator.language"
+    },
+    {
+      "title": "Web storage",
+      "globals": "^(Storage|StorageEvent|localStorage|sessionStorage)$",
+      "counterpart": "vscode",
+      "members": "ExtensionContext.globalState Memento.get Memento.update",
+      "has": "web.localStorage web.sessionStorage"
+    },
+    {
+      "title": "IndexedDB",
+      "globals": "^(IDB.*|indexedDB)$",
+      "counterpart": "webview",
+      "note": "Absent from Node; the host has files and node:sqlite"
+    },
+    {
+      "title": "Cookies",
+      "globals": "^(Cookie.*|cookieStore|ExtendableCookieChangeEvent)$",
+      "counterpart": "none"
+    },
+    {
+      "title": "File system access and origin private file system",
+      "globals": "^(FileSystem.*Handle|FileSystemWritableFileStream|StorageManager)$",
+      "counterpart": "vscode",
+      "members": "workspace.fs window.showOpenDialog window.showSaveDialog",
+      "has": "web.navigator.storage.getDirectory web.showOpenFilePicker web.showSaveFilePicker web.showDirectoryPicker"
+    },
+    {
+      "title": "Clipboard",
+      "globals": "^(Clipboard|ClipboardItem)$",
+      "counterpart": "vscode",
+      "members": "env.clipboard",
+      "has": "web.navigator.clipboard.readText web.navigator.clipboard.writeText",
+      "note": "Text only; ClipboardItem (images, HTML) has no VS Code counterpart"
+    },
+    {
+      "title": "Drag and drop data",
+      "globals": "^DataTransfer.*$",
+      "counterpart": "vscode",
+      "members": "DataTransfer DataTransferItem"
+    },
+    {
+      "title": "Notifications",
+      "globals": "^Notification$",
+      "counterpart": "vscode",
+      "members": "window.showInformationMessage",
+      "has": "web.Notification page.Notification"
+    },
+    {
+      "title": "Dialogs and opening URLs",
+      "globals": "^(alert|confirm|prompt|open)$",
+      "counterpart": "vscode",
+      "members": "window.showWarningMessage window.showInputBox env.openExternal",
+      "has": "web.open page.open",
+      "note": "alert, confirm and prompt block, so they are not offered"
+    },
+    {
+      "title": "Credentials, passkeys and login",
+      "globals": "^(Credential|CredentialsContainer|PublicKeyCredential|DigitalCredential|Authenticator.*|NavigatorLogin)$",
+      "counterpart": "vscode",
+      "members": "authentication.getSession ExtensionContext.secrets",
+      "note": "Only loosely comparable: VS Code hands out provider sessions"
+    },
+    {
+      "title": "Permissions",
+      "globals": "^(Permissions|PermissionStatus)$",
+      "counterpart": "webview"
+    },
+    {
+      "title": "Locks",
+      "globals": "^(Lock|LockManager)$",
+      "counterpart": "host",
+      "note": "Node 24 has navigator.locks"
+    },
+    {
+      "title": "Wake lock",
+      "globals": "^WakeLock.*$",
+      "counterpart": "none"
+    },
+    {
+      "title": "Payments",
+      "globals": "^Payment.*$",
+      "counterpart": "none"
+    },
+    {
+      "title": "Geolocation",
+      "globals": "^Geolocation.*$",
+      "counterpart": "devicePage",
+      "has": "web.devicePage",
+      "inProgress": true
+    },
+    {
+      "title": "Camera, microphone and capture",
+      "globals": "^(MediaDevices|MediaDeviceInfo|InputDeviceInfo|MediaStream(?!AudioSourceNode|AudioDestinationNode).*|MediaRecorder|BlobEvent|ImageCapture|CanvasCaptureMediaStreamTrack|OverconstrainedError)$",
+      "counterpart": "devicePage",
+      "has": "web.devicePage",
+      "inProgress": true,
+      "note": "A webview is refused camera and microphone. The device page also offers USB, serial, HID and Bluetooth, which are not in the libraries"
+    },
+    {
+      "title": "Audio processing (Web Audio)",
+      "globals": "^(.+Node|AudioContext|BaseAudioContext|OfflineAudio.*|AudioBuffer|AudioListener|AudioParam.*|AudioProcessingEvent|AudioWorklet|PeriodicWave)$",
+      "counterpart": "webview"
+    },
+    {
+      "title": "Media playback, codecs and tracks",
+      "globals": "^(Media(Capabilities|Encrypted|Error|Key|Metadata|Session|Source).*|SourceBuffer.*|Audio(Data|Decoder|Encoder)|Video.*|Encoded.*Chunk|Image(Decoder|Track.*)|TextTrack.*|VTT.*|TimeRanges|PictureInPicture.*|RemotePlayback)$",
+      "counterpart": "webview"
+    },
+    {
+      "title": "Speech",
+      "globals": "^(Speech.*|speechSynthesis)$",
+      "counterpart": "webview",
+      "note": "Unverified in a webview; recognition is not in the libraries"
+    },
+    {
+      "title": "Gamepad",
+      "globals": "^Gamepad.*$",
+      "counterpart": "webview",
+      "note": "Unverified in a webview"
+    },
+    {
+      "title": "MIDI",
+      "globals": "^MIDI.*$",
+      "counterpart": "none",
+      "note": "The device page refuses midi"
+    }
+  ]
+}

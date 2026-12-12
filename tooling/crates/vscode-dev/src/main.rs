@@ -8,6 +8,7 @@
 //! `vscode-dev install` points the installed copy at the sources once;
 //! `vscode-dev compile runtime [--clean]` writes the runtime's `.cjs` beside its `.ts`, or removes them;
 //! `vscode-dev gen api [--check]` writes the API tables from `@types/vscode`, or fails on drift;
+//! `vscode-dev parity [--check]` writes `PARITY.md` from the API mapping, or fails on drift;
 //! `vscode-dev check <manifest|i18n>` prints what is wrong with the extension, and
 //! `vscode-dev check entries --entrypoints <folder>` its entrypoints beside the host modules.
 //! `vscode-dev build <manifest|ship>` runs a step of `build` that `vscode-build` holds.
@@ -21,6 +22,8 @@ use crate::support::error::{Error, Result};
 mod check;
 mod command;
 mod install;
+mod parity;
+mod plan;
 mod servers;
 mod session;
 mod support;
@@ -38,6 +41,15 @@ fn run() -> Result<()> {
             println!("{count} files of the API surface");
             Ok(())
         }
+        Mode::SyncI18n => {
+            let written = check::i18n::sync::run(&options.root)?;
+            let files: Vec<_> = written
+                .iter()
+                .map(|file| file.display().to_string())
+                .collect();
+            println!("{}", serde_json::to_string(&files).map_err(Error::Encode)?);
+            Ok(())
+        }
         Mode::Check(kind) => check::print(kind, &options.root, options.entrypoints.as_deref()),
     }
 }
@@ -45,6 +57,12 @@ fn run() -> Result<()> {
 fn main() -> ExitCode {
     let arguments: Vec<_> = std::env::args_os().skip(1).collect();
     if let Some(code) = vscode_build::command(&arguments) {
+        return code;
+    }
+    if let Some(code) = plan::command(&arguments) {
+        return code;
+    }
+    if let Some(code) = parity::command(&arguments) {
         return code;
     }
     if let Some(code) = vscode_scaffold::run(&arguments, support::framework::FOLDER_ENV) {

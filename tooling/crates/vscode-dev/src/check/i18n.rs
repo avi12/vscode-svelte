@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::{self, Display, Formatter};
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -15,6 +15,7 @@ use crate::support::schema;
 use crate::watching::contents::files_under;
 
 mod scan;
+pub(crate) mod sync;
 #[cfg(test)]
 mod tests;
 
@@ -91,8 +92,8 @@ struct Entry {
 
 /// What the check reads of the manifest: the default locale, and the rest, for its references.
 #[derive(Deserialize)]
-struct Manifest {
-    default_locale: Option<Locale>,
+pub(super) struct Manifest {
+    pub(super) default_locale: Option<Locale>,
     #[serde(flatten)]
     others: Map<String, Value>,
 }
@@ -111,20 +112,26 @@ fn read_catalog(file: &Path) -> Result<Catalog> {
         .collect())
 }
 
-/// The catalogs of the extension in `root` by locale, each read in parallel.
-fn catalogs(root: &Path) -> Result<BTreeMap<Locale, Catalog>> {
+/// The `messages.json` of each locale of the extension in `root`.
+fn catalog_files(root: &Path) -> Vec<(Locale, PathBuf)> {
     let Ok(entries) = fs::read_dir(root.join(LOCALES_FOLDER)) else {
-        return Ok(BTreeMap::new());
+        return Vec::new();
     };
-    let folders: Vec<_> = entries.flatten().collect();
-    folders
-        .par_iter()
+    entries
+        .flatten()
         .filter_map(|folder| {
             let file = folder.path().join(MESSAGES_FILE);
             let locale = Locale::from(folder.file_name().to_string_lossy().into_owned());
-            file.is_file()
-                .then(|| read_catalog(&file).map(|catalog| (locale, catalog)))
+            file.is_file().then_some((locale, file))
         })
+        .collect()
+}
+
+/// The catalogs of the extension in `root` by locale, each read in parallel.
+fn catalogs(root: &Path) -> Result<BTreeMap<Locale, Catalog>> {
+    catalog_files(root)
+        .into_par_iter()
+        .map(|(locale, file)| read_catalog(&file).map(|catalog| (locale, catalog)))
         .collect()
 }
 

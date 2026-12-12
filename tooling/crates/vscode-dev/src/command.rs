@@ -17,6 +17,8 @@ const CHECK: &str = "check";
 const COMPILE: &str = "compile";
 const COMPILE_RUNTIME: &str = "runtime";
 const CLEAN_FLAG: &str = "--clean";
+const SYNC: &str = "sync";
+const SYNC_I18N: &str = "i18n";
 const GEN: &str = "gen";
 const GEN_API: &str = "api";
 const CHECK_FLAG: &str = "--check";
@@ -39,6 +41,8 @@ pub(crate) enum Mode {
     Install,
     /// Prints what is wrong with the extension, and ends.
     Check(Kind),
+    /// Writes `package.nls*.json` from the catalogs and `%key%` into the manifest, and ends.
+    SyncI18n,
     /// Writes the runtime's `.cjs` files beside its `.ts` modules, or with `--clean` removes them,
     /// and ends.
     CompileRuntime(CompileRuntime),
@@ -86,6 +90,7 @@ enum Subcommand {
     Compile,
     Gen,
     Check,
+    Sync,
 }
 
 impl Subcommand {
@@ -95,6 +100,7 @@ impl Subcommand {
             COMPILE => Some(Self::Compile),
             GEN => Some(Self::Gen),
             CHECK => Some(Self::Check),
+            SYNC => Some(Self::Sync),
             _ => None,
         }
     }
@@ -124,6 +130,12 @@ impl Subcommand {
                 } else {
                     vscode_api::Mode::Write
                 }))
+            }
+            Self::Sync => {
+                arguments
+                    .next_if(|name| name == SYNC_I18N)
+                    .ok_or(Error::Usage)?;
+                Ok(Mode::SyncI18n)
             }
             Self::Check => {
                 let name = arguments.next().ok_or(Error::Usage)?;
@@ -332,6 +344,12 @@ mod tests {
             ..Given::default()
         };
         assert_eq!(parsed(&["check", "i18n"]), Some(check));
+        let sync = Given {
+            mode: Mode::SyncI18n,
+            ..Given::default()
+        };
+        assert_eq!(parsed(&["sync", "i18n"]), Some(sync));
+        assert_eq!(parsed(&["sync"]), None);
         let entries = Given {
             mode: Mode::Check(Kind::Entries),
             entrypoints: Some("e".into()),

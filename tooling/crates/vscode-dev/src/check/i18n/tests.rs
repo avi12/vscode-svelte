@@ -57,3 +57,63 @@ fn reports_each_way_catalogs_can_be_wrong() -> Result<(), Box<dyn std::error::Er
     assert_eq!(found, expected);
     Ok(())
 }
+
+mod sync_tests {
+    use std::fs;
+
+    use crate::check::i18n::sync::{format_message_for_tests, run, to_nls_references_for_tests};
+
+    #[test]
+    fn formats_like_chrome_without_substitutions() {
+        let format = |message: &str, placeholders: &str| {
+            let text = format!(r#"{{ "message": {message:?}, "placeholders": {placeholders} }}"#);
+            format_message_for_tests(&text)
+        };
+        let named = r#"{ "Name": { "content": "hi $1 there" } }"#;
+        assert_eq!(format("a $name$ b", named), "a hi  there b");
+        assert_eq!(format("$NAME$", named), "hi  there");
+        assert_eq!(format("$$ $1 $0 $gone$ $x", "{}"), "$  $0  $x");
+        assert_eq!(format("5$", "{}"), "5$");
+    }
+
+    #[test]
+    fn rewrites_references() {
+        assert_eq!(
+            to_nls_references_for_tests(r#"{"a":"__MSG_one__ __MSG_@@x__ __MSG___"}"#),
+            r#"{"a":"%one% %@@x% __MSG___"}"#
+        );
+    }
+
+    #[test]
+    fn writes_nls_files_and_rewrites_manifest_once() -> Result<(), Box<dyn std::error::Error>> {
+        let root = tempfile::tempdir()?;
+        let path = |file: &str| root.path().join(file);
+        fs::create_dir_all(path("_locales/en"))?;
+        fs::create_dir_all(path("_locales/pt-BR"))?;
+        fs::write(
+            path("package.json"),
+            r#"{ "default_locale": "en", "displayName": "__MSG_a__" }"#,
+        )?;
+        fs::write(
+            path("_locales/en/messages.json"),
+            r#"{ "a": { "message": "A" }, "b": { "message": "B" } }"#,
+        )?;
+        fs::write(
+            path("_locales/pt-BR/messages.json"),
+            r#"{ "a": { "message": "Á" } }"#,
+        )?;
+        let written = run(root.path())?;
+        assert_eq!(written.len(), 3);
+        assert_eq!(
+            fs::read_to_string(path("package.nls.json"))?,
+            "{\n  \"a\": \"A\"\n}\n"
+        );
+        assert_eq!(
+            fs::read_to_string(path("package.nls.pt-BR.json"))?,
+            "{\n  \"a\": \"Á\"\n}\n"
+        );
+        assert!(fs::read_to_string(path("package.json"))?.contains("\"%a%\""));
+        assert_eq!(run(root.path())?.len(), 0);
+        Ok(())
+    }
+}

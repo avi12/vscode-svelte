@@ -18,7 +18,7 @@
     // Loaded by path into the pages server's processes
     "src/commands/pages/runes/compiler-hook.ts",
     "src/commands/pages/transform/hook.ts",
-    "scripts/parity/generate.ts",
+    "scripts/parity/exports.ts",
     "scripts/hot-matrix/main.ts",
     "scripts/hot-matrix/suite.ts",
     "scripts/hot-matrix/probe/extension.ts",

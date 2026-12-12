@@ -10,24 +10,26 @@ import { rootAliases } from "#runtime/host/root-alias.ts";
 import { hostConfigFile } from "#shared/config.ts";
 import { importHostVite } from "#shared/vite/own-vite.ts";
 
-/** Where compiled tests go while they run: inside the extension folder, so they find its dependencies. */
-export const COMPILED_TESTS_FOLDER = "out/vscode-svelte-tests";
-
 /** What {@link compileTests} bundles. */
 interface TestsSource {
   root: string;
   /** The tests' entry, absolute. */
   file: string;
   host: Target;
+  /** Where the bundle goes, which `vscode-dev plan test` names. */
+  compiled: {
+    folder: string;
+    file: string;
+  };
 }
 
 /** Bundles the tests' entry with the aliases of the host modules, and answers the CommonJS file written. */
-export async function compileTests({ root, file, host }: TestsSource) {
+export async function compileTests({ root, file, host, compiled }: TestsSource) {
   const config = await loadConfig(root);
   const vite = await importHostVite();
   const isNode = host === HostTarget.NODE;
-  const folder = path.join(root, COMPILED_TESTS_FOLDER);
-  const name = `${path.parse(file).name}.cjs`;
+  const { folder } = compiled;
+  const name = path.basename(compiled.file);
   await vite.build({
     root,
     configFile: hostConfigFile({
@@ -80,5 +82,5 @@ export async function compileTests({ root, file, host }: TestsSource) {
       }
     }
   });
-  return path.join(folder, name);
+  return compiled.file;
 }
