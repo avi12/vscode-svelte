@@ -207,18 +207,22 @@ export default defineSettings({
 
 More kinds, each the VS Code function it is named after (arguments as in the README's second table):
 
-| Functions                                                                                                          | Argument                                                                                   |
-| ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
-| `defineHoverProvider`, `defineCompletionItemProvider`, `defineCodeActionsProvider`, … 31 `define<Feature>Provider` | `{ selector, createProvider(context), extra? }`                                            |
-| `defineWorkspaceSymbolProvider`                                                                                    | `{ createProvider }`                                                                       |
-| `defineTerminalLinkProvider`, `defineFileDecorationProvider`                                                       | `{ createProvider }`                                                                       |
-| `defineDecorationType`, `defineStatusBarItem`                                                                      | `{ options, onDecorationType }`, `{ id, name, text, …, onItem? }`                          |
-| `defineTestController`, `defineCommentController`, `defineSourceControl`                                           | `{ id, label, on<Controller>? }` (`rootUri?` for scm)                                      |
-| `defineNotebookController`, `defineNotebookCellStatusBarItemProvider`                                              | `{ id, notebookType, label, handler?, onController? }`, `{ notebookType, createProvider }` |
-| `defineDebugAdapterDescriptorFactory`, `defineDebugConfigurationProvider`, `defineDebugAdapterTrackerFactory`      | `{ debugType, createFactory \| createProvider, triggerKind? }`                             |
-| `defineLanguageClient`                                                                                             | `{ createClient(context) }`: anything with `start()` and `stop()`                          |
-| `defineMcpServerDefinitionProvider`, `defineLanguageModelChatProvider`                                             | `{ id \| vendor, createProvider }`                                                         |
-| `defineCustomTextEditorProvider`, `defineCustomReadonlyEditorProvider`                                             | `{ viewType, createProvider, options?, editor? }`                                          |
+| Functions                                                                                                          | Argument                                                                                                       |
+| ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| `defineHoverProvider`, `defineCompletionItemProvider`, `defineCodeActionsProvider`, … 31 `define<Feature>Provider` | `{ selector, createProvider(context), extra? }`                                                                |
+| `defineWorkspaceSymbolProvider`                                                                                    | `{ createProvider }`                                                                                           |
+| `defineTerminalLinkProvider`, `defineFileDecorationProvider`                                                       | `{ createProvider }`                                                                                           |
+| `defineDecorationType`, `defineStatusBarItem`                                                                      | `{ options, onDecorationType }`, `{ id, name, text, …, onItem? }`                                              |
+| `defineEditorPreviews`                                                                                             | `{ selector, types?, find(document, { context, editors }), onDidChange?, hasHover?, isEnabled?, onPreviews? }` |
+| `defineSurround`                                                                                                   | `{ selector?, components(document, { context, range }), insertImport? }`                                       |
+| `defineCursors`                                                                                                    | `{ selector?, cursors, when?, isEnabled?, onCursors? }`                                                        |
+| `defineSymbolDocs`                                                                                                 | `{ selector, symbols?, resolvers?, when?, complete?, enrichSvelte?, onDocs? }`                                 |
+| `defineTestController`, `defineCommentController`, `defineSourceControl`                                           | `{ id, label, on<Controller>? }` (`rootUri?` for scm)                                                          |
+| `defineNotebookController`, `defineNotebookCellStatusBarItemProvider`                                              | `{ id, notebookType, label, handler?, onController? }`, `{ notebookType, createProvider }`                     |
+| `defineDebugAdapterDescriptorFactory`, `defineDebugConfigurationProvider`, `defineDebugAdapterTrackerFactory`      | `{ debugType, createFactory \| createProvider, triggerKind? }`                                                 |
+| `defineLanguageClient`                                                                                             | `{ createClient(context) }`: anything with `start()` and `stop()`                                              |
+| `defineMcpServerDefinitionProvider`, `defineLanguageModelChatProvider`                                             | `{ id \| vendor, createProvider }`                                                                             |
+| `defineCustomTextEditorProvider`, `defineCustomReadonlyEditorProvider`                                             | `{ viewType, createProvider, options?, editor? }`                                                              |
 
 The 31 language features, each `define<name>`, for the `languages.register<name>` of the same name:
 
@@ -294,6 +298,11 @@ Argument types of the other functions in the two tables above:
 `DebugConfigurationRegistration`, `DebugAdapterTrackerRegistration`, `NotebookCellStatusBarRegistration`,
 `NotebookControllerRegistration`, `TestControllerRegistration`, `SourceControlRegistration`,
 `CommentControllerRegistration`, `StatusBarItemRegistration`, `DecorationTypeRegistration`,
+`EditorPreview`, `EditorPreviewsRegistration`, `EditorPreviewsController`, `EditorPreviewsFind`, `PreviewPlacement`,
+`CursorsRegistration`, `CursorDefinition`, `CursorHotspot`,
+`SurroundRegistration`, `SurroundComponent`, `SurroundFind`, `SurroundImport`, `SurroundInsert`,
+`SymbolDocsRegistration`, `SymbolDocsController`, `SymbolDoc`, `SymbolValueDoc`, `SymbolContext`, `SymbolQuery`,
+`SymbolDocResolver`, `SymbolKind` (a value and a type),
 `LanguageClientRegistration`, `McpServerDefinitionRegistration`, `LanguageModelChatRegistration`,
 `TreeDataRegistration`, `WebviewPanelSerializerRegistration`, `UriHandlerRegistration`,
 `TextDocumentContentRegistration`, `FileSystemRegistration`, `NotebookSerializerRegistration`,
@@ -301,6 +310,165 @@ Argument types of the other functions in the two tables above:
 `LanguageModelToolRegistration`, `ChatParticipantRegistration`
 
 `LanguageClientLike` is what `createClient` returns; `PlatformEntrypoint` and `RegistrationEntrypoint` are the results
+
+### Previews inside the editor
+
+`defineEditorPreviews` draws in the editors of the documents `selector` matches, asks `find` again after an edit and
+when the settings or the color theme change, and answers the hover of each preview. A hot swap disposes and redraws it
+
+| Registration field | Type                                                                  | Default           |
+| ------------------ | --------------------------------------------------------------------- | ----------------- |
+| `selector`         | `DocumentSelector`                                                    | required          |
+| `types`            | `Record<string, DecorationRenderOptions>`                             | `{ default: {} }` |
+| `find`             | `(document, { context, editors }) => EditorPreview[] \| Promise<...>` | required          |
+| `onDidChange`      | `Event<unknown>`: a redraw for a reason of the extension's own        | none              |
+| `hasHover`         | `boolean`                                                             | `true`            |
+| `isEnabled`        | `boolean`: whether it starts drawing                                  | `true`            |
+| `onPreviews`       | `(controller, context) => void`                                       | none              |
+
+| `EditorPreview` field | Type                                                       | Meaning                                     |
+| --------------------- | ---------------------------------------------------------- | ------------------------------------------- |
+| `range`               | `Range`                                                    | The text it belongs to; the hover covers it |
+| `type`                | `string`                                                   | A key of `types`; `"default"` if not given  |
+| `placement`           | `PreviewPlacement`: `"before"`, `"after"`, `"range"`       | Where it is drawn; `"before"` if not given  |
+| `image`               | `Uri`                                                      | An icon file or a `data:` URI               |
+| `color`               | `string`                                                   | A CSS color, drawn as a square              |
+| `text`, `fontFamily`  | `string`                                                   | Characters, in an installed font            |
+| `hover`               | `string \| MarkdownString \| (string \| MarkdownString)[]` | Shown when the pointer rests on `range`     |
+| `renderOptions`       | `DecorationInstanceRenderOptions`                          | Merged over what the shorthands make        |
+
+`EditorPreviewsController`: `enabled` (off clears every editor and stops drawing), `refresh(document?)`,
+`clear(document?)`, `previewsOf(document)` (a promise of what `find` answers now) and `types` (the decoration types by
+name, for an `editor.setDecorations` of one's own)
+
+```ts
+import { commands } from "vscode";
+import { defineEditorPreviews } from "vscode-svelte/entrypoint";
+
+export default defineEditorPreviews({
+  selector: "typescript",
+  types: { todo: { isWholeLine: true, backgroundColor: "#ffaa0022", overviewRulerColor: "#ffaa00" } },
+  find: document => todosOf(document).map(range => ({ range, type: "todo", placement: "range", hover: "To do" })),
+  onPreviews: (previews, { subscriptions }) =>
+    subscriptions.push(commands.registerCommand("todos.toggle", () => (previews.enabled = !previews.enabled)))
+});
+```
+
+### Custom cursors
+
+`defineCursors` previews `cursor: url(file.cur) x y, fallback` in `.css`, `.scss`, `.less`, a `<style>` block and a
+`style=` attribute (the stylesheet and markup languages, or the `selector`). The hover shows the image at its real size
+(`.cur`, `.png`, `.svg`, `.ico`; an `.ani` shows its frame size and no picture) with the hotspot marked and the fallback
+keyword drawn; a small copy of the image sits before the value. The hotspot is the one the CSS gives, else the `.cur`
+file's own. `cursors` adds names: `cursor: grab-brush` previews like a `url()`. VS Code's CSS server already completes
+the paths inside `url()`, so the entrypoint adds no completion
+
+| Registration field | Type                                            | Default                               |
+| ------------------ | ----------------------------------------------- | ------------------------------------- |
+| `selector`         | `DocumentSelector`                              | css, scss, less, svelte, html and vue |
+| `cursors`          | `Record<string, { image, hotspot?: { x, y } }>` | required; may be `{}`                 |
+| `when`             | `(document) => boolean \| Promise<boolean>`     | every matching document               |
+| `isEnabled`        | `boolean`                                       | `true`                                |
+| `onCursors`        | `(context) => void`                             | none                                  |
+
+`image` is a path from the extension's folder, or an absolute one
+
+```ts
+import { defineCursors } from "vscode-svelte/entrypoint";
+
+export default defineCursors({
+  cursors: { "grab-brush": { image: "media/brush.cur", hotspot: { x: 2, y: 30 } } }
+});
+```
+
+### Surround with a component
+
+`defineSurround` adds "Surround with <Name>" to the lightbulb and the Refactor menu (a code action of kind
+`refactor.rewrite.surround`) for a non-empty selection. The extension names the components valid at the selection, the
+ones completion of `<` offers; the framework builds `<Name attributes>selection</Name>`. A single-line selection stays
+inline; a multi-line one gets the tags on their own lines at its indent, with the content one level deeper
+
+| Registration field | Type                                                                    | Default                  |
+| ------------------ | ----------------------------------------------------------------------- | ------------------------ |
+| `selector`         | `DocumentSelector`                                                      | `{ language: "svelte" }` |
+| `components`       | `(document, { context, range }) => SurroundComponent[] \| Promise<...>` | required                 |
+| `insertImport`     | `(document, SurroundImport) => SurroundInsert                           | undefined`               | the framework's insert |
+
+`SurroundComponent` is `string | { name: string; attributes?: string; label?: string; importFrom?: string;
+isDefaultImport?: boolean }`: `attributes` go inside the opening tag, `label` replaces the title `Surround with <name>`.
+With `importFrom` the action also adds `import { Name } from "<importFrom>"` (`import Name from` with
+`isDefaultImport`) to the instance `<script>`, or a new `<script>` at the top, unless the name is imported already. The
+framework's own insert reads the text; an extension that has a parser passes `insertImport(document, { name, from,
+isDefault })`, which answers the `{ offset, text }` to insert (`SurroundInsert`) or `undefined` for nothing, and it is
+the only insert then
+
+```ts
+import { defineSurround } from "vscode-svelte/entrypoint";
+
+export default defineSurround({
+  components: document => componentsOf(document),
+  // optional: your own parser decides where the import goes
+  insertImport: (document, spec) => importInsertOf(document.getText(), spec)
+});
+```
+
+### Documentation of symbols
+
+`defineSymbolDocs` documents the symbols an extension adds, in every language of the files `selector` matches: tags,
+props and their values, directives and snippets in `.svelte` markup, CSS properties, values and custom properties in a
+`.css`, `.scss`, `.less` file or a `<style>` block, and members, option keys and strings in a script. Each symbol is
+written once, as a `SymbolDoc`, and that one entry is the hover and the documentation of the completion row. It follows
+`intellij-svelte`'s `defineSymbolDocs`: the same `SymbolKind`, `SymbolDoc`, `SymbolValueDoc`, `SymbolContext`,
+`SymbolDocResolver` and `symbolAt`. A CSS property or value doc's footer is one row: the MDN page or verified anchor first (`vscode-svelte/doc-links`), then the doc's own `url` and `label` as the vendor page, each URL once
+
+| Registration field | Type                                            | Default                                                                                                            |
+| ------------------ | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `selector`         | `DocumentSelector`                              | required                                                                                                           |
+| `symbols`          | `readonly SymbolDoc[]`                          | `[]`                                                                                                               |
+| `resolvers`        | `readonly SymbolDocResolver[]`                  | `[]`                                                                                                               |
+| `propType`         | `(context) => string                            | undefined`: the declared type name of the prop an attribute sets (read `context.source`)                           | none                    |
+| `typeResolvers`    | `readonly (({ typeName, context }) => SymbolDoc | undefined)[]`: docs for that type name, for a prop nothing else documents (a user component's `glyph: GlyphInput`) | `[]`                    |
+| `when`             | `(document) => boolean                          | Promise<boolean>`                                                                                                  | every matching document |
+| `complete`         | `readonly SymbolKind[]`                         | `[]`                                                                                                               |
+| `enrichSvelte`     | `boolean`                                       | `true`                                                                                                             |
+| `onDocs`           | `(docs: SymbolDocsController, context) => void` | none                                                                                                               |
+
+`SymbolPropType`, `SymbolTypeResolver` and `SymbolSource` are the types of `propType`, `typeResolvers` and `SymbolContext.source` (the text and path of the hovered document). The framework merges: a prop no listed symbol or resolver documents is looked up by the type `propType` names; the extension resolves the type (with the TypeScript API) and writes the docs
+
+- `SymbolDoc`: `{ kind, name, parent?, owner?, title?, syntax?, description, values?: SymbolValueDoc[], expands?,
+  example?, url?, label? }`. `url` is first-class: the popup ends with a link to it, titled `label` or "Documentation".
+  A `SymbolValueDoc` (`{ name, description?, expands?, url?, label? }`) carries its own link, shown when the value is
+  hovered or completed, in one footer row with the property's; the same URL is shown once
+- `symbols` are found by kind, name and `parent` (the property of a value, the object of a member, the tag of an
+  attribute); `resolvers` (`(context) => SymbolDoc | undefined`) answer what is too many to list, such as every
+  enum member, when no listed symbol matches
+- The hover is VS Code's own `Hover` of the text under the pointer, added to the ones other providers answer, so write
+  only what the built-in providers do not know
+- Completion: a row that a language server lists (the Svelte server's rows) gets the documentation through that
+  client's middleware, set once and when the row resolves, appended to what the server wrote and never repeated. No
+  second row is added. `complete` names the kinds of listed symbol to offer as rows of their own, only for the ones
+  that no provider of the language lists; the `values` a listed property or attribute declares are offered as the
+  rows of `CSS_VALUE` and `MARKUP_ATTRIBUTE_VALUE`
+- `when(document)` (sync or a promise) says whether a matched document is documented at all, such as a project that
+  uses the library; asked on each hover and completion
+- `onDocs` gets the `SymbolDocsController`: `hover({ text, path?, offset })`, `markdownFor(query)`, `find(query)`,
+  `list({ kind, parent? })` and `symbolAt({ text, path?, offset })`. `path` (a file name) says which language a
+  whole file is; without one, `<style>` and `<script>` blocks are read as their languages and the rest as markup
+
+```ts
+import { defineSymbolDocs, SymbolKind } from "vscode-svelte/entrypoint";
+
+export default defineSymbolDocs({
+  selector: ["svelte", "css", "typescript"],
+  symbols: [{ kind: SymbolKind.CSS_PROPERTY, name: "-x-y", description: "Does y.", url: "https://x.dev/y" }]
+});
+```
+
+Differences from `intellij-svelte`: it returns `{ hover, htmlFor, find, list }` for the caller to hand to
+`defineHover`; here the entrypoint registers the hover itself and `onDocs` hands out the same functions. The popup is
+markdown (`markdownFor`), not HTML (`htmlFor`); `symbolAt` and the ranges are offsets in the text, as there. The
+documentation of the Svelte server's rows is an addition of this side, and `selector`, `complete`, `enrichSvelte` and
+`onDocs` have no counterpart
 
 `swapMemory(name)` hands plain data from one hot swap to the next
 
@@ -391,12 +559,18 @@ A page gets a strict Content Security Policy and the built pages as its local fi
 | `Page`               | `webview`, `extensionUri`, `page`, `preview?`, `csp?` (for `pageHtml`)                                                   |
 | `DevPage`            | `origin`, `page`, `cspSource`, `preview?`, `csp?` (for `devPageHtml`)                                                    |
 | `WebviewPublicFile`  | `webview`, `extensionUri`, `file` (for `publicUrl`)                                                                      |
-| `InsetPage<Message>` | `ShownPage` without `webview` and `onDidDispose`, plus `editor`, `lines`, `placement`, `height`                          |
+| `InsetPage<Message>` | `ShownPage` without `webview` and `onDidDispose`, plus `editor`, `lines`, `placement`, `height`, `isSticky?`             |
 | `PageInset`          | `editor`, `line`, `height`, `webview`, `onDidDispose`, `dispose()`                                                       |
+| `ShownInset`         | `PageInset` plus `update(change: InsetChange): Promise<void>`; what `showPageInset` returns                              |
+| `InsetChange`        | `lines?`, `placement?`, `height?`                                                                                        |
 
 `vscode-svelte/inset` also exports `InsetPlacement` (`ABOVE: "above"`, `BELOW: "below"`) and `InsetLines`, a zero-based
 line or a `{ start: { line }, end: { line } }` span such as a `Range`. `above` goes before the first line and `below`
-after the last. `PageInset.line` is VS Code's own number, the line the inset is below: -1 above line 0
+after the last. `PageInset.line` is VS Code's own number, the line the inset is below: -1 above line 0.
+With `isSticky`, `height` is the most the inset takes: the code in `lines` gets the room first (never leaving the inset
+under a third of the visible lines), and `PageInset.height` is the height in use. VS Code cannot move an inset, so each
+move loads the page anew with the state it kept through `setState`, showing a picture of the old page meanwhile
+(README, "What a move does")
 
 `PAGES_OUT_FOLDER` (`out/pages`) is where `build` writes the pages
 
@@ -519,13 +693,16 @@ Types: `Keeping<T>` (what `keep` takes), `Looping` (what `renderLoop` takes)
 
 ## Other modules
 
-| Import                     | Holds                                                                                        |
-| -------------------------- | -------------------------------------------------------------------------------------------- |
-| `vscode-svelte/window`     | `window`, `env`, `commands` called from a page, within the host's `allow`                    |
-| `vscode-svelte/native`     | Host side helpers over VS Code's own UI; see below                                           |
-| `vscode-svelte/components` | Svelte controls; see [Components](#components)                                               |
-| `vscode-svelte/guard`      | `createGuard(schema)` for `zod` and `zod/mini` schemas                                       |
-| `vscode-svelte/pade`       | `findPadeSession(options?)`: the PADE agent session offering the open folder, or `undefined` |
+| Import                     | Holds                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `vscode-svelte/window`     | `window`, `env`, `commands` called from a page, within the host's `allow`                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `vscode-svelte/native`     | Host side helpers over VS Code's own UI; see below                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `vscode-svelte/components` | Svelte controls; see [Components](#components)                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `vscode-svelte/guard`      | `createGuard(schema)` for `zod` and `zod/mini` schemas                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `vscode-svelte/doc-links`  | `resolveDocLink`, `resolveDocLinks`, `mdnLabel`, `mdnValueUrl`, `withDocReferences`, `DocLink`, `DocSubject`: the MDN page or verified anchor of a CSS, HTML or JS symbol, then a plugin's own page (a `vendor`), in `intellij-svelte/doc-links`' names; the symbol docs footer uses them, so a CSS value's doc shows `MDN: cursor \| <vendor label>` in one row; `withDocReferences({ data, links? })` adds `references` to a generated `css.customData` file, which VS Code's own CSS hover renders as links |
+| `vscode-svelte/markdown`   | `previewMarkdown(markdown)`: a `MarkdownString` whose data-URI images are `<img>` with a width and height (so a hover is laid out before the image loads); `sizedImages`, `imageSizeAttributes`                                                                                                                                                                                                                                                                                                                |
+| `vscode-svelte/css-values` | `cssValuePictures({ text, path, scale })`: an SVG drawing for each gradient, shadow, transform, filter, clip-path, easing, `font` and `font-family` value in a stylesheet, a `<style>` block or a `style=` attribute (`CssValuePicture`: `{ property, start, end, svg }`, offsets in `text`); `valuePicture({ property, value, scale })` for one value; pure, no `vscode`. Hand `svg` to a hover as a data-URI image through `previewMarkdown`                                                                 |
+| `vscode-svelte/pade`       | `findPadeSession(options?)`: the PADE agent session offering the open folder, or `undefined`                                                                                                                                                                                                                                                                                                                                                                                                                   |
 
 ```ts
 import { createGuard } from "vscode-svelte/guard";
@@ -692,32 +869,36 @@ session up again for each send
 
 From `vscode-svelte/components`. Each also takes its element's own attributes, except `Tabs`
 
-| Component          | Own props (`?` optional)                                                                  |
-| ------------------ | ----------------------------------------------------------------------------------------- |
-| `Button`           | `appearance?`, `label?`, `description?`, `children`                                       |
-| `IconButton`       | `label`, `description?`, `children`                                                       |
-| `Checkbox`         | `checked?` (bind), `indeterminate?` (bind), `description?`, `children`                    |
-| `RadioGroup`       | `label`, `options`, `value?` (bind)                                                       |
-| `SegmentedControl` | `label`, `options` (`Segment[]`), `value?` (bind), `onselect?`                            |
-| `Select`           | `label`, `hideLabel?`, `options` (`(Option \| OptionGroup)[]`), `value?`, `icon?`         |
-| `TextField`        | `label`, `value?` (bind), `type?` (`TextFieldType`), `description?`, `error?`             |
-| `TreeSelect`       | `label`, `options`, `value?` (bind), `icon?`, `onselect?`, `search?`                      |
-| `TextArea`         | `label`, `hideLabel?`, `value?` (bind), `element?`, `autoGrow?`, `description?`, `error?` |
-| `Badge`            | `children`                                                                                |
-| `ProgressBar`      | `label`, `value?` (omit while unknown), `max?` (100)                                      |
-| `ProgressRing`     | `label`                                                                                   |
-| `LiveRegion`       | `role?` (`LiveRegionRole`, `status`), `atomic?`, `children?`                              |
-| `Divider`          | none                                                                                      |
-| `Link`             | `href`, `label?`, `description?`, `children`                                              |
-| `Menu`             | `label`, `appearance?`, `direction?`, `align?`, `open?`, `trigger`, `children(close)`     |
-| `MenuItem`         | `checked?`, `keepOpen?`, `label?`, `description?`, `children`                             |
-| `Table`            | `columns` (`TableColumn[]`), `rows`, `caption?`, `hideCaption?`, `heading?`, `cell?`      |
-| `Tabs`             | `label`, `tabs` (`TabItem[]`), `selected?` (bind), `panel(id)`                            |
+| Component          | Own props (`?` optional)                                                                       |
+| ------------------ | ---------------------------------------------------------------------------------------------- |
+| `Button`           | `appearance?`, `label?`, `description?`, `children`                                            |
+| `IconButton`       | `label`, `description?`, `children`                                                            |
+| `Checkbox`         | `checked?` (bind), `indeterminate?` (bind), `description?`, `children`                         |
+| `RadioGroup`       | `label`, `options`, `value?` (bind)                                                            |
+| `SegmentedControl` | `label`, `options` (`Segment[]`), `value?` (bind), `onselect?`                                 |
+| `Select`           | `label`, `hideLabel?`, `options` (`(Option \| OptionGroup)[]`), `value?`, `icon?`              |
+| `TextField`        | `label`, `value?` (bind), `type?` (`TextFieldType`), `description?`, `error?`                  |
+| `TreeSelect`       | `label`, `options` (`isRow?`: not a heading), `value?` (bind), `icon?`, `onselect?`, `search?` |
+| `TextArea`         | `label`, `hideLabel?`, `value?` (bind), `element?`, `autoGrow?`, `description?`, `error?`      |
+| `Badge`            | `children`                                                                                     |
+| `ProgressBar`      | `label`, `value?` (omit while unknown), `max?` (100)                                           |
+| `ProgressRing`     | `label`                                                                                        |
+| `LiveRegion`       | `role?` (`LiveRegionRole`, `status`), `atomic?`, `children?`                                   |
+| `Divider`          | none                                                                                           |
+| `Link`             | `href`, `label?`, `description?`, `children`                                                   |
+| `Menu`             | `label`, `appearance?`, `direction?`, `align?`, `open?`, `trigger`, `children(close)`          |
+| `MenuItem`         | `checked?`, `keepOpen?`, `label?`, `description?`, `children`                                  |
+| `Table`            | `columns` (`TableColumn[]`), `rows`, `caption?`, `hideCaption?`, `heading?`, `cell?`           |
+| `Tabs`             | `label`, `tabs` (`TabItem[]`), `selected?` (bind), `panel(id)`                                 |
+
+`tooltip` also takes a `TruncatableTooltip` (`{ text, fullText }`), which shows `fullText` first only while the element cuts it short.
+A `Checkbox` with `role="switch"` is drawn as a switch.
 
 `tooltip(text)` is an attachment, VS Code’s hover in place of `title`: `<button {@attach tooltip(text)}>`
 
 Value sets: `ButtonAppearance`, `TextFieldType`, `MenuDirection`, `MenuAlign`, `LiveRegionRole`; shapes: `Option`,
-`Segment`, `TabItem`, `TableColumn`
+`Segment`, `TabItem`, `TableColumn`, `Labelled` (`label` or text children, which `TextField`, `TextArea`, `Select`
+and `RadioGroup` take)
 
 ## Web APIs (`vscode-svelte/web`)
 

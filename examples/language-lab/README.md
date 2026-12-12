@@ -1,7 +1,7 @@
 # Language Lab
 
 Language features for a small language the extension contributes, `*.flags` files of `name = on | off` lines:
-completions, hovers, diagnostics, quick fixes and CodeLens
+completions, hovers, diagnostics, quick fixes, CodeLens and previews inside the editor
 
 ## Try it
 
@@ -9,7 +9,8 @@ completions, hovers, diagnostics, quick fixes and CodeLens
 2. Put the cursor on `betaSerch` and press `Ctrl+.`: change it to `betaSearch`
 3. On a new line press `Ctrl+Space` for the flags not set yet, then pick a value
 4. Hover over a flag's name, and select **Turn off** above one
-5. In `utils/flags.ts`, change a description and add a flag to `KNOWN_FLAGS`, then save: the swap re-registers every
+5. Each known flag has an icon before it, and each value a square of its state (`entrypoints/previews.ts`)
+6. In `utils/flags.ts`, change a description and add a flag to `KNOWN_FLAGS`, then save: the swap re-registers every
    provider, and the open file's problems are reported again at once
 
 | File                             | Holds                                 |

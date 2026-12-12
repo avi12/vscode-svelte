@@ -5,6 +5,10 @@
 Live development for a VS Code extension with Svelte webviews, the counterpart of `intellij-svelte dev`: edits swap
 in only what changed, never a window reload
 
+[Start developing](#start-developing) · [Your own extension](#your-own-extension) · [Commands](#commands) · [Entrypoints](#entrypoints) ·
+[Components](#components) · [Native UI from a page](#native-ui-from-a-page) · [Host swaps](#host-swaps) ·
+[Examples](examples/README.md) · [API](API.md) · [Contributing](CONTRIBUTING.md)
+
 ## Start developing
 
 Needs [Bun](https://bun.sh), Node 24 and VS Code's `code` command
@@ -27,6 +31,74 @@ only for what needs JavaScript (reading `vscode-svelte.config.ts`), in a process
 with its answer. Child processes run at below normal priority. A package script that builds and runs `vscode-dev`
 directly, as the examples' `dev` does, keeps no Node process alive; `vscode-svelte dev` starts the same binary and
 waits for it
+
+## Your own extension
+
+Create one beside this repository, and link it to this checkout (vscode-svelte is not on npm yet)
+
+```sh
+bun install && bun link                    # in vscode-svelte, once
+cd .. && node vscode-svelte/src/cli.ts create my-extension
+cd my-extension && bun link vscode-svelte --save
+```
+
+Develop it: from `vscode-svelte`, then reload the window once after the first run
+
+```sh
+bun run dev ../my-extension
+```
+
+Build it, and package it as a VSIX: from `my-extension`
+
+```sh
+bun run build
+bun run package
+```
+
+An entrypoint registers things with VS Code, and can show a Svelte page
+
+```ts
+// entrypoints/main/index.ts
+import { window } from "vscode";
+import type { ExtensionContext } from "vscode";
+import { defineExtension } from "vscode-svelte/entrypoint";
+import { showPage } from "vscode-svelte/webview";
+
+function activate({ extensionUri, subscriptions }: ExtensionContext) {
+  subscriptions.push(
+    window.registerWebviewViewProvider("myExtension.main", {
+      resolveWebviewView(view) {
+        const page = showPage({ webview: view.webview, extensionUri, page: "main" });
+        view.onDidDispose(() => page.dispose());
+      }
+    })
+  );
+}
+
+export default defineExtension({ activate });
+```
+
+```ts
+// entrypoints/main/main.ts
+import { mount } from "svelte";
+
+import App from "./App.svelte";
+
+mount(App, { target: document.getElementById("app")! });
+```
+
+```svelte
+<!-- entrypoints/main/App.svelte -->
+<script lang="ts">
+  import { Button } from "vscode-svelte/components";
+
+  let count = $state(0);
+</script>
+
+<Button onclick={() => count++}>Clicked {count} times</Button>
+```
+
+More in [`examples/`](examples/README.md): `surround-kit`, `quick-docs`, `css-lab` and `link-resolver` are one small extension each for `defineSurround`, `defineSymbolDocs`, `defineCursors` with the CSS value pictures, and the link resolver
 
 ## Commands
 
@@ -391,6 +463,36 @@ showPageInset({
 (`InsetPlacement`). Above line 0 is the top of the file. Under `dev`, an edit of where the page goes takes effect on the
 swap: a new inset opens there and the old one closes a few seconds later
 
+`showPageInset` returns one object for the inset's whole life. `inset.update({ lines, placement, height })` puts it
+by other lines or gives it another height; what you leave out stays.
+
+`isSticky: true` keeps the page on screen. It sits in its own place while that is visible; once you scroll past it, it is
+held at the top of the editor, or at the bottom with two lines left free for the horizontal scroll bar, and it goes back
+when you scroll back. The code in `lines` gets the room first: the page gets the lines the editor shows, minus those of
+`lines` and a margin of 2, but never less than a third of the editor, and `height` at most. `inset.height` gives the
+current one. The page's size is fixed, so lay it out as a column of `height: 100%` whose middle scrolls
+
+### What a move does
+
+VS Code cannot move or resize an inset. So a move (an `update`, or a sticky inset after scrolling rests) loads the page
+in a new webview. Until it has drawn, the new one shows a picture of the old page (its HTML and styles), and the old one
+closes as soon as that shows. The picture goes when the page calls `removePreview`, or else shortly after the host's
+first message. It does not respond to clicks. A sticky inset therefore jumps rather than glides: it scrolls away with the code and reappears at the edge. Scrolling that leaves
+its own place on screen loads nothing
+
+- What the page kept with `getWebviewApi().setState` is there for the new page's `getState`. Everything else in the page
+  (the DOM, scroll positions, focus, running audio) is gone, so keep drafts and the like with `setState`, and have the
+  page announce itself so the extension can send it what it shows
+- `webview` and `line` give the current ones, `onMessage` and `allow` apply to each new page, and `onDidDispose` fires
+  only when the inset is really gone. Send with `inset.webview.postMessage`, not through a `webview` you kept; a listener
+  added with `inset.webview.onDidReceiveMessage` stays on the old page, so use `onMessage`
+- When the old inset was above what is on screen, the editor is scrolled so the code stays where it is. VS Code lets an
+  extension do this only in the active editor
+
+VS Code makes an inset as wide as the file's longest line and scrolls it sideways with the code. A page that calls
+`getWebviewApi` (or `linkToHost`) counters this: its `body` is laid out over the part on screen, short of the minimap.
+Size things by percentages of the `body`, not by `vw`
+
 ## Entrypoints
 
 An extension wires no entry module: `build` and the development loader discover the `entrypoints` folder and make VS
@@ -507,6 +609,108 @@ the rest of [language features][language] such as diagnostic collections, and [`
 [activation]: https://code.visualstudio.com/api/references/activation-events
 [extensions-api]: https://code.visualstudio.com/api/references/vscode-api#extensions
 
+### Previews inside the editor
+
+`defineEditorPreviews` draws beside the text it belongs to: an image, a color square or a character, with a hover.
+It works in any language. `find` answers what is in a document; drawing, keeping it up to date and disposing it on a
+hot swap are done for you
+
+```ts
+// entrypoints/color-previews.ts
+import { Range } from "vscode";
+import { defineEditorPreviews } from "vscode-svelte/entrypoint";
+
+export default defineEditorPreviews({
+  selector: ["css", "json"],
+  find: document =>
+    Array.from(document.getText().matchAll(/#[0-9a-f]{6}/gi), match => ({
+      range: new Range(document.positionAt(match.index), document.positionAt(match.index + match[0].length)),
+      color: match[0],
+      hover: `Color \`${match[0]}\``
+    }))
+});
+```
+
+| Field of a preview | Draws                                                                  |
+| ------------------ | ---------------------------------------------------------------------- |
+| `image`            | An icon file or a `data:` URI, for example an SVG made on the spot     |
+| `color`            | A square of the color                                                  |
+| `text`             | Characters, in `fontFamily` if given (a font installed on the machine) |
+| `renderOptions`    | Anything else VS Code decorations can do, instead of the three above   |
+| `hover`            | Markdown, when the pointer rests on `range`                            |
+
+It reaches as far as VS Code's own decorations: `types` names any number of `DecorationRenderOptions` (gutter
+icons, whole-line backgrounds, ruler marks, light and dark variants), a preview picks one with `type` and
+`placement: "range"` (or `"after"`), and `renderOptions` takes any per-instance option. `find` is given the editors
+showing the document, for their `visibleRanges`. `onPreviews` hands over a controller for commands and settings
+
+```ts
+export default defineEditorPreviews({
+  selector: "typescript",
+  types: { todo: { isWholeLine: true, backgroundColor: "#ffaa0022", overviewRulerColor: "#ffaa00" } },
+  find: document => todosOf(document).map(range => ({ range, type: "todo", placement: "range", hover: "To do" })),
+  onPreviews: (previews, context) =>
+    context.subscriptions.push(commands.registerCommand("todos.toggle", () => (previews.enabled = !previews.enabled)))
+});
+```
+
+| Controller      | Does                                                                      |
+| --------------- | ------------------------------------------------------------------------- |
+| `enabled`       | Off clears every editor and stops drawing until it is on again            |
+| `refresh(doc?)` | Asks `find` again, for one document or every visible one                  |
+| `clear(doc?)`   | Removes the previews until the next refresh                               |
+| `previewsOf`    | What `find` answers for a document now                                    |
+| `types`         | The decoration types by name, for an `editor.setDecorations` of one's own |
+
+### Custom cursors
+
+`defineCursors` previews the cursors a stylesheet names: `cursor: url(brush.cur) 2 30, pointer` in `.css`, `.scss`,
+`.less`, `<style>` and `style=`. The hover shows the real image at its real size, its hotspot marked and the fallback
+keyword drawn, and a small copy sits before the value. A table names cursors of your own, so `cursor: grab-brush`
+previews too. VS Code already completes the paths in `url()`
+
+```ts
+import { defineCursors } from "vscode-svelte/entrypoint";
+
+export default defineCursors({
+  cursors: { "grab-brush": { image: "media/brush.cur", hotspot: { x: 2, y: 30 } } }
+});
+```
+
+### Documentation of symbols
+
+`defineSymbolDocs` documents what an extension adds, in every language of a file: a component tag, its props and their
+values, a directive, a CSS property or value, a script member or string. Each symbol is written once, with a `url` to
+its reference, and the hover and the documentation of the completion row both read that entry. The rows the Svelte
+language server lists are enriched in place, never repeated
+
+```ts
+// entrypoints/symbol-docs.ts
+import { defineSymbolDocs, SymbolKind } from "vscode-svelte/entrypoint";
+
+export default defineSymbolDocs({
+  selector: ["svelte", "css", "typescript"],
+  symbols: [{ kind: SymbolKind.MARKUP_TAG, name: "Card", description: "A card.", url: "https://x.dev/card" }]
+});
+```
+
+[The details](API.md#documentation-of-symbols)
+
+### Surround with a component
+
+`defineSurround` adds "Surround with <Component>" to the lightbulb and the Refactor menu for the selection in `.svelte`
+files. Name the components valid there; the framework wraps the selection, on its own lines at the same indent when it
+spans several
+
+```ts
+// entrypoints/surround.ts
+import { defineSurround } from "vscode-svelte/entrypoint";
+
+export default defineSurround({
+  components: document => ["Card", { name: "Stack", attributes: 'gap="2"', label: "Stack the selection" }]
+});
+```
+
 ### More kinds: language features and platform surfaces
 
 Each is the VS Code function it is named after; what it makes is disposed with its context, so under `dev` a swap
@@ -519,6 +723,9 @@ disposes it and registers it anew. Nothing here needs a window reload
 | `defineTerminalLinkProvider({ createProvider })`                                               | [`window.registerTerminalLinkProvider`][window-api]                              | None                                                                 |
 | `defineFileDecorationProvider({ createProvider })`                                             | [`window.registerFileDecorationProvider`][window-api]                            | None                                                                 |
 | `defineDecorationType({ options, onDecorationType })`                                          | [`window.createTextEditorDecorationType`][window-api]                            | None                                                                 |
+| `defineEditorPreviews({ selector, find, onDidChange })` ([below](#previews-inside-the-editor)) | A decoration type and a hover provider                                           | `onLanguage:<id>`                                                    |
+| `defineCursors({ cursors })` ([below](#custom-cursors))                                        | A hover provider and a decoration type                                           | `onLanguage:<id>`                                                    |
+| `defineSymbolDocs({ selector, symbols, resolvers })` ([below](#documentation-of-symbols))      | A hover provider, and the Svelte server's completion rows enriched               | `onLanguage:<id>`                                                    |
 | `defineStatusBarItem({ id, name, alignment, priority, text, tooltip, command, onItem })`       | [`window.createStatusBarItem`][window-api]                                       | None                                                                 |
 | `defineTestController({ id, label, onController })`                                            | [`tests.createTestController`][testing]                                          | None                                                                 |
 | `defineSourceControl({ id, label, rootUri, onSourceControl })`                                 | [`scm.createSourceControl`][scm]                                                 | None                                                                 |
@@ -805,38 +1012,75 @@ and a page bundles only what it imports
 <Button disabled={!name}>Create</Button>
 ```
 
-| Component          | Props besides the element's attributes                                         | Bindable                   |
-| ------------------ | ------------------------------------------------------------------------------ | -------------------------- |
-| `Button`           | `appearance` (`ButtonAppearance`), `label`, `description`, `children`          |                            |
-| `IconButton`       | `label` (required), `description`, `children`: the icon                        |                            |
-| `Checkbox`         | `children`, the label                                                          | `checked`, `indeterminate` |
-| `RadioGroup`       | `label`, `options` (`Option[]`)                                                | `value`                    |
-| `SegmentedControl` | `label`, `options` (`Segment[]`), `onselect`                                   | `value`                    |
-| `Select`           | `label`, `hideLabel`, `options`, `icon` snippet, `description`, `error`        | `value`                    |
-| `TextField`        | `label`, `type` (`TextFieldType`), `description`, `error`                      | `value`                    |
-| `TreeSelect`       | `label`, `options` (as `Select`'s), `icon` snippet, `onselect`, `search`       | `value`                    |
-| `TextArea`         | `label`, `hideLabel`, `autoGrow`, `description`, `error`, `rows`               | `value`, `element`         |
-| `Menu`             | `label`, `trigger` and `children` snippets, `appearance`, `direction`, `align` | `open`                     |
-| `MenuItem`         | `checked`, `keepOpen`, `label`, `description`, `children`; inside a `Menu`     |                            |
-| `Tabs`             | `label`, `tabs` (`TabItem[]`), `panel`, a snippet; no element attributes       | `selected`                 |
-| `Table`            | `columns`, `rows`, `caption`, `hideCaption`; `heading` and `cell` snippets     |                            |
-| `Link`             | `href`, `label`, `description`, `children`; takes the font of its text         |                            |
-| `LiveRegion`       | `role` (`LiveRegionRole`), `atomic`, `children`                                |                            |
-| `Badge`            | `children`                                                                     |                            |
-| `Divider`          |                                                                                |                            |
-| `ProgressBar`      | `label`, `value` (omit while unknown), `max`                                   |                            |
-| `ProgressRing`     | `label`                                                                        |                            |
+| Component          | Props besides the element's attributes                                                   | Bindable                   |
+| ------------------ | ---------------------------------------------------------------------------------------- | -------------------------- |
+| `Button`           | `appearance` (`ButtonAppearance`), `label`, `description`, `children`                    |                            |
+| `IconButton`       | `label` (required), `description`, `children`: the icon                                  |                            |
+| `Checkbox`         | `children`, the label                                                                    | `checked`, `indeterminate` |
+| `RadioGroup`       | `label` or `children`, `options` (`Option[]`), `option` snippet                          | `value`                    |
+| `SegmentedControl` | `label`, `options` (`Segment[]`), `option` snippet, `onselect`                           | `value`                    |
+| `Select`           | `label` or `children`, `hideLabel`, `options`, `icon` snippet, `description`, `error`    | `value`                    |
+| `TextField`        | `label` or `children`, `type` (`TextFieldType`), `description`, `error`                  | `value`                    |
+| `TreeSelect`       | `label`, `options` (as `Select`'s), `icon` snippet, `onselect`, `search`                 | `value`                    |
+| `TextArea`         | `label` or `children`, `hideLabel`, `autoGrow`, `description`, `error`, `rows`           | `value`, `element`         |
+| `Menu`             | `label`, `trigger` and `children` snippets, `appearance`, `direction`, `align`           | `open`                     |
+| `MenuItem`         | `checked`, `keepOpen`, `label`, `description`, `children`; inside a `Menu`               |                            |
+| `Tabs`             | `label`, `tabs` (`TabItem[]`), `panel` and `tab` snippets                                | `selected`                 |
+| `Table`            | `columns`, `rows`, `caption` or `children`, `hideCaption`; `heading` and `cell` snippets |                            |
+| `Link`             | `href`, `label`, `description`, `children`; takes the font of its text                   |                            |
+| `LiveRegion`       | `role` (`LiveRegionRole`), `atomic`, `children`                                          |                            |
+| `Badge`            | `children`                                                                               |                            |
+| `Divider`          |                                                                                          |                            |
+| `ProgressBar`      | `label`, `value` (omit while unknown), `max`                                             |                            |
+| `ProgressRing`     | `label`                                                                                  |                            |
 
 `Select`'s `options` take `OptionGroup`s (`{ label, options }`) beside plain options. Where the browser has
 customizable selects the list is drawn as VS Code's, and elsewhere it is the system's. The list cannot leave its page: it
 takes the room above or below the control and scrolls in it. `--vscode-svelte-select-list-area` (a `position-area`) says
 which side it opens on first
 
+### Text children
+
+Write a control's text between its tags, as in HTML, with elements mixed in. In `TextField`, `TextArea`, `Select` and
+`RadioGroup` it is the label, and in `Table` the caption; `label` (or `caption`) is the string form. Data-driven items
+take a snippet instead: `option` of `RadioGroup` and `SegmentedControl`, `tab` of `Tabs`
+
+```svelte
+<TextField bind:value={name}>Name <small>(required)</small></TextField>
+<Button><MyIcon /> Create</Button>
+```
+
+### Styling
+
+Style a component as you would a plain element: `class`, `style` and other attributes go to the element that draws it
+(the `input`, `textarea`, `select` or `button`; a `ProgressBar`'s track). The theme's defaults are in the
+`@layer vscode-svelte` CSS layer, so your rules win whatever their specificity: font, colour, caret colour, background,
+padding, border, line height, `::placeholder`, `::selection`
+
+```svelte
+<TextArea class="reply" label="Reply" />
+
+<style>
+  :global(.reply) {
+    padding: 8px;
+    font-family: var(--vscode-editor-font-family);
+    caret-color: var(--vscode-focusBorder);
+  }
+
+  :global(.reply::placeholder) {
+    font-style: italic;
+  }
+</style>
+```
+
+An element rule of yours reaches the components too, and beats their theme look. To keep a reset off them, write
+`button:where(:not(.vscode-svelte-control))`, or put it in a layer declared before `vscode-svelte`
+
 ### Accessibility
 
 Every control has an accessible name and the keyboard behaviour of its pattern in the
 [WAI-ARIA authoring practices](https://www.w3.org/WAI/ARIA/apg/): `Menu` (menu button), `Tabs` (tab list, arrow keys,
-one tab stop), `SegmentedControl` and `RadioGroup` (native radios), `Select` (a native `select`), `TreeSelect` (a button opening a tree view, whose groups open and close), `Table` (a captioned table)
+one tab stop), `SegmentedControl` and `RadioGroup` (native radios), `Select` (a native `select`), `TreeSelect` (a button opening a tree view, whose groups open and close; a choice in no group reads as a heading unless its option has `isRow`), `Table` (a captioned table)
 
 - A control with text takes its name from it. One without (an icon) takes `label`, which `IconButton` requires by its type
   (a `Button` takes it too); a `Link`, `Checkbox` and `MenuItem` take `label` too, for text that does
@@ -981,3 +1225,12 @@ the extension's `tsconfig.json` resolved too, and an extension without webviews 
 ## Localization
 
 `vscode-svelte/i18n` is chrome.i18n for extensions: `_locales/<locale>/messages.json` catalogs, `getMessage`, `__MSG_key__` in `package.json` turned into `package.nls*.json` at build, missing and unused keys failing the build. See `API.md`.
+
+## Contributing
+
+Bug reports and pull requests are welcome: see [`CONTRIBUTING.md`](CONTRIBUTING.md). Report a security problem
+privately, as [`SECURITY.md`](SECURITY.md) says
+
+## License
+
+[Apache-2.0](LICENSE). If you redistribute it, include the credit in [`NOTICE`](NOTICE)
