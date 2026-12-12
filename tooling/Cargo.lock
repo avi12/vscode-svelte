@@ -998,6 +998,7 @@ dependencies = [
  "notify",
  "oxc 0.162.0",
  "oxc_resolver",
+ "problem-feed",
  "serde",
  "serde_json",
  "thiserror",
@@ -2848,6 +2849,15 @@ name = "precomputed-hash"
 version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "925383efa346730478fb4838dbe9137d2a47675ad789c546d150a6e1dd4ab31c"
+
+[[package]]
+name = "problem-feed"
+version = "0.0.1"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tool-folders",
+]
 
 [[package]]
 name = "proc-macro2"
