@@ -34,16 +34,23 @@ pub(super) fn follow(options: &Options, signal_file: &str) {
     let signal_file = signal_file.to_owned();
     std::thread::spawn(move || {
         let mut tail = Tail::default();
+        // Found once and again only when its report is gone, not by reading VS Code's list of
+        // extensions twice a second
+        let mut found: Option<PathBuf> = None;
         loop {
             std::thread::sleep(POLL);
-            let running = install::running_folder(&root, &extensions_directory, is_web);
-            let Some(folder) = running
-                .ok()
-                .and_then(|folder| install::entry_folder_of(&folder))
-            else {
+            let file = found.take().filter(|file| file.exists()).or_else(|| {
+                install::running_folder(&root, &extensions_directory, is_web)
+                    .ok()
+                    .and_then(|folder| install::entry_folder_of(&folder))
+                    .map(|folder| report_file(&folder, &signal_file))
+            });
+            let Some(file) = file else {
                 continue;
             };
-            for report in tail.take(&report_file(&folder, &signal_file)) {
+            let reports = tail.take(&file);
+            found = Some(file);
+            for report in reports {
                 if let Some(line) = report.line() {
                     println!("{line}");
                 }
