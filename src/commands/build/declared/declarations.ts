@@ -222,12 +222,13 @@ export async function collectDeclarations(extension: ConfiguredExtension) {
   });
   return {
     inputs,
-    declared: declarationsOf(
-      oncePerName({
+    declared: declarationsOf({
+      root: extension.root,
+      definitions: oncePerName({
         definitions,
         names
       })
-    ),
+    }),
     skipped: undefined
   };
 }

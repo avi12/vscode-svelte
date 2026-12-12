@@ -6,7 +6,7 @@ pub(crate) type Result<T> = std::result::Result<T, Error>;
 
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum Error {
-    #[error("Usage: vscode-dev build <manifest|ship>")]
+    #[error("Usage: vscode-dev build <manifest|declare|ship>")]
     Usage,
     #[error("cannot read the request: {0}")]
     Input(std::io::Error),
@@ -26,6 +26,21 @@ pub(crate) enum Error {
     /// Two entrypoints declare the same menu entry.
     #[error("Two entrypoints declare the menu entry {0}")]
     RepeatedMenuEntry(String),
+    /// A definition does not have the shape its kind takes.
+    #[error("the {kind} definition is unreadable: {reason}")]
+    Definition { kind: String, reason: String },
+    /// A command declares an icon, which the palette would show beside no title.
+    #[error("The command {0} declares an icon without a title")]
+    IconWithoutTitle(String),
+    /// A setting has no default to show.
+    #[error("The setting {0} needs a default")]
+    NoDefault(String),
+    /// Two entrypoints declare one name.
+    #[error("Two entrypoints declare the {what} {name}")]
+    Repeated { what: &'static str, name: String },
+    /// A declaration names what is none of the values it may.
+    #[error("Unknown {what}: {value}")]
+    Unknown { what: &'static str, value: String },
     /// A required dependency of a shipped package is missing.
     #[error("{name}, a dependency of {}, is not installed", folder.display())]
     Missing { name: String, folder: PathBuf },

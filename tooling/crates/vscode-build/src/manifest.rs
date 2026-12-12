@@ -15,7 +15,7 @@ use crate::manifest::model::Declarations;
 
 mod identity;
 mod merge;
-mod model;
+pub(crate) mod model;
 #[cfg(test)]
 mod tests;
 mod text;
