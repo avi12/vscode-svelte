@@ -114,6 +114,10 @@ the extension's `tsconfig.json` resolved too, and an extension without webviews 
   `node_modules` and `.git`); the only timer is a half-second look at the host's swap report, which
   reads one file
 - Everything it starts runs below normal priority, so the editor keeps the processor
+- Edited host modules run as functions, not as native ES modules: Node never unloads an ES module, so each edit
+  would stay in the extension host until the window closes, while 200 edits of a module now keep at most 2 versions.
+  The shipped extension is a bundle and runs the same code either way. `VSCODE_SVELTE_MODULE_FORMAT=native` goes
+  back to native modules, with a log line past 500 versions or 50 MB suggesting a reload
 
 ## Localization
 
