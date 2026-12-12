@@ -8,6 +8,9 @@ import type { Handles } from "#runtime/live/handles/registry.ts";
 
 import type { Below, Claimant, Owner } from "./process-handles.ts";
 
+/** The file of the function evaluator, whose frames separate a module from the one that imported it. */
+const EVALUATOR_FILE = "function-evaluator.";
+
 /** How many frames of a stack are looked at. */
 const STACK_FRAMES = 40;
 /** The location at the end of a frame: a file URL or a path, then line and column. */
@@ -60,7 +63,11 @@ export function createStackOwner({
   const pending: Map<string, string> = new Map();
 
   /** The outermost module being evaluated is the one that runs the statement. */
-  function evaluatingIn(callers: string[]) {
+  function evaluatingIn(stack: string[]) {
+    // A function-format module runs inside its importer's call, so the stack goes on into the importer: the
+    // evaluator is where this module's own part ends
+    const own = stack.findIndex(location => fileOf(location).includes(EVALUATOR_FILE));
+    const callers = own < 0 ? stack : stack.slice(0, own);
     for (const location of callers.toReversed()) {
       for (const [url, file] of pending) {
         const isNamed = location === url || fileOf(location) === file;
