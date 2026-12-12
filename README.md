@@ -1,6 +1,6 @@
 # vscode-svelte
 
-<img src="assets/logo.svg" alt="" width="96">
+<img src="assets/logo.svg" alt="The vscode-svelte logo" width="96" height="96">
 
 Live development for a VS Code extension with Svelte webviews, the counterpart of `intellij-svelte dev`: edits swap
 in only what changed, never a window reload
