@@ -105,6 +105,16 @@ the extension's `tsconfig.json` resolved too, and an extension without webviews 
 
 `bun run check`, `bun run test` and `bun run lint` verify this framework
 
+### What a dev session costs
+
+- One `vscode-dev` per session: when an edit of vscode-svelte's own Rust rebuilds it, the first
+  `vscode-dev` starts the new one and the old one ends, so rebuilding never leaves a chain of idle
+  processes behind
+- Idle means no CPU: files are watched by events (one recursive watcher on the extension, which skips
+  `node_modules` and `.git`); the only timer is a half-second look at the host's swap report, which
+  reads one file
+- Everything it starts runs below normal priority, so the editor keeps the processor
+
 ## Localization
 
 `vscode-svelte/i18n` is chrome.i18n for extensions: `_locales/<locale>/messages.json` catalogs, `getMessage`, `__MSG_key__` in `package.json` turned into `package.nls*.json` at build, missing and unused keys failing the build. See `API.md`.
