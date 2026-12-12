@@ -32,11 +32,13 @@ interface HookParts {
   currentVersionOf: (id: string) => { url: string } | undefined;
   /** The source of each version Node has not loaded, by URL. */
   unloaded: Map<string, string>;
+  /** Told of each version Node loads, which it keeps for good. */
+  onLoaded?: ((source: string) => void) | undefined;
 }
 
 /** The loader hooks that serve project modules from the graph. */
 export function graphHooks(parts: HookParts) {
-  const { ownMark, apiUrl, apiExpression, api, isDependency, tracked, currentVersionOf, unloaded } = parts;
+  const { ownMark, apiUrl, apiExpression, api, isDependency, tracked, currentVersionOf, unloaded, onLoaded } = parts;
 
   function isDependencyUrl(url: string | undefined) {
     return url?.startsWith("file:") === true && isDependency?.(fileURLToPath(url)) === true;
@@ -126,6 +128,7 @@ export function graphHooks(parts: HookParts) {
       }
 
       unloaded.delete(url);
+      onLoaded?.(source);
       return {
         format: "module",
         source,

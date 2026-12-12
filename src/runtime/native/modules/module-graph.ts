@@ -65,6 +65,8 @@ interface GraphParts {
   token: string;
   /** The modules' `import.meta.hot`. */
   hot?: ReturnType<typeof createHotContexts>;
+  /** Told of each version Node loads, which it keeps for good. */
+  onLoaded?: ((source: string) => void) | undefined;
 }
 
 /** The APIs of the graphs in this process, by token. */
@@ -272,7 +274,8 @@ export function createModuleGraph(parts: GraphParts) {
     isDependency,
     tracked,
     currentVersionOf,
-    unloaded
+    unloaded,
+    onLoaded: parts.onLoaded
   });
 
   return {

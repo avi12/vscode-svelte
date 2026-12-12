@@ -11,6 +11,7 @@ import type * as esModuleLexerTypes from "es-module-lexer";
 
 import { importFromFolder } from "#runtime/host/import-from-folder.ts";
 import { describeError } from "#runtime/host/log.ts";
+import { RetainedLimit, retainedVersions } from "#runtime/native/modules/retained.ts";
 import { dependencyFiles } from "#runtime/require-hook.ts";
 
 import { createHotContexts } from "./modules/hot-context.ts";
@@ -64,8 +65,13 @@ export async function createNativeRunner(parts: RunnerParts) {
     invalidate: id => session.invalidate(id),
     send: payload => plugins?.send(payload)
   });
+  const retained = retainedVersions({
+    limits: RetainedLimit,
+    warn: log
+  });
   const graph = createModuleGraph({
     hot,
+    onLoaded: retained.loaded,
     fetchCode,
     staticOf: specifiers(false),
     dynamicOf: specifiers(true),
