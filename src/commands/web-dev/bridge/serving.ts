@@ -2,6 +2,7 @@
 // runtime and of the dependencies
 import { fileURLToPath } from "node:url";
 
+import type { ScopeService } from "#commands/web-dev/awaits.ts";
 import { bundleDependency, bundleRuntime } from "#commands/web-dev/bundles.ts";
 import { startHot } from "#commands/web-dev/hot.ts";
 import type { Hot } from "#commands/web-dev/hot.ts";
@@ -15,9 +16,11 @@ import { describe, log } from "./report.ts";
 export function createServing({
   options: first,
   events,
-  vite
+  vite,
+  scopes
 }: {
   options: runner.LoaderOptions;
+  scopes: ScopeService;
   events: EventQueue;
   vite: Awaited<ReturnType<typeof importHostVite>>;
 }) {
@@ -34,7 +37,8 @@ export function createServing({
       options,
       log,
       onEdited: events.edited,
-      onOutdated: () => restart(options)
+      onOutdated: () => restart(options),
+      scopes
     });
     events.wake();
   }

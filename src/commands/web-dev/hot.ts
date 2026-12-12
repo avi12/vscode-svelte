@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { moduleRunnerTransform } from "vite";
 import * as z from "zod/mini";
 
-import { keepScopeOverAwaits } from "#commands/web-dev/awaits.ts";
+import type { ScopeService } from "#commands/web-dev/awaits.ts";
 import type * as runner from "#runtime/native/options.ts";
 import { startPluginSidecar } from "#runtime/native/plugins/link.ts";
 import { ENTRY_FILE, entrySource, serverArguments } from "#runtime/native/server/server-command.ts";
@@ -26,10 +26,12 @@ interface HotParts {
   onEdited: (ids: string[]) => Promise<void>;
   /** The server's settings are out of date, or it ended. */
   onOutdated: () => void;
+  /** Rewrites where a module suspends. */
+  scopes: ScopeService;
 }
 
 /** Starts the server; resolves once it serves. */
-export async function startHot({ options, log, onEdited, onOutdated }: HotParts) {
+export async function startHot({ options, log, onEdited, onOutdated, scopes }: HotParts) {
   const root = realpathSync.native(options.root);
   const scratch = realpathSync.native(mkdtempSync(path.join(tmpdir(), "vscode-hot-web-")));
   const entry = path.join(scratch, ENTRY_FILE);
@@ -103,7 +105,7 @@ export async function startHot({ options, log, onEdited, onOutdated }: HotParts)
         throw new Error(`${id} could not be transformed`);
       }
 
-      return keepScopeOverAwaits(transformed.code);
+      return scopes.keepScopeOverAwaits(transformed.code);
     },
     close
   };

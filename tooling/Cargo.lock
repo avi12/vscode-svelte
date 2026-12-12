@@ -4629,6 +4629,14 @@ dependencies = [
 name = "vscode-web"
 version = "0.0.1"
 dependencies = [
+ "oxc_allocator 0.162.0",
+ "oxc_ast 0.162.0",
+ "oxc_ast_visit 0.162.0",
+ "oxc_parser 0.162.0",
+ "oxc_span 0.162.0",
+ "serde",
+ "serde_json",
+ "thiserror",
  "vscode-sources",
  "web-hot",
 ]
