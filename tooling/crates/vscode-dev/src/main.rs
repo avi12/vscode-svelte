@@ -38,6 +38,15 @@ fn run() -> Result<()> {
             println!("{count} files of the API surface");
             Ok(())
         }
+        Mode::SyncI18n => {
+            let written = check::i18n::sync::run(&options.root)?;
+            let files: Vec<_> = written
+                .iter()
+                .map(|file| file.display().to_string())
+                .collect();
+            println!("{}", serde_json::to_string(&files).map_err(Error::Encode)?);
+            Ok(())
+        }
         Mode::Check(kind) => check::print(kind, &options.root, options.entrypoints.as_deref()),
     }
 }
