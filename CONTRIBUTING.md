@@ -43,7 +43,7 @@ swaps in place. Run it after changing the dev loop or the loader. It needs
   [`CLAUDE.md`](CLAUDE.md). No disable comments
 - **TypeScript only.** The JavaScript VS Code runs is generated
 - **Never edit a `*.generated.ts` file.** Change the generator and run `bun run gen:api`
-- A change in behavior comes with a test, and with the matching lines in [`README.md`](README.md) and
+- A change in behavior comes with a test, and with the matching lines in the [guides](docs/guide) and
   [`API.md`](API.md)
 
 [`CLAUDE.md`](CLAUDE.md) has the full coding rules, and [`docs/architecture.md`](docs/architecture.md) explains how the
