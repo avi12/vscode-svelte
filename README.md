@@ -49,8 +49,10 @@ The page it shows is a Svelte component, mounted by `entrypoints/main/main.ts`
 
 ## Quick start
 
-You need [Bun](https://bun.sh), Node 24 and VS Code's `code` command; the dev servers and `build` are Rust, built with
-Cargo on first use ([Rust](https://rustup.rs), and `intellij-svelte` checked out beside this repository)
+You need [Bun](https://bun.sh), Node 24 and VS Code's `code` command. No Rust: the dev servers and `build` tools come
+prebuilt for Windows, macOS and Linux on x64 and arm64, as optional packages (`--omit=optional` removes them). Only a
+clone of this repository, or another platform, builds them with Cargo ([Rust](https://rustup.rs), and `intellij-svelte`
+checked out beside this repository)
 
 ```sh
 bun run dev counter-view          # an example, by its folder name
