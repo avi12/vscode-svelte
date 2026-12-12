@@ -4,7 +4,9 @@
   "version": "0.0.1",
   "private": true,
   "description": "A vscode-svelte example: web requests and timers that survive hot swaps, a page's own CSP and options, and a file the host reads",
-  "categories": ["Other"],
+  "categories": [
+    "Other"
+  ],
   "license": "Apache-2.0",
   "publisher": "vscode-svelte-examples",
   "type": "module",
@@ -57,17 +59,27 @@
       ]
     }
   },
-  "activationEvents": ["onStartupFinished"],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
   "engines": {
     "vscode": "^1.105.0"
   },
   "vscodeSvelte": {
-    "commands": ["repoRadar.refresh"],
-    "commandIcons": ["repoRadar.refresh"],
+    "commands": [
+      "repoRadar.refresh"
+    ],
+    "commandIcons": [
+      "repoRadar.refresh"
+    ],
     "keybindings": [],
     "settings": [],
-    "views": ["repoRadar.radar"],
-    "viewsContainers": ["repoRadar"],
+    "views": [
+      "repoRadar.radar"
+    ],
+    "viewsContainers": [
+      "repoRadar"
+    ],
     "menus": [],
     "typescriptServerPlugins": [],
     "customEditors": [],

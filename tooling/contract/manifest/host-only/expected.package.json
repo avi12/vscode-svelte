@@ -4,7 +4,9 @@
   "version": "0.0.1",
   "private": true,
   "description": "A vscode-svelte example with no webviews: a command, a status bar item and TODO highlights, each swapped live",
-  "categories": ["Other"],
+  "categories": [
+    "Other"
+  ],
   "license": "Apache-2.0",
   "publisher": "vscode-svelte-examples",
   "type": "module",
@@ -90,18 +92,34 @@
       }
     ]
   },
-  "activationEvents": ["onStartupFinished"],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
   "engines": {
     "vscode": "^1.105.0"
   },
   "vscodeSvelte": {
-    "commands": ["hostOnly.nextTodo"],
-    "commandIcons": ["hostOnly.nextTodo"],
-    "keybindings": ["hostOnly.nextTodo | ctrl+alt+n"],
-    "settings": ["hostOnly.isStatusShown"],
-    "views": ["hostOnly.todos"],
-    "viewsContainers": ["hostOnly"],
-    "menus": ["view/title | hostOnly.nextTodo | view == hostOnly.todos | navigation"],
+    "commands": [
+      "hostOnly.nextTodo"
+    ],
+    "commandIcons": [
+      "hostOnly.nextTodo"
+    ],
+    "keybindings": [
+      "hostOnly.nextTodo | ctrl+alt+n"
+    ],
+    "settings": [
+      "hostOnly.isStatusShown"
+    ],
+    "views": [
+      "hostOnly.todos"
+    ],
+    "viewsContainers": [
+      "hostOnly"
+    ],
+    "menus": [
+      "view/title | hostOnly.nextTodo | view == hostOnly.todos | navigation"
+    ],
     "typescriptServerPlugins": [],
     "customEditors": [],
     "notebooks": [],

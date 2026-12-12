@@ -4,7 +4,9 @@
   "version": "0.0.1",
   "private": true,
   "description": "A vscode-svelte example: a notebook and a read-only editor declared in code, with an entrypoint for each extension host",
-  "categories": ["Other"],
+  "categories": [
+    "Other"
+  ],
   "license": "Apache-2.0",
   "publisher": "vscode-svelte-examples",
   "type": "module",
@@ -50,7 +52,10 @@
       }
     ]
   },
-  "activationEvents": ["onNotebook:notebook-lab.calc", "onStartupFinished"],
+  "activationEvents": [
+    "onNotebook:notebook-lab.calc",
+    "onStartupFinished"
+  ],
   "engines": {
     "vscode": "^1.105.0"
   },
@@ -63,8 +68,12 @@
     "viewsContainers": [],
     "menus": [],
     "typescriptServerPlugins": [],
-    "customEditors": ["notebookLab.csvStats"],
-    "notebooks": ["notebook-lab.calc"],
+    "customEditors": [
+      "notebookLab.csvStats"
+    ],
+    "notebooks": [
+      "notebook-lab.calc"
+    ],
     "activationEvents": []
   }
 }
