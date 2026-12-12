@@ -3,7 +3,11 @@
 
 import type { PlatformEntrypoint } from "#entrypoint/registrations/platform.ts";
 
+import { cursors } from "./cursors.ts";
+import { editorPreviews } from "./editor-previews.ts";
 import type { Register as registrationsRegister } from "./registrations.ts";
+import { surround } from "./surround.ts";
+import { symbolDocs } from "./symbol-docs.ts";
 import { assignDefined } from "./ui-registrations.ts";
 
 type PlatformKind = PlatformEntrypoint["kind"];
@@ -70,6 +74,10 @@ export const PLATFORM_REGISTRATIONS: { [Kind in PlatformKind]: Register<Kind> } 
     onDecorationType(type, context);
     return type;
   },
+  editorPreviews,
+  surround,
+  symbolDocs,
+  cursors,
   languageClient({ definition: { createClient }, context }) {
     const client = createClient(context);
     const started = client.start();

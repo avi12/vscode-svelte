@@ -33,7 +33,7 @@ pub(crate) use argv::{apply as enable_proposed_api, Consent};
 use folder::find_installed;
 pub(crate) use folder::{announce, place, running_folder, stage, withdraw, Shipped, IGNORE_FILE};
 use manifest::contributed;
-use registry::{relist, rename};
+use registry::{listed, relist, rename};
 pub(crate) use runtime::{
     compile_command as compile_runtime_command, is_source as is_runtime_source,
 };
@@ -175,6 +175,24 @@ fn locate(request: &Install<'_>, identity: &manifest::Identity, prefix: &str) ->
     })
 }
 
+/// Hands over from the other copies and lists the extension as VS Code knows it: an uninstalled one is no longer
+/// read from its folder, so it is listed again as it was.
+fn reconcile_registry(
+    request: &Install<'_>,
+    copies: &[PathBuf],
+    folder: &Path,
+    identity: &manifest::Identity,
+) -> Result<()> {
+    let files = request.companion_files;
+    rename::retire(copies, folder, identity, files)?;
+    listed::ensure_listed(
+        &request.extensions_directory.join(&files.list),
+        folder,
+        identity,
+    )?;
+    Ok(())
+}
+
 /// The folder of the running entry in the installed `folder`, beside which the loader's signal
 /// and report files are. None when the manifest there names no entry.
 pub(crate) fn entry_folder_of(folder: &Path) -> Option<PathBuf> {
@@ -248,7 +266,7 @@ pub(crate) fn install(request: &Install<'_>) -> Result<Installed> {
     write_entry(&entry, &before, &next)?;
     let changes = synced?;
     let is_manifest_changed = changes.is_read_changed || is_any_file_changed?;
-    rename::retire(&copies, &folder, &identity, files)?;
+    reconcile_registry(request, &copies, &folder, &identity)?;
     if is_manifest_changed {
         expire_manifest_cache(
             &request

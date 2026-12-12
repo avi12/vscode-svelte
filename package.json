@@ -14,6 +14,7 @@
     "!src/**/*.test.ts",
     "!src/testing",
     "README.md",
+    "NOTICE",
     "API.md"
   ],
   "type": "module",
@@ -52,6 +53,9 @@
     "./page": "./src/webview/page.ts",
     "./typescript-plugin": "./src/entrypoint/typescript-plugin.ts",
     "./guard": "./src/lib/zod-guard.ts",
+    "./markdown": "./src/lib/markdown/markdown.ts",
+    "./css-values": "./src/lib/css-values/index.ts",
+    "./doc-links": "./src/runtime/shared/doc-links/doc-links.ts",
     "./i18n": "./src/i18n/i18n.ts",
     "./i18n/host": "./src/i18n/host.ts",
     "./i18n/page": "./src/i18n/page.ts",

@@ -92,7 +92,7 @@ The rule: an edit never removes or replaces a registration the user has open, un
 ## Folders
 
 - `src/native/`: `native.ts` is the public entry (`vscode-svelte/native`); `common/` (severity, markdown), `dialogs/` (input, quick pick, notify, progress), `views/` (comment thread, status bar, tree).
-- `src/webview/`: the entries `webview.ts`, `page.ts`, `inset.ts` stay; `page/` holds the page's internals (`keep.ts`, `dev-sources.ts`), `inset/` the inset placement.
+- `src/webview/`: the entries `webview.ts`, `page.ts`, `inset.ts` stay; `page/` holds the page's internals (`keep.ts`, `dev-sources.ts`, and `inset-view.ts` for a page in an inset), `inset/` the inset placement and the moving, sticky inset.
 - `src/shared/manifest/`: `declared.test.ts` is split into `declared-commands`, `declared-commands-fields` and `declared-views` tests, which share `nothing-declared.ts`.
 
 ## The API surface (`src/shared/api`, `src/webview/api`, `src/web/parity`, `src/chrome`, `src/components/api`)

@@ -25,20 +25,24 @@ updates it in its page, and an edit to a contributed theme reloads the theme
 
 ## The examples
 
-| Example           | What it shows                                                                                                                                                                   |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `counter-view`    | A webview view in its own activity bar container: the host keeps the count, the page asks for it on mount and again on `onHostSwap`, and keeps its own state across a host swap |
-| `theme-lab`       | A contributed color theme that reloads as you edit it, a webview of `--vscode-*` swatches that follow the theme with no messages, and a status bar item of the theme kind       |
-| `host-only`       | No webviews and no configuration file: a command, a status bar item and TODO highlights, redrawn in `activate` so a swap shows at once                                          |
-| `editor-tabs`     | A custom text editor for `*.palette.json` files and a webview panel previewing them: two pages sharing components, and a panel that reopens after a host swap                   |
-| `bookmark-tree`   | No webviews: line bookmarks in a tree view with a badge and item actions, shaped by settings that apply live                                                                    |
-| `language-lab`    | No webviews: a contributed language with completions, hovers, diagnostics, quick fixes and CodeLens                                                                             |
-| `platform-apis`   | No webviews: tasks, a terminal, tests, source control, comments, a chat participant, a language model tool and secrets                                                          |
-| `ui-kit`          | The components of `vscode-svelte/components` and the native UI a page calls through `vscode-svelte/window` and the host makes with `vscode-svelte/native`                       |
-| `graphics`        | A WebGL cube (shaders as `?raw`, a texture as `?url`) and a 2D canvas chart that keep running while their drawing code, data and shaders are edited                             |
-| `markdown-badges` | An ES module extension: a Markdown preview plugin, a public API, `lazyActivation` and TypeScript integration tests with a workspace                                             |
-| `notebook-lab`    | A notebook and a read-only editor whose contributions come from code, and `.node.ts` and `.web.ts` entrypoints                                                                  |
-| `repo-radar`      | Web requests and timers that survive swaps, a page's own `csp` and `options`, and a template file the host reads                                                                |
+| Example           | What it shows                                                                                                                                                                          |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `counter-view`    | A webview view in its own activity bar container: the host keeps the count, the page asks for it on mount and again on `onHostSwap`, and keeps its own state across a host swap        |
+| `theme-lab`       | A contributed color theme that reloads as you edit it, a webview of `--vscode-*` swatches that follow the theme with no messages, and a status bar item of the theme kind              |
+| `host-only`       | No webviews and no configuration file: a command, a status bar item and TODO highlights, redrawn in `activate` so a swap shows at once                                                 |
+| `editor-tabs`     | A custom text editor for `*.palette.json` files and a webview panel previewing them: two pages sharing components, and a panel that reopens after a host swap                          |
+| `bookmark-tree`   | No webviews: line bookmarks in a tree view with a badge and item actions, shaped by settings that apply live                                                                           |
+| `language-lab`    | No webviews: a contributed language with completions, hovers, diagnostics, quick fixes, CodeLens and editor previews (`defineEditorPreviews`)                                          |
+| `surround-kit`    | No webviews: "Surround with <Component>" on a selection, with the component's import added (`defineSurround`, `importFrom`)                                                            |
+| `quick-docs`      | No webviews: documentation of a library's tags, props, values and CSS properties with links, a prop documented by its type, and the Svelte server's rows enriched (`defineSymbolDocs`) |
+| `css-lab`         | No webviews: CSS values that draw themselves on hover (`vscode-svelte/css-values`, `vscode-svelte/markdown`) and custom cursor names (`defineCursors`)                                 |
+| `link-resolver`   | No webviews: the MDN and own-platform links of a CSS property from the one resolver the symbol docs use (`vscode-svelte/doc-links`)                                                    |
+| `platform-apis`   | No webviews: tasks, a terminal, tests, source control, comments, a chat participant, a language model tool and secrets                                                                 |
+| `ui-kit`          | The components of `vscode-svelte/components` and the native UI a page calls through `vscode-svelte/window` and the host makes with `vscode-svelte/native`                              |
+| `graphics`        | A WebGL cube (shaders as `?raw`, a texture as `?url`) and a 2D canvas chart that keep running while their drawing code, data and shaders are edited                                    |
+| `markdown-badges` | An ES module extension: a Markdown preview plugin, a public API, `lazyActivation` and TypeScript integration tests with a workspace                                                    |
+| `notebook-lab`    | A notebook and a read-only editor whose contributions come from code, and `.node.ts` and `.web.ts` entrypoints                                                                         |
+| `repo-radar`      | Web requests and timers that survive swaps, a page's own `csp` and `options`, and a template file the host reads                                                                       |
 
 ## Shared by the examples
 

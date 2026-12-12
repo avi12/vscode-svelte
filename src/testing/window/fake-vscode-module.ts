@@ -166,7 +166,9 @@ const FAKE_VSCODE = {
   window: {
     ...Object.fromEntries(NAMES.map(name => [name, recorded(name)])),
     createQuickPick: synchronous("createQuickPick"),
-    createInputBox: synchronous("createInputBox")
+    createInputBox: synchronous("createInputBox"),
+    createWebviewTextEditorInset: synchronous("createWebviewTextEditorInset"),
+    onDidChangeTextEditorVisibleRanges: synchronous("onDidChangeTextEditorVisibleRanges")
   },
   env: {
     openExternal: recorded("openExternal"),

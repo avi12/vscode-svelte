@@ -5,21 +5,32 @@ import type {
   CommentController,
   debug,
   DebugConfigurationProviderTriggerKind,
+  DecorationInstanceRenderOptions,
   DecorationRenderOptions,
+  DocumentSelector,
+  Event,
   ExtensionContext,
   lm,
+  MarkdownString,
   NotebookController,
   notebooks,
+  Range,
   SourceControl,
   StatusBarAlignment,
   StatusBarItem,
   TestController,
+  TextDocument,
+  TextEditor,
   TextEditorDecorationType,
   Uri,
   window
 } from "vscode";
 
 import { EntrypointKind } from "#entrypoint/kinds.ts";
+
+import type { defineCursors } from "./cursors.ts";
+import type { defineSurround } from "./surround.ts";
+import type { defineSymbolDocs } from "./symbol-docs.ts";
 
 /** The arguments of `window.registerTerminalLinkProvider`. */
 export interface TerminalLinkRegistration {
@@ -120,6 +131,85 @@ export interface DecorationTypeRegistration {
   options: DecorationRenderOptions;
   /** Gets the type, to apply it with `editor.setDecorations`. */
   onDecorationType(type: TextEditorDecorationType, context: ExtensionContext): void;
+}
+
+/** Where a preview is drawn relative to its range. */
+export const PreviewPlacement = {
+  /** Before the range's first character (the default). */
+  BEFORE: "before",
+  /** After the range's last character. */
+  AFTER: "after",
+  /** On the range itself: its type's styling (background, border, gutter icon, whole line, ruler) covers it. */
+  RANGE: "range"
+} as const;
+/** One of `PreviewPlacement`. */
+export type PreviewPlacement = (typeof PreviewPlacement)[keyof typeof PreviewPlacement];
+
+/**
+ * One thing drawn inside the editor: VS Code's `DecorationOptions`, plus shorthands for the common attachments.
+ * Give `image`, `color` or `text` for an attachment; with none of them, only the type's styling and the hover show.
+ */
+export interface EditorPreview {
+  /** The text the preview belongs to; the hover covers it. */
+  range: Range;
+  /** Which of the registration's `types` draws it; `"default"` when not given. */
+  type?: string;
+  /** Where the attachment goes; `"before"` when not given. */
+  placement?: PreviewPlacement;
+  /** An icon file, or a `data:` URI such as an SVG made on the spot. */
+  image?: Uri;
+  /** A CSS color, drawn as a square of it. */
+  color?: string;
+  /** Characters, such as an emoji or a glyph of an icon font. */
+  text?: string;
+  /** The font of `text`, which must be installed on the machine. */
+  fontFamily?: string;
+  /** Markdown, shown when the pointer rests on the range. */
+  hover?: string | MarkdownString | (string | MarkdownString)[];
+  /** VS Code's own per-instance options; merged over what the shorthands above make. */
+  renderOptions?: DecorationInstanceRenderOptions;
+}
+
+/** What `find` is given besides the document. */
+export interface EditorPreviewsFind {
+  context: ExtensionContext;
+  /** The editors that show the document now; their `visibleRanges` let `find` look only at what is on screen. */
+  editors: readonly TextEditor[];
+}
+
+/** Drives the previews of one registration from the extension's own code. */
+export interface EditorPreviewsController {
+  /** The decoration types, by the names in `types` (and `"default"`), for `editor.setDecorations` of one's own. */
+  readonly types: ReadonlyMap<string, TextEditorDecorationType>;
+  /** Off clears every editor and stops drawing until it is on again. */
+  enabled: boolean;
+  /** Asks `find` again: for one document, or every visible one. */
+  refresh(document?: TextDocument): void;
+  /** Clears the previews: of one document, or every visible one, until the next refresh. */
+  clear(document?: TextDocument): void;
+  /** What `find` answers for the document now, through the same filters as a drawing. */
+  previewsOf(document: TextDocument): Promise<readonly EditorPreview[]>;
+}
+
+/** What to draw inside the editors of some documents. */
+export interface EditorPreviewsRegistration {
+  /** The documents to draw in, such as `"css"` or `{ pattern: "**\/*.json" }`. */
+  selector: DocumentSelector;
+  /**
+   * The decoration types, each VS Code's `DecorationRenderOptions` (gutter icons, whole-line backgrounds, overview
+   * ruler marks, borders, light and dark variants...), by name. `"default"` is an empty one unless given.
+   */
+  types?: Record<string, DecorationRenderOptions>;
+  /** The previews of a document. Asked again after an edit, and when the settings or the color theme change. */
+  find(document: TextDocument, found: EditorPreviewsFind): readonly EditorPreview[] | Promise<readonly EditorPreview[]>;
+  /** Fires when `find` would answer differently for a reason of the extension's own. */
+  onDidChange?: Event<unknown>;
+  /** Whether the previews' hovers are answered; on when not given. */
+  hasHover?: boolean;
+  /** Whether it starts drawing; on when not given. */
+  isEnabled?: boolean;
+  /** Gets the controller, to refresh, clear, turn off or reach the decoration types from commands and settings. */
+  onPreviews?(controller: EditorPreviewsController, context: ExtensionContext): void;
 }
 
 /** What a language server client offers, as `vscode-languageclient`'s `LanguageClient` does. */
@@ -243,6 +333,17 @@ export function defineDecorationType(registration: DecorationTypeRegistration) {
   } as const;
 }
 
+/**
+ * An entrypoint that draws previews inside the editor: icons, color squares, images and hovers beside the text they
+ * belong to, kept up to date as the user types.
+ */
+export function defineEditorPreviews(registration: EditorPreviewsRegistration) {
+  return {
+    ...registration,
+    kind: EntrypointKind.EDITOR_PREVIEWS
+  } as const;
+}
+
 /** An entrypoint that runs one language server client. */
 export function defineLanguageClient(registration: LanguageClientRegistration) {
   return {
@@ -281,6 +382,10 @@ export type PlatformEntrypoint = ReturnType<
   | typeof defineCommentController
   | typeof defineStatusBarItem
   | typeof defineDecorationType
+  | typeof defineEditorPreviews
+  | typeof defineSurround
+  | typeof defineSymbolDocs
+  | typeof defineCursors
   | typeof defineLanguageClient
   | typeof defineMcpServerDefinitionProvider
   | typeof defineLanguageModelChatProvider

@@ -2,10 +2,10 @@
   import type { HTMLTextareaAttributes } from "svelte/elements";
 
   import "#components/base.css";
+  import type { Labelled } from "#components/options.ts";
   import Field from "./Field.svelte";
 
-  interface Props extends Omit<HTMLTextareaAttributes, "value"> {
-    label: string;
+  type Props = Omit<HTMLTextareaAttributes, "value" | "children"> & Labelled & {
     /** Keeps the label for assistive technology only. */
     hideLabel?: boolean;
     value?: string;
@@ -15,12 +15,13 @@
     autoGrow?: boolean;
     description?: string | undefined;
     error?: string | undefined;
-  }
+  };
 
   const DEFAULT_ROWS = 3;
 
   let {
     label,
+    children,
     hideLabel,
     value = $bindable(""),
     element = $bindable(),
@@ -32,7 +33,7 @@
   }: Props = $props();
 </script>
 
-<Field {description} {error} {hideLabel} {label}>
+<Field {children} {description} {error} {hideLabel} {label}>
   {#snippet control(attributes)}
     <textarea
       bind:this={element}
@@ -46,12 +47,14 @@
 </Field>
 
 <style>
-  textarea {
-    resize: vertical;
-  }
+  @layer vscode-svelte {
+    textarea {
+      resize: vertical;
+    }
 
-  .auto-grow {
-    resize: none;
-    field-sizing: content;
+    .auto-grow {
+      resize: none;
+      field-sizing: content;
+    }
   }
 </style>

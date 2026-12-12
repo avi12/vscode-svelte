@@ -91,6 +91,25 @@ const DEFINED: Defined[] = [
     body: `{ options: { color: "red" }, onDecorationType: ran }`
   },
   {
+    define: "defineEditorPreviews",
+    body: `{ selector: "plaintext", find: () => (ran(), []) }`,
+    trigger: `await vscode.window.showTextDocument(await vscode.workspace.openTextDocument({ content: "x" }))`
+  },
+  {
+    define: "defineSurround",
+    body: `{ selector: "plaintext", components: () => (ran(), []) }`,
+    trigger: `const doc = await vscode.workspace.openTextDocument({ content: "abc" }); await vscode.window.showTextDocument(doc); await vscode.commands.executeCommand("vscode.executeCodeActionProvider", doc.uri, new vscode.Range(0, 0, 0, 2))`
+  },
+  {
+    define: "defineSymbolDocs",
+    body: `{ selector: "plaintext", symbols: [{ kind: "markup-tag", name: "Hot", description: "Hot." }], onDocs: ran }`,
+    trigger: `const doc = await vscode.workspace.openTextDocument({ content: "<Hot />" }); await vscode.window.showTextDocument(doc); await vscode.commands.executeCommand("vscode.executeHoverProvider", doc.uri, new vscode.Position(0, 2))`
+  },
+  {
+    define: "defineCursors",
+    body: `{ selector: "plaintext", cursors: {}, onCursors: ran }`
+  },
+  {
     define: "defineLanguageClient",
     body: `{ createClient: () => (ran(), { start: async () => {}, stop: async () => {} }) }`
   },

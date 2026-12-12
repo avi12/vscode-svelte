@@ -975,6 +975,7 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror",
+ "tool-folders",
  "url",
 ]
 
@@ -4200,6 +4201,10 @@ dependencies = [
  "pin-project-lite",
  "tokio",
 ]
+
+[[package]]
+name = "tool-folders"
+version = "0.0.1"
 
 [[package]]
 name = "tower"

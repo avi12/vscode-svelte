@@ -4,7 +4,14 @@ import "#components/base.css";
 
 const ID_PREFIX = "vscode-svelte-tooltip-";
 
-/** One attachment per text, so a re-render with the same text leaves an open tooltip alone. */
+/** A tooltip of an element whose own text may be cut short: the hover then starts with that text in full. */
+export interface TruncatableTooltip {
+  text: string;
+  /** The element's text, shown before `text` only while an ellipsis cuts it. */
+  fullText: string;
+}
+
+/** One attachment per content, so a re-render with the same text leaves an open tooltip alone. */
 const attachments = new Map<string, Attachment<HTMLElement>>();
 let tooltips = 0;
 
@@ -52,7 +59,14 @@ function showOnHover({ element, hover }: { element: HTMLElement; hover: HTMLElem
   return () => listeners.abort();
 }
 
-function createAttachment(text: string) {
+/** Whether an ellipsis cuts text of the element or of anything in it, at its size now. */
+function isTruncated(element: HTMLElement) {
+  return [element, ...element.querySelectorAll("*")].some(
+    part => part.scrollWidth > part.clientWidth && getComputedStyle(part).textOverflow === "ellipsis"
+  );
+}
+
+function createAttachment({ text, fullText }: { text: string; fullText: string | undefined }) {
   return function attach(element: HTMLElement) {
     const hover = document.createElement("div");
     tooltips += 1;
@@ -61,6 +75,13 @@ function createAttachment(text: string) {
     hover.popover = "hint";
     hover.textContent = text;
     document.body.append(hover);
+
+    if (fullText) {
+      // Measured as it opens: the element's width changes with the view's
+      hover.addEventListener("beforetoggle", () => {
+        hover.textContent = isTruncated(element) ? `${fullText} · ${text}` : text;
+      });
+    }
 
     // A description that repeats the name would be read twice
     const described = element.getAttribute("aria-describedby");
@@ -99,8 +120,20 @@ function createAttachment(text: string) {
  * it through `interestfor`, so the browser opens it on hover, keyboard focus and long press, and closes it with Escape.
  * It can be pointed at, and describes its element to assistive technology.
  */
-export function tooltip(text: string) {
-  const attach = attachments.get(text) ?? createAttachment(text);
-  attachments.set(text, attach);
+export function tooltip(content: string | TruncatableTooltip) {
+  const { text, fullText }: Partial<TruncatableTooltip> & Pick<TruncatableTooltip, "text"> =
+    typeof content === "string"
+      ? {
+          text: content
+        }
+      : content;
+  const key = JSON.stringify([text, fullText]);
+  const attach =
+    attachments.get(key) ??
+    createAttachment({
+      text,
+      fullText
+    });
+  attachments.set(key, attach);
   return attach;
 }

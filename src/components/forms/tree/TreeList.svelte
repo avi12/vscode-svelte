@@ -53,7 +53,7 @@
 {#snippet choice({ option, position, size, parent }: { option: Option<Value>; position: number; size: number; parent?: string })}
   <li role="none">
     <button
-      class="row choice"
+      class={["row", "choice", { heading: parent === undefined && !option.isRow }]}
       aria-disabled={option.disabled}
       aria-level={parent === undefined ? 1 : 2}
       aria-posinset={position}
@@ -169,8 +169,8 @@
     color: inherit;
   }
 
-  /* A choice in no group reads as a heading does: its icon where the twistie is, and the mark at the end */
-  .choice[aria-level="1"] {
+  /* A choice in no group reads as a heading does, unless it is `isRow`: its icon where the twistie is, and the mark at the end */
+  .choice.heading {
     font-weight: 600;
 
     :global(.icon) {

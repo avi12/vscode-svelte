@@ -1,5 +1,17 @@
 // The closed sets and value shapes the components take
+import type { Snippet } from "svelte";
 import type { HTMLLabelAttributes } from "svelte/elements";
+
+/** A control's visible name: the `label` string, or children (text and elements, as in HTML), which take its place. */
+export type Labelled =
+  | {
+      label: string;
+      children?: Snippet;
+    }
+  | {
+      label?: string;
+      children: Snippet;
+    };
 
 /** How a `Button` looks: VS Code's primary or secondary button, one without a fill, or one for an icon. */
 export const ButtonAppearance = {
@@ -31,6 +43,13 @@ export interface Option<Value extends string = string> {
   /** Muted text after the label. */
   detail?: string;
   disabled?: boolean;
+  /** A row of a `TreeSelect` that does something: picking it calls `onselect`, and the value stays. */
+  isAction?: boolean;
+  /**
+   * A `TreeSelect` choice in no group that reads as a row of a group, not as a heading: normal weight, the check mark's
+   * room at the start, its name lined up with the grouped choices.
+   */
+  isRow?: boolean;
 }
 
 /** Choices of a `Select` under one heading. */

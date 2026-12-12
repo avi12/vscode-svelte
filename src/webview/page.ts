@@ -7,6 +7,7 @@ import { publicHref } from "#shared/vite/public-url.ts";
 
 import { routeCommandLinks } from "./command-links.ts";
 import { watchDeclaredSources } from "./page/dev-sources.ts";
+import { joinInset, takeSnapshot } from "./page/inset-view.ts";
 
 export { keep, keepCanvas, placeCanvas, release, renderLoop, startWorker } from "./page/keep.ts";
 export type { Keeping, Looping } from "./page/keep.ts";
@@ -74,12 +75,17 @@ export function getWebviewApi() {
   kept[API_KEY] = api;
   routeCommandLinks(message => api.postMessage(message));
   watchDeclaredSources();
+  joinInset(api);
   // A dev swap that hands this panel to a serializer asks for the state only the page holds
   onHostMessage({
     isMessage: isStateRequest,
     onMessage() {
+      const snapshot = takeSnapshot();
       const answer = {
-        state: api.getState()
+        state: api.getState(),
+        ...(snapshot !== undefined && {
+          snapshot
+        })
       };
       api.postMessage({ [HOST_SWAP_MESSAGE]: answer });
     }
