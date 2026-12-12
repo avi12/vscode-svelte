@@ -1,6 +1,6 @@
 # vscode-svelte for coding agents
 
-How to write an extension on this framework. [`README.md`](README.md) explains behavior in full, and every folder
+How to write an extension on this framework. the [guides](docs/guide/getting-started.md) in `docs/guide` explain behavior in full, and every folder
 under [`examples/`](examples/README.md) is a working extension
 
 ## Commands
@@ -205,7 +205,7 @@ export default defineSettings({
   A command, view, container or menu entry declared twice stops the build
   An entrypoint that throws while loading keeps `package.json` as it was
 
-More kinds, each the VS Code function it is named after (arguments as in the README's second table):
+More kinds, each the VS Code function it is named after (arguments as in the table of [More kinds](docs/guide/extension-kinds.md)):
 
 | Functions                                                                                                          | Argument                                                                                                       |
 | ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
@@ -261,7 +261,7 @@ Window, workspace and listener kinds
 Quick picks, input boxes and terminals open only when their command runs. A box is set up, then shown, and disposed once
 hidden. A box open during a hot swap stays open: the old version's listeners are removed, its properties start over, and
 the new version's command sets the same box up, keeping what you typed and the rows you were on. The `box` you get while
-developing is a stand-in for VS Code's, so code of the old version still running changes nothing in it. A terminal is reused until it is closed. What a hot swap keeps of each is in the README's "Host swaps"
+developing is a stand-in for VS Code's, so code of the old version still running changes nothing in it. A terminal is reused until it is closed. What a hot swap keeps of each is in [Host swaps](docs/guide/host-swaps.md)
 
 A hot swap closes a kept terminal's old `pty` and opens the new one, unless both are a `HandoffPseudoterminal`
 (`{ handoffVersion, handoff(), adopt(state, dimensions) }` on top of `Pseudoterminal`) of one version: then the running
@@ -493,7 +493,7 @@ Types: `Extension`, `Command`, `WebviewViewRegistration`, `CustomEditorRegistrat
 
 ### Web requests
 
-In `dev`, a host module's bare `fetch` outlives hot swaps (README, "Web requests across hot swaps"). `defineRequest`
+In `dev`, a host module's bare `fetch` outlives hot swaps ([Web requests across hot swaps](docs/guide/web-apis.md)). `defineRequest`
 makes an entrypoint whose handler gets each response, in the version that runs when it arrives:
 
 ```ts
@@ -550,7 +550,7 @@ Also: `preview` (HTML until the page calls `removePreview`), `pageHtml`, `pageOp
 A page gets a strict Content Security Policy and the built pages as its local files. `csp` (`PageCsp`: `connect?`,
 `img?`, `font?`, `media?`, `frame?`, one source in each entry) adds sources, and `options` (`PageOptions`: VS Code's
 `WebviewOptions` without `enableScripts`) adds to the webview's own; further `localResourceRoots` join the pages'. Under
-`dev` an edit of either applies to an open page in its document (README, "State across hot swaps").
+`dev` an edit of either applies to an open page in its document ([State across hot swaps](docs/guide/web-apis.md)).
 
 | Type                 | Fields                                                                                                                   |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------ |
@@ -570,7 +570,7 @@ after the last. `PageInset.line` is VS Code's own number, the line the inset is 
 With `isSticky`, `height` is the most the inset takes: the code in `lines` gets the room first (never leaving the inset
 under a third of the visible lines), and `PageInset.height` is the height in use. VS Code cannot move an inset, so each
 move loads the page anew with the state it kept through `setState`, showing a picture of the old page meanwhile
-(README, "What a move does")
+([What a move does](docs/guide/entrypoints.md))
 
 `PAGES_OUT_FOLDER` (`out/pages`) is where `build` writes the pages
 
@@ -1178,7 +1178,7 @@ export default defineTypeScriptPlugin({
 read from it
 
 - A `main` ending in `.mjs` makes `build` write the Node host's bundle as an ES module, from VS Code 1.100; `browser`
-  stays CommonJS (README, "ES module extensions")
+  stays CommonJS ([ES module extensions](docs/guide/extension-kinds.md))
 - Files named by `snippets`, `grammars`, `themes`, `iconThemes`, `productIconThemes` and walkthrough media must exist
   (an error stops `build`); `extensionKind` is `ui`, `workspace` or `web`; `enabledApiProposals` are names (the Marketplace
   refuses such an extension); `capabilities.untrustedWorkspaces` needs a `description` unless it is `true`
@@ -1187,11 +1187,11 @@ read from it
   `onLanguageModelTool:<name>`, `onWebviewPanel:<viewType>`), and menus or keybindings that run an own command nobody provides
 - `"browser": "./out/web.cjs"` is the web extension host's entry ([Web extensions](#web-extensions))
 - `dev` swaps every contribution, and the files it names, without a reload: they live in companion extensions without
-  code, which VS Code adds and removes while it runs (README, "Contributions"). The installed copy itself holds only
+  code, which VS Code adds and removes while it runs ([Contributions](docs/guide/manifest.md)). The installed copy itself holds only
   `markdown.markdownItPlugins` and `chatSessions`; `context.extension.packageJSON.contributes` is the source's (without
   `typescriptServerPlugins`, with `markdown.markdownItPlugins` always), as is that of `extensions.getExtension(ownId)`;
   `context.extensionMode` is `Development`
-- Other keys apply live where VS Code allows, and `dev` says in one line what does not (README, "Manifest"). The limits:
+- Other keys apply live where VS Code allows, and `dev` says in one line what does not ([Manifest](docs/guide/manifest.md)). The limits:
   a remote window keeps the extension host VS Code picked by `extensionKind` when it added the extension; your code can call a new
   proposed API at once, while a contribution VS Code gates on one needs it started with `--enable-proposed-api`; the window's own copy of the manifest (Running Extensions, the trust
   banner) stays until a window reload; with `lazyActivation`, changed events add an extension that no window has activated anew; a new `name` or
