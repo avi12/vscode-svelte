@@ -1,55 +1,59 @@
-/* What `Select` and `TreeSelect` share: the closed control, and the box of the list it opens */
-.vscode-svelte-input.vscode-svelte-dropdown {
-  width: var(--vscode-svelte-select-width, 100%);
-  max-width: var(--vscode-svelte-select-max-width, 100%);
-  height: 26px;
-  border-color: var(--vscode-dropdown-border, var(--vscode-contrastBorder, transparent));
-  background: var(--vscode-dropdown-background);
-  color: var(--vscode-dropdown-foreground);
-  cursor: pointer;
-}
+@layer vscode-svelte {
+  /* What `Select` and `TreeSelect` share: the closed control, and the box of the list it opens */
+  .vscode-svelte-input.vscode-svelte-dropdown {
+    width: var(--vscode-svelte-select-width, 100%);
+    max-width: var(--vscode-svelte-select-max-width, 100%);
+    height: 26px;
+    border-color: var(--vscode-dropdown-border, var(--vscode-contrastBorder, transparent));
+    background: var(--vscode-dropdown-background);
+    color: var(--vscode-dropdown-foreground);
+    cursor: pointer;
+  }
 
-/* The list takes the room above or below the control, whichever is larger, and scrolls in it: it never covers the
-   control, however small the page */
-.vscode-svelte-list,
-select.vscode-svelte-dropdown::picker(select) {
-  box-sizing: border-box;
-  overflow-y: auto;
-  min-width: anchor-size(width);
-  max-height: min(calc(100% - 4px), 30em);
-  margin: 0;
-  margin-block: 2px;
-  padding-block: 4px;
-  padding-inline: 0;
-  border: 1px solid var(--vscode-menu-border, var(--vscode-widget-border, var(--vscode-contrastBorder, transparent)));
-  border-radius: 5px;
-  background: var(--vscode-dropdown-listBackground, var(--vscode-dropdown-background));
-  color: var(--vscode-dropdown-foreground);
-  box-shadow: 0 2px 8px var(--vscode-widget-shadow, transparent);
-  position-area: var(--vscode-svelte-select-list-area, block-end span-inline-end);
-  position-try-fallbacks:
-    flip-block,
-    flip-inline,
-    flip-block flip-inline;
-  position-try-order: most-block-size;
+  /* The list takes the room above or below the control, whichever is larger, and scrolls in it: it never covers the
+     control, however small the page */
+  .vscode-svelte-list,
+  select.vscode-svelte-dropdown::picker(select) {
+    box-sizing: border-box;
+    overflow-y: auto;
+    min-width: anchor-size(width);
+    max-height: min(calc(100% - 4px), 30em);
+    margin: 0;
+    margin-block: 2px;
+    padding-block: 4px;
+    padding-inline: 0;
+    border: 1px solid var(--vscode-menu-border, var(--vscode-widget-border, var(--vscode-contrastBorder, transparent)));
+    border-radius: 5px;
+    background: var(--vscode-dropdown-listBackground, var(--vscode-dropdown-background));
+    color: var(--vscode-dropdown-foreground);
+    box-shadow: 0 2px 8px var(--vscode-widget-shadow, transparent);
+    position-area: var(--vscode-svelte-select-list-area, block-end span-inline-end);
+    position-try-fallbacks:
+      flip-block,
+      flip-inline,
+      flip-block flip-inline;
+    position-try-order: most-block-size;
 
-  /* The standard properties off, which the page may have set, for the bar below to apply */
-  scrollbar-color: auto;
-  scrollbar-width: auto;
-}
+    /* The standard properties off, which the page may have set, for the bar below to apply */
+    scrollbar-color: auto;
+    scrollbar-width: auto;
+  }
 
-/* A bar that is always seen: many themes draw VS Code's slider too faint to tell that a list goes on */
-.vscode-svelte-list::-webkit-scrollbar,
-select.vscode-svelte-dropdown::picker(select)::-webkit-scrollbar {
-  width: 10px;
-}
+  /* A bar that is always seen: many themes draw VS Code's slider too faint to tell that a list goes on */
+  .vscode-svelte-list::-webkit-scrollbar {
+    width: 10px;
+  }
 
-.vscode-svelte-list::-webkit-scrollbar-thumb,
-select.vscode-svelte-dropdown::picker(select)::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--vscode-dropdown-foreground) 40%, transparent);
-}
+  .vscode-svelte-list::-webkit-scrollbar-thumb {
+    background: color-mix(in srgb, var(--vscode-dropdown-foreground) 40%, transparent);
+  }
 
-.vscode-svelte-list::-webkit-scrollbar-thumb:hover,
-select.vscode-svelte-dropdown::picker(select)::-webkit-scrollbar-thumb:hover {
-  background: color-mix(in srgb, var(--vscode-dropdown-foreground) 60%, transparent);
+  .vscode-svelte-list::-webkit-scrollbar-thumb:hover {
+    background: color-mix(in srgb, var(--vscode-dropdown-foreground) 60%, transparent);
+  }
+
+  /* The select's list takes the standard property: the minifier cannot read a scrollbar of `::picker(select)` */
+  select.vscode-svelte-dropdown::picker(select) {
+    scrollbar-color: color-mix(in srgb, var(--vscode-dropdown-foreground) 40%, transparent) transparent;
+  }
 }

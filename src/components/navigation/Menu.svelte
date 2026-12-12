@@ -109,42 +109,44 @@
 </div>
 
 <style>
-  .vscode-svelte-menu {
-    position: fixed;
-    inset: auto;
-    overflow-y: auto;
-    min-width: var(--vscode-svelte-menu-min-width, max(14em, anchor-size(width)));
-    max-width: var(--vscode-svelte-menu-max-width, min(24em, calc(100vw - 16px)));
-    max-height: var(--vscode-svelte-menu-max-height, min(60vh, 28em));
-    margin: 0;
-    padding: 4px;
-    border:
-      1px solid
-      var(--vscode-svelte-menu-border-color, var(--vscode-menu-border, var(--vscode-contrastBorder, rgb(128 128 128 / 0.35))));
-    border-radius: var(--vscode-svelte-menu-radius, 4px);
-    background: var(--vscode-svelte-menu-background, var(--vscode-menu-background));
-    color: var(--vscode-svelte-menu-foreground, var(--vscode-menu-foreground, var(--vscode-foreground)));
-    font-family: var(--vscode-svelte-font-family, var(--vscode-font-family));
-    font-size: var(--vscode-svelte-font-size, var(--vscode-font-size));
-    white-space: nowrap;
-    box-shadow: 0 2px 8px var(--vscode-widget-shadow, transparent);
-    position-anchor: auto;
-    position-try-fallbacks: flip-block, flip-inline;
-  }
+  @layer vscode-svelte {
+    .vscode-svelte-menu {
+      position: fixed;
+      inset: auto;
+      overflow-y: auto;
+      min-width: var(--vscode-svelte-menu-min-width, max(14em, anchor-size(width)));
+      max-width: var(--vscode-svelte-menu-max-width, min(24em, calc(100vw - 16px)));
+      max-height: var(--vscode-svelte-menu-max-height, min(60vh, 28em));
+      margin: 0;
+      padding: 4px;
+      border:
+        1px solid
+        var(--vscode-svelte-menu-border-color, var(--vscode-menu-border, var(--vscode-contrastBorder, rgb(128 128 128 / 0.35))));
+      border-radius: var(--vscode-svelte-menu-radius, 4px);
+      background: var(--vscode-svelte-menu-background, var(--vscode-menu-background));
+      color: var(--vscode-svelte-menu-foreground, var(--vscode-menu-foreground, var(--vscode-foreground)));
+      font-family: var(--vscode-svelte-font-family, var(--vscode-font-family));
+      font-size: var(--vscode-svelte-font-size, var(--vscode-font-size));
+      white-space: nowrap;
+      box-shadow: 0 2px 8px var(--vscode-widget-shadow, transparent);
+      position-anchor: auto;
+      position-try-fallbacks: flip-block, flip-inline;
+    }
 
-  .down {
-    top: calc(anchor(bottom) + 4px);
-  }
+    .down {
+      top: calc(anchor(bottom) + 4px);
+    }
 
-  .up {
-    bottom: calc(anchor(top) + 4px);
-  }
+    .up {
+      bottom: calc(anchor(top) + 4px);
+    }
 
-  .start {
-    left: anchor(left);
-  }
+    .start {
+      left: anchor(left);
+    }
 
-  .end {
-    right: anchor(right);
+    .end {
+      right: anchor(right);
+    }
   }
 </style>

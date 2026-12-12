@@ -4,7 +4,9 @@
   import "#components/base.css";
 
   interface Props {
-    label: string;
+    label?: string | undefined;
+    /** The label's content, in place of `label`. */
+    children?: Snippet | undefined;
     /** Keeps the label for assistive technology only. */
     hideLabel?: boolean | undefined;
     description?: string | undefined;
@@ -18,7 +20,7 @@
     }]>;
   }
 
-  const { label, hideLabel, description, error, control }: Props = $props();
+  const { label, children, hideLabel, description, error, control }: Props = $props();
 
   const id = $props.id();
   const messageIds = {
@@ -29,7 +31,8 @@
 </script>
 
 <div class="field">
-  <label class={{ "vscode-svelte-visually-hidden": hideLabel }} for={id}>{label}</label>
+  <label class={{ "vscode-svelte-visually-hidden": hideLabel }} for={id}>{#if children}
+    {@render children()}{:else}{label}{/if}</label>
   {#if description}
     <span id={messageIds.description} class="description">{description}</span>
   {/if}
@@ -40,29 +43,31 @@
 </div>
 
 <style>
-  .field {
-    position: relative;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 4px;
-    min-width: 0;
-    color: var(--vscode-foreground);
-    font-family: var(--vscode-font-family);
-    font-size: var(--vscode-font-size);
-  }
+  @layer vscode-svelte {
+    .field {
+      position: relative;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 4px;
+      min-width: 0;
+      color: var(--vscode-foreground);
+      font-family: var(--vscode-font-family);
+      font-size: var(--vscode-font-size);
+    }
 
-  label {
-    font-weight: 600;
-  }
+    label {
+      font-weight: 600;
+    }
 
-  .description {
-    color: var(--vscode-descriptionForeground);
-  }
+    .description {
+      color: var(--vscode-descriptionForeground);
+    }
 
-  .error {
-    padding: 3px 6px;
-    border: 1px solid var(--vscode-inputValidation-errorBorder);
-    background: var(--vscode-inputValidation-errorBackground);
-    color: var(--vscode-inputValidation-errorForeground, var(--vscode-foreground));
+    .error {
+      padding: 3px 6px;
+      border: 1px solid var(--vscode-inputValidation-errorBorder);
+      background: var(--vscode-inputValidation-errorBackground);
+      color: var(--vscode-inputValidation-errorForeground, var(--vscode-foreground));
+    }
   }
 </style>

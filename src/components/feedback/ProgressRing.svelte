@@ -15,45 +15,47 @@
 </svg>
 
 <style>
-  .ring {
-    flex: none;
-    width: var(--vscode-svelte-progress-ring-size, 16px);
-    height: var(--vscode-svelte-progress-ring-size, 16px);
-    animation: spin var(--vscode-svelte-progress-ring-duration, 1500ms) linear infinite;
-  }
-
-  circle {
-    fill: none;
-    stroke-width: var(--vscode-svelte-progress-ring-width, 2px);
-    r: var(--vscode-svelte-progress-ring-radius, 6px);
-  }
-
-  .track {
-    stroke: var(--vscode-svelte-progress-ring-track, transparent);
-  }
-
-  .arc {
-    stroke: var(--vscode-svelte-progress-ring-color, var(--vscode-progressBar-background));
-    stroke-dasharray: var(--vscode-svelte-progress-ring-dasharray, 64 36);
-    stroke-dashoffset: var(--vscode-svelte-progress-ring-dashoffset, 0);
-    stroke-linecap: var(--vscode-svelte-progress-ring-linecap, round);
-  }
-
-  @keyframes spin {
-    to {
-      rotate: 360deg;
+  @layer vscode-svelte {
+    @keyframes spin {
+      to {
+        rotate: 360deg;
+      }
     }
-  }
 
-  @media (prefers-reduced-motion: reduce) {
+    @media (prefers-reduced-motion: reduce) {
+      .ring {
+        animation: none;
+      }
+    }
+
+    @media (forced-colors: active) {
+      .arc {
+        stroke: CanvasText;
+      }
+    }
+
     .ring {
-      animation: none;
+      flex: none;
+      width: var(--vscode-svelte-progress-ring-size, 16px);
+      height: var(--vscode-svelte-progress-ring-size, 16px);
+      animation: spin var(--vscode-svelte-progress-ring-duration, 1500ms) linear infinite;
     }
-  }
 
-  @media (forced-colors: active) {
+    circle {
+      fill: none;
+      stroke-width: var(--vscode-svelte-progress-ring-width, 2px);
+      r: var(--vscode-svelte-progress-ring-radius, 6px);
+    }
+
+    .track {
+      stroke: var(--vscode-svelte-progress-ring-track, transparent);
+    }
+
     .arc {
-      stroke: CanvasText;
+      stroke: var(--vscode-svelte-progress-ring-color, var(--vscode-progressBar-background));
+      stroke-dasharray: var(--vscode-svelte-progress-ring-dasharray, 64 36);
+      stroke-dashoffset: var(--vscode-svelte-progress-ring-dashoffset, 0);
+      stroke-linecap: var(--vscode-svelte-progress-ring-linecap, round);
     }
   }
 </style>

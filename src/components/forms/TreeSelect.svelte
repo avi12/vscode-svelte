@@ -122,7 +122,10 @@
       return;
     }
 
-    value = option.value;
+    if (!option.isAction) {
+      value = option.value;
+    }
+
     onselect?.(option.value);
     close();
   }
@@ -214,78 +217,80 @@
 </div>
 
 <style>
-  .trigger {
-    display: inline-flex;
-    gap: 6px;
-    align-items: center;
-  }
+  @layer vscode-svelte {
+    .trigger {
+      display: inline-flex;
+      gap: 6px;
+      align-items: center;
+    }
 
-  .text {
-    flex: 1;
-    overflow: hidden;
-    min-width: 0;
-    text-align: start;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
+    .text {
+      flex: 1;
+      overflow: hidden;
+      min-width: 0;
+      text-align: start;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
 
-  .chevron {
-    flex: none;
-    width: 5px;
-    height: 5px;
-    margin-block-end: 3px;
-    margin-inline-end: 2px;
-    border-block-end: 1px solid;
-    border-inline-end: 1px solid;
-    rotate: 45deg;
-  }
+    .chevron {
+      flex: none;
+      width: 5px;
+      height: 5px;
+      margin-block-end: 3px;
+      margin-inline-end: 2px;
+      border-block-end: 1px solid;
+      border-inline-end: 1px solid;
+      rotate: 45deg;
+    }
 
-  /* Anchored to the button that opens it, which `popovertarget` names */
-  .list {
-    position: fixed;
-    font-family: var(--vscode-svelte-font-family, var(--vscode-font-family));
-    font-size: var(--vscode-svelte-font-size, var(--vscode-font-size));
-    position-anchor: auto;
-  }
+    /* Anchored to the button that opens it, which `popovertarget` names */
+    .list {
+      position: fixed;
+      font-family: var(--vscode-svelte-font-family, var(--vscode-font-family));
+      font-size: var(--vscode-svelte-font-size, var(--vscode-font-size));
+      position-anchor: auto;
+    }
 
-  /* Stays in view while the list scrolls under it; the offsets cover the list's own padding */
-  .search {
-    position: sticky;
-    inset-block-start: -4px;
-    z-index: 1;
-    margin-block-start: -4px;
-    padding: 4px;
-    background: var(--vscode-dropdown-listBackground, var(--vscode-dropdown-background));
-  }
+    /* Stays in view while the list scrolls under it; the offsets cover the list's own padding */
+    .search {
+      position: sticky;
+      inset-block-start: -4px;
+      z-index: 1;
+      margin-block-start: -4px;
+      padding: 4px;
+      background: var(--vscode-dropdown-listBackground, var(--vscode-dropdown-background));
+    }
 
-  .magnifier {
-    position: absolute;
-    inset-block: 0;
-    inset-inline-start: 11px;
-    width: 14px;
-    height: 14px;
-    margin-block: auto;
-    color: var(--vscode-input-placeholderForeground);
-    pointer-events: none;
-  }
+    .magnifier {
+      position: absolute;
+      inset-block: 0;
+      inset-inline-start: 11px;
+      width: 14px;
+      height: 14px;
+      margin-block: auto;
+      color: var(--vscode-input-placeholderForeground);
+      pointer-events: none;
+    }
 
-  .search input {
-    padding-inline-start: 25px;
-  }
+    .search input {
+      padding-inline-start: 25px;
+    }
 
-  output {
-    display: block;
-  }
+    output {
+      display: block;
+    }
 
-  .empty {
-    display: block;
-    padding-block: 2px;
-    padding-inline: 8px;
-    color: var(--vscode-descriptionForeground);
-  }
+    .empty {
+      display: block;
+      padding-block: 2px;
+      padding-inline: 8px;
+      color: var(--vscode-descriptionForeground);
+    }
 
-  /* A row scrolled to stops below the search box, not under it */
-  .search ~ :global(ul) {
-    --vscode-svelte-tree-scroll-margin: 36px;
+    /* A row scrolled to stops below the search box, not under it */
+    .search ~ :global(ul) {
+      --vscode-svelte-tree-scroll-margin: 36px;
+    }
   }
 </style>

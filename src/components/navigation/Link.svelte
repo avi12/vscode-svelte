@@ -27,15 +27,17 @@
 >{@render children()}</a>
 
 <style>
-  /* A link reads in the size and line of the text it sits in */
-  a {
-    color: var(--vscode-svelte-link-foreground, var(--vscode-textLink-foreground));
-    font: inherit;
-    text-decoration: underline;
-  }
+  @layer vscode-svelte {
+    /* A link reads in the size and line of the text it sits in */
+    a {
+      color: var(--vscode-svelte-link-foreground, var(--vscode-textLink-foreground));
+      font: inherit;
+      text-decoration: underline;
+    }
 
-  a:hover,
-  a:active {
-    color: var(--vscode-svelte-link-active-foreground, var(--vscode-textLink-activeForeground));
+    a:hover,
+    a:active {
+      color: var(--vscode-svelte-link-active-foreground, var(--vscode-textLink-activeForeground));
+    }
   }
 </style>

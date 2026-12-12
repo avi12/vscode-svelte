@@ -1,20 +1,23 @@
 <script generics="TabId extends string" lang="ts">
   import type { Snippet } from "svelte";
+  import type { HTMLAttributes } from "svelte/elements";
 
   import "#components/base.css";
   import Badge from "#components/feedback/Badge.svelte";
   import type { TabItem } from "#components/options.ts";
 
-  interface Props {
+  interface Props extends Omit<HTMLAttributes<HTMLDivElement>, "children"> {
     /** What the tabs switch between, for assistive technology. */
     label: string;
     tabs: readonly TabItem<TabId>[];
     selected?: TabId | undefined;
+    /** Draws a tab's content, in place of its `label`. */
+    tab?: Snippet<[TabItem<TabId>]> | undefined;
     /** The selected tab's content. */
     panel: Snippet<[TabId]>;
   }
 
-  let { label, tabs, selected = $bindable(), panel }: Props = $props();
+  let { label, tabs, selected = $bindable(), tab: content, panel, class: className, ...rest }: Props = $props();
 
   const id = $props.id();
   const current = $derived(tabs.find(tab => tab.id === selected) ?? tabs[0]);
@@ -42,7 +45,7 @@
   }
 </script>
 
-<div class="list" aria-label={label} role="tablist">
+<div {...rest} class={["list", className]} aria-label={label} role="tablist">
   {#each tabs as tab (tab.id)}
     {@const isSelected = tab.id === current?.id}
     <button
@@ -56,7 +59,8 @@
       tabindex={isSelected ? 0 : -1}
       type="button"
     >
-      {tab.label}
+      {#if content}
+        {@render content(tab)}{:else}{tab.label}{/if}
       {#if tab.badge !== undefined}
         <Badge>{tab.badge}</Badge>
       {/if}
@@ -70,41 +74,47 @@
 {/if}
 
 <style>
-  .list {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 16px;
-    border-block-end: 1px solid var(--vscode-panel-border, transparent);
-  }
+  @layer vscode-svelte {
+    @media (forced-colors: active) {
+      [aria-selected="true"] {
+        border-block-end: 2px solid Highlight;
+      }
+    }
 
-  button {
-    display: inline-flex;
-    gap: 4px;
-    align-items: center;
-    padding: 6px 0;
-    border: 0;
-    border-block-end: 1px solid transparent;
-    background: none;
-    color: var(--vscode-panelTitle-inactiveForeground, var(--vscode-foreground));
-    cursor: pointer;
-  }
+    .list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      border-block-end: 1px solid var(--vscode-panel-border, transparent);
+      font-family: var(--vscode-svelte-font-family, var(--vscode-font-family));
+      font-size: var(--vscode-svelte-font-size, var(--vscode-font-size));
+      line-height: var(--vscode-svelte-line-height, 1.4);
+    }
 
-  button:hover,
-  [aria-selected="true"] {
-    color: var(--vscode-panelTitle-activeForeground, var(--vscode-foreground));
-  }
+    button {
+      display: inline-flex;
+      gap: 4px;
+      align-items: center;
+      padding: 6px 0;
+      border: 0;
+      border-block-end: 1px solid transparent;
+      background: none;
+      color: var(--vscode-panelTitle-inactiveForeground, var(--vscode-foreground));
+      font: inherit;
+      cursor: pointer;
+    }
 
-  [aria-selected="true"] {
-    border-block-end-color: var(--vscode-panelTitle-activeBorder, var(--vscode-focusBorder));
-  }
-
-  .panel {
-    padding-block: 12px;
-  }
-
-  @media (forced-colors: active) {
+    button:hover,
     [aria-selected="true"] {
-      border-block-end: 2px solid Highlight;
+      color: var(--vscode-panelTitle-activeForeground, var(--vscode-foreground));
+    }
+
+    [aria-selected="true"] {
+      border-block-end-color: var(--vscode-panelTitle-activeBorder, var(--vscode-focusBorder));
+    }
+
+    .panel {
+      padding-block: 12px;
     }
   }
 </style>
