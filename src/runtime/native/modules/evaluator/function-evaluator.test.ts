@@ -2,7 +2,14 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { test } from "node:test";
 
-import { FUNCTION_EPILOGUE, FUNCTION_PROLOGUE, functionEvaluator } from "./function-evaluator.ts";
+import {
+  FUNCTION_EPILOGUE,
+  FUNCTION_PROLOGUE,
+  functionEvaluator,
+  MODULE_FORMAT_ENV,
+  ModuleFormat,
+  moduleFormatOfEnvironment
+} from "./function-evaluator.ts";
 import type { FunctionVersion } from "./function-evaluator.ts";
 
 const SELF = new URL("./function-evaluator.ts", import.meta.url).href;
@@ -54,7 +61,7 @@ function harness(fixtures: Fixtures) {
       sources.delete(url);
       return source;
     },
-    external: async specifier => ({ specifier })
+    external: async ({ specifier }) => ({ specifier })
   });
   return {
     evaluator,
@@ -199,6 +206,75 @@ __vite_ssr_exportName__("later", () => later);`,
   );
 });
 
+test("a package or builtin imports natively, from the version's own file", async () => {
+  const { evaluator } = harness({
+    "/m.ts": `
+const path = await __vite_ssr_import__("node:path");
+__vite_ssr_exportName__("sep", () => path.sep);`
+  });
+  const withDefault = functionEvaluator({
+    isProject: specifier => specifier.startsWith("/"),
+    versionOf: async id => ({
+      id,
+      url: `file://${id}?v=1`,
+      file: id
+    }),
+    takeSource: () =>
+      FUNCTION_PROLOGUE +
+      'const path = await __vite_ssr_import__("node:path");__vite_ssr_exportName__("sep", () => path.sep);' +
+      FUNCTION_EPILOGUE
+  });
+  assert.ok(
+    ["/", "\\"].includes(
+      String(
+        member({
+          exported: await withDefault.importModule("/m.ts"),
+          name: "sep"
+        })
+      )
+    )
+  );
+  assert.notEqual(evaluator, undefined);
+});
+
+// The output of hot-core's function format (its tests/fixtures/function-format), as the server writes it: the exports
+// come first, as getters, before the imports and the code
+test("hot-core's own output runs: hoisted exports, a cycle through a function, and dynamic import", async () => {
+  const { evaluator } = harness({
+    "/project/a.js": `__vite_ssr_exportName__("early", () => early);__vite_ssr_exportName__("late", () => late);const __vite_ssr_import_0__ = await __vite_ssr_import__("/project/b.js", {"importedNames":["other"]});
+function early() { return (0,__vite_ssr_import_0__.other)(); }
+const late = early;`,
+    "/project/b.js": `__vite_ssr_exportName__("other", () => other);const __vite_ssr_import_0__ = await __vite_ssr_import__("/project/a.js", {"importedNames":["late"]});
+function other() { return typeof __vite_ssr_import_0__.late; }`,
+    "/project/m.js": `__vite_ssr_exportName__("url", () => url);__vite_ssr_exportName__("later", () => later);const url = __vite_ssr_import_meta__.url;
+__vite_ssr_import_meta__.hot?.accept();
+const later = await __vite_ssr_dynamic_import__("/project/a.js");`
+  });
+  const entry = await evaluator.importModule("/project/a.js");
+  // b ran while a was still before its `late`: through the cycle, `late` is a function declared above its use
+  assert.equal(
+    callMember({
+      exported: entry,
+      name: "early"
+    }),
+    "function"
+  );
+  const meta = await evaluator.importModule("/project/m.js");
+  assert.equal(
+    member({
+      exported: meta,
+      name: "url"
+    }),
+    "file:///project/m.js?v=3"
+  );
+  assert.ok(
+    member({
+      exported: meta,
+      name: "later"
+    })
+  );
+});
+
 test("an edited module runs its new code, and importing it again does not rerun the one that did not change", async () => {
   const fixtures: Fixtures = {
     "/m.ts": `__vite_ssr_exportName__("v", () => 1);`
@@ -252,8 +328,7 @@ const evaluator = functionEvaluator({
     }
     return versions.get(id);
   },
-  takeSource: url => { const source = sources.get(url); sources.delete(url); return source; },
-  external: async () => ({})
+  takeSource: url => { const source = sources.get(url); sources.delete(url); return source; }
 });
 const held = [];
 for (let edit = 0; edit < 200; edit++) {
@@ -275,4 +350,10 @@ process.stdout.write(String(held.filter(ref => ref.deref() !== undefined).length
     }
   });
   assert.ok(Number(output) <= 2, `${output} versions still held`);
+});
+
+test("the environment picks native modules only when it says so", () => {
+  assert.equal(moduleFormatOfEnvironment({}), ModuleFormat.FUNCTION);
+  assert.equal(moduleFormatOfEnvironment({ [MODULE_FORMAT_ENV]: "function" }), ModuleFormat.FUNCTION);
+  assert.equal(moduleFormatOfEnvironment({ [MODULE_FORMAT_ENV]: "native" }), ModuleFormat.NATIVE);
 });

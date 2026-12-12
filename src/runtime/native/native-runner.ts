@@ -11,6 +11,8 @@ import type * as esModuleLexerTypes from "es-module-lexer";
 
 import { importFromFolder } from "#runtime/host/import-from-folder.ts";
 import { describeError } from "#runtime/host/log.ts";
+import { ModuleFormat, moduleFormatOfEnvironment } from "#runtime/native/modules/evaluator/function-evaluator.ts";
+import { functionImportsOf } from "#runtime/native/modules/evaluator/function-imports.ts";
 import { RetainedLimit, retainedVersions } from "#runtime/native/modules/retained.ts";
 import { dependencyFiles } from "#runtime/require-hook.ts";
 
@@ -47,12 +49,23 @@ export async function createNativeRunner(parts: RunnerParts) {
 
   const started: PromiseWithResolvers<void> = Promise.withResolvers();
 
+  const moduleFormat = moduleFormatOfEnvironment(process.env);
+
   function fetchCode(id: string) {
     return session.fetchCode(id);
   }
 
   /** The specifiers of a module's imports, those of `import()` or all the others. */
   function specifiers(isDynamic: boolean) {
+    // The function format has no `import` statements left for the lexer to see
+    if (moduleFormat === ModuleFormat.FUNCTION) {
+      return (code: string) =>
+        functionImportsOf({
+          code,
+          isDynamic
+        });
+    }
+
     return (code: string) =>
       lexer.parse(code)[0].flatMap(({ type, specifier }) => {
         const isWanted = (type === "dynamic") === isDynamic;
@@ -72,6 +85,7 @@ export async function createNativeRunner(parts: RunnerParts) {
   const graph = createModuleGraph({
     hot,
     onLoaded: retained.loaded,
+    format: moduleFormat,
     fetchCode,
     staticOf: specifiers(false),
     dynamicOf: specifiers(true),
@@ -130,7 +144,8 @@ export async function createNativeRunner(parts: RunnerParts) {
       options,
       root,
       entry,
-      isCompilingScripts
+      isCompilingScripts,
+      moduleFormat
     }),
     root,
     z,

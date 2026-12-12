@@ -4,7 +4,7 @@
 // getters), the contract `vite/module-runner`'s evaluator runs; the registry keeps one record per module, the newest
 
 import path from "node:path";
-import { compileFunction } from "node:vm";
+import { compileFunction, constants } from "node:vm";
 
 /** How a host module's code is evaluated. */
 export const ModuleFormat = {
@@ -16,6 +16,14 @@ export const ModuleFormat = {
 
 /** A value of {@link ModuleFormat}. */
 export type ModuleFormat = (typeof ModuleFormat)[keyof typeof ModuleFormat];
+
+/** The environment variable that picks the format, so a developer can compare them: `native` or `function`. */
+export const MODULE_FORMAT_ENV = "VSCODE_SVELTE_MODULE_FORMAT";
+
+/** The format the environment asks for: the function format, unless it asks for native modules. */
+export function moduleFormatOfEnvironment(environment: NodeJS.ProcessEnv) {
+  return environment[MODULE_FORMAT_ENV] === ModuleFormat.NATIVE ? ModuleFormat.NATIVE : ModuleFormat.FUNCTION;
+}
 
 /** The names Vite's ssrTransform gives what the transformed code reaches, in the order the function takes them. */
 const HELPERS = [
@@ -51,8 +59,11 @@ interface EvaluatorParts {
   versionOf: (id: string) => Promise<FunctionVersion>;
   /** The code of a version the evaluator has not run, prologue and epilogue included; taken once. */
   takeSource: (url: string) => string | undefined;
-  /** What a specifier that is not a project file answers: `vscode`, a tracked builtin, a package. */
-  external: (specifier: string) => Promise<unknown>;
+  /**
+   * What a specifier that is not a project file answers: `vscode`, a tracked builtin, a package. Imports natively as
+   * if from the version's own file by default, so the loader hooks and Node's resolution treat it as a native module.
+   */
+  external?: ((request: { specifier: string; version: FunctionVersion }) => Promise<unknown>) | undefined;
   /** Whether a specifier names a project file. */
   isProject: (specifier: string) => boolean;
   /** What a version's `import.meta.hot` is; nothing for one that does not use it. */
@@ -78,7 +89,7 @@ function isNamespace(value: unknown): value is Namespace {
  * const exported = await evaluator.importModule("/project/entry.ts");
  */
 export function functionEvaluator(parts: EvaluatorParts) {
-  const { versionOf, takeSource, external, isProject, hotOf } = parts;
+  const { versionOf, takeSource, external = importFrom, isProject, hotOf } = parts;
   const records: Map<string, ModuleRecord> = new Map();
 
   function evaluate({ version, chain }: { version: FunctionVersion; chain: ReadonlySet<string> }) {
@@ -113,12 +124,14 @@ export function functionEvaluator(parts: EvaluatorParts) {
         (specifier: string) =>
           importSpecifier({
             specifier,
-            chain: inner
+            chain: inner,
+            version
           }),
         (specifier: string) =>
           importSpecifier({
             specifier,
-            chain: new Set()
+            chain: new Set(),
+            version
           }),
         (namespace: unknown) =>
           exportAll({
@@ -154,13 +167,24 @@ export function functionEvaluator(parts: EvaluatorParts) {
     return record.exports;
   }
 
-  async function importSpecifier({ specifier, chain }: { specifier: string; chain: ReadonlySet<string> }) {
+  async function importSpecifier({
+    specifier,
+    chain,
+    version
+  }: {
+    specifier: string;
+    chain: ReadonlySet<string>;
+    version: FunctionVersion;
+  }) {
     return isProject(specifier)
       ? importProject({
           id: specifier,
           chain
         })
-      : external(specifier);
+      : external({
+          specifier,
+          version
+        });
   }
 
   return {
@@ -173,6 +197,19 @@ export function functionEvaluator(parts: EvaluatorParts) {
     /** The version of each module that ran last, by id. */
     evaluatedUrls: () => new Map([...records].map(([id, record]) => [id, record.url]))
   };
+}
+
+/** `import()` as if written in the version's file: its URL is the referrer the loader hooks and Node resolve from. */
+function importFrom({ specifier, version }: { specifier: string; version: FunctionVersion }) {
+  const run: unknown = compileFunction("return import(specifier)", ["specifier"], {
+    filename: version.url,
+    importModuleDynamically: constants.USE_MAIN_CONTEXT_DEFAULT_LOADER
+  });
+  if (!(run instanceof Function)) {
+    throw new TypeError(`${version.url} could not import`);
+  }
+
+  return Promise.resolve(run(specifier));
 }
 
 function exportAll({ exports, namespace }: { exports: Namespace; namespace: unknown }) {

@@ -1,6 +1,7 @@
-// The host modules the native engine holds. Node evaluates each version under its own URL, the file's own with a
-// query, so `import.meta.url` stays right. Node never forgets a URL: a replaced version stays in memory until the
-// extension host ends
+// The host modules the native engine holds. By default each version runs as a function over code the server wrote in
+// the function format, so a replaced version is collected. With `VSCODE_SVELTE_MODULE_FORMAT=native` Node evaluates
+// each under its own URL, the file's own with a query, so `import.meta.url` stays right; Node never forgets a URL, so
+// a replaced version stays in memory until the extension host ends
 
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -10,6 +11,12 @@ import type { Handles } from "#runtime/live/handles/registry.ts";
 import type { PushedModule } from "#runtime/native/server/protocol.ts";
 import { processWide } from "#runtime/shared/process-wide.ts";
 
+import {
+  FUNCTION_EPILOGUE,
+  FUNCTION_PROLOGUE,
+  functionEvaluator,
+  ModuleFormat
+} from "./evaluator/function-evaluator.ts";
 import { graphHooks } from "./hooks.ts";
 import { hotPreamble, hotRegistry } from "./hot-context.ts";
 import type { createHotContexts } from "./hot-context.ts";
@@ -67,6 +74,8 @@ interface GraphParts {
   hot?: ReturnType<typeof createHotContexts>;
   /** Told of each version Node loads, which it keeps for good. */
   onLoaded?: ((source: string) => void) | undefined;
+  /** How versions are evaluated; native modules when none is given. */
+  format?: ModuleFormat | undefined;
 }
 
 /** The APIs of the graphs in this process, by token. */
@@ -94,6 +103,7 @@ export function createModuleGraph(parts: GraphParts) {
   const ownMark = `${VERSION_QUERY}${token}-`;
   const apiUrl = `${API_SCHEME}${token}`;
 
+  const isFunction = parts.format === ModuleFormat.FUNCTION;
   const versions: Map<string, Version> = new Map();
 
   const importers: Map<string, Set<string>> = new Map();
@@ -176,7 +186,8 @@ export function createModuleGraph(parts: GraphParts) {
       url,
       file: known
     });
-    const isHot = hot !== undefined && code.includes("import.meta.hot");
+    // A function-format module reaches `import.meta.hot` through the evaluator, which hands it its meta
+    const isHot = hot !== undefined && !isFunction && code.includes("import.meta.hot");
     const lead = [
       preamble,
       ownFetch
@@ -201,14 +212,14 @@ export function createModuleGraph(parts: GraphParts) {
           })
         : ""
     ].join("");
-    const source = lead + code;
+    const source = isFunction ? FUNCTION_PROLOGUE + lead + code + FUNCTION_EPILOGUE : lead + code;
     unloaded.set(url, source);
     traceModule({
       versionsOf: `${token}:${id}`,
       url,
       file: known,
       code: source,
-      preambleLength: lead.length
+      preambleLength: isFunction ? FUNCTION_PROLOGUE.length + lead.length : lead.length
     });
     versions.set(id, version);
     return version;
@@ -241,6 +252,19 @@ export function createModuleGraph(parts: GraphParts) {
     requests.set(id, request);
     return request;
   }
+
+  const evaluator = isFunction
+    ? functionEvaluator({
+        isProject,
+        versionOf,
+        takeSource(url) {
+          const source = unloaded.get(url);
+          unloaded.delete(url);
+          return source;
+        },
+        hotOf: id => hot?.contextOf(id)
+      })
+    : undefined;
 
   /**
    * Fetches whatever of a module and its imports is missing: Node's hooks are synchronous, so all of it comes
@@ -337,7 +361,7 @@ export function createModuleGraph(parts: GraphParts) {
           visited: new Set()
         });
         const { url } = await versionOf(id);
-        const exported = await import(url);
+        const exported = evaluator ? await evaluator.importModule(id) : await import(url);
         for (const version of tree) {
           settled.add(version);
           markRun(version.url);

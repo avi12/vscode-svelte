@@ -4,6 +4,7 @@ import { realpathSync } from "node:fs";
 import path from "node:path";
 
 import { HostTarget, MODULE_EXTENSIONS } from "#runtime/entrypoints/discover.ts";
+import { ModuleFormat } from "#runtime/native/modules/evaluator/function-evaluator.ts";
 import type { RunnerParts } from "#runtime/native/options.ts";
 
 import { PROTOCOL_FLAG, PROTOCOL_VERSION, SETTINGS_CHANGED } from "./protocol.ts";
@@ -37,12 +38,15 @@ export function serverArguments({
   options,
   root,
   entry,
-  isCompilingScripts
+  isCompilingScripts,
+  moduleFormat
 }: {
   options: RunnerParts["options"];
   root: string;
   entry: string;
   isCompilingScripts: boolean;
+  /** How the server writes modules; its own native modules when none is given. */
+  moduleFormat?: ModuleFormat | undefined;
 }) {
   const framework = realpathSync.native(path.join(options.packageFolder, "src"));
   // A linked vscode-svelte outside the extension folder is watched too
@@ -59,6 +63,7 @@ export function serverArguments({
     (options.defines ?? []).flatMap(([name, value]) => ["--define", `${name}=${value}`]),
     isOutside && !isInstalled ? ["--framework", framework] : [],
     isCompilingScripts ? ["--compile-scripts"] : [],
+    moduleFormat === ModuleFormat.FUNCTION ? ["--module-format", "function"] : [],
     // The server watches the settings, and prints this line once they differ
     ["--settings-changed", SETTINGS_CHANGED]
   ].flat();
