@@ -3,16 +3,30 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
+import type { TestContext } from "node:test";
 
 import { publishExtension } from "./command.ts";
 
 /** A ZIP with no entries: its end of central directory record alone. */
 const EMPTY_ZIP = Buffer.from("504b0506000000000000000000000000000000000000", "hex");
 
-test("publishing builds first, then passes the arguments on to vsce", async () => {
+/** An extension folder, which the plan runs in. */
+function extensionFolder(context: TestContext) {
+  const root = mkdtempSync(path.join(tmpdir(), "vscode-svelte-publish-"));
+  context.after(() =>
+    rmSync(root, {
+      recursive: true,
+      force: true
+    })
+  );
+  return root;
+}
+
+test("publishing builds first, then passes the arguments on to vsce", async context => {
+  const root = extensionFolder(context);
   const steps: unknown[] = [];
   const status = await publishExtension({
-    root: "extension",
+    root,
     vsceArguments: ["minor", "--pre-release"],
     async build() {
       steps.push("build");
@@ -28,17 +42,17 @@ test("publishing builds first, then passes the arguments on to vsce", async () =
   assert.deepEqual(steps, [
     "build",
     {
-      root: "extension",
+      root,
       args: ["publish", "--no-dependencies", "minor", "--pre-release"]
     }
   ]);
 });
 
-test("a failed build publishes nothing", async () => {
+test("a failed build publishes nothing", async context => {
   let isPublished = false;
   await assert.rejects(
     publishExtension({
-      root: "extension",
+      root: extensionFolder(context),
       vsceArguments: [],
       build: () => Promise.reject(new Error("broken")),
       async runVsce() {
@@ -52,13 +66,7 @@ test("a failed build publishes nothing", async () => {
 });
 
 test("with a TypeScript server plugin, the package is made first and published as made", async context => {
-  const root = mkdtempSync(path.join(tmpdir(), "vscode-svelte-publish-"));
-  context.after(() =>
-    rmSync(root, {
-      recursive: true,
-      force: true
-    })
-  );
+  const root = extensionFolder(context);
   const folder = path.join(root, "node_modules", "hints");
   mkdirSync(folder, { recursive: true });
   writeFileSync(path.join(folder, "index.js"), "");

@@ -1,33 +1,23 @@
 // `vscode-svelte test`: builds the extension and runs its integration tests, in a VS Code of their own, in the runner
 // `.vscode-test.*` configures, or in a web extension host
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 
 import type { runTests, runVSCodeCommand } from "@vscode/test-electron";
-import * as z from "zod";
 
 import { HostTarget } from "#runtime/entrypoints/discover.ts";
 import { isolatedVscode } from "#shared/isolated-vscode.ts";
-import { readManifest } from "#shared/manifest/manifest.ts";
 
-import { COMPILED_TESTS_FOLDER, compileTests } from "./compile.ts";
-import { DEFAULT_TESTS_FILE } from "./defaults.ts";
-import { runTool, TestTool, toolScript } from "./tools.ts";
+import { compileTests } from "./compile.ts";
+import { planTests } from "./plan.ts";
+import type { TestPlan } from "./plan.ts";
+import { runTool } from "./tools.ts";
 
-const DEFAULT_TYPESCRIPT_TESTS_FILE = "test/index.ts";
-/** The configurations of `@vscode/test-cli`, as it looks them up. */
-const CONFIG_FILES = [".vscode-test.js", ".vscode-test.cjs", ".vscode-test.mjs", ".vscode-test.json"];
-const TYPESCRIPT_FILE = /\.[cm]?tsx?$/u;
-const WORKSPACE_FILE_EXTENSION = ".code-workspace";
 /** Where downloaded VS Code builds are kept: outside the extension folder, so no package ships them. */
 const CACHE_FOLDER = path.join(homedir(), ".cache", "vscode-svelte", "vscode-test");
-/** The publisher of the extensions VS Code comes with, which no marketplace installs. */
-const BUILT_IN_PREFIX = "vscode.";
 /** VS Code may hold a file of its profile for a moment after it ends. */
 const REMOVAL_RETRIES = 3;
-
-const dependenciesSchema = z.object({ extensionDependencies: z.array(z.string()).optional() });
 
 /** What {@link runIntegrationTests} runs. */
 interface IntegrationTests {
@@ -61,37 +51,6 @@ async function downloadAndCommand(...parameters: Parameters<typeof runVSCodeComm
   return run(...parameters);
 }
 
-function dependenciesOf(root: string) {
-  const { extensionDependencies = [] } = readManifest({
-    folder: root,
-    schema: dependenciesSchema
-  });
-  return extensionDependencies.filter(id => !id.startsWith(BUILT_IN_PREFIX));
-}
-
-function testsFile({ root, tests }: IntegrationTests) {
-  const fallback = [DEFAULT_TESTS_FILE, DEFAULT_TYPESCRIPT_TESTS_FILE].find(file => existsSync(path.join(root, file)));
-  const file = path.resolve(root, tests ?? fallback ?? DEFAULT_TESTS_FILE);
-  if (!existsSync(file)) {
-    throw new Error(`No tests at ${file}; add a module that exports run(), or name one with --tests`);
-  }
-
-  return file;
-}
-
-function workspacePath({ root, workspace }: IntegrationTests) {
-  if (workspace === undefined) {
-    return undefined;
-  }
-
-  const resolved = path.resolve(root, workspace);
-  if (!existsSync(resolved)) {
-    throw new Error(`No workspace at ${resolved}`);
-  }
-
-  return resolved;
-}
-
 /** Removes what the run made, whether or not it passed. */
 function remove(folder: string) {
   rmSync(folder, {
@@ -102,10 +61,14 @@ function remove(folder: string) {
 }
 
 /** In a downloaded VS Code whose user data and extensions are temporary, so the user's own are never touched. */
-async function runOnDesktop(options: IntegrationTests) {
-  const { root, version, args = [], build } = options;
-  const file = testsFile(options);
-  const workspace = workspacePath(options);
+async function runOnDesktop({
+  options,
+  plan
+}: {
+  options: IntegrationTests;
+  plan: Extract<TestPlan, { mode: "desktop" }>;
+}) {
+  const { root, version, build } = options;
   await build();
   // The download makes only the version's own folder, so a first run needs the ones above it
   mkdirSync(CACHE_FOLDER, { recursive: true });
@@ -116,10 +79,9 @@ async function runOnDesktop(options: IntegrationTests) {
   };
   const { args: folders, env } = isolatedVscode(profile);
   try {
-    const dependencies = dependenciesOf(root);
-    if (dependencies.length > 0) {
+    if (plan.hasDependencies) {
       const { runVSCodeCommand: command = downloadAndCommand } = options;
-      await command([...dependencies.flatMap(id => ["--install-extension", id]), ...folders], {
+      await command([...plan.installArguments, ...folders], {
         ...download,
         spawn: {
           env: {
@@ -130,26 +92,20 @@ async function runOnDesktop(options: IntegrationTests) {
       });
     }
 
-    const extensionTestsPath = TYPESCRIPT_FILE.test(file)
+    const extensionTestsPath = plan.isTypescript
       ? await compileTests({
           root,
-          file,
-          host: HostTarget.NODE
+          file: plan.testsFile,
+          host: HostTarget.NODE,
+          compiled: plan.compiled
         })
-      : file;
+      : plan.testsFile;
     const { runTests: run = downloadAndRun } = options;
     return await run({
       ...download,
       extensionDevelopmentPath: root,
       extensionTestsPath,
-      launchArgs: [
-        // VS Code opens what comes first
-        ...(workspace === undefined ? [] : [workspace]),
-        ...folders,
-        // It would disable the dependencies too; the temporary folder holds nothing else
-        ...(dependencies.length > 0 ? [] : ["--disable-extensions"]),
-        ...args
-      ],
+      launchArgs: [...plan.launchBefore, ...folders, ...plan.launchAfter],
       extensionTestsEnv: {
         ...env,
         ELECTRON_RUN_AS_NODE: undefined
@@ -157,80 +113,79 @@ async function runOnDesktop(options: IntegrationTests) {
     });
   } finally {
     remove(profile);
-    remove(path.join(root, COMPILED_TESTS_FOLDER));
+    remove(plan.compiled.folder);
   }
 }
 
 /** In `@vscode/test-cli`, which reads the configurations and installs the dependencies itself. */
-async function runConfigured(options: IntegrationTests) {
-  const { root, version, workspace, args = [], build, runTool: run = runTool } = options;
-  if (workspace !== undefined) {
-    throw new Error("Name the workspace as `workspaceFolder` in .vscode-test, or run a --tests file");
-  }
-
-  const script = toolScript({
-    root,
-    tool: TestTool.CLI
-  });
+async function runConfigured({
+  options,
+  plan
+}: {
+  options: IntegrationTests;
+  plan: Extract<TestPlan, { mode: "configured" }>;
+}) {
+  const { root, build, runTool: run = runTool } = options;
   await build();
   return run({
     root,
-    script,
-    args: [...(version === undefined ? [] : ["--code-version", version]), ...args]
+    script: plan.script,
+    args: plan.args
   });
 }
 
 /** In a headless browser with `@vscode/test-web`. */
-async function runOnWeb(options: IntegrationTests) {
-  const { root, version, args = [], build, runTool: run = runTool } = options;
-  const file = testsFile(options);
-  const workspace = workspacePath(options);
-  if (workspace?.endsWith(WORKSPACE_FILE_EXTENSION)) {
-    throw new Error("A web extension host opens a workspace folder, not a .code-workspace file");
-  }
-
-  const script = toolScript({
-    root,
-    tool: TestTool.WEB
-  });
+async function runOnWeb({ options, plan }: { options: IntegrationTests; plan: Extract<TestPlan, { mode: "web" }> }) {
+  const { root, build, runTool: run = runTool } = options;
   await build();
   try {
-    const extensionTestsPath = await compileTests({
+    await compileTests({
       root,
-      file,
-      host: HostTarget.WEB
+      file: plan.testsFile,
+      host: HostTarget.WEB,
+      compiled: plan.compiled
     });
     return await run({
       root,
-      script,
-      args: [
-        "--headless",
-        `--extensionDevelopmentPath=${root}`,
-        `--extensionTestsPath=${extensionTestsPath}`,
-        ...(version === undefined ? [] : [`--quality=${version}`]),
-        ...dependenciesOf(root).map(id => `--extensionId=${id}`),
-        ...args,
-        // The folder is the one argument without a name
-        ...(workspace === undefined ? [] : [workspace])
-      ]
+      script: plan.script,
+      args: plan.args
     });
   } finally {
-    remove(path.join(root, COMPILED_TESTS_FOLDER));
+    remove(plan.compiled.folder);
   }
 }
 
 /**
- * Builds the extension and runs its tests, and answers the exit code. A `.vscode-test.*` configuration runs unless
- * `tests` names a file or the host is the web.
+ * Builds the extension and runs its tests, and answers the exit code. `vscode-dev plan test` decides where they run:
+ * a `.vscode-test.*` configuration runs unless `tests` names a file or the host is the web.
  *
  * @throws {Error} For a missing tests entry, workspace or test runner, and when the tests fail.
  */
 export async function runIntegrationTests(options: IntegrationTests) {
-  const { root, tests, isWeb = false } = options;
-  if (isWeb) {
-    return runOnWeb(options);
+  const { root, tests, version, workspace, args = [], isWeb = false } = options;
+  const plan = planTests({
+    root,
+    tests,
+    version,
+    workspace,
+    args,
+    isWeb
+  });
+  switch (plan.mode) {
+    case "web":
+      return runOnWeb({
+        options,
+        plan
+      });
+    case "configured":
+      return runConfigured({
+        options,
+        plan
+      });
+    case "desktop":
+      return runOnDesktop({
+        options,
+        plan
+      });
   }
-
-  const isConfigured = tests === undefined && CONFIG_FILES.some(file => existsSync(path.join(root, file)));
-  return isConfigured ? runConfigured(options) : runOnDesktop(options);
 }

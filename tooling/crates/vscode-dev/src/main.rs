@@ -21,6 +21,7 @@ use crate::support::error::{Error, Result};
 mod check;
 mod command;
 mod install;
+mod plan;
 mod servers;
 mod session;
 mod support;
@@ -54,6 +55,9 @@ fn run() -> Result<()> {
 fn main() -> ExitCode {
     let arguments: Vec<_> = std::env::args_os().skip(1).collect();
     if let Some(code) = vscode_build::command(&arguments) {
+        return code;
+    }
+    if let Some(code) = plan::command(&arguments) {
         return code;
     }
     if let Some(code) = vscode_scaffold::run(&arguments, support::framework::FOLDER_ENV) {

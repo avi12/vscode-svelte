@@ -1,0 +1,5 @@
+{
+  "testsFile": "test/index.cjs",
+  "typescriptTestsFile": "test/index.ts",
+  "compiledFolder": "out/vscode-svelte-tests"
+}
