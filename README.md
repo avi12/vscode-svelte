@@ -108,17 +108,20 @@ The rest each teach one thing; all sixteen are listed in [examples/](examples/RE
 
 ## Documentation
 
-| Guide                                                           | Covers                                                                   |
-| --------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| [Getting started](docs/guide/getting-started.md)                | `dev` in detail, creating an extension, the commands                     |
-| [Manifest and publishing](docs/guide/manifest.md)               | contributions, the manifest, integration tests, publishing, public API   |
-| [Publishing](docs/guide/publishing.md)                          | Marketplace and Open VSX, one package per target, `web`                  |
-| [Web APIs and hot swaps](docs/guide/web-apis.md)                | renderers, page loading, state, graphics, requests, timers across swaps  |
-| [Entrypoints](docs/guide/entrypoints.md)                        | entrypoint kinds, folders, previews in the editor, cursors, symbol docs  |
-| [More kinds and native surfaces](docs/guide/extension-kinds.md) | language features, platform surfaces, ES module and web extensions       |
-| [Native UI from a page](docs/guide/native-ui.md)                | what a page may ask the host, the VS Code API in a page, own shell       |
-| [Components and styling](docs/guide/components.md)              | the components, text children, styling, accessibility, custom properties |
-| [Host swaps, PADE and localization](docs/guide/host-swaps.md)   | what a swap keeps, `vscode-svelte/pade`, `vscode-svelte/i18n`            |
+| Guide                                                           | Covers                                                                       |
+| --------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| [Getting started](docs/guide/getting-started.md)                | `dev` in detail, creating an extension, the commands                         |
+| [Manifest and publishing](docs/guide/manifest.md)               | contributions, the manifest, integration tests, publishing, public API       |
+| [Publishing](docs/guide/publishing.md)                          | Marketplace and Open VSX, one package per target, `web`                      |
+| [Web APIs and hot swaps](docs/guide/web-apis.md)                | renderers, page loading, state, graphics, requests, timers across swaps      |
+| [Entrypoints](docs/guide/entrypoints.md)                        | entrypoint kinds, folders, previews in the editor, cursors, symbol docs      |
+| [More kinds and native surfaces](docs/guide/extension-kinds.md) | language features, platform surfaces, ES module and web extensions           |
+| [Native UI from a page](docs/guide/native-ui.md)                | what a page may ask the host, the VS Code API in a page, own shell           |
+| [Components and styling](docs/guide/components.md)              | the components, text children, styling, accessibility, custom properties     |
+| [Host swaps, PADE and localization](docs/guide/host-swaps.md)   | what a swap keeps, `vscode-svelte/pade`, `vscode-svelte/i18n`                |
+| [Terminals](docs/guide/terminal.md)                             | agent terminals found by name, selection references, kept across swaps       |
+| [The gutter](docs/guide/gutter.md)                              | icons with clicks and menus, a text column, colour squares, VS Code's limits |
+| [Title bar](docs/guide/title-bar.md)                            | buttons with states in title bars and the status bar, what VS Code allows    |
 
 The full reference is [API.md](API.md); coding agents start there
 

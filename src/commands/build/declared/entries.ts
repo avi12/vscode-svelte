@@ -3,10 +3,11 @@
 // which only zod turns into the JSON schema the manifest holds
 import * as z from "zod";
 
-import { Menu } from "#entrypoint/declared/menus.ts";
 import { EditorPriority } from "#entrypoint/declared/editors.ts";
+import { Menu } from "#entrypoint/declared/menus.ts";
 import { ViewContainerLocation, ViewVisibility } from "#entrypoint/declared/views.ts";
 import { EntrypointKind, TYPESCRIPT_PLUGIN_KIND } from "#entrypoint/kinds.ts";
+import { titleBarDeclarationsOf } from "#entrypoint/title-bar/declare.ts";
 import type { Declarations } from "#shared/manifest/model.ts";
 import { runNative } from "#shared/native/native-run.ts";
 
@@ -63,7 +64,7 @@ export function declarationsOf({ root, definitions }: { root: string; definition
     args: ["build", "declare"],
     root,
     request: {
-      definitions: definitions.map(asPlainData),
+      definitions: definitions.flatMap(definition => titleBarDeclarationsOf(definition) ?? [asPlainData(definition)]),
       vocabulary: VOCABULARY
     },
     schema: z.custom<Declarations>()
