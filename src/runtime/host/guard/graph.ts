@@ -7,6 +7,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { Script } from "node:vm";
 
+import { forgetReplacedChildren } from "#runtime/host/guard/children.ts";
 import { fail, messageOf, ok, Reason } from "#runtime/host/state/result.ts";
 
 const RUNTIME = path.resolve(__dirname, "..", "..");
@@ -130,6 +131,7 @@ export function tryLoadGraph() {
     }
   }
   const modules = Object.entries(require.cache).filter(([file]) => isOwn(file));
+  forgetReplacedChildren();
   return ok({
     adopt() {
       for (const file of Object.keys(require.cache).filter(isOwn)) {
@@ -137,6 +139,7 @@ export function tryLoadGraph() {
       }
 
       Object.assign(require.cache, Object.fromEntries(modules));
+      forgetReplacedChildren();
     }
   });
 }
