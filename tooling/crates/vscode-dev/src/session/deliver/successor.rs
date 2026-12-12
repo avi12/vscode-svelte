@@ -22,13 +22,20 @@ const DEVELOP: &str = "dev";
 const NODE_OPTIONS: &str = "NODE_OPTIONS";
 /// The module the command line has every Node it starts import.
 const TYPES_HOOK: &str = "register-typescript.";
+/// The environment variable that names the file a successor writes its own successor to, so the
+/// first `dev` starts every later one and no process waits on another in a growing chain.
+const HANDOVER_ENV: &str = "VSCODE_DEV_HANDOVER";
+const BUILD_TAG: &str = "build";
+const PACKAGE_TAG: &str = "package";
+/// Between a handover's tag and its path, which may hold spaces but no line break.
+const SEPARATOR: char = '\n';
 
 mod rebuild;
 
 pub(in crate::session) use rebuild::build;
 
 /// Who takes over.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(in crate::session) enum Successor {
     /// This program, built anew.
     Build(PathBuf),
@@ -70,9 +77,49 @@ fn package_command(folder: &Path, options: &Options) -> Command {
     command
 }
 
+impl Successor {
+    fn encode(&self) -> String {
+        let (tag, path) = match self {
+            Self::Build(program) => (BUILD_TAG, program),
+            Self::Package(folder) => (PACKAGE_TAG, folder),
+        };
+        format!("{tag}{SEPARATOR}{}", path.display())
+    }
+
+    fn decode(text: &str) -> Option<Self> {
+        let (tag, path) = text.split_once(SEPARATOR)?;
+        let path = PathBuf::from(path);
+        match tag {
+            BUILD_TAG => Some(Self::Build(path)),
+            PACKAGE_TAG => Some(Self::Package(path)),
+            _ => None,
+        }
+    }
+}
+
+/// Hands `successor` over: a `dev` that a first one started writes it to that one's handover file
+/// and ends, so the first starts it; the first runs each successor on this terminal in turn.
+pub(in crate::session) fn run(successor: &Successor, options: &Options) -> Result<()> {
+    if let Some(file) = std::env::var_os(HANDOVER_ENV) {
+        return std::fs::write(file, successor.encode())
+            .map_err(Error::context("cannot hand the new vscode-dev over"));
+    }
+    let handover = std::env::temp_dir().join(format!("vscode-dev-handover-{}", std::process::id()));
+    let mut next = Some(successor.clone());
+    while let Some(successor) = next.take() {
+        let _ = std::fs::remove_file(&handover);
+        start(&successor, options, &handover)?;
+        next = std::fs::read_to_string(&handover)
+            .ok()
+            .and_then(|text| Successor::decode(&text));
+    }
+    let _ = std::fs::remove_file(&handover);
+    Ok(())
+}
+
 /// Runs `successor` on this terminal until it ends: a new build with the arguments this one was
 /// given.
-pub(in crate::session) fn run(successor: &Successor, options: &Options) -> Result<()> {
+fn start(successor: &Successor, options: &Options, handover: &Path) -> Result<()> {
     let mut command = match successor {
         Successor::Build(program) => {
             let arguments: Vec<OsString> = std::env::args_os().skip(1).collect();
@@ -82,6 +129,7 @@ pub(in crate::session) fn run(successor: &Successor, options: &Options) -> Resul
         }
         Successor::Package(folder) => package_command(folder, options),
     };
+    command.env(HANDOVER_ENV, handover);
     let status = command
         .status()
         .map_err(Error::context("cannot start the new vscode-dev"))?;
@@ -118,6 +166,45 @@ mod tests {
         run(&Successor::Package(folder.path().to_path_buf()), &options)?;
         let ran = fs::read_to_string(folder.path().join("ran")).unwrap();
         assert_eq!(ran, "dev --extensions-dir installed --web");
+        Ok(())
+    }
+
+    #[test]
+    fn a_successor_survives_the_handover_file() {
+        for successor in [
+            Successor::Build(PathBuf::from("C:/target/release/vscode-dev.exe")),
+            Successor::Package(PathBuf::from("/home/dev/node_modules/vscode-svelte")),
+        ] {
+            let decoded = Successor::decode(&successor.encode()).map(|back| back.encode());
+            assert_eq!(decoded, Some(successor.encode()));
+        }
+        assert!(Successor::decode(&format!("other{SEPARATOR}/x")).is_none());
+    }
+
+    #[test]
+    fn a_started_successor_hands_its_own_over_instead_of_waiting_on_it() -> Result<()> {
+        let folder = tempfile::tempdir().map_err(Error::context("no folder"))?;
+        let launch = folder.path().join(LAUNCH_SCRIPT);
+        fs::create_dir_all(folder.path().join("src")).unwrap();
+        // The first successor hands a second over by the file; the second records that it ran
+        let script = "import { writeFileSync, existsSync } from 'node:fs';\n\
+             if (existsSync('first')) { writeFileSync('second', String(process.ppid)); }\n\
+             else { writeFileSync('first', String(process.ppid));\n\
+             writeFileSync(process.env.VSCODE_DEV_HANDOVER, 'package\\n' + process.cwd()); }";
+        fs::write(launch, script).unwrap();
+        let options = Options {
+            mode: Mode::Develop,
+            root: folder.path().to_path_buf(),
+            extensions_directory: PathBuf::from("installed"),
+            entrypoints: None,
+            is_web: false,
+            consent: crate::install::Consent::Withheld,
+        };
+        run(&Successor::Package(folder.path().to_path_buf()), &options)?;
+        let first = fs::read_to_string(folder.path().join("first")).unwrap();
+        let second = fs::read_to_string(folder.path().join("second")).unwrap();
+        // Both are children of this process: no chain
+        assert_eq!(first, second);
         Ok(())
     }
 
