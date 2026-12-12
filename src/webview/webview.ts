@@ -8,6 +8,8 @@ import { publicHref } from "#shared/vite/public-url.ts";
 
 import { developmentSources, policyText } from "./shell/csp.ts";
 import type { PageCsp } from "./shell/csp.ts";
+import { insetMeta } from "./shell/inset-shell.ts";
+import type { InsetShell } from "./shell/inset-shell.ts";
 import { mergedOptions } from "./shell/options.ts";
 import type { PageOptions } from "./shell/options.ts";
 import type { WindowAllowance } from "./window/host/allowance.ts";
@@ -63,6 +65,8 @@ export interface ShownPage<Message> {
    * `vscode-svelte/window`, such as a progress.
    */
   onDidDispose?: Event<void>;
+  /** What an editor inset's page is told; `showPageInset` fills it in. */
+  inset?: InsetShell;
 }
 
 /** A page of the extension, served by the development server. */
@@ -77,6 +81,8 @@ export interface DevPage {
   preview?: string | undefined;
   /** As {@link ShownPage.csp}. */
   csp?: PageCsp | undefined;
+  /** As {@link ShownPage.inset}. */
+  inset?: InsetShell | undefined;
 }
 
 /** A page of the extension, in the webview that shows it. */
@@ -91,6 +97,8 @@ export interface Page {
   preview?: string | undefined;
   /** As {@link ShownPage.csp}. */
   csp?: PageCsp | undefined;
+  /** As {@link ShownPage.inset}. */
+  inset?: InsetShell | undefined;
 }
 
 /** A public file of the extension, for the webview that loads it. */
@@ -118,7 +126,7 @@ interface Shell {
  * loader ({@link devPageHtml}), otherwise from the pages `vscode-svelte build` wrote, under a strict policy with a
  * fresh script nonce.
  */
-export function pageHtml({ webview, extensionUri, page, preview, csp }: Page) {
+export function pageHtml({ webview, extensionUri, page, preview, csp, inset }: Page) {
   const origin = devPagesOrigin();
   if (origin !== undefined) {
     return devPageHtml({
@@ -126,7 +134,8 @@ export function pageHtml({ webview, extensionUri, page, preview, csp }: Page) {
       page,
       cspSource: webview.cspSource,
       preview,
-      csp
+      csp,
+      inset
     });
   }
 
@@ -151,7 +160,7 @@ export function pageHtml({ webview, extensionUri, page, preview, csp }: Page) {
     file: styles
   });
   const stylesheet = isStyled ? [`<link rel="stylesheet" href="${webviewUri(styles)}">`] : [];
-  const head = [publicBaseMeta(`${webviewUri("")}/`), ...stylesheet];
+  const head = [publicBaseMeta(`${webviewUri("")}/`), ...insetHead(inset), ...stylesheet];
   return shellHtml({
     policy: policyText({
       directives: {
@@ -203,6 +212,10 @@ function publicBaseMeta(base: string) {
   return `<meta name="${PUBLIC_BASE_META}" content="${base}">`;
 }
 
+function insetHead(inset: InsetShell | undefined) {
+  return inset ? [insetMeta(inset)] : [];
+}
+
 /** The webview options a page needs: scripts, and the built pages as its only local resources. */
 export function pageOptions(extensionUri: Uri) {
   return {
@@ -217,7 +230,7 @@ export function pageOptions(extensionUri: Uri) {
  * state; scripts are trusted by the development server's origin instead. It allows any network source, since an open
  * document's policy cannot be loosened later; the page warns of one that `csp` does not declare.
  */
-export function devPageHtml({ origin, page, cspSource, preview, csp }: DevPage) {
+export function devPageHtml({ origin, page, cspSource, preview, csp, inset }: DevPage) {
   const sources = developmentSources(csp);
   const any = sources.directives;
   return shellHtml({
@@ -228,7 +241,7 @@ export function devPageHtml({ origin, page, cspSource, preview, csp }: DevPage) 
         "style-src": [cspSource, origin, "'unsafe-inline'"],
         "script-src": [cspSource, origin, "blob:", "'wasm-unsafe-eval'"],
         "img-src": [cspSource, origin, "data:", "blob:", ...any["img-src"]],
-        "font-src": [cspSource, origin, ...any["font-src"]],
+        "font-src": [cspSource, origin, "data:", ...any["font-src"]],
         "media-src": [cspSource, origin, "data:", "blob:", ...any["media-src"]],
         "frame-src": any["frame-src"],
         "worker-src": [origin, "blob:"],
@@ -237,7 +250,11 @@ export function devPageHtml({ origin, page, cspSource, preview, csp }: DevPage) 
       },
       csp: sources.csp
     }),
-    head: [publicBaseMeta(`${origin}/`), `<meta name="${DECLARED_SOURCES_META}" content="${sources.declared}">`],
+    head: [
+      publicBaseMeta(`${origin}/`),
+      `<meta name="${DECLARED_SOURCES_META}" content="${sources.declared}">`,
+      ...insetHead(inset)
+    ],
     preview,
     body: [`<script type="module" src="${origin}/${page}/${PAGE_ENTRY}"></script>`]
   });
@@ -307,7 +324,8 @@ export function showPage<Message>({
   csp,
   options,
   allow = {},
-  onDidDispose
+  onDidDispose,
+  inset
 }: ShownPage<Message>) {
   webview.options = mergedOptions({
     current: webview.options,
@@ -319,7 +337,8 @@ export function showPage<Message>({
     extensionUri,
     page,
     preview,
-    csp
+    csp,
+    inset
   });
   const bridge = createWindowBridge({
     webview,

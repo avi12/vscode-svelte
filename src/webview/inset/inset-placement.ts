@@ -23,16 +23,25 @@ export type InsetLines =
  * below the one before it, and above line 0 is -1.
  */
 export function insetLine({ lines, placement }: { lines: InsetLines; placement: InsetPlacement }) {
-  const { start, end } =
-    typeof lines === "number"
-      ? {
-          start: {
-            line: lines
-          },
-          end: {
-            line: lines
-          }
-        }
-      : lines;
+  const { start, end } = spanOf(lines);
   return placement === InsetPlacement.ABOVE ? start.line - 1 : end.line;
+}
+
+/** How many lines `lines` is. */
+export function lineSpanLength(lines: InsetLines) {
+  const { start, end } = spanOf(lines);
+  return end.line - start.line + 1;
+}
+
+function spanOf(lines: InsetLines) {
+  return typeof lines === "number"
+    ? {
+        start: {
+          line: lines
+        },
+        end: {
+          line: lines
+        }
+      }
+    : lines;
 }
