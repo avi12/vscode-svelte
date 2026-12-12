@@ -6,6 +6,7 @@
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::atomic::{AtomicU32, Ordering};
 
 use vscode_sources::WEB_FLAG;
 
@@ -29,6 +30,9 @@ const BUILD_TAG: &str = "build";
 const PACKAGE_TAG: &str = "package";
 /// Between a handover's tag and its path, which may hold spaces but no line break.
 const SEPARATOR: char = '\n';
+/// Counts the handovers, so each has its own file: one process hands over once, but the tests run
+/// several.
+static HANDOVERS: AtomicU32 = AtomicU32::new(0);
 
 mod rebuild;
 
@@ -104,7 +108,11 @@ pub(in crate::session) fn run(successor: &Successor, options: &Options) -> Resul
         return std::fs::write(file, successor.encode())
             .map_err(Error::context("cannot hand the new vscode-dev over"));
     }
-    let handover = std::env::temp_dir().join(format!("vscode-dev-handover-{}", std::process::id()));
+    let count = HANDOVERS.fetch_add(1, Ordering::Relaxed);
+    let handover = std::env::temp_dir().join(format!(
+        "vscode-dev-handover-{}-{count}",
+        std::process::id()
+    ));
     let mut next = Some(successor.clone());
     while let Some(successor) = next.take() {
         let _ = std::fs::remove_file(&handover);
