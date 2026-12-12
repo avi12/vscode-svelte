@@ -1,0 +1,51 @@
+{
+  "name": "gutter-lab",
+  "displayName": "Gutter Lab",
+  "version": "0.0.1",
+  "private": true,
+  "description": "A vscode-svelte example: gutter icons with a click, popup and menu, a blame-like text column, and colour squares with a picker",
+  "categories": [
+    "Other"
+  ],
+  "license": "Apache-2.0",
+  "publisher": "vscode-svelte-examples",
+  "type": "module",
+  "sideEffects": false,
+  "main": "./out/extension.cjs",
+  "scripts": {
+    "build": "node ./node_modules/vscode-svelte/src/cli.ts build",
+    "dev": "cargo build --release --manifest-path ../../tooling/Cargo.toml --target-dir ../../tooling/target && ../../tooling/target/release/vscode-dev",
+    "install:dev": "node ./node_modules/vscode-svelte/src/cli.ts install",
+    "check": "tsc -p tsconfig.json",
+    "package": "node ./node_modules/vscode-svelte/src/cli.ts package -- --skip-license --allow-missing-repository"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "@types/vscode": "~1.105.0",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.1",
+    "vscode-svelte": "workspace:*"
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "gutterLab.lineActions",
+        "title": "Gutter Lab: Line Actions"
+      }
+    ],
+    "menus": {
+      "editor/lineNumber/context": [
+        {
+          "command": "gutterLab.lineActions",
+          "when": "editorLangId == markdown"
+        }
+      ]
+    }
+  },
+  "activationEvents": [
+    "onLanguage:markdown"
+  ],
+  "engines": {
+    "vscode": "^1.105.0"
+  }
+}
