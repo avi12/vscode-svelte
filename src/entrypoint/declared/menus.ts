@@ -29,7 +29,9 @@ export const Menu = {
   TIMELINE_ITEM_CONTEXT: "timeline/item/context",
   VIEW_ITEM_CONTEXT: "view/item/context",
   VIEW_TITLE: "view/title",
-  WEBVIEW_CONTEXT: "webview/context"
+  WEBVIEW_CONTEXT: "webview/context",
+  /** The window's title bar beside the command center: proposed, it needs `contribTitleBar` in `enabledApiProposals`. */
+  TITLE_BAR: "titleBar"
 } as const;
 
 /** Where in one menu a command shows, and when. */

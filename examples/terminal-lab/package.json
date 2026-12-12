@@ -1,0 +1,108 @@
+{
+  "name": "terminal-lab",
+  "displayName": "Terminal Lab",
+  "version": "0.0.1",
+  "private": true,
+  "description": "A vscode-svelte example: a command opens a terminal running an agent CLI, and a shortcut sends it the selection as @path#L10-20",
+  "categories": [
+    "Other"
+  ],
+  "license": "Apache-2.0",
+  "publisher": "vscode-svelte-examples",
+  "type": "module",
+  "sideEffects": false,
+  "main": "./out/extension.cjs",
+  "scripts": {
+    "build": "node ./node_modules/vscode-svelte/src/cli.ts build",
+    "dev": "cargo build --release --manifest-path ../../tooling/Cargo.toml --target-dir ../../tooling/target && ../../tooling/target/release/vscode-dev",
+    "install:dev": "node ./node_modules/vscode-svelte/src/cli.ts install",
+    "check": "tsc -p tsconfig.json",
+    "package": "node ./node_modules/vscode-svelte/src/cli.ts build && bunx @vscode/vsce package --no-dependencies --skip-license --allow-missing-repository"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "@types/vscode": "~1.105.0",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.1",
+    "vscode-svelte": "workspace:*",
+    "zod": "4.6.7"
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "terminalLab.openAgent",
+        "title": "Open Agent Terminal",
+        "category": "Terminal Lab",
+        "icon": "$(sparkle)"
+      },
+      {
+        "command": "terminalLab.sendSelection",
+        "title": "Send Selection to Agent",
+        "category": "Terminal Lab"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "terminalLab.sendSelection",
+        "key": "ctrl+alt+k",
+        "mac": "cmd+alt+k",
+        "when": "editorTextFocus && editorHasSelection"
+      }
+    ],
+    "configuration": {
+      "title": "Terminal Lab",
+      "properties": {
+        "terminalLab.command": {
+          "default": "claude",
+          "description": "The program the agent terminal runs",
+          "type": "string",
+          "minLength": 1
+        },
+        "terminalLab.args": {
+          "default": [],
+          "description": "The arguments it is started with",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "terminalLab.terminalName": {
+          "default": "Agent",
+          "description": "The agent terminal's title, which finds it again",
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  },
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "engines": {
+    "vscode": "^1.105.0"
+  },
+  "vscodeSvelte": {
+    "commands": [
+      "terminalLab.openAgent",
+      "terminalLab.sendSelection"
+    ],
+    "commandIcons": [
+      "terminalLab.openAgent"
+    ],
+    "keybindings": [
+      "terminalLab.sendSelection | ctrl+alt+k | cmd+alt+k | editorTextFocus && editorHasSelection"
+    ],
+    "settings": [
+      "terminalLab.command",
+      "terminalLab.args",
+      "terminalLab.terminalName"
+    ],
+    "views": [],
+    "viewsContainers": [],
+    "menus": [],
+    "typescriptServerPlugins": [],
+    "customEditors": [],
+    "notebooks": [],
+    "activationEvents": []
+  }
+}

@@ -1,0 +1,195 @@
+{
+  "name": "title-bar-lab",
+  "displayName": "Title Bar Lab",
+  "version": "0.0.1",
+  "private": true,
+  "description": "A vscode-svelte example: buttons with a state of their own in the editor's and a view's title bar and in the status bar",
+  "categories": [
+    "Other"
+  ],
+  "license": "Apache-2.0",
+  "publisher": "vscode-svelte-examples",
+  "type": "module",
+  "sideEffects": false,
+  "main": "./out/extension.cjs",
+  "browser": "./out/web.cjs",
+  "scripts": {
+    "build": "node ./node_modules/vscode-svelte/src/cli.ts build",
+    "dev": "cargo build --release --manifest-path ../../tooling/Cargo.toml --target-dir ../../tooling/target && ../../tooling/target/release/vscode-dev",
+    "install:dev": "node ./node_modules/vscode-svelte/src/cli.ts install",
+    "check": "tsc -p tsconfig.json",
+    "package": "node ./node_modules/vscode-svelte/src/cli.ts build && bunx @vscode/vsce package --no-dependencies --skip-license --allow-missing-repository"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "@types/vscode": "~1.105.0",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.1",
+    "vscode-svelte": "workspace:*"
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "titleBarLab.sort",
+        "title": "Sort Items",
+        "category": "Title Bar Lab"
+      },
+      {
+        "command": "titleBarLab.sort.name",
+        "title": "Sorted by Name",
+        "category": "Title Bar Lab",
+        "icon": "$(case-sensitive)"
+      },
+      {
+        "command": "titleBarLab.sort.newest",
+        "title": "Sorted by Newest",
+        "category": "Title Bar Lab",
+        "icon": "$(history)"
+      },
+      {
+        "command": "titleBarLab.sort.size",
+        "title": "Sorted by Size",
+        "category": "Title Bar Lab",
+        "icon": "$(file-binary)"
+      },
+      {
+        "command": "titleBarLab.wrap",
+        "title": "Toggle Word Wrap",
+        "category": "Title Bar Lab"
+      },
+      {
+        "command": "titleBarLab.wrap.off",
+        "title": "Wrap Lines",
+        "category": "Title Bar Lab",
+        "icon": "assets/sun.svg"
+      },
+      {
+        "command": "titleBarLab.wrap.on",
+        "title": "Unwrap Lines",
+        "category": "Title Bar Lab",
+        "icon": "assets/moon.svg"
+      }
+    ],
+    "views": {
+      "titleBarLab": [
+        {
+          "id": "titleBarLab.items",
+          "name": "Items"
+        }
+      ]
+    },
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "titleBarLab",
+          "title": "Title Bar Lab",
+          "icon": "$(layout-menubar)"
+        }
+      ]
+    },
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "titleBarLab.sort.name",
+          "when": "false"
+        },
+        {
+          "command": "titleBarLab.sort.newest",
+          "when": "false"
+        },
+        {
+          "command": "titleBarLab.sort.size",
+          "when": "false"
+        },
+        {
+          "command": "titleBarLab.wrap.off",
+          "when": "false"
+        },
+        {
+          "command": "titleBarLab.wrap.on",
+          "when": "false"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "titleBarLab.sort.name",
+          "when": "view == titleBarLab.items && titleBarLab.sort.state != newest && titleBarLab.sort.state != size",
+          "group": "navigation"
+        },
+        {
+          "command": "titleBarLab.sort.newest",
+          "when": "view == titleBarLab.items && titleBarLab.sort.state == newest",
+          "group": "navigation"
+        },
+        {
+          "command": "titleBarLab.sort.size",
+          "when": "view == titleBarLab.items && titleBarLab.sort.state == size",
+          "group": "navigation"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "titleBarLab.wrap.off",
+          "when": "titleBarLab.wrap.state != on",
+          "group": "navigation@1"
+        },
+        {
+          "command": "titleBarLab.wrap.on",
+          "when": "titleBarLab.wrap.state == on",
+          "group": "navigation@1"
+        }
+      ]
+    }
+  },
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "engines": {
+    "vscode": "^1.105.0"
+  },
+  "capabilities": {
+    "virtualWorkspaces": true
+  },
+  "vscodeSvelte": {
+    "commands": [
+      "titleBarLab.sort",
+      "titleBarLab.sort.name",
+      "titleBarLab.sort.newest",
+      "titleBarLab.sort.size",
+      "titleBarLab.wrap",
+      "titleBarLab.wrap.off",
+      "titleBarLab.wrap.on"
+    ],
+    "commandIcons": [
+      "titleBarLab.sort.name",
+      "titleBarLab.sort.newest",
+      "titleBarLab.sort.size",
+      "titleBarLab.wrap.off",
+      "titleBarLab.wrap.on"
+    ],
+    "keybindings": [],
+    "settings": [],
+    "views": [
+      "titleBarLab.items"
+    ],
+    "viewsContainers": [
+      "titleBarLab"
+    ],
+    "menus": [
+      "commandPalette | titleBarLab.sort.name | false | ",
+      "commandPalette | titleBarLab.sort.newest | false | ",
+      "commandPalette | titleBarLab.sort.size | false | ",
+      "commandPalette | titleBarLab.wrap.off | false | ",
+      "commandPalette | titleBarLab.wrap.on | false | ",
+      "view/title | titleBarLab.sort.name | view == titleBarLab.items && titleBarLab.sort.state != newest && titleBarLab.sort.state != size | navigation",
+      "view/title | titleBarLab.sort.newest | view == titleBarLab.items && titleBarLab.sort.state == newest | navigation",
+      "view/title | titleBarLab.sort.size | view == titleBarLab.items && titleBarLab.sort.state == size | navigation",
+      "editor/title | titleBarLab.wrap.off | titleBarLab.wrap.state != on | navigation@1",
+      "editor/title | titleBarLab.wrap.on | titleBarLab.wrap.state == on | navigation@1"
+    ],
+    "typescriptServerPlugins": [],
+    "customEditors": [],
+    "notebooks": [],
+    "activationEvents": []
+  }
+}

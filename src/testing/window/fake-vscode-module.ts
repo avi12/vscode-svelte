@@ -160,6 +160,15 @@ const FAKE_VSCODE = {
     Collapsed: 0,
     Expanded: 1
   },
+  UIKind: {
+    Desktop: 1,
+    Web: 2
+  },
+  TerminalLocation: {
+    Panel: 1,
+    Editor: 2
+  },
+  workspace: {},
   comments: {
     createCommentController: synchronous("createCommentController")
   },

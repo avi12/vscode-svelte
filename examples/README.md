@@ -34,10 +34,12 @@ updates it in its page, and an edit to a contributed theme reloads the theme
 | `bookmark-tree`   | No webviews: line bookmarks in a tree view with a badge and item actions, shaped by settings that apply live                                                                           |
 | `language-lab`    | No webviews: a contributed language with completions, hovers, diagnostics, quick fixes, CodeLens and editor previews (`defineEditorPreviews`)                                          |
 | `surround-kit`    | No webviews: "Surround with <Component>" on a selection, with the component's import added (`defineSurround`, `importFrom`)                                                            |
+| `gutter-lab`      | No webviews: gutter icons with a popup, CodeLens and line-number menu, a blame-like text column and colour squares (`defineMarkers`, `defineGutterText`, `defineColors`)               |
 | `quick-docs`      | No webviews: documentation of a library's tags, props, values and CSS properties with links, a prop documented by its type, and the Svelte server's rows enriched (`defineSymbolDocs`) |
 | `css-lab`         | No webviews: CSS values that draw themselves on hover (`vscode-svelte/css-values`, `vscode-svelte/markdown`) and custom cursor names (`defineCursors`)                                 |
 | `link-resolver`   | No webviews: the MDN and own-platform links of a CSS property from the one resolver the symbol docs use (`vscode-svelte/doc-links`)                                                    |
 | `platform-apis`   | No webviews: tasks, a terminal, tests, source control, comments, a chat participant, a language model tool and secrets                                                                 |
+| `terminal-lab`    | No webviews: a command opens a terminal running a configurable agent CLI, and `Ctrl+Alt+K` types the selection into it as `@path#L10-20` (`createTerminal`, `selectionReference`)      |
 | `ui-kit`          | The components of `vscode-svelte/components` and the native UI a page calls through `vscode-svelte/window` and the host makes with `vscode-svelte/native`                              |
 | `graphics`        | A WebGL cube (shaders as `?raw`, a texture as `?url`) and a 2D canvas chart that keep running while their drawing code, data and shaders are edited                                    |
 | `markdown-badges` | An ES module extension: a Markdown preview plugin, a public API, `lazyActivation` and TypeScript integration tests with a workspace                                                    |

@@ -16,6 +16,7 @@ import type { EditorContribution } from "./declared/editors.ts";
 import type { CommandIcon, Menus } from "./declared/menus.ts";
 import type { SettingsEntrypoint } from "./declared/settings.ts";
 import type { defineViewContainer, View } from "./declared/views.ts";
+import type { GutterEntrypoint } from "./gutter/index.ts";
 import { EntrypointKind } from "./kinds.ts";
 import type { RegistrationEntrypoint } from "./registrations/core.ts";
 import type { defineWorkspaceSymbolProvider, LanguageFeatureEntrypoint } from "./registrations/language-features.ts";
@@ -23,6 +24,7 @@ import type { ListenerEntrypoint } from "./registrations/listeners.ts";
 import type { PlatformEntrypoint } from "./registrations/platform.ts";
 import type { UiEntrypoint } from "./registrations/ui.ts";
 import type { defineRequest } from "./requests.ts";
+import type { defineTitleBarAction } from "./title-bar/title-bar.ts";
 
 export { EntrypointKind } from "./kinds.ts";
 export * from "./registrations/language-features.ts";
@@ -30,6 +32,7 @@ export * from "./registrations/listeners.ts";
 export * from "./registrations/platform.ts";
 export * from "./registrations/cursors.ts";
 export * from "./registrations/surround.ts";
+export * from "./gutter/index.ts";
 export * from "./registrations/symbol-docs.ts";
 export * from "./registrations/core.ts";
 export * from "./requests.ts";
@@ -39,6 +42,7 @@ export * from "./declared/settings.ts";
 export * from "./declared/views.ts";
 export { swapMemory } from "./swap-memory.ts";
 export * from "./registrations/ui.ts";
+export * from "./title-bar/title-bar.ts";
 
 /** VS Code's extension entry contract. */
 export interface Extension {
@@ -208,10 +212,12 @@ export type Entrypoint =
     >
   | RegistrationEntrypoint
   | PlatformEntrypoint
+  | GutterEntrypoint
   | UiEntrypoint
   | ListenerEntrypoint
   | LanguageFeatureEntrypoint
   | ReturnType<typeof defineWorkspaceSymbolProvider>
   | ReturnType<typeof defineRequest>
   | ReturnType<typeof defineViewContainer>
+  | ReturnType<typeof defineTitleBarAction>
   | SettingsEntrypoint;

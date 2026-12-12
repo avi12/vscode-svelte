@@ -491,6 +491,100 @@ Types: `Extension`, `Command`, `WebviewViewRegistration`, `CustomEditorRegistrat
 `CustomReadonlyEditorRegistration` are the arguments above; `Entrypoint` is what a file may export by default;
 `EntrypointKind` names the kinds
 
+### Title bar actions
+
+`defineTitleBarAction` puts one command button in the editor's title bar, a view's title bar, the window's title bar
+and the status bar, with an icon and a title for each state, so one action is a button, a toggle or a cycle. `build`
+and `dev` write the action's own command (for the Command Palette) and one hidden command per state, whose menu entries
+show while the action is in that state (context key `<command>.state`). The state is kept in the workspace state, so a
+hot swap or a reload shows the same one. Guide: [Title bar](docs/guide/title-bar.md)
+
+```ts
+export default defineTitleBarAction({
+  command: "lab.wrap",
+  title: "Toggle Wrap",
+  states: [
+    { id: "off", title: "Wrap", icon: "$(word-wrap)" },
+    { id: "on", title: "Unwrap", icon: "assets/unwrap.svg", text: "Wrapped" }
+  ],
+  places: [{ place: TitleBarPlace.EDITOR_TITLE }, { place: TitleBarPlace.STATUS_BAR, side: StatusBarSide.RIGHT }],
+  run: ({ state, setState }) => setState(state === "on" ? "off" : "on")
+});
+```
+
+| Field          | Type                                                      | What it is                                                                                    |
+| -------------- | --------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `command`      | `string`                                                  | The action's command; each state's is `<command>.<state id>`                                  |
+| `title`        | `string`                                                  | Its name in the Command Palette, and the status bar item's name                               |
+| `category`     | `string?`                                                 | What the Command Palette puts before the title                                                |
+| `states`       | `{ id, title, icon?, text? }[]` (one at least)            | A state's title is the button's tooltip; `text` is for the status bar                         |
+| `initialState` | `string?`                                                 | The state before any is stored; the first when absent                                         |
+| `places`       | `TitleBarPlacement[]`                                     | `{ place, when?, order? }`, `viewId` for `VIEW_TITLE`, `side` and `priority` for `STATUS_BAR` |
+| `run`          | `(event: TitleBarActionEvent) => unknown`                 | A press anywhere: `{ state, setState, args, context }`                                        |
+| `onAction`     | `(controller: TitleBarActionController, context) => void` | The controller, to change the state from elsewhere                                            |
+
+- `TitleBarPlace`: `EDITOR_TITLE` (`editor/title`), `EDITOR_TITLE_RUN` (`editor/title/run`), `VIEW_TITLE`
+  (`view/title`), `TITLE_BAR` (`titleBar`, proposed: needs `contribTitleBar` in `enabledApiProposals`, so it is not for
+  the Marketplace), `STATUS_BAR`. `StatusBarSide`: `LEFT`, `RIGHT`
+- `setState(id)` resolves once the menus and the item show the state; calls apply in order, so the last one wins; an
+  unknown id rejects with a `RangeError`
+- Icons are the one `Icon` model. A title bar reads the icon from the manifest, so there it takes a codicon
+  (`"$(name)"`, `{ codicon }`) or a file of the extension (a path, `{ png }`); `build` names the command whose `svg`,
+  `dataUri`, `text` or `glyph` icon it cannot write. The status bar shows a codicon or a `text` icon before `text`
+- Not offered by VS Code: the command center (only VS Code's own commands go there), images in the status bar (text
+  and codicons only), and a webview in any title bar or the status bar: a Svelte component goes in a webview view
+  (`defineWebviewViewProvider`), which a title bar action can open with `<viewId>.focus`
+- Types: `TitleBarActionRegistration`, `TitleBarActionData`, `TitleBarState`, `TitleBarPlacement`,
+  `TitleBarActionController`, `TitleBarActionEvent`
+
+### The gutter
+
+Three entrypoints draw beside lines; [the gutter guide](docs/guide/gutter.md) has the icon shapes and what VS Code cannot
+match. Names match `intellij-svelte` (`defineMarkers`, `LineMarker`, `GutterClick`, `defineColors`, `ColorInformation`,
+`ColorChange`), with a `selector` in place of its `filePatterns`
+
+`defineMarkers` draws an `Icon` (`"$(codicon)"`, a path, `{ svg }`, `{ png }`, `{ dataUri }`, `{ text }`, `{ glyph }`)
+beside a line. VS Code has no gutter click, so a marker's click and menu run from its popup's links, a CodeLens and the
+line number's right-click menu
+
+| Registration field | Type                                                  | Default    |
+| ------------------ | ----------------------------------------------------- | ---------- |
+| `selector`         | `DocumentSelector`                                    | every file |
+| `run`              | `(document, context) => LineMarker[] \| Promise<...>` | required   |
+| `hasCodeLens`      | `boolean`                                             | `false`    |
+| `lineMenuCommand`  | `string`, listed under `editor/lineNumber/context`    | none       |
+
+`LineMarker` is `{ line? | offset?, icon?, tooltip?, label?, popup?, onClick?(GutterClick), target?: LinkTarget \|
+LinkTarget[], menu?: { title, run(GutterClick) }[], alignment?: GutterAlignment }`; `GutterClick` is `{ line, document }`. The gutter types are `GutterEntrypoint` (the union of the three kinds),
+`MarkersRegistration`, `GutterTextRegistration` (its lines are `GutterTextLine`), `ColorsRegistration`, `GutterMenuItem`
+(`{ title, run }`), `GutterAlignmentValue` (`center`, `fit`, `fill`) and `GlyphIcon` (`{ glyph }` of the shared `Icon`)
+
+```ts
+import { defineMarkers } from "vscode-svelte/entrypoint";
+
+export default defineMarkers({
+  run: () => [{ line: 0, icon: "$(bug)", tooltip: "Starts here", onClick: ({ line }) => console.log(line) }]
+});
+```
+
+`defineGutterText` writes a column of text before the lines, as blame does: `run` answers `{ line, text, color?,
+background?, tooltip?, onClick? }[]` (a colour is CSS or a theme colour id), `width` fixes the column in characters,
+`isEnabled: false` hides it
+
+```ts
+export default defineGutterText({ run: () => [{ line: 0, text: "avi 2d", tooltip: "Two days ago" }] });
+```
+
+`defineColors` gives each `{ start, end, color: "#rrggbb" }` that `run` answers a square that opens the picker;
+`present({ document, start, end, color })` writes the picked colour, hex when it answers nothing
+
+```ts
+export default defineColors({
+  run: document => hexColors(document.getText()),
+  present: ({ color }) => color.toUpperCase()
+});
+```
+
 ### Web requests
 
 In `dev`, a host module's bare `fetch` outlives hot swaps ([Web requests across hot swaps](docs/guide/web-apis.md)). `defineRequest`
@@ -857,6 +951,29 @@ await holdResource({
   open,
   close
 });
+```
+
+#### Terminals
+
+[docs/guide/terminal.md](docs/guide/terminal.md) has the details
+
+| Function                          | Returns                                                                                          |
+| --------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `createTerminal(spec)`            | `TerminalHandle`: the running terminal of `spec.name`, else a new one; throws on the web         |
+| `findTerminal(name)`              | the running `TerminalHandle` of that name, or `undefined`                                        |
+| `isTerminalAvailable()`           | `false` on vscode.dev and github.dev, where `createTerminal` throws `TerminalUnavailableError`   |
+| `selectionText()`                 | the active editor's selected text, or `undefined`                                                |
+| `selectionReference({ format? })` | `@src/app.ts#L10-20`, or what `format(span: SelectionSpan)` makes; `undefined` without an editor |
+
+`defaultReferenceFormat(span)` is the `ReferenceFormat` that `selectionReference` uses without `format`, and `SendOptions`
+is the second argument of `sendText`. `TerminalSpec` is `{ name, command?, args?, cwd?, env?, icon?, place? }` (`icon` is the shared `Icon`, `place` a
+`TerminalPlace`). `TerminalHandle` has `name`, `terminal`, `isReused`, `show({ shouldKeepFocus? })`,
+`sendText(text, { shouldExecute?, isBracketedPaste? })`, `onExit(listener)` and `dispose()`. A hot swap never closes a
+terminal; the new code takes it by name. There is no `onData`: VS Code's terminal output event is proposed API
+
+```ts
+const agent = createTerminal({ name: "Agent", command: "claude", icon: "$(sparkle)" });
+agent.sendText(`${selectionReference()} `, { shouldExecute: false, isBracketedPaste: true });
 ```
 
 ### `vscode-svelte/pade`

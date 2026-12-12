@@ -8,9 +8,11 @@ import type { EntrypointKind } from "#entrypoint/define.ts";
 import type { Tag } from "#runtime/relay/generation-clock.ts";
 import { openRequest } from "#runtime/relay/request-channels.ts";
 
+import { GUTTER_REGISTRATIONS } from "./gutter/index.ts";
 import { languageFeature, workspaceSymbolProvider } from "./language-registrations.ts";
 import { LISTENER_REGISTRATIONS } from "./listener-registrations.ts";
 import { PLATFORM_REGISTRATIONS } from "./platform-registrations.ts";
+import { titleBarAction } from "./title-bar/title-bar-action.ts";
 import { UI_REGISTRATIONS } from "./ui-registrations.ts";
 
 type Kinds = typeof EntrypointKind;
@@ -69,9 +71,11 @@ export const REGISTRATIONS: { [Kind in RegistrationKind]: Register<Kind> } = {
   request: openRequest,
   languageFeature,
   workspaceSymbolProvider,
+  titleBarAction,
   ...PLATFORM_REGISTRATIONS,
   ...UI_REGISTRATIONS,
-  ...LISTENER_REGISTRATIONS
+  ...LISTENER_REGISTRATIONS,
+  ...GUTTER_REGISTRATIONS
 };
 
 // A method's parameter is checked both ways, so the registration of one kind fits where the one of any kind is asked

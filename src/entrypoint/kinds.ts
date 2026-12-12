@@ -50,7 +50,11 @@ export const EntrypointKind = {
   RENDERER_MESSAGING: "rendererMessaging",
   REQUEST: "request",
   SETTINGS: "settings",
-  VIEW_CONTAINER: "viewContainer"
+  VIEW_CONTAINER: "viewContainer",
+  MARKERS: "markers",
+  GUTTER_TEXT: "gutterText",
+  COLORS: "colors",
+  TITLE_BAR_ACTION: "titleBarAction"
 } as const;
 
 /** The kind of a TypeScript server plugin's definition: none of those the extension host registers. */
