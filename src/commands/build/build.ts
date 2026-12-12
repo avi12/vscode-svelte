@@ -14,13 +14,15 @@ import type { Vite } from "#shared/vite/own-vite.ts";
 import { pagesViteOptions } from "#shared/vite/pages-vite.ts";
 
 import { syncDeclarations } from "./declared/declarations.ts";
+import { missingTargetsWarning } from "./externals/missing-targets.ts";
 import { createShipment } from "./externals/shipment.ts";
 import type { Shipment, Shipped } from "./externals/shipment.ts";
 import { ModuleFormat } from "./format.ts";
-import { buildHost } from "./host-bundle.ts";
+import { buildHost, HostTarget } from "./host-bundle.ts";
 import type { BuiltHost, Entrypoints } from "./host-bundle.ts";
 import { pageStylesPlugin } from "./page-styles.ts";
 import { bundleSideEntries } from "./side/bundle.ts";
+import { webPlatformWarnings } from "./web-warnings.ts";
 
 /** The pages {@link buildExtension} wrote. */
 interface BuiltPages {
@@ -103,6 +105,12 @@ export async function buildExtension({ root, config }: ConfiguredExtension) {
   });
   const shipped = await shipment.write();
   warnings.push(...platformWarnings(shipped));
+  warnings.push(
+    ...webPlatformWarnings({
+      hasWebBundle: host.bundles.some(({ target }) => target === HostTarget.WEB),
+      shipped
+    })
+  );
 
   if (entrypoints.pages.length === 0) {
     copyPublicFiles(root);
@@ -128,18 +136,15 @@ export async function buildExtension({ root, config }: ConfiguredExtension) {
   } satisfies BuildResult;
 }
 
-/** A package of prebuilt binaries is installed for this machine's platform alone. */
+/** The native files come from `node_modules` as installed, which is for this machine's platform alone. */
 function platformWarnings(shipped: readonly Shipped[]) {
   const names = [
     ...new Set(shipped.filter(({ isPlatformSpecific }) => isPlatformSpecific).flatMap(({ names }) => names))
   ];
-  const target = `${process.platform}-${process.arch}`;
-
-  return names.length === 0
-    ? []
-    : [
-        `${names.join(", ")}: native files, as installed for ${target}; package with \`vsce package --target ${target}\``
-      ];
+  return missingTargetsWarning({
+    names,
+    present: [`${process.platform}-${process.arch}`]
+  });
 }
 
 /** What {@link buildSide} works on. */

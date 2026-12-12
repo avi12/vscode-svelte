@@ -13,3 +13,6 @@ export function platformPackageName({ platform, arch }: { platform: string; arch
 export function executableName({ name, platform }: { name: string; platform: string }) {
   return platform === "win32" ? `${name}.exe` : name;
 }
+
+/** Every published platform, as `<platform>-<arch>`. */
+export const PLATFORM_TARGETS = distribution.platforms.map(({ platform, arch }) => `${platform}-${arch}`);

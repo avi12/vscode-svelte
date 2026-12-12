@@ -10,13 +10,19 @@ import { planPublication, PublishKind } from "./plan.ts";
 import type { PublishPlan } from "./plan.ts";
 import { addPluginFiles } from "./plugins.ts";
 
-const VSCE_PACKAGE = "@vscode/vsce";
+/** The environment variable `ovsx` reads its Open VSX token from; this code never reads its value. */
+const OVSX_TOKEN_ENV = "OVSX_PAT";
 
-/** A `vsce` run. */
+/** The program that runs: `vsce` for the Marketplace, `ovsx` for Open VSX. */
+type PublishTool = "vsce" | "ovsx";
+
+/** A `vsce` or `ovsx` run. */
 interface VsceRun {
   /** The extension folder. */
   root: string;
   args: string[];
+  /** Which program; `vsce` when absent. */
+  tool?: PublishTool;
 }
 
 /** What {@link packageExtension} and {@link publishExtension} work on. */
@@ -29,12 +35,17 @@ interface Publication {
   build: () => Promise<readonly string[]>;
   /** Runs `vsce` and answers its exit code. */
   runVsce?: (run: VsceRun) => Promise<number>;
+  /** The environment the Open VSX token is looked for in. */
+  env?: NodeJS.ProcessEnv;
 }
 
-/** Runs `vsce` on this terminal, so it asks and authenticates by itself: no credential passes through here. */
-async function spawnVsce({ root, args }: VsceRun) {
-  const manifest = createRequire(import.meta.url).resolve(`${VSCE_PACKAGE}/package.json`);
-  const vsce = spawn(process.execPath, [path.join(path.dirname(manifest), "vsce"), ...args], {
+/** Runs `vsce` or `ovsx` on this terminal, so it asks and authenticates by itself: the environment passes on untouched. */
+async function spawnVsce({ root, args, tool = "vsce" }: VsceRun) {
+  const isOvsx = tool === "ovsx";
+  const require = createRequire(import.meta.url);
+  const manifest = isOvsx ? require.resolve("ovsx/package.json") : require.resolve("@vscode/vsce/package.json");
+  const bin = isOvsx ? path.join("bin", "ovsx") : "vsce";
+  const vsce = spawn(process.execPath, [path.join(path.dirname(manifest), bin), ...args], {
     cwd: root,
     stdio: "inherit"
   });
@@ -53,7 +64,10 @@ async function withPluginPackage({
   use
 }: {
   root: string;
-  plan: Exclude<PublishPlan, { mode: "direct" }>;
+  plan: {
+    packageArguments: string[];
+    pluginArguments: string[];
+  };
   runVsce: NonNullable<Publication["runVsce"]>;
   use: (vsix: string) => Promise<number>;
 }) {
@@ -86,13 +100,59 @@ async function withPluginPackage({
   }
 }
 
+/** One VSIX per target, in the plan's order, published to each registry in the plan's order; stops at the first failure. */
+async function runReleases({
+  root,
+  plan,
+  runVsce,
+  env
+}: {
+  root: string;
+  plan: Extract<PublishPlan, { mode: "release" }>;
+  runVsce: NonNullable<Publication["runVsce"]>;
+  env: NodeJS.ProcessEnv;
+}) {
+  if (plan.isOpenVsxTokenNeeded && !env[OVSX_TOKEN_ENV]) {
+    console.error(`Open VSX needs a token: set ${OVSX_TOKEN_ENV} (https://open-vsx.org/user-settings/tokens)`);
+    return 1;
+  }
+
+  for (const release of plan.releases) {
+    const status = await withPluginPackage({
+      root,
+      plan: release,
+      runVsce,
+      async use(vsix) {
+        for (const { tool, before, after } of release.publishes) {
+          const code = await runVsce({
+            root,
+            tool,
+            args: [...before, vsix, ...after]
+          });
+          if (code !== 0) {
+            return code;
+          }
+        }
+
+        return 0;
+      }
+    });
+    if (status !== 0) {
+      return status;
+    }
+  }
+
+  return 0;
+}
+
 /** Builds the extension, then runs what `vscode-dev plan` says for `kind`; a failed build runs nothing. */
 async function runPublication({
   kind,
   root,
   vsceArguments,
   build,
-  runVsce = spawnVsce
+  runVsce = spawnVsce,
+  env = process.env
 }: Publication & { kind: (typeof PublishKind)[keyof typeof PublishKind] }) {
   const plugins = await build();
   const plan = planPublication({
@@ -101,6 +161,15 @@ async function runPublication({
     vsceArguments,
     plugins
   });
+  if (plan.mode === "release") {
+    return runReleases({
+      root,
+      plan,
+      runVsce,
+      env
+    });
+  }
+
   if (plan.mode === "direct") {
     return runVsce({
       root,

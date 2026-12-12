@@ -12,10 +12,15 @@ bun run dev ../my-extension       # any extension folder
 It installs the dependencies, installs the extension once if VS Code does not have it, points the installed copy at
 the sources and serves until stopped. Reload the window once, after the first run
 
-`dev` serves the host modules with a Rust server, built with Cargo when missing (needs [Rust](https://rustup.rs) and
-`intellij-svelte` checked out beside this repository), and webview pages with a second one that never reloads them;
+`dev` serves the host modules with a Rust server, and webview pages with a second one that never reloads them;
 see [`API.md`](../../API.md#the-dev-server). `build` bundles with Vite, and checks the manifest and the catalogs with
-`vscode-dev`, so it needs Rust too
+`vscode-dev`
+
+Prebuilt binaries: neither needs Rust. Every binary ships prebuilt for win32, darwin and linux on x64 and arm64, in
+optional `@vscode-svelte/bin-<platform>-<arch>` packages (`--omit=optional` removes them). Only a clone of this
+repository, or an unlisted platform, builds them with Cargo, which needs [Rust](https://rustup.rs) and `intellij-svelte`
+checked out beside this repository. A built extension holds the native files installed for the building machine alone;
+`build` warns naming the other platforms, and how to get theirs
 
 The dev loop is Rust too (`vscode-dev`): it watches, compares contents and keeps the servers running, and starts Node
 only for what needs JavaScript (reading `vscode-svelte.config.ts`), in a process that ends

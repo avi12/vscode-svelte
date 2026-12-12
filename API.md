@@ -1129,11 +1129,22 @@ beyond `vscode-svelte.config.ts`, and each installer is called from the project'
 
 ## Command line
 
-| Command                 | Options                                                                                           | Does                                               |
-| ----------------------- | ------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
-| `vscode-svelte test`    | `--tests <file>`, `--vscode-version <version>`, `--workspace <folder>`, `--web`, `-- <arguments>` | Builds, then runs the tests in an isolated VS Code |
-| `vscode-svelte package` | `-- <vsce package arguments>`                                                                     | Builds, then runs `vsce package --no-dependencies` |
-| `vscode-svelte publish` | `-- <vsce publish arguments>`                                                                     | Builds, then runs `vsce publish --no-dependencies` |
+| Command                 | Options                                                                                           | Does                                                        |
+| ----------------------- | ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `vscode-svelte test`    | `--tests <file>`, `--vscode-version <version>`, `--workspace <folder>`, `--web`, `-- <arguments>` | Builds, then runs the tests in an isolated VS Code          |
+| `vscode-svelte package` | `-- <vsce package arguments>`                                                                     | Builds, then runs `vsce package --no-dependencies`          |
+| `vscode-svelte publish` | `--registry <marketplace\|openvsx\|both>`, `--target <target>...`, `<vsce publish arguments>`     | Builds, then publishes with `vsce` and, by registry, `ovsx` |
+
+### Publishing
+
+- `publish` builds once, then packages one VSIX per `--target` (none: for this machine) and publishes each to the
+  `--registry`: `marketplace` (default, `vsce publish`), `openvsx` (`ovsx publish`) or `both` (the Marketplace first)
+- `--target win32-x64 linux-x64 web` lists targets after one flag; `web` is a web-only VSIX. The `package` command takes
+  `--target` as `vsce package` does
+- Open VSX's token is read by `ovsx` from the `OVSX_PAT` environment variable; `publish` stops before packaging when it
+  is missing, and never reads or logs it. The Marketplace authenticates as `vsce` does
+- `vscode-dev plan publish` decides the runs and their order; Node only spawns them. See
+  [docs/guide/publishing.md](docs/guide/publishing.md)
 
 `test` runs `test/index.cjs`, else `test/index.ts` (compiled), which exports `run()`; `extensionDependencies` are
 installed first, and what follows `--` goes to the runner. With a `.vscode-test.*` file and no `--tests` it runs
@@ -1208,6 +1219,10 @@ host (vscode.dev, github.dev, Codespaces in the browser), as `examples/host-only
 - A web worker has no Node builtins. `events`, `path` and `path/posix` are answered by the packages `events` and
   `pathe`; `build` stops at an import of any other and names the importing module. An installed package of the same name
   is bundled in its place
+- A failing import names the importing module and offers two ways out: move the code to `<name>.node.ts` with a
+  `<name>.web.ts` fallback, or replace the builtin (`vscode.workspace.fs`, `fetch`, a browser package of the same name)
+- A web bundle never holds a `<name>.node.ts` entrypoint or what only it imports. `build` warns when `browser` is set
+  while the Node bundle ships platform-specific packages, and `check` when `capabilities.virtualWorkspaces` is absent
 - `vscode-svelte/web` works there, except `chrome.downloads` (VS Code gives no Downloads folder) and `devicePage` (a web
   worker cannot listen on a port): each throws saying so
 

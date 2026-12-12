@@ -43,7 +43,7 @@ pub(super) enum VirtualSupport {
 pub(super) struct Capabilities {
     pub(super) untrusted_workspaces: Option<Support>,
     #[serde(rename = "virtualWorkspaces")]
-    _virtual_workspaces: Option<VirtualSupport>,
+    pub(super) virtual_workspaces: Option<VirtualSupport>,
 }
 
 /// One image, or one for each of the light, dark and high contrast themes.
