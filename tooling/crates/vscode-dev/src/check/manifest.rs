@@ -176,6 +176,13 @@ fn settings_problems(manifest: &Manifest) -> Vec<Problem> {
             "extensionKind lists \"web\", but the manifest has no `browser` entry for the web extension host",
         ));
     }
+    let is_virtual_unsaid =
+        manifest.browser.is_some() && manifest.capabilities.virtual_workspaces.is_none();
+    if is_virtual_unsaid {
+        problems.push(Problem::warning(
+            "`browser` is set, but capabilities.virtualWorkspaces is not: vscode.dev opens virtual workspaces (no disk, no Node), so say `true`, or `false` / `{ \"supported\": \"limited\", \"description\": ... }` with what does not work there",
+        ));
+    }
     if !manifest.enabled_api_proposals.is_empty() {
         problems.push(Problem::warning(
             "enabledApiProposals: the Marketplace refuses to publish such an extension; run it with --enable-proposed-api",

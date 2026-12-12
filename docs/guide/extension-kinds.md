@@ -112,6 +112,23 @@ stays CommonJS. VS Code loads ES modules from 1.100, so set `engines.vscode` to 
   `--enable-proposed-api <publisher.name>` or the `enable-proposed-api` array of `argv.json`; the Marketplace refuses to
   publish the extension. `build` and `dev` warn about it. [Proposed API guide](https://code.visualstudio.com/api/advanced-topics/using-proposed-api)
 
+## Web extensions (vscode.dev)
+
+Set `"browser"` in `package.json` and the same extension runs on vscode.dev, github.dev and Codespaces in the browser. `build`
+writes a second bundle for the web worker extension host; `vscode-svelte dev --web` hot swaps it as the desktop one.
+
+- **No Node there.** Builtins other than `events` and `path` fail the build, naming the importing file. Use
+  `vscode.workspace.fs`, `fetch` or a browser package
+- **Split what needs Node.** Put it in `<name>.node.ts`; the web bundle never holds that file or what only it imports.
+  Give the web host a `<name>.web.ts` fallback, so the feature degrades instead of vanishing
+- **Native packages.** `build` warns when `browser` is set and the Node bundle ships platform-specific packages: a worker
+  cannot load native files, so keep them behind `.node.ts`
+- **Say what works in a virtual workspace.** `check` warns when `browser` is set without
+  `capabilities.virtualWorkspaces` (`true`, `false`, or `{ "supported": "limited", "description": "..." }`). Add
+  `capabilities.untrustedWorkspaces` too when the extension must not run in a restricted workspace
+- **Proved by a test.** The build tests load the built `browser` bundle in a realm with no `process` and no Node builtins,
+  call `activate`, and check that a `.node.ts`-only dependency is absent from it
+
 ## Native surfaces from the host
 
 `vscode-svelte/native` makes VS Code's own surfaces from plain data, for what a webview should not draw. It runs in the

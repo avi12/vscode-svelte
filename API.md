@@ -1219,6 +1219,10 @@ host (vscode.dev, github.dev, Codespaces in the browser), as `examples/host-only
 - A web worker has no Node builtins. `events`, `path` and `path/posix` are answered by the packages `events` and
   `pathe`; `build` stops at an import of any other and names the importing module. An installed package of the same name
   is bundled in its place
+- A failing import names the importing module and offers two ways out: move the code to `<name>.node.ts` with a
+  `<name>.web.ts` fallback, or replace the builtin (`vscode.workspace.fs`, `fetch`, a browser package of the same name)
+- A web bundle never holds a `<name>.node.ts` entrypoint or what only it imports. `build` warns when `browser` is set
+  while the Node bundle ships platform-specific packages, and `check` when `capabilities.virtualWorkspaces` is absent
 - `vscode-svelte/web` works there, except `chrome.downloads` (VS Code gives no Downloads folder) and `devicePage` (a web
   worker cannot listen on a port): each throws saying so
 

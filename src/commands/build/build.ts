@@ -18,10 +18,11 @@ import { missingTargetsWarning } from "./externals/missing-targets.ts";
 import { createShipment } from "./externals/shipment.ts";
 import type { Shipment, Shipped } from "./externals/shipment.ts";
 import { ModuleFormat } from "./format.ts";
-import { buildHost } from "./host-bundle.ts";
+import { buildHost, HostTarget } from "./host-bundle.ts";
 import type { BuiltHost, Entrypoints } from "./host-bundle.ts";
 import { pageStylesPlugin } from "./page-styles.ts";
 import { bundleSideEntries } from "./side/bundle.ts";
+import { webPlatformWarnings } from "./web-warnings.ts";
 
 /** The pages {@link buildExtension} wrote. */
 interface BuiltPages {
@@ -104,6 +105,12 @@ export async function buildExtension({ root, config }: ConfiguredExtension) {
   });
   const shipped = await shipment.write();
   warnings.push(...platformWarnings(shipped));
+  warnings.push(
+    ...webPlatformWarnings({
+      hasWebBundle: host.bundles.some(({ target }) => target === HostTarget.WEB),
+      shipped
+    })
+  );
 
   if (entrypoints.pages.length === 0) {
     copyPublicFiles(root);

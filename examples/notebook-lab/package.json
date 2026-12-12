@@ -59,6 +59,9 @@
   "engines": {
     "vscode": "^1.105.0"
   },
+  "capabilities": {
+    "virtualWorkspaces": true
+  },
   "vscodeSvelte": {
     "commands": [],
     "commandIcons": [],

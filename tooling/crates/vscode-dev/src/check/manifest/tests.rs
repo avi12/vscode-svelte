@@ -17,7 +17,7 @@ fn messages(manifest: &Value) -> Result<Vec<String>, Box<dyn std::error::Error>>
 
 #[test]
 fn accepts_a_manifest_whose_files_exist() -> Result<(), Box<dyn std::error::Error>> {
-    let manifest = json!({ "browser": "./out/web.js", "contributes": {
+    let manifest = json!({ "browser": "./out/web.js", "capabilities": { "virtualWorkspaces": true }, "contributes": {
         "snippets": [{ "path": "./snippets/ts.json" }],
         "walkthroughs": [{ "steps": [{ "media": { "image": "https://example.com/a.png" } }] }]
     } });
@@ -60,6 +60,20 @@ fn checks_the_kinds_proposals_and_capabilities() -> Result<(), Box<dyn std::erro
         "error: capabilities.untrustedWorkspaces needs a description when supported is not true",
     ];
     assert_eq!(messages(&manifest)?, expected);
+    Ok(())
+}
+
+#[test]
+fn warns_of_a_browser_entry_without_a_virtual_workspaces_answer(
+) -> Result<(), Box<dyn std::error::Error>> {
+    let said = json!({ "browser": "dist/web.cjs", "capabilities": { "virtualWorkspaces": true } });
+    assert_eq!(messages(&said)?, Vec::<String>::new());
+    let unsaid = messages(&json!({ "browser": "dist/web.cjs" }))?;
+    assert!(
+        matches!(unsaid.as_slice(), [one] if one.starts_with("warning: `browser` is set, but capabilities.virtualWorkspaces is not")),
+        "{unsaid:?}"
+    );
+    assert_eq!(messages(&json!({}))?, Vec::<String>::new());
     Ok(())
 }
 
