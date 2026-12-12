@@ -1,0 +1,27 @@
+name: Bug report
+description: Something does not work as documented
+labels: [bug]
+body:
+  - type: textarea
+    attributes:
+      label: What happened
+      description: And what you expected instead
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Steps to reproduce
+      description: Which file you edited, if it happened while `dev` was running
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Output
+      description: The `dev` terminal and the `vscode-svelte` output channel in VS Code
+      render: text
+  - type: input
+    attributes:
+      label: Versions
+      description: vscode-svelte, VS Code, Node, Bun and your operating system
+    validations:
+      required: true
