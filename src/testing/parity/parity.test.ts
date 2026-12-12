@@ -9,8 +9,8 @@ const REPOSITORY = new URL("../../../", import.meta.url);
 
 test("the parity map matches the types, the exports and PARITY.md", () => {
   const { status, stderr } = spawnSync(
-    process.execPath,
-    [fileURLToPath(new URL("scripts/parity/generate.ts", REPOSITORY)), "--check"],
+    "cargo",
+    ["run", "--quiet", "--manifest-path", "tooling/Cargo.toml", "-p", "vscode-dev", "--", "parity", "--check"],
     {
       cwd: fileURLToPath(REPOSITORY),
       encoding: "utf8"

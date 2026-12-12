@@ -96,6 +96,7 @@
     "lint:all": "bun run --parallel --no-exit-on-error lint lint:size fallow",
     "fallow": "fallow audit",
     "gen:api": "cargo run --quiet --manifest-path tooling/Cargo.toml -p vscode-dev -- gen api",
+    "parity": "cargo run --quiet --manifest-path tooling/Cargo.toml -p vscode-dev -- parity",
     "gen:api:check": "cargo run --quiet --manifest-path tooling/Cargo.toml -p vscode-dev -- gen api --check",
     "matrix": "node scripts/hot-matrix/main.ts",
     "pack": "cargo run --quiet --manifest-path tooling/Cargo.toml -p vscode-dev -- pack",

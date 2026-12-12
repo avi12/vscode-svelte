@@ -1,8 +1,11 @@
-// What the package's web entry points really expose, read through the type checker, so a row cannot claim a name
-// that is not there
+// What the package's web entry points really expose, read through the type checker, so a row cannot claim a name that
+// is not there. `vscode-dev parity` runs it: the claims, a JSON array of names such as `web.chrome.tabs.query`, are on
+// its standard input, and the claims that are exported are its answer, as JSON on its standard output
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import typescript from "typescript";
+import * as z from "zod";
 
 /** Where a claim starts: the entry module, and the function whose result is walked, if it is not the module. */
 const SURFACE = {
@@ -22,12 +25,14 @@ const SURFACE = {
 
 type Surface = keyof typeof SURFACE;
 
+const claimsSchema = z.array(z.string());
+
 function isSurface(name: string): name is Surface {
   return Object.hasOwn(SURFACE, name);
 }
 
 /** Answers whether a claim such as `web.chrome.tabs.query` names something exported. */
-export function createExportCheck() {
+function createExportCheck() {
   const files = new Map(
     Object.entries(SURFACE).map(([name, { module }]) => [name, fileURLToPath(new URL(import.meta.resolve(module)))])
   );
@@ -79,4 +84,10 @@ export function createExportCheck() {
 
     return type !== null;
   };
+}
+
+if (import.meta.main) {
+  const claims = claimsSchema.parse(JSON.parse(readFileSync(process.stdin.fd, "utf8")));
+  const isExported = createExportCheck();
+  process.stdout.write(JSON.stringify(claims.filter(claim => isExported(claim))));
 }

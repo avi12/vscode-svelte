@@ -1,0 +1,713 @@
+[
+  {
+    "namespace": "window",
+    "entries": [
+      {
+        "names": "tabGroups",
+        "tier": "chrome",
+        "api": "tabs.query",
+        "why": "No web API reads the user's tabs",
+        "has": "web.chrome.tabs.query web.chrome.tabs.onActivated web.chrome.tabs.remove"
+      },
+      {
+        "names": "state",
+        "tier": "web",
+        "api": "Document.hasFocus",
+        "why": "chrome.windows also answers focus, and is what is implemented",
+        "has": "web.chrome.windows.getCurrent"
+      },
+      {
+        "names": "onDidChangeWindowState",
+        "tier": "web",
+        "api": "Document.visibilityState",
+        "why": "chrome.windows.onFocusChanged also fits, and is what is implemented",
+        "has": "web.chrome.windows.onFocusChanged"
+      },
+      {
+        "names": "activeColorTheme",
+        "tier": "web",
+        "api": "matchMedia",
+        "has": "window.window.activeColorTheme"
+      },
+      {
+        "names": "onDidChangeActiveColorTheme",
+        "tier": "web",
+        "api": "MediaQueryList.addEventListener",
+        "has": "window.window.onDidChangeActiveColorTheme"
+      },
+      {
+        "names": "showInformationMessage",
+        "tier": "web",
+        "api": "Notification",
+        "why": "alert and confirm block, which the host cannot; Notification is the asynchronous standard",
+        "has": "web.Notification window.window.showInformationMessage"
+      },
+      {
+        "names": "showWarningMessage",
+        "tier": "web",
+        "api": "Notification",
+        "why": "alert and confirm block, which the host cannot; Notification is the asynchronous standard",
+        "has": "web.Notification window.window.showWarningMessage"
+      },
+      {
+        "names": "showErrorMessage",
+        "tier": "web",
+        "api": "Notification",
+        "why": "alert and confirm block, which the host cannot; Notification is the asynchronous standard",
+        "has": "web.Notification window.window.showErrorMessage"
+      },
+      {
+        "names": "showOpenDialog",
+        "tier": "web",
+        "api": "showOpenFilePicker",
+        "has": "web.showOpenFilePicker web.showDirectoryPicker page.showOpenFilePicker window.window.showOpenDialog"
+      },
+      {
+        "names": "showSaveDialog",
+        "tier": "web",
+        "api": "showSaveFilePicker",
+        "has": "web.showSaveFilePicker page.showSaveFilePicker window.window.showSaveDialog"
+      },
+      {
+        "names": "registerUriHandler",
+        "tier": "web",
+        "api": "Navigator.registerProtocolHandler"
+      },
+      {
+        "names": "createWebviewPanel",
+        "tier": "chrome",
+        "api": "tabs.create",
+        "why": "window.open takes a URL, not an extension's own page",
+        "has": "web.chrome.tabs.create"
+      },
+      {
+        "names": "registerWebviewViewProvider",
+        "tier": "chrome",
+        "api": "sidePanel.setOptions",
+        "why": "No web API adds a view to the browser's own frame",
+        "has": "web.chrome.sidePanel.open"
+      },
+      {
+        "names": "createStatusBarItem",
+        "tier": "chrome",
+        "api": "action.setBadgeText",
+        "why": "Navigator.setAppBadge badges an installed app and cannot be clicked",
+        "has": "web.chrome.action.setBadgeText web.chrome.action.setTitle web.chrome.action.onClicked"
+      },
+      {
+        "names": "showQuickPick",
+        "tier": "asIs",
+        "why": "A select element is page DOM, not an editor prompt",
+        "has": "window.window.showQuickPick"
+      },
+      {
+        "names": "showInputBox",
+        "tier": "asIs",
+        "why": "window.prompt blocks, which the host cannot",
+        "has": "window.window.showInputBox"
+      },
+      {
+        "names": "withProgress",
+        "tier": "asIs",
+        "why": "A progress element is page DOM",
+        "has": "window.window.withProgress"
+      },
+      {
+        "names": "showWorkspaceFolderPick",
+        "tier": "asIs",
+        "has": "window.window.showWorkspaceFolderPick"
+      },
+      {
+        "names": "showTextDocument",
+        "tier": "asIs",
+        "has": "window.window.showTextDocument"
+      },
+      {
+        "names": "activeTextEditor",
+        "tier": "asIs",
+        "has": "window.window.activeTextEditor"
+      },
+      {
+        "names": "onDidChangeActiveTextEditor",
+        "tier": "asIs",
+        "has": "window.window.onDidChangeActiveTextEditor"
+      },
+      {
+        "names": "createTextEditorDecorationType",
+        "tier": "asIs",
+        "why": "CSS Custom Highlight ranges over DOM, not editor text"
+      },
+      {
+        "names": "createOutputChannel",
+        "tier": "asIs",
+        "why": "console writes to the developer log, not a channel the user opens"
+      },
+      {
+        "names": "visibleTextEditors visibleNotebookEditors activeNotebookEditor terminals activeTerminal onDidChangeVisibleTextEditors onDidChangeTextEditorSelection onDidChangeTextEditorVisibleRanges onDidChangeTextEditorOptions onDidChangeTextEditorViewColumn onDidChangeVisibleNotebookEditors onDidChangeActiveNotebookEditor onDidChangeNotebookEditorSelection onDidChangeNotebookEditorVisibleRanges onDidChangeActiveTerminal onDidOpenTerminal onDidCloseTerminal onDidChangeTerminalState onDidChangeTerminalShellIntegration onDidStartTerminalShellExecution onDidEndTerminalShellExecution showNotebookDocument createQuickPick createInputBox setStatusBarMessage withScmProgress createTerminal registerTreeDataProvider createTreeView registerWebviewPanelSerializer registerCustomEditorProvider registerTerminalLinkProvider registerTerminalProfileProvider registerFileDecorationProvider",
+        "tier": "asIs"
+      }
+    ]
+  },
+  {
+    "namespace": "workspace",
+    "entries": [
+      {
+        "names": "fs",
+        "tier": "web",
+        "api": "StorageManager.getDirectory",
+        "why": "The standard reaches handles the user grants and private storage, not any URI",
+        "has": "web.navigator.storage.getDirectory web.showDirectoryPicker window.workspace.fs"
+      },
+      {
+        "names": "encode",
+        "tier": "web",
+        "api": "TextEncoder.encode",
+        "native": true
+      },
+      {
+        "names": "decode",
+        "tier": "web",
+        "api": "TextDecoder.decode",
+        "native": true
+      },
+      {
+        "names": "registerFileSystemProvider",
+        "tier": "chrome",
+        "api": "fileSystemProvider.mount",
+        "why": "No web API lets a page serve a file system"
+      },
+      {
+        "names": "getConfiguration",
+        "tier": "asIs",
+        "why": "Contributed, scoped settings; chrome.storage holds only the extension's own values",
+        "has": "window.workspace.getConfiguration"
+      },
+      {
+        "names": "onDidChangeConfiguration",
+        "tier": "asIs",
+        "why": "The storage event and chrome.storage.onChanged report stored values, not settings",
+        "has": "window.workspace.onDidChangeConfiguration"
+      },
+      {
+        "names": "createFileSystemWatcher",
+        "tier": "asIs",
+        "why": "FileSystemObserver is not yet a standard",
+        "has": "window.workspace.createFileSystemWatcher"
+      },
+      {
+        "names": "rootPath workspaceFolders name workspaceFile textDocuments notebookDocuments isTrusted onDidChangeWorkspaceFolders onDidOpenTextDocument onDidCloseTextDocument onDidChangeTextDocument onWillSaveTextDocument onDidSaveTextDocument onDidChangeNotebookDocument onWillSaveNotebookDocument onDidSaveNotebookDocument onDidOpenNotebookDocument onDidCloseNotebookDocument onWillCreateFiles onDidCreateFiles onWillDeleteFiles onDidDeleteFiles onWillRenameFiles onDidRenameFiles onDidGrantWorkspaceTrust getWorkspaceFolder asRelativePath updateWorkspaceFolders findFiles save saveAs saveAll applyEdit openTextDocument registerTextDocumentContentProvider openNotebookDocument registerNotebookSerializer registerTaskProvider",
+        "tier": "asIs"
+      }
+    ]
+  },
+  {
+    "namespace": "env",
+    "entries": [
+      {
+        "names": "appName",
+        "tier": "web",
+        "api": "Navigator.userAgent",
+        "has": "window.env.appName"
+      },
+      {
+        "names": "language",
+        "tier": "web",
+        "api": "Navigator.language",
+        "has": "web.navigator.language web.navigator.languages window.env.language"
+      },
+      {
+        "names": "clipboard",
+        "tier": "web",
+        "api": "Navigator.clipboard",
+        "has": "web.navigator.clipboard.readText web.navigator.clipboard.writeText window.env.clipboard"
+      },
+      {
+        "names": "openExternal",
+        "tier": "web",
+        "api": "open",
+        "has": "web.open page.open window.env.openExternal"
+      },
+      {
+        "names": "uiKind",
+        "tier": "asIs",
+        "has": "window.env.uiKind"
+      },
+      {
+        "names": "machineId",
+        "tier": "chrome",
+        "api": "instanceID.getID",
+        "why": "The web deliberately has no stable machine identifier"
+      },
+      {
+        "names": "appRoot appHost uriScheme sessionId isNewAppInstall isTelemetryEnabled remoteName shell logLevel onDidChangeTelemetryEnabled onDidChangeShell onDidChangeLogLevel createTelemetryLogger asExternalUri",
+        "tier": "asIs"
+      }
+    ]
+  },
+  {
+    "namespace": "commands",
+    "entries": [
+      {
+        "names": "registerCommand",
+        "tier": "chrome",
+        "api": "commands.onCommand",
+        "why": "Key events reach a page only; no web API names a command",
+        "has": "web.chrome.commands.onCommand"
+      },
+      {
+        "names": "getCommands",
+        "tier": "chrome",
+        "api": "commands.getAll",
+        "why": "No web API lists commands",
+        "has": "web.chrome.commands.getAll"
+      },
+      {
+        "names": "executeCommand",
+        "tier": "asIs",
+        "why": "chrome.commands cannot run a command",
+        "has": "window.commands.executeCommand"
+      },
+      {
+        "names": "registerTextEditorCommand",
+        "tier": "asIs"
+      }
+    ]
+  },
+  {
+    "namespace": "extensions",
+    "entries": [
+      {
+        "names": "getExtension",
+        "tier": "chrome",
+        "api": "management.get",
+        "why": "No web API lists extensions",
+        "has": "web.chrome.management.get"
+      },
+      {
+        "names": "all",
+        "tier": "chrome",
+        "api": "management.getAll",
+        "why": "No web API lists extensions",
+        "has": "web.chrome.management.getAll"
+      },
+      {
+        "names": "onDidChange",
+        "tier": "chrome",
+        "api": "management.onEnabled",
+        "why": "No web API lists extensions"
+      }
+    ]
+  },
+  {
+    "namespace": "authentication",
+    "entries": [
+      {
+        "names": "getSession",
+        "tier": "chrome",
+        "api": "identity.getAuthToken",
+        "why": "Credential Management signs in to a site; it hands out no OAuth token for a provider",
+        "has": "web.chrome.identity.getAuthToken"
+      },
+      {
+        "names": "getAccounts",
+        "tier": "chrome",
+        "api": "identity.getAccounts",
+        "why": "Credential Management signs in to a site; it hands out no OAuth token for a provider"
+      },
+      {
+        "names": "onDidChangeSessions",
+        "tier": "chrome",
+        "api": "identity.onSignInChanged",
+        "why": "Credential Management signs in to a site; it hands out no OAuth token for a provider"
+      },
+      {
+        "names": "registerAuthenticationProvider",
+        "tier": "asIs"
+      }
+    ]
+  },
+  {
+    "namespace": "l10n",
+    "entries": [
+      {
+        "names": "t",
+        "tier": "chrome",
+        "api": "i18n.getMessage",
+        "why": "Intl formats values but looks up no messages (vscode-svelte/i18n mirrors this, outside src/web)"
+      },
+      {
+        "names": "bundle uri",
+        "tier": "asIs"
+      }
+    ]
+  },
+  {
+    "namespace": "ExtensionContext",
+    "entries": [
+      {
+        "names": "globalState",
+        "tier": "web",
+        "api": "localStorage",
+        "has": "web.localStorage web.chrome.storage.local"
+      },
+      {
+        "names": "globalStorageUri",
+        "tier": "web",
+        "api": "StorageManager.getDirectory",
+        "has": "web.navigator.storage.getDirectory"
+      },
+      {
+        "names": "extensionUri asAbsolutePath",
+        "tier": "chrome",
+        "api": "runtime.getURL",
+        "why": "A web page's URLs are not an installed extension's files",
+        "has": "web.chrome.runtime.getURL"
+      },
+      {
+        "names": "extensionMode",
+        "tier": "chrome",
+        "api": "management.getSelf",
+        "why": "No web API says how code was installed",
+        "has": "web.chrome.management.getSelf"
+      },
+      {
+        "names": "extension",
+        "tier": "chrome",
+        "api": "runtime.getManifest",
+        "why": "A web app manifest is not readable as an object",
+        "has": "web.chrome.runtime.getManifest web.chrome.runtime.id"
+      },
+      {
+        "names": "workspaceState",
+        "tier": "asIs",
+        "why": "sessionStorage and chrome.storage are not kept per workspace"
+      },
+      {
+        "names": "secrets",
+        "tier": "asIs",
+        "why": "Credential Management stores sign-ins, not arbitrary secrets"
+      },
+      {
+        "names": "subscriptions",
+        "tier": "asIs",
+        "why": "An AbortSignal ends listeners but does not take disposables"
+      },
+      {
+        "names": "extensionPath environmentVariableCollection storageUri storagePath globalStoragePath logUri logPath languageModelAccessInformation",
+        "tier": "asIs"
+      }
+    ]
+  },
+  {
+    "namespace": "Memento",
+    "entries": [
+      {
+        "names": "keys",
+        "tier": "web",
+        "api": "Storage.key",
+        "has": "web.localStorage.key web.localStorage.length"
+      },
+      {
+        "names": "get",
+        "tier": "web",
+        "api": "Storage.getItem",
+        "has": "web.localStorage.getItem"
+      },
+      {
+        "names": "update",
+        "tier": "web",
+        "api": "Storage.setItem",
+        "has": "web.localStorage.setItem web.localStorage.removeItem"
+      }
+    ]
+  },
+  {
+    "namespace": "SecretStorage",
+    "entries": [
+      {
+        "names": "keys get store delete onDidChange",
+        "tier": "asIs",
+        "why": "No standard or chrome.* API stores arbitrary secrets encrypted"
+      }
+    ]
+  },
+  {
+    "namespace": "Clipboard",
+    "entries": [
+      {
+        "names": "readText",
+        "tier": "web",
+        "api": "Clipboard.readText",
+        "has": "web.navigator.clipboard.readText window.env.clipboard.readText"
+      },
+      {
+        "names": "writeText",
+        "tier": "web",
+        "api": "Clipboard.writeText",
+        "has": "web.navigator.clipboard.writeText window.env.clipboard.writeText"
+      }
+    ]
+  },
+  {
+    "namespace": "FileSystem",
+    "entries": [
+      {
+        "names": "stat",
+        "tier": "web",
+        "api": "FileSystemFileHandle.getFile",
+        "has": "web.navigator.storage.getDirectory web.showDirectoryPicker"
+      },
+      {
+        "names": "readDirectory",
+        "tier": "web",
+        "api": "FileSystemDirectoryHandle",
+        "has": "web.navigator.storage.getDirectory web.showDirectoryPicker window.workspace.fs.readDirectory"
+      },
+      {
+        "names": "createDirectory",
+        "tier": "web",
+        "api": "FileSystemDirectoryHandle.getDirectoryHandle",
+        "has": "web.navigator.storage.getDirectory web.showDirectoryPicker"
+      },
+      {
+        "names": "readFile",
+        "tier": "web",
+        "api": "FileSystemFileHandle.getFile",
+        "has": "web.navigator.storage.getDirectory web.showDirectoryPicker window.workspace.fs.readFile"
+      },
+      {
+        "names": "writeFile",
+        "tier": "web",
+        "api": "FileSystemFileHandle.createWritable",
+        "has": "web.navigator.storage.getDirectory web.showDirectoryPicker"
+      },
+      {
+        "names": "delete",
+        "tier": "web",
+        "api": "FileSystemDirectoryHandle.removeEntry",
+        "has": "web.navigator.storage.getDirectory web.showDirectoryPicker"
+      },
+      {
+        "names": "rename copy isWritableFileSystem",
+        "tier": "asIs",
+        "why": "The standard has no move, copy or writability query yet"
+      }
+    ]
+  },
+  {
+    "namespace": "Webview",
+    "entries": [
+      {
+        "names": "postMessage",
+        "tier": "web",
+        "api": "MessagePort.postMessage"
+      },
+      {
+        "names": "onDidReceiveMessage",
+        "tier": "web",
+        "api": "MessagePort.onmessage"
+      },
+      {
+        "names": "asWebviewUri",
+        "tier": "chrome",
+        "api": "runtime.getURL",
+        "why": "A web page's URLs are not an installed extension's files"
+      },
+      {
+        "names": "options html cspSource",
+        "tier": "asIs"
+      }
+    ]
+  },
+  {
+    "namespace": "languages",
+    "entries": [
+      {
+        "names": "getLanguages setTextDocumentLanguage match getDiagnostics onDidChangeDiagnostics createDiagnosticCollection createLanguageStatusItem registerCompletionItemProvider registerInlineCompletionItemProvider registerCodeActionsProvider registerCodeLensProvider registerDefinitionProvider registerImplementationProvider registerTypeDefinitionProvider registerDeclarationProvider registerHoverProvider registerEvaluatableExpressionProvider registerInlineValuesProvider registerDocumentHighlightProvider registerDocumentSymbolProvider registerWorkspaceSymbolProvider registerReferenceProvider registerRenameProvider registerDocumentSemanticTokensProvider registerDocumentRangeSemanticTokensProvider registerDocumentFormattingEditProvider registerDocumentRangeFormattingEditProvider registerOnTypeFormattingEditProvider registerSignatureHelpProvider registerDocumentLinkProvider registerColorProvider registerInlayHintsProvider registerFoldingRangeProvider registerSelectionRangeProvider registerCallHierarchyProvider registerTypeHierarchyProvider registerLinkedEditingRangeProvider registerDocumentDropEditProvider registerDocumentPasteEditProvider setLanguageConfiguration",
+        "tier": "asIs"
+      }
+    ]
+  },
+  {
+    "namespace": "notebooks",
+    "entries": [
+      {
+        "names": "createNotebookController registerNotebookCellStatusBarItemProvider createRendererMessaging",
+        "tier": "asIs"
+      }
+    ]
+  },
+  {
+    "namespace": "scm",
+    "entries": [
+      {
+        "names": "inputBox createSourceControl",
+        "tier": "asIs"
+      }
+    ]
+  },
+  {
+    "namespace": "debug",
+    "entries": [
+      {
+        "names": "startDebugging",
+        "tier": "asIs",
+        "why": "chrome.debugger drives tabs over the DevTools protocol, not debug adapters"
+      },
+      {
+        "names": "activeDebugSession activeDebugConsole breakpoints activeStackItem onDidChangeActiveDebugSession onDidStartDebugSession onDidReceiveDebugSessionCustomEvent onDidTerminateDebugSession onDidChangeBreakpoints onDidChangeActiveStackItem registerDebugConfigurationProvider registerDebugAdapterDescriptorFactory registerDebugAdapterTrackerFactory stopDebugging addBreakpoints removeBreakpoints asDebugSourceUri",
+        "tier": "asIs"
+      }
+    ]
+  },
+  {
+    "namespace": "tasks",
+    "entries": [
+      {
+        "names": "registerTaskProvider fetchTasks executeTask taskExecutions onDidStartTask onDidEndTask onDidStartTaskProcess onDidEndTaskProcess",
+        "tier": "asIs"
+      }
+    ]
+  },
+  {
+    "namespace": "comments",
+    "entries": [
+      {
+        "names": "createCommentController",
+        "tier": "asIs"
+      }
+    ]
+  },
+  {
+    "namespace": "tests",
+    "entries": [
+      {
+        "names": "createTestController",
+        "tier": "asIs"
+      }
+    ]
+  },
+  {
+    "namespace": "chat",
+    "entries": [
+      {
+        "names": "createChatParticipant",
+        "tier": "asIs"
+      }
+    ]
+  },
+  {
+    "namespace": "lm",
+    "entries": [
+      {
+        "names": "selectChatModels",
+        "tier": "asIs",
+        "why": "The Prompt API is neither a standard nor in the libraries"
+      },
+      {
+        "names": "onDidChangeChatModels tools registerTool invokeTool registerMcpServerDefinitionProvider registerLanguageModelChatProvider",
+        "tier": "asIs"
+      }
+    ]
+  },
+  {
+    "namespace": "vscode",
+    "entries": [
+      {
+        "names": "Uri",
+        "tier": "web",
+        "api": "URL",
+        "native": true
+      },
+      {
+        "names": "CancellationTokenSource",
+        "tier": "web",
+        "api": "AbortController",
+        "native": true
+      },
+      {
+        "names": "CancellationError",
+        "tier": "web",
+        "api": "DOMException",
+        "native": true
+      },
+      {
+        "names": "EventEmitter",
+        "tier": "web",
+        "api": "EventTarget",
+        "native": true
+      },
+      {
+        "names": "Disposable",
+        "tier": "web",
+        "api": "Symbol.dispose",
+        "native": true
+      },
+      {
+        "names": "FileSystemError",
+        "tier": "web",
+        "api": "DOMException",
+        "has": "web.navigator.storage.getDirectory"
+      },
+      {
+        "names": "DataTransfer",
+        "tier": "web",
+        "api": "DataTransfer"
+      },
+      {
+        "names": "DataTransferItem",
+        "tier": "web",
+        "api": "DataTransferItem"
+      },
+      {
+        "names": "FileType",
+        "tier": "asIs",
+        "why": "FileSystemHandle.kind has no symbolic link",
+        "has": "window.FileType"
+      },
+      {
+        "names": "ColorThemeKind",
+        "tier": "asIs",
+        "has": "window.ColorThemeKind"
+      },
+      {
+        "names": "ProgressLocation",
+        "tier": "asIs",
+        "has": "window.ProgressLocation"
+      },
+      {
+        "names": "QuickPickItemKind",
+        "tier": "asIs",
+        "has": "window.QuickPickItemKind"
+      },
+      {
+        "names": "ConfigurationTarget",
+        "tier": "asIs",
+        "has": "window.ConfigurationTarget"
+      },
+      {
+        "names": "UIKind",
+        "tier": "asIs",
+        "has": "window.UIKind"
+      },
+      {
+        "names": "FileChangeType",
+        "tier": "asIs"
+      },
+      {
+        "names": "Range",
+        "tier": "asIs",
+        "why": "The DOM's Range spans nodes, not lines and characters"
+      },
+      {
+        "names": "Selection",
+        "tier": "asIs",
+        "why": "The DOM's Selection spans nodes, not lines and characters"
+      },
+      {
+        "names": "version Position ThemeColor ThemeIcon RelativePattern CodeActionKind CodeAction CodeLens MarkdownString Hover EvaluatableExpression InlineValueText InlineValueVariableLookup InlineValueEvaluatableExpression DocumentHighlight SymbolInformation DocumentSymbol TextEdit SnippetTextEdit NotebookEdit WorkspaceEdit SnippetString SemanticTokensLegend SemanticTokensBuilder SemanticTokens SemanticTokensEdits SemanticTokensEdit ParameterInformation SignatureInformation SignatureHelp CompletionItem CompletionList InlineCompletionList InlineCompletionItem DocumentLink Color ColorInformation ColorPresentation InlayHintLabelPart InlayHint FoldingRange SelectionRange CallHierarchyItem CallHierarchyIncomingCall CallHierarchyOutgoingCall TypeHierarchyItem LinkedEditingRanges DocumentDropOrPasteEditKind DocumentDropEdit DocumentPasteEdit Location DiagnosticRelatedInformation Diagnostic TerminalLink TerminalProfile FileDecoration TaskGroup ProcessExecution ShellExecution CustomExecution Task TreeItem QuickInputButtons NotebookRange NotebookCellOutputItem NotebookCellOutput NotebookCellData NotebookData NotebookCellStatusBarItem DebugAdapterExecutable DebugAdapterServer DebugAdapterNamedPipeServer DebugAdapterInlineImplementation Breakpoint SourceBreakpoint FunctionBreakpoint DebugThread DebugStackFrame TestTag TestRunRequest TestMessageStackFrame TestMessage TestCoverageCount FileCoverage StatementCoverage BranchCoverage DeclarationCoverage TabInputText TabInputTextDiff TabInputCustom TabInputWebview TabInputNotebook TabInputNotebookDiff TabInputTerminal TelemetryTrustedValue ChatRequestTurn ChatResponseTurn ChatResponseMarkdownPart ChatResponseFileTreePart ChatResponseAnchorPart ChatResponseProgressPart ChatResponseReferencePart ChatResponseCommandButtonPart LanguageModelChatMessage LanguageModelError McpStdioServerDefinition McpHttpServerDefinition LanguageModelToolCallPart LanguageModelToolResultPart LanguageModelTextPart LanguageModelPromptTsxPart LanguageModelToolResult TextEditorSelectionChangeKind TextEditorCursorStyle TextEditorLineNumbersStyle TextEditorRevealType OverviewRulerLane DecorationRangeBehavior EndOfLine InputBoxValidationSeverity CodeActionTriggerKind DocumentHighlightKind SymbolKind SymbolTag SignatureHelpTriggerKind CompletionItemKind CompletionItemTag CompletionTriggerKind InlineCompletionTriggerKind InlayHintKind FoldingRangeKind DocumentPasteTriggerKind IndentAction SyntaxTokenType DiagnosticSeverity DiagnosticTag LanguageStatusSeverity ViewColumn StatusBarAlignment TerminalLocation TerminalShellExecutionCommandLineConfidence ExtensionKind ExtensionMode TaskRevealKind TaskPanelKind ShellQuoting TaskScope FilePermission LogLevel TreeItemCollapsibleState TreeItemCheckboxState TerminalExitReason EnvironmentVariableMutatorType TextDocumentChangeReason TextDocumentSaveReason NotebookEditorRevealType NotebookCellKind NotebookControllerAffinity NotebookCellStatusBarAlignment DebugConsoleMode DebugConfigurationProviderTriggerKind CommentThreadCollapsibleState CommentMode CommentThreadState TestRunProfileKind ChatResultFeedbackKind LanguageModelChatMessageRole LanguageModelChatToolMode",
+        "tier": "asIs"
+      }
+    ]
+  }
+]

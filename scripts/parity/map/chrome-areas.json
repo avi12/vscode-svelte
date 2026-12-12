@@ -1,0 +1,115 @@
+[
+  {
+    "names": "accessibilityFeatures audio bookmarks browserAction browsingData certificateProvider contentSettings cookies declarativeContent declarativeNetRequest declarativeWebRequest desktopCapture devtools.inspectedWindow devtools.network devtools.panels devtools.performance devtools.recorder documentScan dom enterprise.deviceAttributes enterprise.hardwarePlatform enterprise.login enterprise.networkingAttributes enterprise.platformKeys events extensionTypes fileBrowserHandler fontSettings gcm history input.ime instanceID loginState mimeHandler offscreen pageAction pageCapture platformKeys power printerProvider printing printingMetrics privacy proxy publicSuffix readingList search sessions system.cpu system.display system.memory system.storage systemLog tabCapture topSites ttsEngine types tts userScripts vpnProvider wallpaper webAuthenticationProxy webNavigation webRequest",
+    "counterpart": "none"
+  },
+  {
+    "names": "action",
+    "counterpart": "vscode",
+    "members": "window.createStatusBarItem"
+  },
+  {
+    "names": "alarms",
+    "counterpart": "none"
+  },
+  {
+    "names": "commands",
+    "counterpart": "vscode",
+    "members": "commands.registerCommand commands.getCommands"
+  },
+  {
+    "names": "contextMenus",
+    "counterpart": "vscode",
+    "members": "commands.registerCommand"
+  },
+  {
+    "names": "debugger",
+    "counterpart": "vscode",
+    "members": "debug.startDebugging"
+  },
+  {
+    "names": "downloads",
+    "counterpart": "vscode",
+    "members": "window.showSaveDialog workspace.fs"
+  },
+  {
+    "names": "extension",
+    "counterpart": "vscode",
+    "members": "ExtensionContext.extension"
+  },
+  {
+    "names": "fileSystemProvider",
+    "counterpart": "vscode",
+    "members": "workspace.registerFileSystemProvider"
+  },
+  {
+    "names": "i18n",
+    "counterpart": "vscode",
+    "members": "l10n.t env.language"
+  },
+  {
+    "names": "identity",
+    "counterpart": "vscode",
+    "members": "authentication.getSession authentication.getAccounts"
+  },
+  {
+    "names": "idle",
+    "counterpart": "vscode",
+    "members": "window.state window.onDidChangeWindowState"
+  },
+  {
+    "names": "management",
+    "counterpart": "vscode",
+    "members": "extensions.all extensions.getExtension"
+  },
+  {
+    "names": "notifications",
+    "counterpart": "vscode",
+    "members": "window.showInformationMessage"
+  },
+  {
+    "names": "omnibox",
+    "counterpart": "vscode",
+    "members": "window.showQuickPick"
+  },
+  {
+    "names": "permissions",
+    "counterpart": "vscode",
+    "members": "ExtensionContext.languageModelAccessInformation"
+  },
+  {
+    "names": "runtime",
+    "counterpart": "vscode",
+    "members": "ExtensionContext.extension ExtensionContext.extensionUri"
+  },
+  {
+    "names": "scripting",
+    "counterpart": "vscode",
+    "members": "workspace.applyEdit"
+  },
+  {
+    "names": "sidePanel",
+    "counterpart": "vscode",
+    "members": "window.registerWebviewViewProvider"
+  },
+  {
+    "names": "storage",
+    "counterpart": "vscode",
+    "members": "ExtensionContext.globalState ExtensionContext.workspaceState Memento.update"
+  },
+  {
+    "names": "tabGroups",
+    "counterpart": "vscode",
+    "members": "window.tabGroups"
+  },
+  {
+    "names": "tabs",
+    "counterpart": "vscode",
+    "members": "window.tabGroups window.showTextDocument window.createWebviewPanel"
+  },
+  {
+    "names": "windows",
+    "counterpart": "vscode",
+    "members": "window.state window.onDidChangeWindowState"
+  }
+]

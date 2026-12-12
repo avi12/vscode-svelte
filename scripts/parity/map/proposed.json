@@ -1,0 +1,45 @@
+{
+  "version": "1.148.0",
+  "proposals": [
+    {
+      "name": "browser",
+      "near": "chrome.tabs, chrome.debugger (the integrated browser's tabs)"
+    },
+    {
+      "name": "environmentPower",
+      "near": "chrome.power, chrome.idle, WakeLock"
+    },
+    {
+      "name": "envIsConnectionMetered",
+      "near": "Network Information (not in the libraries)"
+    },
+    {
+      "name": "externalUriOpener",
+      "near": "Navigator.registerProtocolHandler"
+    },
+    {
+      "name": "fsChunks",
+      "near": "FileSystemFileHandle positional reads and writes"
+    },
+    {
+      "name": "ipc",
+      "near": "MessageChannel"
+    },
+    {
+      "name": "dataChannels",
+      "near": "BroadcastChannel"
+    },
+    {
+      "name": "speech",
+      "near": "SpeechSynthesis, speech recognition"
+    },
+    {
+      "name": "authSession",
+      "near": "chrome.identity"
+    },
+    {
+      "name": "notebookMessaging",
+      "near": "MessagePort"
+    }
+  ]
+}

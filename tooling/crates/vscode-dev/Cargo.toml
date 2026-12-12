@@ -25,6 +25,7 @@ thiserror.workspace = true
 xxhash-rust.workspace = true
 vscode-api.workspace = true
 vscode-build.workspace = true
+vscode-parity.workspace = true
 vscode-scaffold.workspace = true
 vscode-sources.workspace = true
 vscode-hot = { path = "../vscode-hot", version = "=0.0.1" }
