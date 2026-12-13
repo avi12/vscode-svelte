@@ -12,6 +12,7 @@ import type {
 } from "vscode";
 
 import type { EditorPreview, EditorPreviewsController } from "#entrypoint/registrations/platform.ts";
+import { recordFileReads } from "#runtime/shared/file-reads.ts";
 
 import { createFileDependencies } from "./previews/file-dependencies.ts";
 import type { Register } from "./registrations.ts";
@@ -98,6 +99,8 @@ export function editorPreviews({
   );
   // The latest search of each document: an older one that ends later is dropped
   const searches = new WeakMap<TextDocument, symbol>();
+  // The files `find` named through a helper such as `videoPreview`, by document: they are dependencies of its previews
+  const named = new WeakMap<TextDocument, Set<string>>();
   let isDisposed = false;
   let enabled = isEnabled;
   // The files the drawn previews were made of, watched while an editor shows the document: a change draws it again
@@ -154,10 +157,14 @@ export function editorPreviews({
       return [];
     }
 
-    return find(document, {
-      context,
-      editors: editorsOf(document)
-    });
+    const { result, files } = await recordFileReads(() =>
+      find(document, {
+        context,
+        editors: editorsOf(document)
+      })
+    );
+    named.set(document, files);
+    return result;
   }
 
   /** An image file is asked for again by its modified time, so an edit of the file is not served from the cache. */
@@ -214,7 +221,7 @@ export function editorPreviews({
 
     dependencies.set({
       document,
-      files: previews.flatMap(filesOf)
+      files: [...previews.flatMap(filesOf), ...(named.get(document) ?? [])]
     });
     paint({
       document,

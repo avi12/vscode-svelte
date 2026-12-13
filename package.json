@@ -62,6 +62,7 @@
     "./i18n/page": "./src/i18n/page.ts",
     "./i18n/catalog": "./src/i18n/catalog.ts",
     "./pade": "./src/pade/pade.ts",
+    "./video": "./src/video/video.ts",
     "./window": "./src/webview/window/window.ts",
     "./native": "./src/native/native.ts",
     "./api": "./src/shared/api/api.ts",

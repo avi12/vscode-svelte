@@ -1553,3 +1553,17 @@ never reloads an open page. Vite only builds, and runs the pages' plugins for `v
   file its `tsconfig.json` extends
 - Every replaced module version stays in memory until the extension host ends
 - Stack traces of host modules name the source file, line and column, from the source maps in the code
+
+## Video thumbnails (`vscode-svelte/video`)
+
+- `videoPreview(file, { at?, size? })`, `videoImage` and `videoDocumentation` have the names and shapes of intellij-svelte's
+  `web-apis/devices`, so plugin code ports unchanged: `{ image: { png }, thumbnail, width, height, duration?, codec? }`,
+  the picture as base64 PNG, and the hover HTML. `file` is an absolute path or a `file:` URL; the kind of file comes from its
+  content, never its extension, and a wrong extension is said once
+- The system's decoder runs off the extension host's thread (Media Foundation on Windows, `ffmpeg` on the PATH elsewhere;
+  none is bundled) and the result is cached until the file changes. A file that is no video, or has no decoder, rejects as
+  `NotSupportedError`
+- Inside an editor preview's `find`, the helper records the video as the preview's dependency, so an edit of the file draws
+  the document again; no `dependsOn` is written by hand. An `EditorPreview` image is `Uri.parse(`data:image/png;base64,${png}`)`;
+  a hover needs a `MarkdownString` with `supportHtml`
+- The decoding addon ships only with an extension that imports this module

@@ -51,6 +51,8 @@ Exemptions live in config with a reason, never as a disable comment:
   - `examples/*/entrypoints/` turn `no-restricted-exports` off: an entrypoint is its default export
   - `src/i18n/messages.ts` turns `house/positional-parameters` off: `getMessage(name, substitutions)` mirrors
     `chrome.i18n.getMessage`'s positional signature
+  - `src/video/video.ts` turns `house/positional-parameters` off: `videoPreview(file, options)` mirrors intellij-svelte's
+    helpers of the same names, so plugin code ports unchanged
 - `.oxlintrc.json`, `.oxfmtrc.json` ignore `src/shared/api/**/*.generated.ts` (written by `gen api`) and
   `scripts/api/proposed/` (VS Code's own files, vendored); `.fallowrc.json` ignores the latter and lists the generated
   types' exports as used
