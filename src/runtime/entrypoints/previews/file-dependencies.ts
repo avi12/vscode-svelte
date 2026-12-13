@@ -86,7 +86,8 @@ export function createFileDependencies<Document extends object>({
       }
     }
 
-    if (documents.size > 0 && !isClosed) {
+    const isToTell = documents.size > 0 && !isClosed;
+    if (isToTell) {
       onChanged(documents);
     }
   }
