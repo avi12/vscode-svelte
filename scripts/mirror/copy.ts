@@ -1,0 +1,76 @@
+// A mirror that copies files of the sibling repository, the one home of the code, with the import specifiers of its
+// folder rewritten to this one's. The copy is never edited here: a fix goes upstream and comes back through `gen:mirror`
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+
+import { headerOf } from "#generate";
+
+/** The checkout of intellij-svelte beside this repository. */
+export const SIBLING = path.resolve(import.meta.dirname, "../../../intellij-svelte");
+const GENERATED = ".generated.ts";
+const TS_EXTENSION = /\.ts$/u;
+
+/** One folder or file of intellij-svelte copied into a folder of this repository. */
+interface CopyRow {
+  name: string;
+  /** Absolute: a file, or a folder of which every `.ts` that is not a test is copied. */
+  source: string;
+  /** Absolute folder the `*.generated.ts` copies are written to. */
+  target: string;
+  /** The names left out, without the extension. */
+  exclude?: readonly string[];
+  /** Each import specifier of the copied code that names a sibling file, rewritten to the copy's name. */
+  rewrites: readonly (readonly [RegExp, string])[];
+}
+
+function namesOf({ source, exclude = [] }: CopyRow) {
+  const isFolder = readdirSyncSafe(source) !== undefined;
+  const names = isFolder ? (readdirSyncSafe(source) ?? []) : [path.basename(source)];
+  return names.filter(
+    name => name.endsWith(".ts") && !name.endsWith(".test.ts") && !exclude.includes(name.replace(TS_EXTENSION, ""))
+  );
+}
+
+function readdirSyncSafe(folder: string) {
+  try {
+    return readdirSync(folder);
+  } catch {
+    return undefined;
+  }
+}
+
+/** Turns a copy row into what `runGenerator` takes. */
+export function copyRowOf(row: CopyRow) {
+  const folder = readdirSyncSafe(row.source) === undefined ? path.dirname(row.source) : row.source;
+  function outputs() {
+    return new Map(
+      namesOf(row).map(name => {
+        let code = readFileSync(path.join(folder, name), "utf8");
+        for (const [pattern, replacement] of row.rewrites) {
+          code = code.replaceAll(pattern, replacement);
+        }
+
+        const header = headerOf({
+          command: "gen:mirror",
+          source: `intellij-svelte's ${path.relative(SIBLING, path.join(folder, name)).replaceAll("\\", "/")}`
+        });
+        return [path.join(row.target, name.replace(TS_EXTENSION, GENERATED)), header + code];
+      })
+    );
+  }
+
+  return {
+    name: row.name,
+    source: row.source,
+    outputs,
+    leftovers() {
+      const wanted = new Set(outputs().keys());
+      return existsSync(row.target)
+        ? readdirSync(row.target)
+            .filter(name => name.endsWith(GENERATED))
+            .map(name => path.join(row.target, name))
+            .filter(file => !wanted.has(file))
+        : [];
+    }
+  };
+}

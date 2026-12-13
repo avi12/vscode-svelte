@@ -1,14 +1,12 @@
-// Writes `src/runtime/shared/css-data/keywords.generated.ts` and `src/lib/css-data/missing.generated.json` from
-// intellij-svelte's `css-keywords.json`, the one home of the descriptions and links of CSS keywords. The JSON is VS Code
-// `css.customData` of the properties VS Code's own data lacks, which is all customData can add: for a name the built-in
-// service lists, its own data wins. `--check` fails when a copy differs; without the checkout beside this one it says so
-// and passes. Run through `bun run gen:css-data`
+// The mirror of intellij-svelte's `css-keywords.json`, the one home of the descriptions and links of CSS keywords, and
+// the `css.customData` of the properties VS Code's own data lacks, which is all customData can add: for a name the
+// built-in service lists, its own data wins
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import * as z from "zod";
 
-import { headerOf, runGenerator, withHyphens } from "#generate";
+import { headerOf, withHyphens } from "#generate";
 
 const SOURCE = fileURLToPath(
   new URL("../../../intellij-svelte/host/src/main/resources/intellij-svelte/css-keywords.json", import.meta.url)
@@ -47,7 +45,7 @@ function text() {
 
 function generated() {
   return `${headerOf({
-    command: "gen:css-data",
+    command: "gen:mirror",
     source: "intellij-svelte's css-keywords.json"
   })}export const CSS_KEYWORDS = ${text()} as const;\n`;
 }
@@ -97,7 +95,8 @@ function missing() {
   )}\n`;
 }
 
-runGenerator({
+/** The mirror of the data: what to write, from where. */
+export const cssDataRow = {
   name: "css-data",
   source: SOURCE,
   outputs: () =>
@@ -105,4 +104,4 @@ runGenerator({
       [TARGET, generated()],
       [MISSING, missing()]
     ])
-});
+};

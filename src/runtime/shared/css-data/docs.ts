@@ -1,7 +1,7 @@
 // The documentation of CSS keywords from intellij-svelte's data, as the docs `defineSymbolDocs` takes: each property
 // with its page, each value with its sentence and link, the words every property takes and the named colours with a
 // swatch. The built-in CSS service's own text stays first in a popup; these add what it lacks and the links
-import { SymbolKind } from "#runtime/entrypoints/symbol-docs/kinds.ts";
+import { SymbolKind } from "#runtime/entrypoints/symbol-docs/locate.generated.ts";
 
 import { CSS_KEYWORDS } from "./keywords.generated.ts";
 

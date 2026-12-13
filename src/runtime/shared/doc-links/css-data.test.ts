@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { withDocReferences } from "./css-data.ts";
+import { withDocReferences } from "./css-data.generated.ts";
 
 describe("withDocReferences", () => {
   it("links a standard property and its values, and leaves a symbol without a page bare", () => {

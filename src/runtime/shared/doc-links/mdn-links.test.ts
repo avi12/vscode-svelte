@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { mdnValueUrl } from "./mdn-links.ts";
+import { mdnValueUrl } from "./mdn-links.generated.ts";
 
 const BASE = "https://developer.mozilla.org/docs/Web/CSS/";
 

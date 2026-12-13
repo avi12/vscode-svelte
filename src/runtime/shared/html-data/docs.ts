@@ -1,7 +1,7 @@
 // The documentation of HTML attributes from intellij-svelte's data, as the docs `defineSymbolDocs` takes: each
 // attribute with its sentence and link, each value with its own. The built-in HTML service's text stays first in a popup;
 // these add what it lacks and the links
-import { SymbolKind } from "#runtime/entrypoints/symbol-docs/kinds.ts";
+import { SymbolKind } from "#runtime/entrypoints/symbol-docs/locate.generated.ts";
 
 import { HTML_ATTRIBUTES } from "./attributes.generated.ts";
 

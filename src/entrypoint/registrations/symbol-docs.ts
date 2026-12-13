@@ -3,39 +3,17 @@
 import type { DocumentSelector, ExtensionContext, TextDocument } from "vscode";
 
 import { EntrypointKind } from "#entrypoint/kinds.ts";
+import { SymbolKind } from "#runtime/entrypoints/symbol-docs/locate.generated.ts";
+import type { SymbolContext as LocatedSymbol } from "#runtime/entrypoints/symbol-docs/locate.generated.ts";
 
 /**
  * What a stretch of text in a document is, for the documentation of it: the language it is written in and the kind
- * of symbol. The same names as `intellij-svelte`'s `SymbolKind`.
+ * of symbol. Mirrored from `intellij-svelte`'s `SymbolKind`, so the names are the same.
  */
-export const SymbolKind = {
-  CSS_PROPERTY: "css-property",
-  CSS_VALUE: "css-value",
-  CSS_CUSTOM_PROPERTY: "css-custom-property",
-  MARKUP_TAG: "markup-tag",
-  MARKUP_ATTRIBUTE: "markup-attribute",
-  MARKUP_ATTRIBUTE_VALUE: "markup-attribute-value",
-  MARKUP_DIRECTIVE: "markup-directive",
-  MARKUP_SNIPPET: "markup-snippet",
-  SCRIPT_IDENTIFIER: "script-identifier",
-  SCRIPT_MEMBER: "script-member",
-  SCRIPT_PROPERTY: "script-property",
-  SCRIPT_STRING: "script-string"
-} as const;
-
-/** One of the kinds of symbol a place in a document can be. */
-export type SymbolKind = (typeof SymbolKind)[keyof typeof SymbolKind];
+export { SymbolKind };
 
 /** The symbol under an offset: what it is, its name, what it belongs to, and its range as offsets in the text. */
-export interface SymbolContext {
-  kind: SymbolKind;
-  name: string;
-  /** The symbol this one belongs to: a property for its value, an attribute for its value, the object of a member. */
-  parent?: string;
-  /** The symbol the parent belongs to: the tag of an attribute whose value this is. */
-  owner?: string;
-  start: number;
-  end: number;
+export interface SymbolContext extends LocatedSymbol {
   /** The document the symbol is in, when the documentation is asked for at a place in it (a hover). */
   source?: SymbolSource;
 }

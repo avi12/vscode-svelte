@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { resolveDocLink, resolveDocLinks } from "./resolve.ts";
+import { resolveDocLink, resolveDocLinks } from "./resolve.generated.ts";
 
 const vendor = {
   url: "https://learn.example/shape",

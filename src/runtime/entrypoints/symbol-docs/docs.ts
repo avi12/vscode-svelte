@@ -10,11 +10,10 @@ import type {
   SymbolValueDoc
 } from "#entrypoint/registrations/symbol-docs.ts";
 import { keywordPicture } from "#runtime/shared/css-drawings/keyword.ts";
-import { resolveDocLinks } from "#runtime/shared/doc-links/resolve.ts";
-import type { DocSubject } from "#runtime/shared/doc-links/resolve.ts";
+import { resolveDocLinks } from "#runtime/shared/doc-links/resolve.generated.ts";
+import type { DocSubject } from "#runtime/shared/doc-links/resolve.generated.ts";
 
-import { SymbolKind } from "./kinds.ts";
-import { symbolAt } from "./locate.ts";
+import { symbolAt, SymbolKind } from "./locate.generated.ts";
 
 const DEFAULT_DOC_LINK_LABEL = "Documentation";
 const LINK_SEPARATOR = " | ";

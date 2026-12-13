@@ -1,5 +1,5 @@
 // What every `gen:*` script shares: where a generated copy is written, how `--check` finds it stale, and what happens
-// without the checkout the data comes from beside this one (it says so and passes). A script says only what it writes
+// without the checkout the data comes from beside this one (it fails and says so). A script says only what it writes
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
@@ -28,9 +28,9 @@ export function runGenerator({
   outputs,
   leftovers = () => []
 }: {
-  /** The script's name, as `gen:<name>`. */
+  /** The mirror's name. */
   name: string;
-  /** The file the data comes from; nothing is done when it is not here. */
+  /** The file or folder the data comes from; it is a failure when it is not here. */
   source: string;
   /** The absolute path of each file and what it holds; a file whose text is `undefined` is not made. */
   outputs(): ReadonlyMap<string, string | undefined>;
@@ -39,7 +39,9 @@ export function runGenerator({
 }) {
   const isChecking = process.argv.includes("--check");
   if (!existsSync(source)) {
-    console.log(`${name}: ${source} is not here; nothing to ${isChecking ? "check" : "write"}`);
+    // A silent pass would let a copy drift unseen: CI checks the sibling out, so a missing source is a failure
+    console.error(`${name}: ${source} is not here; check out intellij-svelte beside this repository`);
+    process.exitCode = 1;
     return;
   }
 
@@ -58,7 +60,7 @@ export function runGenerator({
     ...leftovers()
   ];
   if (stale.length > 0) {
-    console.error(`${name} is out of date: ${stale.join(", ")}; run bun run gen:${name}`);
+    console.error(`${name} is out of date: ${stale.join(", ")}; run bun run gen:mirror`);
     process.exitCode = 1;
   }
 }

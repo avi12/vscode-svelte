@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { createSymbolDocs } from "./docs.ts";
-import { SymbolKind } from "./kinds.ts";
+import { SymbolKind } from "./locate.generated.ts";
 
 const CURSOR = "https://developer.mozilla.org/docs/Web/CSS/cursor";
 const VENDOR = "https://learn.example/shape";

@@ -23,6 +23,10 @@
   (`vscode-dev release platform-package`). The same packages carry the optional Node addons of `platforms.json`'s `addons`
   (`video-addon.node`, built from `tooling/crates/video-addon`); only an extension that imports `vscode-svelte/video` needs it,
   and no ffmpeg is bundled. The `rust` CI job decodes a real MP4 through it on all three systems
+- `scripts/mirror/rows.ts` is the one table of what this repository takes from `../intellij-svelte` (CSS drawings, CSS and HTML data,
+  doc links, the symbol locator and `SymbolKind`): `bun run gen:mirror` writes the `*.generated.ts` copies, `bun run gen:mirror:check`
+  (part of `check`) fails when one differs or the sibling is missing; a fix goes upstream, never into a copy, and a new thing to share
+  is a row
 - `src/runtime/` is TypeScript that `vscode-dev install` compiles to CommonJS (its contract is at the top of
   `tooling/crates/vscode-dev/src/install/transpile.rs`); it imports through `#runtime/*`
 - `src/runtime/loader.ts` is a bootstrap that only a window reload replaces, so keep logic out of it and in the modules

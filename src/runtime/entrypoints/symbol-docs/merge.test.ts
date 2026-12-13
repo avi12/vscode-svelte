@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { createSymbolDocs } from "./docs.ts";
-import { SymbolKind } from "./kinds.ts";
+import { SymbolKind } from "./locate.generated.ts";
 import { mergePages, novelty } from "./merge.ts";
 
 const MDN = "[MDN Reference](https://developer.mozilla.org/docs/Web/CSS/display)";

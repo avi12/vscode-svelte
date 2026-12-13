@@ -17,7 +17,7 @@ import type { SymbolContext } from "#entrypoint/registrations/symbol-docs.ts";
 import { createBuiltinRows, hasBuiltinRows } from "./builtin-rows.ts";
 import type { SymbolDocsEngine } from "./docs.ts";
 import { hoverTexts } from "./hovers.ts";
-import { SymbolKind } from "./kinds.ts";
+import { SymbolKind } from "./locate.generated.ts";
 import { mergePages } from "./merge.ts";
 
 /** Whether a document is documented at all: the registration's `when`. */

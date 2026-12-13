@@ -6,11 +6,9 @@ import { setImmediate } from "node:timers/promises";
 import { defineSymbolDocs, SymbolKind } from "#entrypoint/registrations/symbol-docs.ts";
 import type { SymbolDoc } from "#entrypoint/registrations/symbol-docs.ts";
 import type * as registrations from "#runtime/entrypoints/registrations.ts";
-import type * as kinds from "#runtime/entrypoints/symbol-docs/kinds.ts";
 
 const load = createRequire(import.meta.url);
 const { register }: typeof registrations = load("#runtime/entrypoints/registrations.ts");
-const runtimeKinds: typeof kinds = load("#runtime/entrypoints/symbol-docs/kinds.ts");
 
 const SYMBOLS: SymbolDoc[] = [
   {
@@ -201,10 +199,6 @@ describe("symbol docs", () => {
     assert.match(markdownOf(await on.hovers[0]?.(doc, css.indexOf("rebecca") + 2)), /#663399/);
     const off = await registered({ cssKeywords: false });
     assert.equal(await off.hovers[0]?.(doc, css.indexOf("rebecca") + 2), undefined);
-  });
-
-  it("keeps the runtime's kinds equal to the public ones", () => {
-    assert.deepEqual(runtimeKinds.SymbolKind, SymbolKind);
   });
 
   it("documents a tag, an attribute, a member and a CSS property on hover", async () => {
