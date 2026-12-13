@@ -112,8 +112,10 @@ the extension's `tsconfig.json` resolved too, and an extension without webviews 
   old one beside the new. VS Code asks a provider again on the next trigger: a completion or hover widget that is
   already open shows the new answer when it is triggered again
 - Data a provider uses, such as a generated JSON file of its docs, reaches the new code when the host module
-  imports it (`import docs from "./docs.json"`): an edit of the file swaps the module like an edit of its code. A file
-  read with `fs` when the extension activates is not watched, so read it inside the request, or import it
+  imports it (`import docs from "./docs.json"`): an edit of the file swaps the module like an edit of its code. A
+  file a host module reads with `fs` (`readFileSync`, `readFile`, `promises.readFile`), when it activates or in a
+  request, is watched from then on: an edit of its text runs that module again, without an edit of any code, and a
+  write of the same text does nothing. `dev` does this only; a built extension reads its files as written
 - Files VS Code's own HTML and CSS servers read (`html.customData`, `css.customData`) are VS Code's to re-read
 
 ### What a dev session costs
