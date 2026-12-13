@@ -1,6 +1,8 @@
 // The optional addon that decodes video: only an extension that imports `vscode-svelte/video` ships it
 import { z } from "zod";
 
+import { loadVideoAddon } from "./load.ts";
+
 /** What the addon answers for one thumbnail; the same fields as intellij-svelte's `VideoThumbnail`. */
 export const videoThumbnailSchema = z.object({
   png: z.instanceof(Uint8Array),
@@ -26,11 +28,8 @@ export function useVideoAddon(addon: VideoAddon | undefined) {
   current = addon;
 }
 
-/** The addon in use; rejects as `NotSupportedError` when none is installed. */
+/** The addon in use, loaded on the first call; throws `NotSupportedError` when none is installed. */
 export function videoAddon() {
-  if (current === undefined) {
-    throw new DOMException("The video addon is not installed for this platform", "NotSupportedError");
-  }
-
+  current ??= loadVideoAddon();
   return current;
 }

@@ -79,3 +79,19 @@ test("inside a recording, the helper names the video as a file the code read", a
   const outside = await recordFileReads(async () => 1);
   assert.equal(outside.files.size, 0);
 });
+
+// The real decoder: needs the built addon (`cargo build --release -p video-addon`, its file in VSCODE_SVELTE_VIDEO_ADDON)
+// and intellij-svelte's 2.8 KB fixture (VSCODE_SVELTE_VIDEO_FIXTURE); skipped without both
+const REAL_ADDON = process.env["VSCODE_SVELTE_VIDEO_ADDON"];
+const REAL_FIXTURE = process.env["VSCODE_SVELTE_VIDEO_FIXTURE"];
+
+test(
+  "the system decodes a real MP4 into a thumbnail, off the host's thread",
+  { skip: !REAL_ADDON || !REAL_FIXTURE },
+  async () => {
+    useVideoAddon(undefined);
+    const preview = await videoPreview(REAL_FIXTURE ?? "");
+    assert.ok(preview.width > 0 && preview.height > 0);
+    assert.ok(Buffer.from(preview.image.png, "base64").subarray(1, 4).toString() === "PNG");
+  }
+);
