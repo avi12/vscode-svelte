@@ -41,7 +41,8 @@ export function setUpLoader() {
     dependencySeen: undefined,
     secretsSeen: undefined,
     commands: {},
-    originSeen: undefined
+    originSeen: undefined,
+    providers: {}
   };
   const secrets = { onDidChange: () => ({ dispose() {} }) };
   const context = {

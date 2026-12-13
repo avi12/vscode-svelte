@@ -18,6 +18,8 @@ export interface FixtureState {
   commands: Record<string, () => void>;
   /** Where the host modules read the pages to be served. */
   originSeen: unknown;
+  /** The language feature providers registered now, by the feature's name; a disposed one leaves. */
+  providers?: Record<string, unknown[]>;
 }
 
 export const STATE_GLOBAL = "loaderTest";
@@ -42,6 +44,14 @@ function registerCommand(id, callback) {
   state.commands[id] = callback;
   return new Disposable(() => delete state.commands[id]);
 }
+function registerProvider(feature) {
+  return (_selector, provider) => {
+    const registered = (state.providers ??= {});
+    (registered[feature] ??= []).push(provider);
+    return new Disposable(() => { registered[feature] = registered[feature].filter(other => other !== provider); });
+  };
+}
+exports.languages = { registerHoverProvider: registerProvider("hover"), registerCompletionItemProvider: registerProvider("completion") };
 exports.commands = { registerCommand, executeCommand: async () => undefined };
 `;
 
