@@ -13,6 +13,7 @@ import type * as vscodeTypes from "vscode";
 
 import type { SymbolContext } from "#entrypoint/registrations/symbol-docs.ts";
 
+import { createBuiltinRows, hasBuiltinRows } from "./builtin-rows.ts";
 import type { SymbolDocsEngine } from "./docs.ts";
 import { SymbolKind } from "./kinds.ts";
 
@@ -157,9 +158,16 @@ export function registerRows({
   when: Enabled;
   kinds: readonly SymbolKind[];
 }) {
+  const builtin = createBuiltinRows(vscode);
   return vscode.languages.registerCompletionItemProvider(selector, {
-    async provideCompletionItems(document, position) {
-      if (!(await when(document))) {
+    async provideCompletionItems(document, position, token) {
+      if (
+        builtin.isOwnQuestion({
+          document,
+          position
+        }) ||
+        !(await when(document))
+      ) {
         return undefined;
       }
 
@@ -173,11 +181,24 @@ export function registerRows({
         return undefined;
       }
 
+      // In a stylesheet the built-in service lists its own names: a row of the same name would repeat it
+      const listed = hasBuiltinRows(document)
+        ? await builtin.labelsAt({
+            document,
+            position,
+            token
+          })
+        : new Set<string>();
+      if (listed === undefined) {
+        return undefined;
+      }
+
       return engine
         .list({
           kind: context.kind,
           ...(context.parent === undefined ? {} : { parent: context.parent })
         })
+        .filter(doc => !listed.has(doc.name))
         .map(doc => {
           const item = new vscode.CompletionItem(doc.name, vscode.CompletionItemKind[ROW_KINDS[doc.kind] ?? "Text"]);
           item.documentation = new vscode.MarkdownString(engine.markdownOfDoc(doc));

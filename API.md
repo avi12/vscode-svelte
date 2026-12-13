@@ -449,6 +449,16 @@ written once, as a `SymbolDoc`, and that one entry is the hover and the document
   second row is added. `complete` names the kinds of listed symbol to offer as rows of their own, only for the ones
   that no provider of the language lists; the `values` a listed property or attribute declares are offered as the
   rows of `CSS_VALUE` and `MARKUP_ATTRIBUTE_VALUE`
+- In `.css`, `.scss` and `.less` VS Code's own CSS service lists its names and no extension can enrich or hide its rows
+  (its data wins over `css.customData` of the same name), so a row is offered only for a name it does not list, such as
+  `-winui-*` values; for a name it lists, the documentation is in the hover. VS Code shows no picture in a row, only a
+  kind icon: a drawing is in the hover and the documentation of the row
+
+| File type | Rows | Documentation | Picture |
+| --- | --- | --- | --- |
+| `.svelte` | The Svelte server's rows, and ours for kinds it lacks | Added to each row, and in the hover | Documentation and hover |
+| `.css`, `.scss`, `.less` | VS Code's rows; ours only for names it lacks | Hover for every name; row documentation for ours | Hover and our rows' documentation |
+| Other languages | Ours, for the kinds asked | Row and hover | Documentation and hover |
 - `when(document)` (sync or a promise) says whether a matched document is documented at all, such as a project that
   uses the library; asked on each hover and completion
 - `onDocs` gets the `SymbolDocsController`: `hover({ text, path?, offset })`, `markdownFor(query)`, `find(query)`,

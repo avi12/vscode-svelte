@@ -51,8 +51,12 @@ const SVELTE = `<script>\n  const a = Glyph.Save;\n</script>\n<Button variant="x
 class Doc {
   fileName: string;
   text: string;
+  languageId: string;
+  version = 1;
+  uri = { toString: () => "file:///a" };
   constructor(text: string, extension: string) {
     this.text = text;
+    this.languageId = extension;
     this.fileName = `a.${extension}`;
   }
 
@@ -80,11 +84,14 @@ interface Middleware {
   resolveCompletionItem?: Resolve;
 }
 
+type Rows = (document: Doc, position: number, context?: unknown, token?: unknown) => Promise<Row[] | undefined>;
+
 function fakeVscode() {
   const disposable = { dispose() {} };
   const hovers: ((document: Doc, position: number) => Promise<unknown>)[] = [];
-  const rows: ((document: Doc, position: number) => Promise<Row[] | undefined>)[] = [];
+  const rows: Rows[] = [];
   const middleware: Middleware = {};
+  const builtin: string[] = [];
   const vscode = Object.assign(JSON.parse("{}"), {
     MarkdownString: class {
       value: string;
@@ -127,6 +134,9 @@ function fakeVscode() {
       EnumMember: 7,
       Text: 0
     },
+    commands: {
+      executeCommand: async () => ({ items: builtin.map(label => ({ label })) })
+    },
     languages: {
       match: () => 1,
       registerHoverProvider(_selector: unknown, provider: { provideHover: (typeof hovers)[number] }) {
@@ -151,6 +161,7 @@ function fakeVscode() {
     vscode,
     hovers,
     rows,
+    builtin,
     middleware
   };
 }
@@ -160,7 +171,7 @@ async function registered(options: { complete?: (typeof SymbolKind)[keyof typeof
   const disposable = register({
     vscode: fake.vscode,
     definition: defineSymbolDocs({
-      selector: "svelte",
+      selector: ["svelte", "css"],
       symbols: SYMBOLS,
       ...options
     }),
@@ -219,6 +230,28 @@ describe("symbol docs", () => {
     );
     assert.match(markdownOf(list[0]?.documentation), /The save icon\./);
     assert.equal(await rows[0]?.(doc, doc.text.indexOf("<Button") + 1), undefined);
+  });
+
+  it("lists in a stylesheet only the values the built-in service does not, and in a component all of them", async () => {
+    const { rows, builtin } = await registered({ complete: [SymbolKind.CSS_VALUE] });
+    const css = new Doc("a { -x-based-on: B }", "css");
+    const token = { isCancellationRequested: false };
+    async function names(doc: Doc) {
+      const list = (await rows[0]?.(doc, doc.text.indexOf("B") + 1, {}, token)) ?? [];
+      return list.map(({ label }) => label);
+    }
+
+    assert.deepEqual(await names(css), ["BodyStyle"]);
+    builtin.push("BodyStyle");
+    css.version += 1;
+    assert.deepEqual(await names(css), []);
+    const svelte = new Doc(
+      `<style>
+  a { -x-based-on: B }
+</style>`,
+      "svelte"
+    );
+    assert.deepEqual(await names(svelte), ["BodyStyle"]);
   });
 
   it("registers no row provider unless kinds are asked for", async () => {
