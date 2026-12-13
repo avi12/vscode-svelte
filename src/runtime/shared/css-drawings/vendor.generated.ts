@@ -5,6 +5,26 @@ import type { Drawing } from "./svg.generated.ts";
 export const VENDOR_PREFIXES = ["-webkit-", "-moz-", "-ms-", "-o-"] as const;
 
 /**
+ * The `display` values of old Firefox's XUL layouts. Their prefix is no alias: `-moz-grid` is not CSS `grid` and
+ * `-moz-inline-grid` is not `inline-grid`, so they never borrow their unprefixed twin's picture. (`-moz-box` and
+ * `-moz-inline-box` are the old flexbox, and are drawn as flex on purpose, in `display.ts`.)
+ */
+export const XUL_DISPLAYS = [
+  "-moz-deck",
+  "-moz-grid",
+  "-moz-grid-group",
+  "-moz-grid-line",
+  "-moz-groupbox",
+  "-moz-inline-grid",
+  "-moz-inline-stack",
+  "-moz-marker",
+  "-moz-popup",
+  "-moz-stack"
+] as const;
+
+const XUL_DISPLAY_SET: ReadonlySet<string> = new Set(XUL_DISPLAYS);
+
+/**
  * The value without its vendor prefix, which is the value whose picture a prefixed spelling shares.
  *
  * @example
@@ -20,7 +40,7 @@ export function withoutVendorPrefix(value: string) {
 
 /**
  * The picture of a value in a table of pictures: its own, else the one of its unprefixed twin, so a prefixed
- * spelling never needs a copy of a drawing.
+ * spelling never needs a copy of a drawing. A prefix that is no alias ({@link XUL_DISPLAYS}) has no twin.
  *
  * @example
  *   drawingOf({ drawings: CURSORS, value: "-webkit-grab" }); // the drawing of "grab"
@@ -29,5 +49,7 @@ export function withoutVendorPrefix(value: string) {
  * @returns The drawing, or undefined when neither spelling has one.
  */
 export function drawingOf({ drawings, value }: { drawings: ReadonlyMap<string, Drawing>; value: string }) {
-  return drawings.get(value) ?? drawings.get(withoutVendorPrefix(value));
+  const own = drawings.get(value);
+  const isAlias = !XUL_DISPLAY_SET.has(value);
+  return own ?? (isAlias ? drawings.get(withoutVendorPrefix(value)) : undefined);
 }
