@@ -9,6 +9,7 @@ import type {
   SymbolTypeResolver,
   SymbolValueDoc
 } from "#entrypoint/registrations/symbol-docs.ts";
+import { keywordPicture } from "#runtime/shared/css-drawings/keyword.ts";
 import { resolveDocLinks } from "#runtime/shared/doc-links/resolve.ts";
 import type { DocSubject } from "#runtime/shared/doc-links/resolve.ts";
 
@@ -35,10 +36,28 @@ function valueLine({ name, description, expands }: SymbolValueDoc) {
   return `- ${codeSpan(name)}${meaning === "" ? "" : ` - ${meaning}`}`;
 }
 
+/** The drawing of a CSS value whose property has pictures, as an image the markdown shows: before the description. */
+function pictureOf({ kind, parent, name, description }: SymbolDoc) {
+  const isValueOfProperty = kind === SymbolKind.CSS_VALUE && parent !== undefined;
+  const svg = isValueOfProperty
+    ? keywordPicture({
+        property: parent,
+        value: name
+      })
+    : undefined;
+  // A description that carries its own picture is left as written
+  const isDrawn = svg !== undefined && !description.includes("![");
+  if (!isDrawn) {
+    return [];
+  }
+
+  return [`![${name}](data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")})`];
+}
+
 /** The popup of a symbol without its link: the signature, the description, the values, what it expands to, an example. */
 function symbolDocBody(doc: SymbolDoc) {
   const signature = doc.syntax === undefined ? doc.name : `${doc.name}: ${doc.syntax}`;
-  const parts = [`**${codeSpan(doc.title ?? signature)}**`, doc.description];
+  const parts = [`**${codeSpan(doc.title ?? signature)}**`, ...pictureOf(doc), doc.description];
   if (doc.expands !== undefined) {
     parts.push(`Expands to: ${codeSpan(doc.expands)}`);
   }

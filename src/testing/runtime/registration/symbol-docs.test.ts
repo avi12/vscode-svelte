@@ -254,6 +254,37 @@ describe("symbol docs", () => {
     assert.deepEqual(await names(svelte), ["BodyStyle"]);
   });
 
+  it("draws a listed CSS value of a property that has pictures, a prefixed spelling with its twin's drawing", async () => {
+    const fake = fakeVscode();
+    register({
+      vscode: fake.vscode,
+      definition: defineSymbolDocs({
+        selector: "css",
+        symbols: [
+          {
+            kind: SymbolKind.CSS_VALUE,
+            parent: "cursor",
+            name: "-webkit-grab",
+            description: "Grabbing."
+          },
+          {
+            kind: SymbolKind.CSS_VALUE,
+            parent: "cursor",
+            name: "-winui-none",
+            description: "No picture."
+          }
+        ]
+      }),
+      context: JSON.parse("{}")
+    });
+    await setImmediate();
+    const doc = new Doc("a { cursor: -webkit-grab }", "css");
+    const text = markdownOf(await fake.hovers[0]?.(doc, doc.text.indexOf("-webkit-grab") + 2));
+    assert.match(text, /!\[-webkit-grab\]\(data:image\/svg\+xml;base64,/);
+    const plain = new Doc("a { cursor: -winui-none }", "css");
+    assert.doesNotMatch(markdownOf(await fake.hovers[0]?.(plain, plain.text.indexOf("-winui") + 2)), /data:image/);
+  });
+
   it("registers no row provider unless kinds are asked for", async () => {
     assert.equal((await registered()).rows.length, 0);
   });

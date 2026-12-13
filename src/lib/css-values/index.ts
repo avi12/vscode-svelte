@@ -51,3 +51,5 @@ export function cssValuePictures({ text, path, scale }: { text: string; path: st
         ];
   });
 }
+
+export { keywordPicture } from "#runtime/shared/css-drawings/keyword.ts";
