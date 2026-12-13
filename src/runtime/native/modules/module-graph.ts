@@ -68,6 +68,8 @@ interface GraphParts {
    * which end with what made them.
    */
   handles?: Handles | undefined;
+  /** Told of a file a project module reads with `fs`, with the module's file. */
+  onRead?: ((read: { module: string; file: string }) => void) | undefined;
   /** Tells this graph's URLs from those of every other one in the process. */
   token: string;
   /** The modules' `import.meta.hot`. */
@@ -98,7 +100,7 @@ function isProject(specifier: string) {
 
 /** The graph of the loaded project modules, which swaps the ones that changed. */
 export function createModuleGraph(parts: GraphParts) {
-  const { fetchCode, staticOf, dynamicOf, fileOf, api, fetch: ownFetch, preamble, token, hot, handles } = parts;
+  const { fetchCode, staticOf, dynamicOf, fileOf, api, fetch: ownFetch, preamble, token, hot, handles, onRead } = parts;
   const { isDependency } = parts;
   const ownMark = `${VERSION_QUERY}${token}-`;
   const apiUrl = `${API_SCHEME}${token}`;
@@ -123,7 +125,8 @@ export function createModuleGraph(parts: GraphParts) {
         handles,
         token,
         isDependency,
-        fetch: ownFetch
+        fetch: ownFetch,
+        onRead
       })
     : undefined;
   if (hot) {

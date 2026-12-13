@@ -43,11 +43,14 @@ export function handleRegistry({
   handles,
   token,
   isDependency,
-  fetch: ownFetch
+  fetch: ownFetch,
+  onRead
 }: {
   handles: Handles;
   token: string;
   isDependency?: ((file: string) => boolean) | undefined;
+  /** Told of a file a project module reads, with the module's file. */
+  onRead?: ((read: { module: string; file: string }) => void) | undefined;
   /** The graph's own, for `globalThis.fetch` called by its code. */
   fetch?: typeof fetch | undefined;
 }) {
@@ -64,7 +67,8 @@ export function handleRegistry({
   const stackOwner = createStackOwner({
     handles,
     isDependency,
-    fetch: ownFetch
+    fetch: ownFetch,
+    onRead
   });
   const unclaim = claimWith({
     token,

@@ -51,11 +51,14 @@ function fileOf(location: string) {
 export function createStackOwner({
   handles,
   isDependency,
-  fetch: ownFetch
+  fetch: ownFetch,
+  onRead
 }: {
   handles: Handles;
   isDependency: ((file: string) => boolean) | undefined;
   fetch: typeof fetch | undefined;
+  /** Told of a file a project module reads, with the module's file. */
+  onRead?: ((read: { module: string; file: string }) => void) | undefined;
 }) {
   /** The files of the project's modules. */
   const files: Set<string> = new Set();
@@ -120,7 +123,15 @@ export function createStackOwner({
             module: isResource ? SESSION : module
           }),
         forget: handle => handles.forget(handle),
-        fetch: ownFetch
+        fetch: ownFetch,
+        read(file) {
+          if (files.has(caller)) {
+            onRead?.({
+              module: caller,
+              file
+            });
+          }
+        }
       };
       return owner;
     }

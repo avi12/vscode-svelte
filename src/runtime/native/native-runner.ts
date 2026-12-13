@@ -14,6 +14,7 @@ import { describeError } from "#runtime/host/log.ts";
 import { ModuleFormat, moduleFormatOfEnvironment } from "#runtime/native/modules/evaluator/function-evaluator.ts";
 import { functionImportsOf } from "#runtime/native/modules/evaluator/function-imports.ts";
 import { RetainedLimit, retainedVersions } from "#runtime/native/modules/retained.ts";
+import { createDataInputs } from "#runtime/native/modules/tracked/data-inputs.ts";
 import { dependencyFiles } from "#runtime/require-hook.ts";
 
 import { createHotContexts } from "./modules/hot-context.ts";
@@ -82,8 +83,23 @@ export async function createNativeRunner(parts: RunnerParts) {
     limits: RetainedLimit,
     warn: log
   });
+  // The server names a module by its real path; the code that read the file by the installed folder it runs from
+  function idOfFile(file: string) {
+    return path.join(root, path.relative(options.root, file)).replaceAll("\\", "/");
+  }
+  const dataInputs = createDataInputs({
+    onChanged(files) {
+      // The modules read it again when they run again
+      for (const file of files) {
+        dataInputs.forget(file);
+      }
+
+      onEdited(files.map(idOfFile)).catch((error: unknown) => log(`Could not apply an edit: ${describeError(error)}`));
+    }
+  });
   const graph = createModuleGraph({
     hot,
+    onRead: dataInputs.read,
     onLoaded: retained.loaded,
     format: moduleFormat,
     fetchCode,
@@ -163,6 +179,7 @@ export async function createNativeRunner(parts: RunnerParts) {
   });
 
   async function close() {
+    dataInputs.close();
     hooks.deregister();
     graph.close();
     await session.close();

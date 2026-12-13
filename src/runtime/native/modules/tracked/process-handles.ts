@@ -9,6 +9,7 @@ import { isFunction, isMapOf, isObject } from "#runtime/shared/zod/shapes.ts";
 
 import { note } from "./note-handle.ts";
 import { patchProcesses } from "./patches/patch-processes.ts";
+import { patchReads } from "./patches/patch-reads.ts";
 import { patchSockets } from "./patches/patch-sockets.ts";
 import { patchWatchers } from "./patches/patch-watchers.ts";
 
@@ -18,6 +19,8 @@ export interface Owner {
   own: (parts: { handle: unknown; cancel: () => unknown; isResource?: boolean }) => void;
   /** The handle ended by itself */
   forget: (handle: unknown) => void;
+  /** A module of the project read a file with `fs`. */
+  read?: ((file: string) => void) | undefined;
   /** The `fetch` the extension's code gets */
   fetch?: typeof fetch | undefined;
 }
@@ -102,6 +105,10 @@ function patchAll(claimants: Map<string, Claimant>) {
     ownerOf
   });
   patchProcesses({
+    patch,
+    ownerOf
+  });
+  patchReads({
     patch,
     ownerOf
   });
