@@ -2359,7 +2359,9 @@ export const HTML_ATTRIBUTES = {
         "multipart/form-data": {
           "description": "The value used for an <input> element with the type attribute set to \"file\"."
         },
-        "text/plain": { "description": "(HTML5)" }
+        "text/plain": {
+          "description": "The value text/plain of the enctype attribute. When the value of the method attribute is post, enctype is the MIME type of content that is used to submit the form to the server."
+        }
       }
     },
     "form:method": {
