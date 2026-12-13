@@ -53,7 +53,8 @@
   // `vscode-dev gen api` writes every shape and guard the Rust model has; consumers (units B to E) pick from them
   "ignoreExports": [
     { "file": "src/shared/api/types.generated.ts", "exports": ["*"] },
-    { "file": "src/runtime/shared/css-drawings/*.generated.ts", "exports": ["*"] }
+    { "file": "src/runtime/shared/css-drawings/*.generated.ts", "exports": ["*"] },
+    { "file": "src/lib/css-data/*.generated.ts", "exports": ["*"] }
   ],
   // The platform packages are resolved at run time (native-binary.ts) from the optional dependencies
   "ignoreDependencies": [

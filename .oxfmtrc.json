@@ -30,6 +30,7 @@
     // Written by `vscode-dev gen api` (checked by `bun run gen:api:check`) and by `vscode-dev` golden manifests (UPDATE_MANIFEST_GOLDENS), byte-compared by cargo test; and VS Code's vendored proposed API snapshot
     "src/shared/api/**/*.generated.ts",
     "src/runtime/shared/css-drawings/*.generated.ts",
+    "src/lib/css-data/*.generated.ts",
     "tooling/contract/manifest/*/expected.package.json",
     "scripts/api/proposed/**"
   ]
