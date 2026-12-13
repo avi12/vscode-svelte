@@ -105,6 +105,17 @@ the extension's `tsconfig.json` resolved too, and an extension without webviews 
 
 `bun run check`, `bun run test` and `bun run lint` verify this framework
 
+### Completions, hovers and docs, live
+
+- A language feature provider (`registerCompletionItemProvider`, `registerHoverProvider`, and the rest) is disposed and
+  registered again on each swap, so the next request reaches the new code, and one provider stays registered, not the
+  old one beside the new. VS Code asks a provider again on the next trigger: a completion or hover widget that is
+  already open shows the new answer when it is triggered again
+- Data a provider uses, such as a generated JSON file of its docs, reaches the new code when the host module
+  imports it (`import docs from "./docs.json"`): an edit of the file swaps the module like an edit of its code. A file
+  read with `fs` when the extension activates is not watched, so read it inside the request, or import it
+- Files VS Code's own HTML and CSS servers read (`html.customData`, `css.customData`) are VS Code's to re-read
+
 ### What a dev session costs
 
 - One `vscode-dev` per session: when an edit of vscode-svelte's own Rust rebuilds it, the first
