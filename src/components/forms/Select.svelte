@@ -78,8 +78,8 @@
 
       /* As wide as the closed control or its widest row, whichever is more, so no row is cut off */
       select::picker(select) {
-        min-inline-size: anchor-size(self-inline);
         inline-size: max-content;
+        min-inline-size: anchor-size(self-inline);
       }
 
       select {
