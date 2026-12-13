@@ -2,11 +2,35 @@
 // completion rows. All of it is disposed with the entrypoint, so a hot swap documents anew
 import type { Disposable } from "vscode";
 
+import { cssKeywordDocs } from "#runtime/shared/css-data/docs.ts";
+
 import type { Register } from "./registrations.ts";
 import { enrichSvelteRows, registerRows } from "./symbol-docs/completions.ts";
 import { createSymbolDocs } from "./symbol-docs/docs.ts";
 import { createOtherHovers } from "./symbol-docs/hovers.ts";
 import { novelty } from "./symbol-docs/merge.ts";
+
+const STYLE_LANGUAGES: ReadonlySet<string> = new Set(["css", "scss", "less", "svelte"]);
+
+function isLanguageFilter(value: unknown): value is { language: string } {
+  return typeof value === "object" && value !== null && "language" in value && typeof value.language === "string";
+}
+
+function languagesOf(selector: unknown) {
+  const items: unknown[] = [selector].flat(Number.POSITIVE_INFINITY);
+  return items.flatMap(item => {
+    if (typeof item === "string") {
+      return [item];
+    }
+
+    return isLanguageFilter(item) ? [item.language] : [];
+  });
+}
+
+/** Whether a selector reaches a language that has styles. */
+function reachesStyles(selector: Parameters<Register<"symbolDocs">>[0]["definition"]["selector"]) {
+  return languagesOf(selector).some(language => STYLE_LANGUAGES.has(language));
+}
 
 /** Registers an entrypoint that documents symbols in the files its selector matches. */
 export function symbolDocs({
@@ -20,12 +44,15 @@ export function symbolDocs({
     when = () => true,
     complete = [],
     enrichSvelte = true,
+    cssKeywords = true,
     onDocs
   },
   context
 }: Parameters<Register<"symbolDocs">>[0]) {
+  const isKeywordsOn = cssKeywords && reachesStyles(selector);
   const engine = createSymbolDocs({
-    symbols,
+    // The keywords come first, so a symbol listed by the extension of the same name replaces them
+    symbols: isKeywordsOn ? [...cssKeywordDocs(), ...(symbols ?? [])] : symbols,
     resolvers,
     propType,
     typeResolvers

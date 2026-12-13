@@ -166,7 +166,12 @@ function fakeVscode() {
   };
 }
 
-async function registered(options: { complete?: (typeof SymbolKind)[keyof typeof SymbolKind][] } = {}) {
+interface RegisteredOptions {
+  complete?: (typeof SymbolKind)[keyof typeof SymbolKind][];
+  cssKeywords?: boolean;
+}
+
+async function registered(options: RegisteredOptions = {}) {
   const fake = fakeVscode();
   const disposable = register({
     vscode: fake.vscode,
@@ -189,6 +194,15 @@ function markdownOf(hover: unknown) {
 }
 
 describe("symbol docs", () => {
+  it("documents the CSS keywords of intellij-svelte's data unless it is turned off", async () => {
+    const css = "a { color: rebeccapurple; }";
+    const doc = new Doc(css, "css");
+    const on = await registered();
+    assert.match(markdownOf(await on.hovers[0]?.(doc, css.indexOf("rebecca") + 2)), /#663399/);
+    const off = await registered({ cssKeywords: false });
+    assert.equal(await off.hovers[0]?.(doc, css.indexOf("rebecca") + 2), undefined);
+  });
+
   it("keeps the runtime's kinds equal to the public ones", () => {
     assert.deepEqual(runtimeKinds.SymbolKind, SymbolKind);
   });
