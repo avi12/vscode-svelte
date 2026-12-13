@@ -19,18 +19,28 @@ setFlagsFromString("--expose-gc");
 const collectGarbage: () => void = runInNewContext("gc");
 
 /** The module's code as the server writes it in the function format, whose edit number is `edit`. */
-function codeOf(edit: number) {
+function codeOf({ edit }: { edit: number }) {
   const data = JSON.stringify(Array.from({ length: 2000 }, (_, index) => `item${index}-${edit}`));
   return `const data = ${data};\n__vite_ssr_exportName__("edit", () => ${edit});\n__vite_ssr_exportName__("size", () => data.length);\n`;
 }
 
-function createFixture({ context, code = codeOf }: { context: TestContext; code?: (edit: number) => string }) {
+function createFixture({
+  context,
+  code = codeOf
+}: {
+  context: TestContext;
+  code?: (request: { edit: number; id: string }) => string;
+}) {
   let edit = 0;
   const graph = createModuleGraph({
-    fetchCode: async () => code(edit),
+    fetchCode: async id =>
+      code({
+        edit,
+        id
+      }),
     staticOf: () => [],
     dynamicOf: () => [],
-    fileOf: () => FILE,
+    fileOf: id => path.normalize(id),
     api: {},
     preamble: "const origin=1;",
     token: "function-test",
@@ -100,4 +110,37 @@ function fail() {
   assert.ok(error instanceof Error);
   assert.ok(String(error.stack).includes(`${FILE}:3:`), String(error.stack));
   assert.ok(!String(error.stack).includes("?vscode-hot="), String(error.stack));
+});
+
+test("a module that is never edited, and re-exports, does not keep the versions that imported it", async context => {
+  const reexporter = path.join(tmpdir(), "vscode-hot-function", "reexporter.ts").replaceAll("\\", "/");
+  const dependency = path.join(tmpdir(), "vscode-hot-function", "dependency.ts").replaceAll("\\", "/");
+  const { swap } = createFixture({
+    context,
+    code({ edit, id }) {
+      if (id === dependency) {
+        return `__vite_ssr_exportName__("fixed", () => 1);
+`;
+      }
+
+      if (id === reexporter) {
+        return `__vite_ssr_exportAll__(await __vite_ssr_import__(${JSON.stringify(dependency)}));
+const later = () => __vite_ssr_dynamic_import__(${JSON.stringify(dependency)});
+__vite_ssr_exportName__("later", () => later);
+`;
+      }
+
+      return `${codeOf({ edit })}const reexported = await __vite_ssr_import__(${JSON.stringify(reexporter)});
+__vite_ssr_exportName__("reexported", () => reexported);
+`;
+    }
+  });
+  const held: WeakRef<object>[] = [];
+  for (let edit = 1; edit <= EDITS; edit++) {
+    held.push(new WeakRef(await swap(edit)));
+  }
+
+  await collect();
+  const kept = held.filter(version => version.deref() !== undefined).length;
+  assert.ok(kept <= 2, `${kept} of ${EDITS} versions still held`);
 });
