@@ -18,7 +18,16 @@ export const MIRRORS = [
     name: "css-drawings",
     source: path.join(SIBLING, "src/css/previews/drawings"),
     target: path.join(HERE, "src/runtime/shared/css-drawings"),
-    rewrites: [sibling("#src/css/previews/drawings/")]
+    rewrites: [
+      sibling("#src/css/previews/drawings/"),
+      [/"#src\/language\/pictures\/picture-font\.js"/gu, '"../pictures/picture-font.generated.ts"']
+    ]
+  }),
+  copyRowOf({
+    name: "picture-font",
+    source: path.join(SIBLING, "src/language/pictures/picture-font.ts"),
+    target: path.join(HERE, "src/runtime/shared/pictures"),
+    rewrites: []
   }),
   copyRowOf({
     name: "doc-links",
