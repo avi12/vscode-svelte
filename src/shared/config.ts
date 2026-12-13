@@ -25,6 +25,12 @@ export const devConfigSchema = z
      * to need it: native addons, `.wasm` and packages of prebuilt binaries.
      */
     shippedDependencies: z.array(z.string().min(1)).readonly().default([]),
+    /**
+     * Whether the built extension documents the CSS keywords (MDN pages and sentences, the global words, the named colours
+     * with a swatch) by itself, even without a `defineSymbolDocs`; an entrypoint that documents CSS symbols brings them
+     * too, and nothing is shown twice.
+     */
+    cssKeywords: z.boolean().default(true),
     /** The port the webviews are served from; give each extension you develop at once its own. */
     port: z.int().min(1).max(MAX_PORT).default(DEFAULT_PORT),
     /**

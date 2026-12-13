@@ -19,7 +19,14 @@ function specifierOf(file: string) {
  * VS Code's `activate` and `deactivate` over the host entrypoints, each imported when it activates, so one that throws
  * while loading does not stop the others.
  */
-export function hostEntryPlugin(entrypoints: readonly HostEntrypoint[]) {
+export function hostEntryPlugin({
+  entrypoints,
+  isCssKeywords
+}: {
+  entrypoints: readonly HostEntrypoint[];
+  /** Whether the built extension documents the CSS keywords by itself. */
+  isCssKeywords: boolean;
+}) {
   const loaders = entrypoints.map(
     ({ name, file }) => `{ name: ${JSON.stringify(name)}, load: () => import(${specifierOf(file)}) }`
   );
@@ -28,7 +35,8 @@ export function hostEntryPlugin(entrypoints: readonly HostEntrypoint[]) {
     `import * as lifecycle from ${specifierOf(LIFECYCLE)};`,
     "export const { activate, deactivate } = lifecycle.createExtension({",
     "  vscode,",
-    `  entrypoints: [${loaders.join(", ")}]`,
+    `  entrypoints: [${loaders.join(", ")}],`,
+    `  isCssKeywords: ${JSON.stringify(isCssKeywords)}`,
     "});",
     ""
   ].join("\n");

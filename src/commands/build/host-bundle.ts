@@ -127,14 +127,15 @@ async function bundleHost({ vite, root, config, entrypoints, shipment, target, f
     },
     plugins: [
       minifyByDefault(),
-      hostEntryPlugin(
-        entrypoints.hosts.filter(entrypoint =>
+      hostEntryPlugin({
+        entrypoints: entrypoints.hosts.filter(entrypoint =>
           runsOn({
             entrypoint,
             host: target
           })
-        )
-      ),
+        ),
+        isCssKeywords: config.cssKeywords
+      }),
       // A web worker can load no file of a dependency, so its bundle keeps all of them inside
       ...(isNode
         ? [

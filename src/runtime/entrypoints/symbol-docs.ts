@@ -28,7 +28,7 @@ function languagesOf(selector: unknown) {
 }
 
 /** Whether a selector reaches a language that has styles. */
-function reachesStyles(selector: Parameters<Register<"symbolDocs">>[0]["definition"]["selector"]) {
+export function reachesStyles(selector: Parameters<Register<"symbolDocs">>[0]["definition"]["selector"]) {
   return languagesOf(selector).some(language => STYLE_LANGUAGES.has(language));
 }
 
