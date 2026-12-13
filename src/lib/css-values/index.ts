@@ -1,7 +1,7 @@
 import { isInStyle } from "./context.ts";
-import { valuePicture } from "./picture.ts";
+import { valuePicture } from "./picture.generated.ts";
 
-export { valuePicture } from "./picture.ts";
+export { valuePicture } from "./picture.generated.ts";
 
 const DECLARATION = /(?<property>[a-z-]+)\s*:\s*(?<value>(?:[^;{}"']|"[^"]*"|'[^']*')+)/giu;
 
@@ -36,7 +36,7 @@ export function cssValuePictures({ text, path, scale }: { text: string; path: st
       ? valuePicture({
           property,
           value: value.trim(),
-          scale
+          ...(scale === undefined ? {} : { scale })
         })
       : undefined;
     return svg === undefined

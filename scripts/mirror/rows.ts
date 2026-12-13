@@ -24,6 +24,13 @@ export const MIRRORS = [
     ]
   }),
   copyRowOf({
+    name: "css-values",
+    source: path.join(SIBLING, "src/css/previews/values"),
+    target: path.join(HERE, "src/lib/css-values"),
+    exclude: ["index"],
+    rewrites: [sibling("#src/css/previews/values/")]
+  }),
+  copyRowOf({
     name: "picture-font",
     source: path.join(SIBLING, "src/language/pictures/picture-font.ts"),
     target: path.join(HERE, "src/runtime/shared/pictures"),
