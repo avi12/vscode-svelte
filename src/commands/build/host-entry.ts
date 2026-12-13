@@ -21,11 +21,14 @@ function specifierOf(file: string) {
  */
 export function hostEntryPlugin({
   entrypoints,
-  isCssKeywords
+  implicitDocs
 }: {
   entrypoints: readonly HostEntrypoint[];
-  /** Whether the built extension documents the CSS keywords by itself. */
-  isCssKeywords: boolean;
+  /** What the built extension documents by itself: the CSS keywords, the HTML attributes. */
+  implicitDocs: {
+    isCss: boolean;
+    isHtml: boolean;
+  };
 }) {
   const loaders = entrypoints.map(
     ({ name, file }) => `{ name: ${JSON.stringify(name)}, load: () => import(${specifierOf(file)}) }`
@@ -36,7 +39,7 @@ export function hostEntryPlugin({
     "export const { activate, deactivate } = lifecycle.createExtension({",
     "  vscode,",
     `  entrypoints: [${loaders.join(", ")}],`,
-    `  isCssKeywords: ${JSON.stringify(isCssKeywords)}`,
+    `  implicitDocs: ${JSON.stringify(implicitDocs)}`,
     "});",
     ""
   ].join("\n");

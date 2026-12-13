@@ -75,7 +75,7 @@ if (result?.status === PadeSendStatus.FAILED) window.showWarningMessage(result.m
 
 `vscode-svelte.config.ts` in the extension folder is optional. It exports `config` (see `src/shared/config.ts`), every
 key optional: `hostConfigFile`, a Vite config of the host modules (`dev` takes its `resolve.alias` and `define`, and refuses plugins; an edit applies without a window reload); `pagesConfigFile`, the webviews' Vite config
-(`vite.config.ts` when there is one); `rootAlias` (`true`); `cssKeywords` (`true`: a built extension documents CSS keywords by itself, not yet under `dev`); `lazyActivation` (`false`, see [Manifest](./manifest.md#manifest)); and `port` (5173), which each extension developed at the same time needs its own.
+(`vite.config.ts` when there is one); `rootAlias` (`true`); `cssKeywords` and `htmlAttributes` (`true`: a built extension documents CSS keywords and HTML attributes by itself, not yet under `dev`); `lazyActivation` (`false`, see [Manifest](./manifest.md#manifest)); and `port` (5173), which each extension developed at the same time needs its own.
 vscode-svelte sets the pages' Vite `root` to `entrypoints`
 
 | From `vscode-svelte/webview`                                      | What it gives                                                                     |

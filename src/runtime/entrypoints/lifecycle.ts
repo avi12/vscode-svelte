@@ -7,6 +7,7 @@ import type { Entrypoint } from "#entrypoint/define.ts";
 import type { EntrypointKind } from "#entrypoint/define.ts";
 
 import { startImplicitKeywords } from "./implicit-keywords.ts";
+import type { ImplicitDocs } from "./implicit-keywords.ts";
 import { register, REGISTRATIONS } from "./registrations.ts";
 import type { FetchAs } from "./registrations.ts";
 
@@ -139,11 +140,14 @@ export function publicApiOf(
 export function createExtension({
   vscode,
   entrypoints,
-  isCssKeywords = false
+  implicitDocs = {
+    isCss: false,
+    isHtml: false
+  }
 }: {
   vscode: Vscode;
-  /** Whether the CSS keywords are documented for the extension even without a `defineSymbolDocs` of its own. */
-  isCssKeywords?: boolean;
+  /** What is documented for the extension even without a `defineSymbolDocs` of its own. */
+  implicitDocs?: ImplicitDocs;
   entrypoints: {
     name: string;
     load: () => Promise<unknown>;
@@ -194,12 +198,13 @@ export function createExtension({
           })
         )
       );
-      if (isCssKeywords) {
+      if (implicitDocs.isCss || implicitDocs.isHtml) {
         try {
           startImplicitKeywords({
             vscode,
             context,
-            started
+            started,
+            wanted: implicitDocs
           });
         } catch (error) {
           console.error("The CSS keywords could not be documented", error);

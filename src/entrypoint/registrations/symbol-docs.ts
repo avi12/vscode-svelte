@@ -154,6 +154,11 @@ export interface SymbolDocsRegistration {
    * Less or Svelte; on when not given. Symbols listed here win over it of the same name.
    */
   cssKeywords?: boolean;
+  /**
+   * Whether the documentation of HTML attributes and their values from intellij-svelte's data is part of the symbols,
+   * when the selector reaches HTML or Svelte; on when not given. Symbols listed here win over it of the same name.
+   */
+  htmlAttributes?: boolean;
   /** Gets the documentation, for commands and the extension's own providers. */
   onDocs?(docs: SymbolDocsController, context: ExtensionContext): void;
 }

@@ -31,6 +31,11 @@ export const devConfigSchema = z
      * too, and nothing is shown twice.
      */
     cssKeywords: z.boolean().default(true),
+    /**
+     * Whether the built extension documents the HTML attributes and their values (sentences and links) by itself, with or
+     * without a `defineSymbolDocs`; an entrypoint that documents HTML symbols brings them too, and nothing is shown twice.
+     */
+    htmlAttributes: z.boolean().default(true),
     /** The port the webviews are served from; give each extension you develop at once its own. */
     port: z.int().min(1).max(MAX_PORT).default(DEFAULT_PORT),
     /**

@@ -34,11 +34,20 @@ function fakeVscode() {
   };
 }
 
-async function activated({ definitions, isCssKeywords }: { definitions: object[]; isCssKeywords: boolean }) {
+async function activated({
+  definitions,
+  implicitDocs
+}: {
+  definitions: object[];
+  implicitDocs: {
+    isCss: boolean;
+    isHtml: boolean;
+  };
+}) {
   const { vscode, selectors } = fakeVscode();
   const extension = createExtension({
     vscode: Object.assign(JSON.parse("{}"), vscode),
-    isCssKeywords,
+    implicitDocs,
     entrypoints: definitions.map((definition, index) => ({
       name: `d${index}`,
       load: async () => ({
@@ -55,6 +64,14 @@ async function activated({ definitions, isCssKeywords }: { definitions: object[]
   return selectors;
 }
 
+const CSS_ONLY = {
+  isCss: true,
+  isHtml: false
+};
+const NOTHING = {
+  isCss: false,
+  isHtml: false
+};
 const EXPLICIT = {
   kind: "symbolDocs",
   selector: ["svelte", "css"],
@@ -65,7 +82,7 @@ describe("the CSS keywords of an extension", () => {
   it("are documented with no defineSymbolDocs at all", async () => {
     const selectors = await activated({
       definitions: [],
-      isCssKeywords: true
+      implicitDocs: CSS_ONLY
     });
     assert.equal(selectors.length, 1);
   });
@@ -73,7 +90,7 @@ describe("the CSS keywords of an extension", () => {
   it("are documented once when an entrypoint already documents CSS symbols", async () => {
     const selectors = await activated({
       definitions: [EXPLICIT],
-      isCssKeywords: true
+      implicitDocs: CSS_ONLY
     });
     assert.deepEqual(selectors, [["svelte", "css"]]);
   });
@@ -86,7 +103,7 @@ describe("the CSS keywords of an extension", () => {
           cssKeywords: false
         }
       ],
-      isCssKeywords: true
+      implicitDocs: CSS_ONLY
     });
     assert.equal(selectors.length, 2);
   });
@@ -94,8 +111,34 @@ describe("the CSS keywords of an extension", () => {
   it("are not documented when the plugin config turns them off", async () => {
     const selectors = await activated({
       definitions: [],
-      isCssKeywords: false
+      implicitDocs: NOTHING
     });
     assert.equal(selectors.length, 0);
+  });
+
+  it("document the HTML attributes too, once, and each part left out when an entrypoint brings it", async () => {
+    const both = {
+      isCss: true,
+      isHtml: true
+    };
+    assert.deepEqual(
+      await activated({
+        definitions: [],
+        implicitDocs: both
+      }),
+      [["css", "scss", "less", "svelte", "html", "svelte"]]
+    );
+    const htmlOnly = await activated({
+      definitions: [
+        {
+          kind: "symbolDocs",
+          selector: ["html"],
+          htmlAttributes: true,
+          cssKeywords: false
+        }
+      ],
+      implicitDocs: both
+    });
+    assert.deepEqual(htmlOnly, [["html"], ["css", "scss", "less", "svelte"]]);
   });
 });

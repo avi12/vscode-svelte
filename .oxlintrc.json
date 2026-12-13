@@ -20,6 +20,7 @@
     "src/shared/api/**/*.generated.ts",
     "src/runtime/shared/css-drawings/*.generated.ts",
     "src/runtime/shared/css-data/*.generated.ts",
+    "src/runtime/shared/html-data/*.generated.ts",
     "scripts/api/proposed/**"
   ],
   "overrides": [

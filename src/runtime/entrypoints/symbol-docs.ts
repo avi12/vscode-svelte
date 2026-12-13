@@ -3,6 +3,7 @@
 import type { Disposable } from "vscode";
 
 import { cssKeywordDocs } from "#runtime/shared/css-data/docs.ts";
+import { htmlAttributeDocs } from "#runtime/shared/html-data/docs.ts";
 
 import type { Register } from "./registrations.ts";
 import { enrichSvelteRows, registerRows } from "./symbol-docs/completions.ts";
@@ -11,6 +12,7 @@ import { createOtherHovers } from "./symbol-docs/hovers.ts";
 import { novelty } from "./symbol-docs/merge.ts";
 
 const STYLE_LANGUAGES: ReadonlySet<string> = new Set(["css", "scss", "less", "svelte"]);
+const MARKUP_LANGUAGES: ReadonlySet<string> = new Set(["html", "svelte"]);
 
 function isLanguageFilter(value: unknown): value is { language: string } {
   return typeof value === "object" && value !== null && "language" in value && typeof value.language === "string";
@@ -32,6 +34,11 @@ export function reachesStyles(selector: Parameters<Register<"symbolDocs">>[0]["d
   return languagesOf(selector).some(language => STYLE_LANGUAGES.has(language));
 }
 
+/** Whether a selector reaches a language that has HTML attributes. */
+export function reachesMarkup(selector: Parameters<Register<"symbolDocs">>[0]["definition"]["selector"]) {
+  return languagesOf(selector).some(language => MARKUP_LANGUAGES.has(language));
+}
+
 /** Registers an entrypoint that documents symbols in the files its selector matches. */
 export function symbolDocs({
   vscode,
@@ -45,14 +52,20 @@ export function symbolDocs({
     complete = [],
     enrichSvelte = true,
     cssKeywords = true,
+    htmlAttributes = true,
     onDocs
   },
   context
 }: Parameters<Register<"symbolDocs">>[0]) {
   const isKeywordsOn = cssKeywords && reachesStyles(selector);
+  const isAttributesOn = htmlAttributes && reachesMarkup(selector);
   const engine = createSymbolDocs({
     // The keywords come first, so a symbol listed by the extension of the same name replaces them
-    symbols: isKeywordsOn ? [...cssKeywordDocs(), ...(symbols ?? [])] : symbols,
+    symbols: [
+      ...(isKeywordsOn ? cssKeywordDocs() : []),
+      ...(isAttributesOn ? htmlAttributeDocs() : []),
+      ...(symbols ?? [])
+    ],
     resolvers,
     propType,
     typeResolvers
