@@ -105,7 +105,7 @@ describe("listing the values of a property", () => {
       rows.map(({ name, parent, description }) => [name, parent, description]),
       [
         ["fast", "-x-mode", "Quickly."],
-        ["slow", "-x-mode", "A value of -x-mode."]
+        ["slow", "-x-mode", ""]
       ]
     );
   });

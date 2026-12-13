@@ -70,7 +70,7 @@ function symbolDocBody(doc: SymbolDoc) {
     parts.push(`Example:\n\n${FENCE}\n${doc.example}\n${FENCE}`);
   }
 
-  return parts.join("\n\n");
+  return parts.filter(part => part !== "").join("\n\n");
 }
 
 /** What a CSS doc is as a documentation subject, so its MDN page can be found; other kinds have none. */
@@ -140,7 +140,8 @@ function valueDoc({ context, named, parent }: { context: SymbolContext; named: S
     name: context.name,
     parent: parent.name,
     title: `${parent.name}: ${named.name}`,
-    description: named.description ?? `A value of ${parent.name}.`,
+    // No sentence is better than one that says nothing: the picture, the property's page and the links stay
+    description: named.description ?? "",
     ...(named.expands === undefined ? {} : { expands: named.expands }),
     ...(named.url === undefined ? {} : { url: named.url }),
     ...(named.label === undefined ? {} : { label: named.label })

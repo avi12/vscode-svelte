@@ -6,6 +6,7 @@ import type {
   CompletionItem,
   CompletionList,
   DocumentSelector,
+  Hover,
   Position,
   TextDocument
 } from "vscode";
@@ -15,7 +16,9 @@ import type { SymbolContext } from "#entrypoint/registrations/symbol-docs.ts";
 
 import { createBuiltinRows, hasBuiltinRows } from "./builtin-rows.ts";
 import type { SymbolDocsEngine } from "./docs.ts";
+import { hoverTexts } from "./hovers.ts";
 import { SymbolKind } from "./kinds.ts";
+import { mergePages } from "./merge.ts";
 
 /** Whether a document is documented at all: the registration's `when`. */
 type Enabled = (document: TextDocument) => boolean | Promise<boolean>;
@@ -39,9 +42,18 @@ type Resolve = (
   next: (item: CompletionItem, token: CancellationToken) => Answer<CompletionItem | null | undefined>
 ) => Answer<CompletionItem | null | undefined>;
 
+type HoverResult = Hover | null | undefined;
+type ProvideHover = (
+  document: TextDocument,
+  position: Position,
+  token: CancellationToken,
+  next: (document: TextDocument, position: Position, token: CancellationToken) => Answer<HoverResult>
+) => Answer<HoverResult>;
+
 /** What the Svelte extension's language client is read as: its `middleware` is read on every request. */
 interface MiddlewareHolder {
   middleware: {
+    provideHover?: ProvideHover | undefined;
     provideCompletionItem?: Provide | undefined;
     resolveCompletionItem?: Resolve | undefined;
   };
@@ -52,11 +64,12 @@ interface Enricher {
   matches(document: TextDocument): Answer<boolean>;
   provided(found: { document: TextDocument; position: Position; result: Result }): void;
   resolved(item: CompletionItem): void;
+  /** The hover the language server answered, made one page with the documentation written here. */
+  hovered(found: { document: TextDocument; position: Position; result: HoverResult }): HoverResult;
 }
 
 const SVELTE_EXTENSION = "svelte.svelte-vscode";
 const PLACEHOLDER = "x";
-const SEPARATOR = "\n\n---\n\n";
 // What the middleware is marked with, so a swap finds the wrapper it left and wraps nothing twice
 const INSTALLED = Symbol.for("vscode-svelte.symbolDocs.enrichers");
 const ROW_KINDS: Readonly<Record<string, keyof typeof vscodeTypes.CompletionItemKind>> = {
@@ -130,7 +143,8 @@ function enrichItem({
     return;
   }
 
-  const joined = new vscode.MarkdownString(written === "" ? markdown : `${written}${SEPARATOR}${markdown}`);
+  // One page: the row's own text first, ours with no sentence twice, every link once
+  const joined = new vscode.MarkdownString(mergePages([written, markdown]));
   // What the row's own provider allowed its documentation to hold, such as the images of a preview, is kept
   if (typeof documentation === "object") {
     Object.assign(joined, {
@@ -233,6 +247,7 @@ function enrichersOf({ middleware }: MiddlewareHolder) {
   marked[INSTALLED] = enrichers;
   const previousProvide = middleware.provideCompletionItem;
   const previousResolve = middleware.resolveCompletionItem;
+  const previousHover = middleware.provideHover;
   middleware.provideCompletionItem = async (document, position, context, token, next) => {
     const result = await (previousProvide ?? ((...[doc, pos, ctx, tok, proceed]) => proceed(doc, pos, ctx, tok)))(
       document,
@@ -263,6 +278,27 @@ function enrichersOf({ middleware }: MiddlewareHolder) {
     }
 
     return resolved;
+  };
+  // The server's hover and ours are one page: the server's text, ours with nothing twice, every link once
+  middleware.provideHover = async (document, position, token, next) => {
+    const answered = await (previousHover ?? ((...[doc, pos, tok, proceed]) => proceed(doc, pos, tok)))(
+      document,
+      position,
+      token,
+      next
+    );
+    let result = answered;
+    for (const enricher of enrichers) {
+      if (await enricher.matches(document)) {
+        result = enricher.hovered({
+          document,
+          position,
+          result
+        });
+      }
+    }
+
+    return result;
   };
   return enrichers;
 }
@@ -322,6 +358,22 @@ export async function enrichSvelteRows({
           context: spot
         });
       }
+    },
+    hovered({ document, position, result }) {
+      const found = engine.hover({
+        text: document.getText(),
+        path: document.fileName,
+        offset: document.offsetAt(position)
+      });
+      if (found === null) {
+        return result;
+      }
+
+      const written = result === null || result === undefined ? [] : hoverTexts(result);
+      return new vscode.Hover(
+        new vscode.MarkdownString(mergePages([...written, found.markdown])),
+        result?.range ?? new vscode.Range(document.positionAt(found.start), document.positionAt(found.end))
+      );
     },
     resolved(item) {
       const spot = contexts.get(item);

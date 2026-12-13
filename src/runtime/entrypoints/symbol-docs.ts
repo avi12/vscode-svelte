@@ -5,6 +5,8 @@ import type { Disposable } from "vscode";
 import type { Register } from "./registrations.ts";
 import { enrichSvelteRows, registerRows } from "./symbol-docs/completions.ts";
 import { createSymbolDocs } from "./symbol-docs/docs.ts";
+import { createOtherHovers } from "./symbol-docs/hovers.ts";
+import { novelty } from "./symbol-docs/merge.ts";
 
 /** Registers an entrypoint that documents symbols in the files its selector matches. */
 export function symbolDocs({
@@ -28,10 +30,17 @@ export function symbolDocs({
     propType,
     typeResolvers
   });
+  const others = createOtherHovers(vscode);
   const registrations: Disposable[] = [
     vscode.languages.registerHoverProvider(selector, {
       async provideHover(document, position) {
-        if (!(await when(document))) {
+        const place = {
+          document,
+          position
+        };
+        const isOwn = others.isOwnQuestion(place);
+        const isDocumented = !isOwn && (await when(document));
+        if (!isDocumented) {
           return undefined;
         }
 
@@ -40,10 +49,23 @@ export function symbolDocs({
           path: document.fileName,
           offset: document.offsetAt(position)
         });
-        return found === null
+        if (found === null) {
+          return undefined;
+        }
+
+        // The other providers' pages stay; this one shows only what they do not say, or nothing
+        const shown = await others.pagesAt(place);
+        const markdown =
+          shown.length === 0
+            ? found.markdown
+            : novelty({
+                known: shown,
+                page: found.markdown
+              });
+        return markdown === ""
           ? undefined
           : new vscode.Hover(
-              new vscode.MarkdownString(found.markdown),
+              new vscode.MarkdownString(markdown),
               new vscode.Range(document.positionAt(found.start), document.positionAt(found.end))
             );
       }
