@@ -1,6 +1,6 @@
-import { iconSvg } from "./svg.ts";
-import { PROPERTY_PREVIEWS } from "./tables.ts";
-import { drawingOf } from "./vendor.ts";
+import { iconSvg } from "./svg.generated.ts";
+import { PROPERTY_PREVIEWS } from "./tables.generated.ts";
+import { drawingOf } from "./vendor.generated.ts";
 
 /** A text color that reads on a dark and on a light editor: an image cannot inherit the editor's own. */
 const NEUTRAL_FOREGROUND = "#8a8a8a";

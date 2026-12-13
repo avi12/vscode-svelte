@@ -18,6 +18,7 @@
     "examples/*/out/**",
     "!src/commands/build/**",
     "src/shared/api/**/*.generated.ts",
+    "src/runtime/shared/css-drawings/*.generated.ts",
     "scripts/api/proposed/**"
   ],
   "overrides": [

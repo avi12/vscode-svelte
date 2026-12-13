@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 
-import { PROPERTY_PREVIEWS } from "./tables.ts";
-import { UNDRAWN } from "./undrawn.ts";
-import { drawingOf } from "./vendor.ts";
+import { PROPERTY_PREVIEWS } from "./tables.generated.ts";
+import { UNDRAWN } from "./undrawn.generated.ts";
+import { drawingOf } from "./vendor.generated.ts";
 
 // intellij-svelte's catalog of the keywords of each property, from the checkout beside this one; CI checks both out
 const CATALOG = new URL(

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { CURSORS } from "./cursors.ts";
-import { drawingOf, VENDOR_PREFIXES, withoutVendorPrefix } from "./vendor.ts";
+import { CURSORS } from "./cursors.generated.ts";
+import { drawingOf, VENDOR_PREFIXES, withoutVendorPrefix } from "./vendor.generated.ts";
 
 test("every vendor prefix comes off, and a value without one stays", () => {
   for (const prefix of VENDOR_PREFIXES) {

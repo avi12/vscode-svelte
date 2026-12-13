@@ -89,7 +89,7 @@
   },
   "scripts": {
     "dev": "cargo build --release --manifest-path tooling/Cargo.toml --target-dir tooling/target && ./tooling/target/release/vscode-dev start",
-    "check": "tsc && svelte-check --tsconfig src/components/tsconfig.json --fail-on-warnings && bun run gen:api:check",
+    "check": "tsc && svelte-check --tsconfig src/components/tsconfig.json --fail-on-warnings && bun run gen:api:check && bun run gen:css-drawings:check",
     "test": "node --import=\"data:text/javascript,setTimeout(process.exit,600000,1).unref()\" --import=./src/testing/runtime/module-globals.ts --test --test-timeout=120000 --test-force-exit \"src/**/*.test.ts\" \"scripts/**/*.test.ts\"",
     "lint": "avi12-lint",
     "lint:fix": "avi12-lint --fix",
@@ -97,6 +97,8 @@
     "lint:size": "cargo run --quiet --manifest-path tooling/Cargo.toml -p vscode-dev -- file-size",
     "lint:all": "bun run --parallel --no-exit-on-error lint lint:size fallow",
     "fallow": "fallow audit",
+    "gen:css-drawings": "node scripts/css-drawings/gen.ts",
+    "gen:css-drawings:check": "node scripts/css-drawings/gen.ts --check",
     "gen:api": "cargo run --quiet --manifest-path tooling/Cargo.toml -p vscode-dev -- gen api",
     "parity": "cargo run --quiet --manifest-path tooling/Cargo.toml -p vscode-dev -- parity",
     "gen:api:check": "cargo run --quiet --manifest-path tooling/Cargo.toml -p vscode-dev -- gen api --check",
