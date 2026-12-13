@@ -7,7 +7,9 @@ const ARROW = `<path d="${ARROW_PATH}" fill="currentColor"/>`;
 const SMALL_ARROW = `<path d="${ARROW_PATH}" fill="currentColor" transform="scale(0.78)"/>`;
 const DOUBLE = "M8 1.5 V14.5 M4.8 4.7 L8 1.5 L11.2 4.7 M4.8 11.3 L8 14.5 L11.2 11.3";
 const SINGLE = "M8 14.5 V3.5 M4.8 6.7 L8 3.5 L11.2 6.7 M4.5 1.5 H11.5";
-const FOUR_WAY = `${DOUBLE} M1.5 8 H14.5 M4.7 4.8 L1.5 8 L4.7 11.2 M11.3 4.8 L14.5 8 L11.3 11.2`;
+// Small heads, so the four arrows stay apart instead of closing into a diamond
+const FOUR_WAY =
+  "M8 1.5 V14.5 M1.5 8 H14.5 M6 3.5 L8 1.5 L10 3.5 M6 12.5 L8 14.5 L10 12.5 M3.5 6 L1.5 8 L3.5 10 M12.5 6 L14.5 8 L12.5 10";
 const HAND =
   "M6.2 8.5 V3.8 C6.2 2.6 8 2.6 8 3.8 V7.5 M8 7 C8 6 9.8 6 9.8 7.2 M9.8 7.6 C9.8 6.6 11.8 6.6 11.8 7.8 V10.5 C11.8 13 10.2 14.5 8.2 14.5 H7.8 C6.4 14.5 5.5 13.8 4.8 12.6 L3.2 9.9 C2.7 9 3.9 8.3 4.5 9 L6.2 10.8";
 const NO_SIGN = "M3 3 L13 13 M8 1.8 A6.2 6.2 0 1 0 8.01 1.8";

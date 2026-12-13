@@ -24,15 +24,17 @@ function sample({
   attributes = "",
   size = SAMPLE_SIZE,
   x = CENTER_X,
-  y = BASELINE_Y
+  y = BASELINE_Y,
+  outline = 0
 }: {
   text?: string;
+  outline?: number;
   attributes?: string;
   size?: number;
   x?: number;
   y?: number;
 }) {
-  return `<text x="${x}" y="${y}" font-size="${size}" font-family="sans-serif" text-anchor="middle" fill="currentColor" stroke="none" ${attributes}>${text}</text>`;
+  return `<text x="${x}" y="${y}" font-size="${size}" font-family="sans-serif" text-anchor="middle" fill="currentColor" ${outline > 0 ? `stroke="currentColor" stroke-width="${outline}"` : 'stroke="none"'} ${attributes}>${text}</text>`;
 }
 
 const STRETCHES = [
@@ -73,13 +75,28 @@ export const FONT_STYLES = new Map<string, Drawing>([
   ["oblique", sample({ attributes: 'font-style="oblique"' })]
 ]);
 
+// A renderer may know only normal and bold, so each number also gets its own stroke (heavier) or fade (lighter): no two
+// weights look the same
+const NORMAL_WEIGHT = 400;
+const WEIGHT_STEP = 100;
+const STROKE_PER_STEP = 0.22;
+const FADE_PER_STEP = 0.18;
+
+function weighted(weight: number) {
+  const steps = (weight - NORMAL_WEIGHT) / WEIGHT_STEP;
+  return sample({
+    attributes: `font-weight="${weight}"${steps < 0 ? ` fill-opacity="${(1 + steps * FADE_PER_STEP).toFixed(2)}"` : ""}`,
+    outline: steps > 0 ? steps * STROKE_PER_STEP : 0
+  });
+}
+
 /** The values of `font-weight`, keywords and the numbers 100 to 900. */
 export const FONT_WEIGHTS = new Map<string, Drawing>([
-  ["normal", sample({})],
-  ["bold", sample({ attributes: 'font-weight="bold"' })],
-  ["bolder", sample({ attributes: 'font-weight="900"' })],
-  ["lighter", sample({ attributes: 'font-weight="100"' })],
-  ...WEIGHTS.map(weight => [String(weight), sample({ attributes: `font-weight="${weight}"` })] as const)
+  ["normal", weighted(400)],
+  ["bold", weighted(700)],
+  ["bolder", weighted(900)],
+  ["lighter", weighted(100)],
+  ...WEIGHTS.map(weight => [String(weight), weighted(weight)] as const)
 ]);
 
 function compared({ size, x = LEFT_X }: { size: number; x?: number }) {
@@ -133,7 +150,7 @@ export const FONT_SIZES = new Map<string, Drawing>([
 
 /** The values of `text-transform`. */
 export const TEXT_TRANSFORMS = new Map<string, Drawing>([
-  ["none", sample({})],
+  ["none", sample({ text: "aA" })],
   ["capitalize", sample({})],
   ["uppercase", sample({ text: "AA" })],
   ["lowercase", sample({ text: "aa" })],

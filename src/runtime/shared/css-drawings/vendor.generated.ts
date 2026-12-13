@@ -39,6 +39,22 @@ export function withoutVendorPrefix(value: string) {
 }
 
 /**
+ * The unprefixed value whose picture a prefixed spelling shares, or undefined when the value has no prefix or its
+ * prefix is no alias ({@link XUL_DISPLAYS}). The host's `VendorPrefix.twin` is the same rule.
+ *
+ * @example
+ *   twinOf("-webkit-grab"); // "grab"
+ *   twinOf("-moz-grid"); // undefined
+ * @param value - A value as the editor lists it.
+ * @returns The twin, or undefined.
+ */
+export function twinOf(value: string) {
+  const twin = withoutVendorPrefix(value);
+  const isAlias = twin !== value && !XUL_DISPLAY_SET.has(value);
+  return isAlias ? twin : undefined;
+}
+
+/**
  * The picture of a value in a table of pictures: its own, else the one of its unprefixed twin, so a prefixed
  * spelling never needs a copy of a drawing. A prefix that is no alias ({@link XUL_DISPLAYS}) has no twin.
  *
@@ -50,6 +66,6 @@ export function withoutVendorPrefix(value: string) {
  */
 export function drawingOf({ drawings, value }: { drawings: ReadonlyMap<string, Drawing>; value: string }) {
   const own = drawings.get(value);
-  const isAlias = !XUL_DISPLAY_SET.has(value);
-  return own ?? (isAlias ? drawings.get(withoutVendorPrefix(value)) : undefined);
+  const twin = twinOf(value);
+  return own ?? (twin === undefined ? undefined : drawings.get(twin));
 }

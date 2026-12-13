@@ -22,7 +22,7 @@ export const WHITE_SPACES = new Map<string, Drawing>([
 /** The values of `word-break`: a long word that runs past the edge or is cut at it. */
 export const WORD_BREAKS = new Map<string, Drawing>([
   ["normal", OVERRUNNING],
-  ["keep-all", OVERRUNNING],
+  ["keep-all", `${OVERRUNNING}<path d="M3 13 V14.5 H13 V13"/>`],
   ["break-all", BROKEN],
   ["break-word", BROKEN],
   ["auto-phrase", `${EDGE}<path d="M2 3.5 H7 M8.5 3.5 H10.5 M2 7 H5 M6.5 7 H10"/>`]

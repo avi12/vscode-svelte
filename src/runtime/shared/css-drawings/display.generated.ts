@@ -190,7 +190,7 @@ export const DISPLAYS = new Map<string, Drawing>([
   ],
   ...FLEX_ALIASES.map(keyword => [keyword, FLEX] as const),
   ...INLINE_FLEX_ALIASES.map(keyword => [keyword, INLINE_FLEX] as const),
-  ["inline-table", TABLE],
+  ["inline-table", '<path d="M1 4.5 H15 V11.5 H1 Z M1 8 H15 M8 4.5 V11.5"/>'],
   [
     "table-caption",
     `<rect x="2" y="1" width="12" height="3" ${FILL}/><path d="M2 5.5 H14 V14 H2 Z M2 8.5 H14 M2 11.5 H14 M8 5.5 V14" ${FAINT}/>`

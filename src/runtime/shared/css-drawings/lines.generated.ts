@@ -16,6 +16,7 @@ const RIDGE = `<path d="M1.5 6.8 H14.5" ${FAINT}/><path d="M1.5 9.4 H14.5"/>`;
 const INSET = `<path d="M2 14 V2 H14" ${HEAVY}/><path d="M2 14 H14 V2" ${HEAVY} ${FAINT}/>`;
 const OUTSET = `<path d="M2 14 V2 H14" ${HEAVY} ${FAINT}/><path d="M2 14 H14 V2" ${HEAVY}/>`;
 const NOTHING = `<rect x="2.5" y="2.5" width="11" height="11" stroke-dasharray="1 2.4" ${FAINT}/>`;
+const HIDDEN = `${NOTHING}<path d="M4 12 L12 4"/>`;
 const FOCUS_RING =
   '<rect x="2.5" y="2.5" width="11" height="11" rx="2.5"/><rect x="5.5" y="5.5" width="5" height="5" rx="1" opacity=".4"/>';
 const LETTER =
@@ -24,7 +25,7 @@ const LETTER =
 /** The values of `border-style`, `outline-style` and the like, each drawn as a stretch of that line. */
 export const LINE_STYLES = new Map<string, Drawing>([
   ["none", NOTHING],
-  ["hidden", NOTHING],
+  ["hidden", HIDDEN],
   ["solid", SOLID],
   ["dashed", DASHED],
   ["dotted", DOTTED],

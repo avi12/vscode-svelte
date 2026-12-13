@@ -45,6 +45,7 @@ import {
   FONT_WEIGHTS,
   TEXT_TRANSFORMS
 } from "./text.generated.ts";
+import { drawingOf } from "./vendor.generated.ts";
 import {
   HYPHENS,
   OVERFLOW_WRAPS,
@@ -69,7 +70,15 @@ const SIDES = [
   "-inline-end"
 ] as const;
 
-const ANIMATIONS = new Map<string, Drawing>([...EASINGS, ...DIRECTIONS, ...FILL_MODES, ...ITERATIONS, ...PLAY_STATES]);
+// `animation: none` names no animation; it is not the fill mode of the same word, which the later entry would otherwise give
+const ANIMATIONS = new Map<string, Drawing>([
+  ...EASINGS,
+  ...DIRECTIONS,
+  ...FILL_MODES,
+  ...ITERATIONS,
+  ...PLAY_STATES,
+  ...TRANSITION_TARGETS.entries().filter(([keyword]) => keyword === "none")
+]);
 const TRANSITIONS = new Map<string, Drawing>([...EASINGS, ...BEHAVIORS, ...TRANSITION_TARGETS]);
 const DECORATIONS = new Map<string, Drawing>([...DECORATION_LINES, ...DECORATION_STYLES]);
 
@@ -137,3 +146,23 @@ export const PROPERTY_PREVIEWS: ReadonlyMap<string, ReadonlyMap<string, Drawing>
   ["align-self", ALIGNMENTS],
   ["background-repeat", REPEATS]
 ]);
+
+/**
+ * The picture of a keyword of a property: the one place a row's icon and every other picture of the keyword come from,
+ * so they never disagree. A vendor-prefixed spelling (`-webkit-grab`) has the picture of its unprefixed twin.
+ *
+ * @example
+ *   keywordDrawing({ property: "cursor", keyword: "-webkit-grabbing" }); // the drawing of "grabbing"
+ * @param options.property - The property, lowercase.
+ * @param options.keyword - The value, prefixed or not.
+ * @returns The drawing, or undefined when the property or the keyword has none.
+ */
+export function keywordDrawing({ property, keyword }: { property: string; keyword: string }) {
+  const drawings = PROPERTY_PREVIEWS.get(property);
+  return drawings === undefined
+    ? undefined
+    : drawingOf({
+        drawings,
+        value: keyword
+      });
+}

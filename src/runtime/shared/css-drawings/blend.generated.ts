@@ -11,42 +11,86 @@ function blend({ lens, discs = BASE, dashes = "" }: { lens: number; discs?: numb
   return `<path d="${LEFT_ONLY}" fill="currentColor" fill-opacity="${discs}"/><path d="${RIGHT_ONLY}" fill="currentColor" fill-opacity="${discs}"/><path d="${LENS}" fill="currentColor" fill-opacity="${lens}" ${dashes}/>`;
 }
 
-const DARKER = blend({ lens: 0.85 });
-const LIGHTER = blend({ lens: 0 });
-const CONTRAST = blend({ lens: 0.55 });
+// Each mode has its own lens, so no two modes share a picture: families keep their direction (darker, lighter, contrast)
+// and differ in how far, and the four colour modes differ in how the lens is dashed
+function dashed(pattern: string) {
+  return `stroke-dasharray="${pattern}"`;
+}
+const MULTIPLY = blend({ lens: 0.9 });
+const DARKEN = blend({ lens: 0.5 });
+const COLOR_BURN = blend({
+  lens: 1,
+  discs: 0.2
+});
+const SCREEN = blend({ lens: 0 });
+const LIGHTEN = blend({ lens: 0.12 });
+const COLOR_DODGE = blend({
+  lens: 0,
+  discs: 0.55
+});
+const OVERLAY = blend({ lens: 0.6 });
+const SOFT_LIGHT = blend({ lens: 0.4 });
+const HARD_LIGHT = blend({
+  lens: 0.75,
+  discs: 0.4
+});
 const DIFFERENCE = blend({
   lens: 0,
   discs: 0.6
 });
-const CHANNEL = blend({
+const EXCLUSION = blend({
   lens: 0.2,
-  dashes: 'stroke-dasharray="1.4 1.2"'
+  discs: 0.6
+});
+const HUE = blend({
+  lens: 0.2,
+  dashes: dashed("1.4 1.2")
+});
+const SATURATION = blend({
+  lens: 0.35,
+  dashes: dashed("0.6 1.4")
+});
+const COLOR = blend({
+  lens: 0.5,
+  dashes: dashed("3 1")
+});
+const LUMINOSITY = blend({
+  lens: 0.65,
+  dashes: dashed("0.1 2")
+});
+const PLUS_DARKER = blend({
+  lens: 1,
+  discs: 0.5
+});
+const PLUS_LIGHTER = blend({
+  lens: 0,
+  discs: 0.12
 });
 const NORMAL = `<path d="${LEFT_ONLY}" fill="currentColor" fill-opacity="${BASE}"/><circle cx="10.2" cy="8" r="4.6" fill="currentColor" fill-opacity=".75"/>`;
 
 /** The modes both `mix-blend-mode` and `background-blend-mode` take: what the overlap of two discs becomes. */
 export const BACKGROUND_BLENDS = new Map<string, Drawing>([
   ["normal", NORMAL],
-  ["multiply", DARKER],
-  ["darken", DARKER],
-  ["color-burn", DARKER],
-  ["screen", LIGHTER],
-  ["lighten", LIGHTER],
-  ["color-dodge", LIGHTER],
-  ["overlay", CONTRAST],
-  ["soft-light", CONTRAST],
-  ["hard-light", CONTRAST],
+  ["multiply", MULTIPLY],
+  ["darken", DARKEN],
+  ["color-burn", COLOR_BURN],
+  ["screen", SCREEN],
+  ["lighten", LIGHTEN],
+  ["color-dodge", COLOR_DODGE],
+  ["overlay", OVERLAY],
+  ["soft-light", SOFT_LIGHT],
+  ["hard-light", HARD_LIGHT],
   ["difference", DIFFERENCE],
-  ["exclusion", DIFFERENCE],
-  ["hue", CHANNEL],
-  ["saturation", CHANNEL],
-  ["color", CHANNEL],
-  ["luminosity", CHANNEL]
+  ["exclusion", EXCLUSION],
+  ["hue", HUE],
+  ["saturation", SATURATION],
+  ["color", COLOR],
+  ["luminosity", LUMINOSITY]
 ]);
 
 /** The values of `mix-blend-mode`: the same modes, and the two `plus` ones. */
 export const BLENDS = new Map<string, Drawing>([
   ...BACKGROUND_BLENDS,
-  ["plus-darker", DARKER],
-  ["plus-lighter", LIGHTER]
+  ["plus-darker", PLUS_DARKER],
+  ["plus-lighter", PLUS_LIGHTER]
 ]);
