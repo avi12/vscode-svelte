@@ -118,7 +118,8 @@ export interface SymbolDocsRegistration {
   when?(document: TextDocument): boolean | Promise<boolean>;
   /**
    * The kinds of listed symbol to offer as completion rows, with their documentation. Only for what the built-in
-   * provider of the language does not list: rows that a language server lists are enriched instead, never repeated.
+   * provider of the language does not list. A row the Svelte language server lists under the same name is dropped, so the one
+   * row shown carries the documentation written here; the server's other rows are enriched, never repeated.
    */
   complete?: readonly SymbolKind[];
   /**

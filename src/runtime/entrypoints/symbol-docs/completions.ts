@@ -102,6 +102,34 @@ function enrichItem({
   item.documentation = joined;
 }
 
+/** The names of the symbols listed for the place: the rows this registration offers there. */
+function namesListed({ engine, spot }: { engine: SymbolDocsEngine; spot: SymbolContext }) {
+  return new Set(
+    engine
+      .list({
+        kind: spot.kind,
+        ...(spot.parent === undefined ? {} : { parent: spot.parent })
+      })
+      .map(({ name }) => name)
+  );
+}
+
+/** What the server listed without the rows of these names, which are offered with their documentation here. */
+function withoutOffered({ result, names }: { result: SvelteCompletions; names: ReadonlySet<string> }) {
+  if (names.size === 0 || !result) {
+    return result;
+  }
+
+  const isList = !Array.isArray(result);
+  const kept = (isList ? result.items : result).filter(item => !names.has(labelOf(item)));
+  return isList
+    ? {
+        ...result,
+        items: kept
+      }
+    : kept;
+}
+
 /** The rows of the listed symbols of the kinds no provider of the language lists, with their documentation. */
 export function registerRows({
   vscode,
@@ -175,12 +203,15 @@ export function enrichSvelteRows({
   vscode,
   engine,
   selector,
-  when
+  when,
+  offered = []
 }: {
   vscode: typeof vscodeTypes;
   engine: SymbolDocsEngine;
   selector: DocumentSelector;
   when: Enabled;
+  /** The kinds whose listed symbols are offered as rows here: the server's row of the same name is dropped. */
+  offered?: readonly SymbolKind[];
 }) {
   const contexts = new WeakMap<CompletionItem, SymbolContext>();
   return joinSvelteMiddleware({
@@ -198,7 +229,16 @@ export function enrichSvelteRows({
           return result;
         }
 
-        for (const item of itemsOf(result)) {
+        const rest = withoutOffered({
+          result,
+          names: offered.includes(spot.kind)
+            ? namesListed({
+                engine,
+                spot
+              })
+            : new Set<string>()
+        });
+        for (const item of itemsOf(rest)) {
           contexts.set(item, spot);
           enrichItem({
             vscode,
@@ -208,7 +248,7 @@ export function enrichSvelteRows({
           });
         }
 
-        return result;
+        return rest;
       },
       hover({ document, position, result }) {
         const found = engine.hover({

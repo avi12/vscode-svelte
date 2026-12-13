@@ -102,7 +102,8 @@ export function symbolDocs({
       vscode,
       engine,
       selector,
-      when
+      when,
+      offered: complete
     })
       .then(enriching => {
         // A swap that came before the Svelte extension answered leaves nothing behind

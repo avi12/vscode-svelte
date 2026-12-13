@@ -319,6 +319,30 @@ describe("symbol docs", () => {
     assert.equal(JSON.stringify(item.documentation).match(/The save icon\./g)?.length, 1);
   });
 
+  it("drops the server's row of a name this registration offers as a row, and keeps the others", async () => {
+    const { middleware } = await registered({ complete: [SymbolKind.SCRIPT_MEMBER] });
+    const { provideCompletionItem: provide } = middleware;
+    assert.ok(provide);
+    const doc = new Doc(SVELTE, "svelte");
+    const rows = await provide(doc, doc.text.indexOf("Save") + 4, {}, {}, () => [
+      { label: "Save" },
+      { label: "Other" }
+    ]);
+    assert.deepEqual(
+      rows.map((row: Row) => row.label),
+      ["Other"]
+    );
+  });
+
+  it("keeps the server's row when the kind is not offered here", async () => {
+    const { middleware } = await registered();
+    const { provideCompletionItem: provide } = middleware;
+    assert.ok(provide);
+    const doc = new Doc(SVELTE, "svelte");
+    const rows = await provide(doc, doc.text.indexOf("Save") + 4, {}, {}, () => [{ label: "Save" }]);
+    assert.equal(rows.length, 1);
+  });
+
   it("stops enriching rows once the entrypoint is disposed", async () => {
     const { middleware, disposable } = await registered();
     disposable.dispose();
