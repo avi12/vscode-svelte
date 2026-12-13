@@ -26,8 +26,8 @@ export function hostEntryPlugin({
   entrypoints: readonly HostEntrypoint[];
   /** What the built extension documents by itself: the CSS keywords, the HTML attributes. */
   implicitDocs: {
-    isCss: boolean;
-    isHtml: boolean;
+    cssKeywords: boolean;
+    htmlAttributes: boolean;
   };
 }) {
   const loaders = entrypoints.map(

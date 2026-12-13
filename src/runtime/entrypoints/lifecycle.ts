@@ -7,9 +7,9 @@ import type { Entrypoint } from "#entrypoint/define.ts";
 import type { EntrypointKind } from "#entrypoint/define.ts";
 
 import { startImplicitKeywords } from "./implicit-keywords.ts";
-import type { ImplicitDocs } from "./implicit-keywords.ts";
 import { register, REGISTRATIONS } from "./registrations.ts";
 import type { FetchAs } from "./registrations.ts";
+import type { PackOptions } from "./symbol-docs/packs.ts";
 
 type Vscode = typeof vscodeTypes;
 type Kinds = typeof EntrypointKind;
@@ -141,13 +141,13 @@ export function createExtension({
   vscode,
   entrypoints,
   implicitDocs = {
-    isCss: false,
-    isHtml: false
+    cssKeywords: false,
+    htmlAttributes: false
   }
 }: {
   vscode: Vscode;
   /** What is documented for the extension even without a `defineSymbolDocs` of its own. */
-  implicitDocs?: ImplicitDocs;
+  implicitDocs?: PackOptions;
   entrypoints: {
     name: string;
     load: () => Promise<unknown>;
@@ -198,7 +198,7 @@ export function createExtension({
           })
         )
       );
-      if (implicitDocs.isCss || implicitDocs.isHtml) {
+      if (Object.values(implicitDocs).includes(true)) {
         try {
           startImplicitKeywords({
             vscode,

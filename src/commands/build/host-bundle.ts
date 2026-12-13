@@ -135,8 +135,8 @@ async function bundleHost({ vite, root, config, entrypoints, shipment, target, f
           })
         ),
         implicitDocs: {
-          isCss: config.cssKeywords,
-          isHtml: config.htmlAttributes
+          cssKeywords: config.cssKeywords,
+          htmlAttributes: config.htmlAttributes
         }
       }),
       // A web worker can load no file of a dependency, so its bundle keeps all of them inside

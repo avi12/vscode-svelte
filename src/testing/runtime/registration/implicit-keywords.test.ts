@@ -40,8 +40,8 @@ async function activated({
 }: {
   definitions: object[];
   implicitDocs: {
-    isCss: boolean;
-    isHtml: boolean;
+    cssKeywords: boolean;
+    htmlAttributes: boolean;
   };
 }) {
   const { vscode, selectors } = fakeVscode();
@@ -65,12 +65,12 @@ async function activated({
 }
 
 const CSS_ONLY = {
-  isCss: true,
-  isHtml: false
+  cssKeywords: true,
+  htmlAttributes: false
 };
 const NOTHING = {
-  isCss: false,
-  isHtml: false
+  cssKeywords: false,
+  htmlAttributes: false
 };
 const EXPLICIT = {
   kind: "symbolDocs",
@@ -118,8 +118,8 @@ describe("the CSS keywords of an extension", () => {
 
   it("document the HTML attributes too, once, and each part left out when an entrypoint brings it", async () => {
     const both = {
-      isCss: true,
-      isHtml: true
+      cssKeywords: true,
+      htmlAttributes: true
     };
     assert.deepEqual(
       await activated({
