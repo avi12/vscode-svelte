@@ -1,0 +1,349 @@
+{
+  "version": 1.1,
+  "properties": [
+    {
+      "name": "timeline-trigger-exit-range-end",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-exit-range-end"
+        }
+      ],
+      "values": [
+        {
+          "name": "auto",
+          "description": "Sets timeline-trigger-exit-range-end to auto; the other keywords are normal, cover, contain, entry.",
+          "references": [
+            {
+              "name": "MDN Reference",
+              "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-exit-range-end"
+            }
+          ]
+        },
+        {
+          "name": "normal",
+          "description": "Represents the end of the timeline.",
+          "references": [
+            {
+              "name": "MDN Reference",
+              "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-exit-range-end"
+            }
+          ]
+        },
+        {
+          "name": "cover",
+          "description": "Sets timeline-trigger-exit-range-end to cover; the other keywords are auto, normal, contain, entry.",
+          "references": [
+            {
+              "name": "MDN Reference",
+              "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-exit-range-end"
+            }
+          ]
+        },
+        {
+          "name": "contain",
+          "description": "Sets timeline-trigger-exit-range-end to contain; the other keywords are auto, normal, cover, entry.",
+          "references": [
+            {
+              "name": "MDN Reference",
+              "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-exit-range-end"
+            }
+          ]
+        },
+        {
+          "name": "entry",
+          "description": "Sets timeline-trigger-exit-range-end to entry; the other keywords are auto, normal, cover, contain.",
+          "references": [
+            {
+              "name": "MDN Reference",
+              "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-exit-range-end"
+            }
+          ]
+        },
+        {
+          "name": "exit",
+          "description": "Sets timeline-trigger-exit-range-end to exit; the other keywords are auto, normal, cover, contain.",
+          "references": [
+            {
+              "name": "MDN Reference",
+              "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-exit-range-end"
+            }
+          ]
+        },
+        {
+          "name": "entry-crossing",
+          "description": "Sets timeline-trigger-exit-range-end to entry-crossing; the other keywords are auto, normal, cover, contain.",
+          "references": [
+            {
+              "name": "MDN Reference",
+              "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-exit-range-end"
+            }
+          ]
+        },
+        {
+          "name": "exit-crossing",
+          "description": "Sets timeline-trigger-exit-range-end to exit-crossing; the other keywords are auto, normal, cover, contain.",
+          "references": [
+            {
+              "name": "MDN Reference",
+              "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-exit-range-end"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "timeline-trigger-exit-range-start",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-exit-range-start"
+        }
+      ],
+      "values": [
+        {
+          "name": "auto",
+          "description": "Sets timeline-trigger-exit-range-start to auto; the other keywords are normal, cover, contain, entry.",
+          "references": [
+            {
+              "name": "MDN Reference",
+              "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-exit-range-start"
+            }
+          ]
+        },
+        {
+          "name": "normal",
+          "description": "Represents the start of the timeline.",
+          "references": [
+            {
+              "name": "MDN Reference",
+              "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-exit-range-start"
+            }
+          ]
+        },
+        {
+          "name": "cover",
+          "description": "Sets timeline-trigger-exit-range-start to cover; the other keywords are auto, normal, contain, entry.",
+          "references": [
+            {
+              "name": "MDN Reference",
+              "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-exit-range-start"
+            }
+          ]
+        },
+        {
+          "name": "contain",
+          "description": "Sets timeline-trigger-exit-range-start to contain; the other keywords are auto, normal, cover, entry.",
+          "references": [
+            {
+              "name": "MDN Reference",
+              "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-exit-range-start"
+            }
+          ]
+        },
+        {
+          "name": "entry",
+          "description": "Sets timeline-trigger-exit-range-start to entry; the other keywords are auto, normal, cover, contain.",
+          "references": [
+            {
+              "name": "MDN Reference",
+              "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-exit-range-start"
+            }
+          ]
+        },
+        {
+          "name": "exit",
+          "description": "Sets timeline-trigger-exit-range-start to exit; the other keywords are auto, normal, cover, contain.",
+          "references": [
+            {
+              "name": "MDN Reference",
+              "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-exit-range-start"
+            }
+          ]
+        },
+        {
+          "name": "entry-crossing",
+          "description": "Sets timeline-trigger-exit-range-start to entry-crossing; the other keywords are auto, normal, cover, contain.",
+          "references": [
+            {
+              "name": "MDN Reference",
+              "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-exit-range-start"
+            }
+          ]
+        },
+        {
+          "name": "exit-crossing",
+          "description": "Sets timeline-trigger-exit-range-start to exit-crossing; the other keywords are auto, normal, cover, contain.",
+          "references": [
+            {
+              "name": "MDN Reference",
+              "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-exit-range-start"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "timeline-trigger-range-end",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-range-end"
+        }
+      ],
+      "values": [
+        {
+          "name": "normal",
+          "description": "Represents the end of the timeline.",
+          "references": [
+            {
+              "name": "MDN Reference",
+              "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-range-end"
+            }
+          ]
+        },
+        {
+          "name": "cover",
+          "description": "Sets timeline-trigger-range-end to cover; the other keywords are normal, contain, entry, exit.",
+          "references": [
+            {
+              "name": "MDN Reference",
+              "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-range-end"
+            }
+          ]
+        },
+        {
+          "name": "contain",
+          "description": "Sets timeline-trigger-range-end to contain; the other keywords are normal, cover, entry, exit.",
+          "references": [
+            {
+              "name": "MDN Reference",
+              "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-range-end"
+            }
+          ]
+        },
+        {
+          "name": "entry",
+          "description": "Sets timeline-trigger-range-end to entry; the other keywords are normal, cover, contain, exit.",
+          "references": [
+            {
+              "name": "MDN Reference",
+              "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-range-end"
+            }
+          ]
+        },
+        {
+          "name": "exit",
+          "description": "Sets timeline-trigger-range-end to exit; the other keywords are normal, cover, contain, entry.",
+          "references": [
+            {
+              "name": "MDN Reference",
+              "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-range-end"
+            }
+          ]
+        },
+        {
+          "name": "entry-crossing",
+          "description": "Sets timeline-trigger-range-end to entry-crossing; the other keywords are normal, cover, contain, entry.",
+          "references": [
+            {
+              "name": "MDN Reference",
+              "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-range-end"
+            }
+          ]
+        },
+        {
+          "name": "exit-crossing",
+          "description": "Sets timeline-trigger-range-end to exit-crossing; the other keywords are normal, cover, contain, entry.",
+          "references": [
+            {
+              "name": "MDN Reference",
+              "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-range-end"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "timeline-trigger-range-start",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-range-start"
+        }
+      ],
+      "values": [
+        {
+          "name": "normal",
+          "description": "Represents the start of the timeline.",
+          "references": [
+            {
+              "name": "MDN Reference",
+              "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-range-start"
+            }
+          ]
+        },
+        {
+          "name": "cover",
+          "description": "Sets timeline-trigger-range-start to cover; the other keywords are normal, contain, entry, exit.",
+          "references": [
+            {
+              "name": "MDN Reference",
+              "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-range-start"
+            }
+          ]
+        },
+        {
+          "name": "contain",
+          "description": "Sets timeline-trigger-range-start to contain; the other keywords are normal, cover, entry, exit.",
+          "references": [
+            {
+              "name": "MDN Reference",
+              "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-range-start"
+            }
+          ]
+        },
+        {
+          "name": "entry",
+          "description": "Sets timeline-trigger-range-start to entry; the other keywords are normal, cover, contain, exit.",
+          "references": [
+            {
+              "name": "MDN Reference",
+              "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-range-start"
+            }
+          ]
+        },
+        {
+          "name": "exit",
+          "description": "Sets timeline-trigger-range-start to exit; the other keywords are normal, cover, contain, entry.",
+          "references": [
+            {
+              "name": "MDN Reference",
+              "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-range-start"
+            }
+          ]
+        },
+        {
+          "name": "entry-crossing",
+          "description": "Sets timeline-trigger-range-start to entry-crossing; the other keywords are normal, cover, contain, entry.",
+          "references": [
+            {
+              "name": "MDN Reference",
+              "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-range-start"
+            }
+          ]
+        },
+        {
+          "name": "exit-crossing",
+          "description": "Sets timeline-trigger-range-start to exit-crossing; the other keywords are normal, cover, contain, entry.",
+          "references": [
+            {
+              "name": "MDN Reference",
+              "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-range-start"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

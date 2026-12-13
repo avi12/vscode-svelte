@@ -57,6 +57,7 @@
     "./markdown": "./src/lib/markdown/markdown.ts",
     "./css-values": "./src/lib/css-values/index.ts",
     "./css-data": "./src/lib/css-data/css-data.ts",
+    "./css-data/missing.json": "./src/lib/css-data/missing.generated.json",
     "./doc-links": "./src/runtime/shared/doc-links/doc-links.ts",
     "./i18n": "./src/i18n/i18n.ts",
     "./i18n/host": "./src/i18n/host.ts",
