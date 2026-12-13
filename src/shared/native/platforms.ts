@@ -16,3 +16,8 @@ export function executableName({ name, platform }: { name: string; platform: str
 
 /** Every published platform, as `<platform>-<arch>`. */
 export const PLATFORM_TARGETS = distribution.platforms.map(({ platform, arch }) => `${platform}-${arch}`);
+
+/** The file of each optional Node addon in the platform package's binary folder, by the name its helper asks for. */
+export const ADDON_FILES = Object.fromEntries(
+  Object.entries(distribution.addons).map(([name, { file }]) => [name, file])
+);

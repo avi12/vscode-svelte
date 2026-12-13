@@ -68,6 +68,11 @@ fn platform_package(package: &PlatformPackage<'_>) -> Result<()> {
         let source = binaries.join(&file);
         std::fs::copy(&source, folder.join(&file)).map_err(Error::file("cannot copy", &source))?;
     }
+    for addon in distribution.addons.values() {
+        let source = binaries.join(found.library_name(&addon.built));
+        std::fs::copy(&source, folder.join(&addon.file))
+            .map_err(Error::file("cannot copy", &source))?;
+    }
     let manifest = json!({
         "name": distribution.package_name(found),
         "version": version,
@@ -116,6 +121,7 @@ mod tests {
         for binary in Distribution::read().unwrap().binaries {
             std::fs::write(folder.path().join(format!("{binary}.exe")), "x").unwrap();
         }
+        std::fs::write(folder.path().join("video_addon.dll"), "x").unwrap();
         let output = folder.path().join("package");
         let package = PlatformPackage {
             platform: "win32",
@@ -133,6 +139,7 @@ mod tests {
         );
         assert_eq!(manifest.get("version").unwrap(), "1.2.3");
         assert!(output.join("bin/vscode-dev.exe").is_file());
+        assert!(output.join("bin/video-addon.node").is_file());
         let unknown = PlatformPackage {
             arch: "mips",
             ..package

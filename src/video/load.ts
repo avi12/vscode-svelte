@@ -6,11 +6,11 @@ import path from "node:path";
 
 import { z } from "zod";
 
-import { PLATFORM_BINARY_FOLDER, platformPackageName } from "#shared/native/platforms.ts";
+import { ADDON_FILES, PLATFORM_BINARY_FOLDER, platformPackageName } from "#shared/native/platforms.ts";
 
 /** The environment variable that names an addon built elsewhere. */
 const VIDEO_ADDON_ENV = "VSCODE_SVELTE_VIDEO_ADDON";
-const ADDON_FILE = "video-addon.node";
+const ADDON_FILE = ADDON_FILES["video"] ?? "video-addon.node";
 
 const loadedAddon = z.object({
   videoThumbnail: z.custom<(path: string, atMillis: number, maxEdge: number) => unknown>(
@@ -42,7 +42,14 @@ function candidates() {
 export function loadVideoAddon() {
   const [file] = candidates().filter(candidate => existsSync(candidate));
   if (file === undefined) {
-    throw new DOMException("The video addon is not installed for this platform", "NotSupportedError");
+    const { platform, arch } = process;
+    throw new DOMException(
+      `The video addon is not installed: install ${platformPackageName({
+        platform,
+        arch
+      })} (npm installs it beside vscode-svelte), or build tooling/crates/video-addon and name its file in ${VIDEO_ADDON_ENV}`,
+      "NotSupportedError"
+    );
   }
 
   const holder = {

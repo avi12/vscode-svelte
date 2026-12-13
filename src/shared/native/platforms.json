@@ -2,6 +2,7 @@
   "scope": "@vscode-svelte",
   "binaryFolder": "bin",
   "binaries": ["vscode-hot", "vscode-web", "vscode-dev", "vscode-relay"],
+  "addons": { "video": { "built": "video_addon", "file": "video-addon.node" } },
   "platforms": [
     { "platform": "win32", "arch": "x64", "rustTarget": "x86_64-pc-windows-msvc" },
     { "platform": "win32", "arch": "arm64", "rustTarget": "aarch64-pc-windows-msvc" },

@@ -77,6 +77,26 @@ jobs:
         working-directory: vscode-svelte/tooling
       - run: cargo test --locked
         working-directory: vscode-svelte/tooling
+      # The video addon decodes a real MP4 with the system's decoder: Media Foundation on Windows, ffmpeg elsewhere
+      - name: Install ffmpeg
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then sudo apt-get update && sudo apt-get install -y ffmpeg; else brew install ffmpeg; fi
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+        working-directory: vscode-svelte
+      - run: cargo build --release --locked -p video-addon
+        working-directory: vscode-svelte/tooling
+      - name: Decode a real video through the addon
+        shell: bash
+        working-directory: vscode-svelte
+        env:
+          VSCODE_SVELTE_VIDEO_FIXTURE: ${{ github.workspace }}/intellij-svelte/native/crates/video-decoders/tests/fixtures/testsrc.mp4
+        run: |
+          case "$RUNNER_OS" in Windows) lib=video_addon.dll;; macOS) lib=libvideo_addon.dylib;; *) lib=libvideo_addon.so;; esac
+          cp "tooling/target/release/$lib" "$RUNNER_TEMP/video-addon.node"
+          VSCODE_SVELTE_VIDEO_ADDON="$RUNNER_TEMP/video-addon.node" node --test src/video/video.test.ts
       - uses: EmbarkStudios/cargo-deny-action@v2
         with:
           manifest-path: vscode-svelte/tooling/Cargo.toml
