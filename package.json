@@ -32,6 +32,7 @@
   ],
   "imports": {
     "#matrix/*": "./scripts/hot-matrix/*",
+    "#generate": "./scripts/generate.ts",
     "#node-features": {
       "browser": "./src/web/node-features/worker.ts",
       "default": "./src/web/node-features/node.ts"

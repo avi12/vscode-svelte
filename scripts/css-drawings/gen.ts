@@ -1,9 +1,11 @@
 // Writes `src/runtime/shared/css-drawings/*.generated.ts` from intellij-svelte's `src/css/previews/drawings/`, the one
 // home of the drawings of discrete CSS values. `--check` fails when the copy differs; without the checkout beside this
 // one it says so and passes. Run through `bun run gen:css-drawings`
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+
+import { runGenerator } from "#generate";
 
 const SOURCE = fileURLToPath(new URL("../../../intellij-svelte/src/css/previews/drawings", import.meta.url));
 const TARGET = fileURLToPath(new URL("../../src/runtime/shared/css-drawings", import.meta.url));
@@ -26,31 +28,16 @@ function generated() {
   );
 }
 
-function staleFiles() {
-  const wanted = generated();
-  const stale = [...wanted]
-    .filter(([name, text]) => {
-      const file = path.join(TARGET, name);
-      return !existsSync(file) || readFileSync(file, "utf8") !== text;
-    })
-    .map(([name]) => name);
-  const extra = readdirSync(TARGET).filter(name => name.endsWith(GENERATED) && !wanted.has(name));
-  return [...stale, ...extra];
-}
-
-const IS_SOURCE_HERE = existsSync(SOURCE);
-const IS_CHECKING = process.argv.includes("--check");
-if (!IS_SOURCE_HERE) {
-  console.log(`css-drawings: ${SOURCE} is not here; nothing to ${IS_CHECKING ? "check" : "write"}`);
-} else if (IS_CHECKING) {
-  const stale = staleFiles();
-  if (stale.length > 0) {
-    console.error(`css-drawings is out of date: ${stale.join(", ")}; run bun run gen:css-drawings`);
-    process.exitCode = 1;
+runGenerator({
+  name: "css-drawings",
+  source: SOURCE,
+  outputs: () => new Map([...generated()].map(([name, text]) => [path.join(TARGET, name), text])),
+  leftovers() {
+    const wanted = generated();
+    return existsSync(TARGET)
+      ? readdirSync(TARGET)
+          .filter(name => name.endsWith(GENERATED) && !wanted.has(name))
+          .map(name => path.join(TARGET, name))
+      : [];
   }
-} else {
-  mkdirSync(TARGET, { recursive: true });
-  for (const [name, text] of generated()) {
-    writeFileSync(path.join(TARGET, name), text);
-  }
-}
+});
