@@ -43,7 +43,7 @@ export const InterruptReason = {
 export type InterruptReason = (typeof InterruptReason)[keyof typeof InterruptReason];
 
 /** The protocols a download may be asked of. */
-export const DATA_PROTOCOL = "data:";
+const DATA_PROTOCOL = "data:";
 const PROTOCOLS = new Set(["http:", "https:", DATA_PROTOCOL]);
 
 export const downloadOptions = z.strictObject({

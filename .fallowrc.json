@@ -57,7 +57,8 @@
     { "file": "src/runtime/shared/css-drawings/*.generated.ts", "exports": ["*"] },
     { "file": "src/runtime/shared/css-data/*.generated.ts", "exports": ["*"] },
     { "file": "src/runtime/shared/html-data/*.generated.ts", "exports": ["*"] },
-    { "file": "src/lib/css-values/*.generated.ts", "exports": ["*"] }
+    { "file": "src/lib/css-values/*.generated.ts", "exports": ["*"] },
+    { "file": "src/web/chrome/downloads/*.generated.ts", "exports": ["*"] }
   ],
   // The platform packages are resolved at run time (native-binary.ts) from the optional dependencies
   "ignoreDependencies": [

@@ -49,6 +49,12 @@ export const MIRRORS = [
     target: path.join(HERE, "src/runtime/entrypoints/symbol-docs"),
     rewrites: []
   }),
+  copyRowOf({
+    name: "download-filenames",
+    source: path.join(SIBLING, "src/web-apis/downloads/filename-rules.ts"),
+    target: path.join(HERE, "src/web/chrome/downloads"),
+    rewrites: []
+  }),
   cssDataRow,
   htmlDataRow
 ];
