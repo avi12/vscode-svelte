@@ -158,6 +158,11 @@ export interface EditorPreview {
   placement?: PreviewPlacement;
   /** An icon file, or a `data:` URI such as an SVG made on the spot. */
   image?: Uri;
+  /**
+   * Other files on disk the preview was made of, such as a video the `image` is a frame of. Its `image` is one too: an
+   * edit, a new file or a deletion of any of them draws the document again while an editor shows it.
+   */
+  dependsOn?: readonly Uri[];
   /** A CSS color, drawn as a square of it. */
   color?: string;
   /** Characters, such as an emoji or a glyph of an icon font. */

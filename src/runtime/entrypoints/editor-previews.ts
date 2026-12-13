@@ -13,6 +13,7 @@ import type {
 
 import type { EditorPreview, EditorPreviewsController } from "#entrypoint/registrations/platform.ts";
 
+import { createFileDependencies } from "./previews/file-dependencies.ts";
 import type { Register } from "./registrations.ts";
 
 const DEFAULT_TYPE = "default";
@@ -57,6 +58,12 @@ function attachmentOf({ preview, margin }: { preview: EditorPreview; margin: str
   } satisfies ThemableDecorationAttachmentRenderOptions;
 }
 
+/** The files on disk a preview was made of: its image, and what it names in `dependsOn`. */
+function filesOf(preview: EditorPreview) {
+  const uris = [...(preview.image ? [preview.image] : []), ...(preview.dependsOn ?? [])];
+  return uris.filter(uri => uri.scheme === "file").map(uri => uri.fsPath);
+}
+
 function decorationOf({ vscode, preview }: { vscode: typeof vscodeTypes; preview: EditorPreview }) {
   const { range, placement = "before", renderOptions } = preview;
   const isAfter = placement === "after";
@@ -93,6 +100,41 @@ export function editorPreviews({
   const searches = new WeakMap<TextDocument, symbol>();
   let isDisposed = false;
   let enabled = isEnabled;
+  // The files the drawn previews were made of, watched while an editor shows the document: a change draws it again
+  const dependencies = createFileDependencies<TextDocument>({
+    ports: {
+      watch(folder, listener) {
+        const watcher = vscode.workspace.createFileSystemWatcher(
+          new vscode.RelativePattern(vscode.Uri.file(folder), "*")
+        );
+        const registrations = [
+          watcher,
+          watcher.onDidChange(uri => listener(uri.fsPath)),
+          watcher.onDidCreate(uri => listener(uri.fsPath)),
+          watcher.onDidDelete(uri => listener(uri.fsPath))
+        ];
+        return {
+          dispose() {
+            for (const registration of registrations) {
+              registration.dispose();
+            }
+          }
+        };
+      },
+      async sizeOf(file) {
+        try {
+          return (await vscode.workspace.fs.stat(vscode.Uri.file(file))).size;
+        } catch {
+          return undefined;
+        }
+      }
+    },
+    onChanged(documents) {
+      for (const document of documents) {
+        refresh(document);
+      }
+    }
+  });
 
   function matches(document: TextDocument) {
     return vscode.languages.match(selector, document) > 0;
@@ -116,6 +158,28 @@ export function editorPreviews({
       context,
       editors: editorsOf(document)
     });
+  }
+
+  /** An image file is asked for again by its modified time, so an edit of the file is not served from the cache. */
+  async function stamped(previews: readonly EditorPreview[]) {
+    return Promise.all(
+      previews.map(async preview => {
+        const { image } = preview;
+        if (image?.scheme !== "file") {
+          return preview;
+        }
+
+        try {
+          const { mtime } = await vscode.workspace.fs.stat(image);
+          return {
+            ...preview,
+            image: image.with({ query: `v=${mtime}` })
+          };
+        } catch {
+          return preview;
+        }
+      })
+    );
   }
 
   function paint({ document, previews }: { document: TextDocument; previews: readonly EditorPreview[] }) {
@@ -142,12 +206,16 @@ export function editorPreviews({
   async function draw(document: TextDocument) {
     const search = Symbol("search");
     searches.set(document, search);
-    const previews = await previewsOf(document);
+    const previews = await stamped(await previewsOf(document));
     const isStale = isDisposed || searches.get(document) !== search;
     if (isStale) {
       return;
     }
 
+    dependencies.set({
+      document,
+      files: previews.flatMap(filesOf)
+    });
     paint({
       document,
       previews
@@ -207,7 +275,10 @@ export function editorPreviews({
 
   const registrations = [
     ...decorationTypes.values(),
-    vscode.window.onDidChangeVisibleTextEditors(() => refresh()),
+    vscode.window.onDidChangeVisibleTextEditors(() => {
+      dependencies.retain(new Set(visibleDocuments()));
+      refresh();
+    }),
     vscode.window.onDidChangeActiveColorTheme(() => refresh()),
     vscode.workspace.onDidChangeTextDocument(({ document }) => refresh(document)),
     vscode.workspace.onDidChangeConfiguration(() => refresh()),
@@ -229,6 +300,7 @@ export function editorPreviews({
   return {
     dispose() {
       isDisposed = true;
+      dependencies.close();
       for (const registration of registrations) {
         registration.dispose();
       }

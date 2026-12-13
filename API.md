@@ -336,10 +336,13 @@ when the settings or the color theme change, and answers the hover of each previ
 | `text`, `fontFamily`  | `string`                                                   | Characters, in an installed font            |
 | `hover`               | `string \| MarkdownString \| (string \| MarkdownString)[]` | Shown when the pointer rests on `range`     |
 | `renderOptions`       | `DecorationInstanceRenderOptions`                          | Merged over what the shorthands make        |
+| `dependsOn`           | `readonly Uri[]`                                           | Other files the preview was made of         |
 
 `EditorPreviewsController`: `enabled` (off clears every editor and stops drawing), `refresh(document?)`,
 `clear(document?)`, `previewsOf(document)` (a promise of what `find` answers now) and `types` (the decoration types by
 name, for an `editor.setDecorations` of one's own)
+
+- The files a preview shows are watched while an editor shows its document: its `image` and every file of `dependsOn` (a video a frame was cut from). An edit, a new file or a deletion draws the document again, after a 100 ms quiet; a file still empty keeps the picture as it was. One watcher serves a folder, and it ends with the last editor that needed it. A file image is asked for with its modified time in the query, so an edit is not served from the cache. VS Code has no video thumbnail here: a frame is made by the extension and named in `dependsOn`
 
 ```ts
 import { commands } from "vscode";
@@ -454,11 +457,12 @@ written once, as a `SymbolDoc`, and that one entry is the hover and the document
   `-winui-*` values; for a name it lists, the documentation is in the hover. VS Code shows no picture in a row, only a
   kind icon: a drawing is in the hover and the documentation of the row
 
-| File type | Rows | Documentation | Picture |
-| --- | --- | --- | --- |
-| `.svelte` | The Svelte server's rows, and ours for kinds it lacks | Added to each row, and in the hover | Documentation and hover |
-| `.css`, `.scss`, `.less` | VS Code's rows; ours only for names it lacks | Hover for every name; row documentation for ours | Hover and our rows' documentation |
-| Other languages | Ours, for the kinds asked | Row and hover | Documentation and hover |
+| File type                | Rows                                                  | Documentation                                    | Picture                           |
+| ------------------------ | ----------------------------------------------------- | ------------------------------------------------ | --------------------------------- |
+| `.svelte`                | The Svelte server's rows, and ours for kinds it lacks | Added to each row, and in the hover              | Documentation and hover           |
+| `.css`, `.scss`, `.less` | VS Code's rows; ours only for names it lacks          | Hover for every name; row documentation for ours | Hover and our rows' documentation |
+| Other languages          | Ours, for the kinds asked                             | Row and hover                                    | Documentation and hover           |
+
 - `when(document)` (sync or a promise) says whether a matched document is documented at all, such as a project that
   uses the library; asked on each hover and completion
 - `onDocs` gets the `SymbolDocsController`: `hover({ text, path?, offset })`, `markdownFor(query)`, `find(query)`,
