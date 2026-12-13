@@ -58,6 +58,7 @@
     "./markdown": "./src/lib/markdown/markdown.ts",
     "./css-values": "./src/lib/css-values/index.ts",
     "./css-data": "./src/lib/css-data/css-data.ts",
+    "./svelte-completions": "./src/lib/svelte-completions/svelte-completions.ts",
     "./html-data": "./src/lib/html-data/html-data.ts",
     "./css-data/missing.json": "./src/lib/css-data/missing.generated.json",
     "./doc-links": "./src/runtime/shared/doc-links/doc-links.ts",
