@@ -13,7 +13,7 @@ in only what changed, never a window reload
 - **Live as you type**: `dev` swaps an edited host module, updates a component in its page and applies manifest changes
 - **Native components**: buttons, menus and dialogs a page asks the host to show, which look like VS Code's own
 - **Manifest from code**: commands, views, languages, themes and more are declared next to the code that handles them
-- **Web too**: the same extension runs in the web extension host with `dev --web`
+- **Web too**: the same extension runs in the web extension host with `dev --web`. Writing the extension inside vscode.dev itself is planned: [design](docs/design/web-dev.md)
 
 ## An extension in one file
 
