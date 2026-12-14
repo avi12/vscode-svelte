@@ -1,5 +1,9 @@
 # vscode-svelte
 
+[![npm](https://img.shields.io/npm/v/vscode-svelte?logo=npm)](https://www.npmjs.com/package/vscode-svelte)
+[![license](https://img.shields.io/npm/l/vscode-svelte)](LICENSE)
+[![ci](https://img.shields.io/github/actions/workflow/status/avi12/vscode-svelte/ci.yml?branch=main&label=ci)](https://github.com/avi12/vscode-svelte/actions/workflows/ci.yml)
+
 <img src="assets/logo.svg" alt="The vscode-svelte logo" width="96" height="96">
 
 Live development for a VS Code extension with Svelte webviews, the counterpart of `intellij-svelte dev`: edits swap
@@ -62,15 +66,18 @@ bun run dev ../my-extension       # any extension folder
 `dev` installs the extension once if VS Code does not have it, points the installed copy at the sources and serves
 until stopped; reload the window once, after the first run
 
-To start your own (vscode-svelte is not on npm yet, so link it to this checkout)
+## Install
 
 ```sh
-bun install && bun link                    # in vscode-svelte, once
-cd .. && node vscode-svelte/src/cli.ts init my-extension
-cd my-extension && bun link vscode-svelte --save
+bunx vscode-svelte init my-extension      # a new extension, with vscode-svelte as a dependency
+cd my-extension && bun install
+bun run dev
 ```
 
-then `bun run build` and `bun run package` in `my-extension` make the VSIX
+or add it to an extension you have: `bun add -d vscode-svelte`. Then `bun run build` and `bun run zip` make the VSIX
+
+To work on vscode-svelte itself, from a clone: `bun install && bun link` here, then `bun link vscode-svelte --save` in the
+extension
 
 ## Examples
 
