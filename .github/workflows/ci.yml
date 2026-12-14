@@ -124,7 +124,9 @@ jobs:
           case "$RUNNER_OS" in Windows) lib=video_addon.dll;; macOS) lib=libvideo_addon.dylib;; *) lib=libvideo_addon.so;; esac
           cp "tooling/target/release/$lib" "$RUNNER_TEMP/video-addon.node"
           VSCODE_SVELTE_VIDEO_ADDON="$RUNNER_TEMP/video-addon.node" node --test src/video/video.test.ts
+      # A container action: it runs on Linux only
       - uses: EmbarkStudios/cargo-deny-action@v2
+        if: runner.os == 'Linux'
         with:
           manifest-path: vscode-svelte/tooling/Cargo.toml
           command: check
