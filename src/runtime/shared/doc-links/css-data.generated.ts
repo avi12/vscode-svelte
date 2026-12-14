@@ -2,19 +2,27 @@
 import { resolveDocLinks } from "./resolve.generated.ts";
 import type { DocLink, DocSubject } from "./resolve.generated.ts";
 
-interface DataValue {
+/** A link of a property or value in CSS custom data, as the editors show it under "MDN Reference". */
+export interface CssDataReference {
   name: string;
-  description?: string | undefined;
-  references?:
-    | readonly {
-        name: string;
-        url: string;
-      }[]
-    | undefined;
+  url: string;
 }
 
-interface DataProperty extends DataValue {
-  values?: readonly DataValue[] | undefined;
+/** A value of a CSS property in custom data. */
+export interface CssDataValue {
+  name: string;
+  description?: string | undefined;
+  references?: readonly CssDataReference[] | undefined;
+}
+
+// What is added to a member that has a link: one shape for every member, so the result is not a union of with and without
+interface Referenced {
+  references?: readonly CssDataReference[] | undefined;
+}
+
+/** A CSS property in custom data, with the values it lists. */
+export interface CssDataProperty extends CssDataValue {
+  values?: readonly CssDataValue[] | undefined;
 }
 
 function referencesOf({ subject, links }: { subject: DocSubject; links: (subject: DocSubject) => readonly DocLink[] }) {
@@ -22,7 +30,34 @@ function referencesOf({ subject, links }: { subject: DocSubject; links: (subject
     name: label,
     url
   }));
-  return found.length === 0 ? {} : { references: found };
+  const referenced: Referenced = found.length === 0 ? {} : { references: found };
+  return referenced;
+}
+
+function valuesOf({
+  property,
+  links
+}: {
+  property: CssDataProperty;
+  links: (subject: DocSubject) => readonly DocLink[];
+}) {
+  const withValues: { values?: readonly (CssDataValue & Referenced)[] } = {};
+  if (property.values === undefined) {
+    return withValues;
+  }
+
+  withValues.values = property.values.map(value => ({
+    ...value,
+    ...referencesOf({
+      subject: {
+        domain: "css",
+        name: value.name.replace(/^"(.*)"$/u, "$1"),
+        parent: property.name
+      },
+      links
+    })
+  }));
+  return withValues;
 }
 
 /**
@@ -37,7 +72,7 @@ function referencesOf({ subject, links }: { subject: DocSubject; links: (subject
  * @param options.links - What links a symbol; the web's page, with the plugin's own added, by default the web's alone.
  * @returns A copy of the data with `references` on each property and value that has a link.
  */
-export function withDocReferences<Property extends DataProperty, Data extends { properties: readonly Property[] }>({
+export function withDocReferences<Property extends CssDataProperty, Data extends { properties: readonly Property[] }>({
   data,
   links = subject => resolveDocLinks({ subject })
 }: {
@@ -55,21 +90,10 @@ export function withDocReferences<Property extends DataProperty, Data extends { 
         },
         links
       }),
-      ...(property.values === undefined
-        ? {}
-        : {
-            values: property.values.map(value => ({
-              ...value,
-              ...referencesOf({
-                subject: {
-                  domain: "css",
-                  name: value.name.replace(/^"(.*)"$/u, "$1"),
-                  parent: property.name
-                },
-                links
-              })
-            }))
-          })
+      ...valuesOf({
+        property,
+        links
+      })
     }))
   };
 }
