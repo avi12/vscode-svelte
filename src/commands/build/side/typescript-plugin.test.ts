@@ -6,7 +6,6 @@ import path from "node:path";
 import { test } from "node:test";
 import type { TestContext } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
-import { pathToFileURL } from "node:url";
 
 import { openPromise } from "yauzl";
 import { ZipFile } from "yazl";
@@ -27,9 +26,9 @@ const SWAP_PATIENCE = 5000;
 const POLL = 50;
 
 function plugin(label: string) {
-  const from = pathToFileURL(path.resolve(import.meta.dirname, "../../../entrypoint/typescript-plugin.ts"));
+  const from = path.resolve(import.meta.dirname, "../../../entrypoint/typescript-plugin.ts").replaceAll("\\", "/");
   return [
-    `import { defineTypeScriptPlugin } from ${JSON.stringify(from.href.replace("file:///", ""))};`,
+    `import { defineTypeScriptPlugin } from ${JSON.stringify(from)};`,
     "export default defineTypeScriptPlugin({",
     '  languages: ["svelte"],',
     `  create: () => ({ getProgram: () => "${label}" })`,
