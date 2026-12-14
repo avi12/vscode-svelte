@@ -1,0 +1,692 @@
+{
+  "framework": "vscode-svelte",
+  "modules": ["vscode-svelte", "vscode-svelte/config", "vscode-svelte/entrypoint", "vscode-svelte/entrypoints"],
+  "moduleRenames": {
+    "vscode-svelte": "vscode-svelte/config",
+    "vscode-svelte/entrypoint": "vscode-svelte/entrypoints"
+  },
+  "exportForm": {
+    "ts": "default",
+    "svelte": "entrypoint"
+  },
+  "config": {
+    "file": "vscode-svelte.config.ts",
+    "oldExport": "config",
+    "keyMoves": [
+      {
+        "from": "hostConfigFile",
+        "to": "vite.host"
+      },
+      {
+        "from": "pagesConfigFile",
+        "to": "vite.pages"
+      },
+      {
+        "from": "port",
+        "to": "dev.server.port"
+      }
+    ]
+  },
+  "kinds": [
+    {
+      "kind": "provider",
+      "newSuffix": "provider",
+      "oldDefine": "defineAuthenticationProvider",
+      "newDefine": "defineAuthenticationProvider"
+    },
+    {
+      "kind": "provider",
+      "newSuffix": "provider",
+      "oldDefine": "defineCallHierarchyProvider",
+      "newDefine": "defineCallHierarchyProvider"
+    },
+    {
+      "kind": "chat-participant",
+      "newSuffix": "chat-participant",
+      "oldDefine": "defineChatParticipant",
+      "newDefine": "defineChatParticipant"
+    },
+    {
+      "kind": "provider",
+      "newSuffix": "provider",
+      "oldDefine": "defineCodeActionsProvider",
+      "newDefine": "defineCodeActionsProvider"
+    },
+    {
+      "kind": "provider",
+      "newSuffix": "provider",
+      "oldDefine": "defineCodeLensProvider",
+      "newDefine": "defineCodeLensProvider"
+    },
+    {
+      "kind": "provider",
+      "newSuffix": "provider",
+      "oldDefine": "defineColorProvider",
+      "newDefine": "defineColorProvider"
+    },
+    {
+      "kind": "colors",
+      "newSuffix": "colors",
+      "oldDefine": "defineColors",
+      "newDefine": "defineColors",
+      "valueTransforms": [
+        {
+          "key": "selector",
+          "transform": "selector",
+          "languages": "languages",
+          "patterns": "filePatterns"
+        }
+      ]
+    },
+    {
+      "kind": "command",
+      "newSuffix": "command",
+      "oldDefine": "defineCommand",
+      "newDefine": "defineCommand",
+      "keys": {
+        "command": "id",
+        "callback": "run",
+        "keybinding": "shortcut"
+      },
+      "valueTransforms": [
+        {
+          "key": "shortcut",
+          "transform": "shortcut"
+        }
+      ]
+    },
+    {
+      "kind": "comment-controller",
+      "newSuffix": "comment-controller",
+      "oldDefine": "defineCommentController",
+      "newDefine": "defineCommentController"
+    },
+    {
+      "kind": "provider",
+      "newSuffix": "provider",
+      "oldDefine": "defineCompletionItemProvider",
+      "newDefine": "defineCompletionItemProvider"
+    },
+    {
+      "kind": "css-properties",
+      "newSuffix": "css-properties",
+      "oldDefine": "defineCssProperties",
+      "newDefine": "defineCssProperties",
+      "valueTransforms": [
+        {
+          "key": "selector",
+          "transform": "selector",
+          "languages": "languages",
+          "patterns": "filePatterns"
+        }
+      ]
+    },
+    {
+      "kind": "cursors",
+      "newSuffix": "cursors",
+      "oldDefine": "defineCursors",
+      "newDefine": "defineCursors",
+      "valueTransforms": [
+        {
+          "key": "selector",
+          "transform": "selector",
+          "languages": "languages",
+          "patterns": "filePatterns"
+        }
+      ]
+    },
+    {
+      "kind": "provider",
+      "newSuffix": "provider",
+      "oldDefine": "defineCustomEditorProvider",
+      "newDefine": "defineCustomEditorProvider"
+    },
+    {
+      "kind": "provider",
+      "newSuffix": "provider",
+      "oldDefine": "defineCustomReadonlyEditorProvider",
+      "newDefine": "defineCustomReadonlyEditorProvider"
+    },
+    {
+      "kind": "provider",
+      "newSuffix": "provider",
+      "oldDefine": "defineCustomTextEditorProvider",
+      "newDefine": "defineCustomTextEditorProvider"
+    },
+    {
+      "kind": "provider",
+      "newSuffix": "provider",
+      "oldDefine": "defineDebugAdapterDescriptorFactory",
+      "newDefine": "defineDebugAdapterDescriptorFactory"
+    },
+    {
+      "kind": "provider",
+      "newSuffix": "provider",
+      "oldDefine": "defineDebugAdapterTrackerFactory",
+      "newDefine": "defineDebugAdapterTrackerFactory"
+    },
+    {
+      "kind": "provider",
+      "newSuffix": "provider",
+      "oldDefine": "defineDebugConfigurationProvider",
+      "newDefine": "defineDebugConfigurationProvider"
+    },
+    {
+      "kind": "provider",
+      "newSuffix": "provider",
+      "oldDefine": "defineDeclarationProvider",
+      "newDefine": "defineDeclarationProvider"
+    },
+    {
+      "kind": "decorations",
+      "newSuffix": "decorations",
+      "oldDefine": "defineDecorationType",
+      "newDefine": "defineDecorations"
+    },
+    {
+      "kind": "provider",
+      "newSuffix": "provider",
+      "oldDefine": "defineDefinitionProvider",
+      "newDefine": "defineDefinitionProvider"
+    },
+    {
+      "kind": "diagnostics",
+      "newSuffix": "diagnostics",
+      "oldDefine": "defineDiagnosticCollection",
+      "newDefine": "defineDiagnosticCollection"
+    },
+    {
+      "kind": "provider",
+      "newSuffix": "provider",
+      "oldDefine": "defineDocumentDropEditProvider",
+      "newDefine": "defineDocumentDropEditProvider"
+    },
+    {
+      "kind": "provider",
+      "newSuffix": "provider",
+      "oldDefine": "defineDocumentFormattingEditProvider",
+      "newDefine": "defineDocumentFormattingEditProvider"
+    },
+    {
+      "kind": "provider",
+      "newSuffix": "provider",
+      "oldDefine": "defineDocumentHighlightProvider",
+      "newDefine": "defineDocumentHighlightProvider"
+    },
+    {
+      "kind": "provider",
+      "newSuffix": "provider",
+      "oldDefine": "defineDocumentLinkProvider",
+      "newDefine": "defineDocumentLinkProvider"
+    },
+    {
+      "kind": "provider",
+      "newSuffix": "provider",
+      "oldDefine": "defineDocumentPasteEditProvider",
+      "newDefine": "defineDocumentPasteEditProvider"
+    },
+    {
+      "kind": "provider",
+      "newSuffix": "provider",
+      "oldDefine": "defineDocumentRangeFormattingEditProvider",
+      "newDefine": "defineDocumentRangeFormattingEditProvider"
+    },
+    {
+      "kind": "provider",
+      "newSuffix": "provider",
+      "oldDefine": "defineDocumentRangeSemanticTokensProvider",
+      "newDefine": "defineDocumentRangeSemanticTokensProvider"
+    },
+    {
+      "kind": "provider",
+      "newSuffix": "provider",
+      "oldDefine": "defineDocumentSemanticTokensProvider",
+      "newDefine": "defineDocumentSemanticTokensProvider"
+    },
+    {
+      "kind": "provider",
+      "newSuffix": "provider",
+      "oldDefine": "defineDocumentSymbolProvider",
+      "newDefine": "defineDocumentSymbolProvider"
+    },
+    {
+      "kind": "editor-previews",
+      "newSuffix": "editor-previews",
+      "oldDefine": "defineEditorPreviews",
+      "newDefine": "defineEditorPreviews",
+      "valueTransforms": [
+        {
+          "key": "selector",
+          "transform": "selector",
+          "languages": "languages",
+          "patterns": "filePatterns"
+        }
+      ]
+    },
+    {
+      "kind": "provider",
+      "newSuffix": "provider",
+      "oldDefine": "defineEvaluatableExpressionProvider",
+      "newDefine": "defineEvaluatableExpressionProvider"
+    },
+    {
+      "kind": "event-listener",
+      "newSuffix": "event-listener",
+      "oldDefine": "defineEventListener",
+      "newDefine": "defineEventListener"
+    },
+    {
+      "kind": "background",
+      "newSuffix": "background",
+      "oldDefine": "defineExtension",
+      "newDefine": "defineBackground",
+      "keys": {
+        "activate": "main",
+        "deactivate": "onStop"
+      }
+    },
+    {
+      "kind": "file-decorations",
+      "newSuffix": "file-decorations",
+      "oldDefine": "defineFileDecorationProvider",
+      "newDefine": "defineFileDecorations"
+    },
+    {
+      "kind": "provider",
+      "newSuffix": "provider",
+      "oldDefine": "defineFileSystemProvider",
+      "newDefine": "defineFileSystemProvider"
+    },
+    {
+      "kind": "file-system-watcher",
+      "newSuffix": "file-system-watcher",
+      "oldDefine": "defineFileSystemWatcher",
+      "newDefine": "defineFileSystemWatcher"
+    },
+    {
+      "kind": "provider",
+      "newSuffix": "provider",
+      "oldDefine": "defineFoldingRangeProvider",
+      "newDefine": "defineFoldingRangeProvider"
+    },
+    {
+      "kind": "gutter-text",
+      "newSuffix": "gutter-text",
+      "oldDefine": "defineGutterText",
+      "newDefine": "defineGutterText",
+      "valueTransforms": [
+        {
+          "key": "selector",
+          "transform": "selector",
+          "languages": "languages",
+          "patterns": "filePatterns"
+        }
+      ]
+    },
+    {
+      "kind": "provider",
+      "newSuffix": "provider",
+      "oldDefine": "defineHoverProvider",
+      "newDefine": "defineHoverProvider"
+    },
+    {
+      "kind": "provider",
+      "newSuffix": "provider",
+      "oldDefine": "defineImplementationProvider",
+      "newDefine": "defineImplementationProvider"
+    },
+    {
+      "kind": "provider",
+      "newSuffix": "provider",
+      "oldDefine": "defineInlayHintsProvider",
+      "newDefine": "defineInlayHintsProvider"
+    },
+    {
+      "kind": "provider",
+      "newSuffix": "provider",
+      "oldDefine": "defineInlineCompletionItemProvider",
+      "newDefine": "defineInlineCompletionItemProvider"
+    },
+    {
+      "kind": "provider",
+      "newSuffix": "provider",
+      "oldDefine": "defineInlineValuesProvider",
+      "newDefine": "defineInlineValuesProvider"
+    },
+    {
+      "kind": "input-box",
+      "newSuffix": "input-box",
+      "oldDefine": "defineInputBox",
+      "newDefine": "defineInputBox"
+    },
+    {
+      "kind": "language-client",
+      "newSuffix": "language-client",
+      "oldDefine": "defineLanguageClient",
+      "newDefine": "defineLanguageClient"
+    },
+    {
+      "kind": "provider",
+      "newSuffix": "provider",
+      "oldDefine": "defineLanguageModelChatProvider",
+      "newDefine": "defineLanguageModelChatProvider"
+    },
+    {
+      "kind": "language-model-tool",
+      "newSuffix": "language-model-tool",
+      "oldDefine": "defineLanguageModelTool",
+      "newDefine": "defineLanguageModelTool"
+    },
+    {
+      "kind": "language-status-item",
+      "newSuffix": "language-status-item",
+      "oldDefine": "defineLanguageStatusItem",
+      "newDefine": "defineLanguageStatusItem"
+    },
+    {
+      "kind": "provider",
+      "newSuffix": "provider",
+      "oldDefine": "defineLinkedEditingRangeProvider",
+      "newDefine": "defineLinkedEditingRangeProvider"
+    },
+    {
+      "kind": "log-output-channel",
+      "newSuffix": "log-output-channel",
+      "oldDefine": "defineLogOutputChannel",
+      "newDefine": "defineLogOutputChannel"
+    },
+    {
+      "kind": "markers",
+      "newSuffix": "markers",
+      "oldDefine": "defineMarkers",
+      "newDefine": "defineMarkers",
+      "valueTransforms": [
+        {
+          "key": "selector",
+          "transform": "selector",
+          "languages": "languages",
+          "patterns": "filePatterns"
+        }
+      ]
+    },
+    {
+      "kind": "provider",
+      "newSuffix": "provider",
+      "oldDefine": "defineMcpServerDefinitionProvider",
+      "newDefine": "defineMcpServerDefinitionProvider"
+    },
+    {
+      "kind": "provider",
+      "newSuffix": "provider",
+      "oldDefine": "defineNotebookCellStatusBarItemProvider",
+      "newDefine": "defineNotebookCellStatusBarItemProvider"
+    },
+    {
+      "kind": "notebook-controller",
+      "newSuffix": "notebook-controller",
+      "oldDefine": "defineNotebookController",
+      "newDefine": "defineNotebookController"
+    },
+    {
+      "kind": "provider",
+      "newSuffix": "provider",
+      "oldDefine": "defineNotebookSerializer",
+      "newDefine": "defineNotebookSerializer"
+    },
+    {
+      "kind": "provider",
+      "newSuffix": "provider",
+      "oldDefine": "defineOnTypeFormattingEditProvider",
+      "newDefine": "defineOnTypeFormattingEditProvider"
+    },
+    {
+      "kind": "output-channel",
+      "newSuffix": "output-channel",
+      "oldDefine": "defineOutputChannel",
+      "newDefine": "defineOutputChannel"
+    },
+    {
+      "kind": "quick-pick",
+      "newSuffix": "quick-pick",
+      "oldDefine": "defineQuickPick",
+      "newDefine": "defineQuickPick"
+    },
+    {
+      "kind": "provider",
+      "newSuffix": "provider",
+      "oldDefine": "defineReferenceProvider",
+      "newDefine": "defineReferenceProvider"
+    },
+    {
+      "kind": "provider",
+      "newSuffix": "provider",
+      "oldDefine": "defineRenameProvider",
+      "newDefine": "defineRenameProvider"
+    },
+    {
+      "kind": "renderer-messaging",
+      "newSuffix": "renderer-messaging",
+      "oldDefine": "defineRendererMessaging",
+      "newDefine": "defineRendererMessaging"
+    },
+    {
+      "kind": "request",
+      "newSuffix": "request",
+      "oldDefine": "defineRequest",
+      "newDefine": "defineRequest"
+    },
+    {
+      "kind": "provider",
+      "newSuffix": "provider",
+      "oldDefine": "defineSelectionRangeProvider",
+      "newDefine": "defineSelectionRangeProvider"
+    },
+    {
+      "kind": "settings",
+      "newSuffix": "settings",
+      "oldDefine": "defineSettings",
+      "newDefine": "defineSettings",
+      "keys": {
+        "shape": "schema"
+      }
+    },
+    {
+      "kind": "shared",
+      "newSuffix": "shared",
+      "oldDefine": "defineShared",
+      "newDefine": "defineShared"
+    },
+    {
+      "kind": "provider",
+      "newSuffix": "provider",
+      "oldDefine": "defineSignatureHelpProvider",
+      "newDefine": "defineSignatureHelpProvider"
+    },
+    {
+      "kind": "source-control",
+      "newSuffix": "source-control",
+      "oldDefine": "defineSourceControl",
+      "newDefine": "defineSourceControl"
+    },
+    {
+      "kind": "status-bar",
+      "newSuffix": "status-bar",
+      "oldDefine": "defineStatusBarItem",
+      "newDefine": "defineStatusBarItem",
+      "keys": {
+        "name": "title"
+      }
+    },
+    {
+      "kind": "surround",
+      "newSuffix": "surround",
+      "oldDefine": "defineSurround",
+      "newDefine": "defineSurround",
+      "valueTransforms": [
+        {
+          "key": "selector",
+          "transform": "selector",
+          "languages": "languages",
+          "patterns": "filePatterns"
+        }
+      ]
+    },
+    {
+      "kind": "svelte-completions",
+      "newSuffix": "svelte-completions",
+      "oldDefine": "defineSvelteCompletions",
+      "newDefine": "defineSvelteCompletions"
+    },
+    {
+      "kind": "symbol-docs",
+      "newSuffix": "symbol-docs",
+      "oldDefine": "defineSymbolDocs",
+      "newDefine": "defineSymbolDocs",
+      "valueTransforms": [
+        {
+          "key": "selector",
+          "transform": "selector",
+          "languages": "languages",
+          "patterns": "filePatterns"
+        }
+      ]
+    },
+    {
+      "kind": "provider",
+      "newSuffix": "provider",
+      "oldDefine": "defineTaskProvider",
+      "newDefine": "defineTaskProvider"
+    },
+    {
+      "kind": "telemetry-logger",
+      "newSuffix": "telemetry-logger",
+      "oldDefine": "defineTelemetryLogger",
+      "newDefine": "defineTelemetryLogger"
+    },
+    {
+      "kind": "terminal",
+      "newSuffix": "terminal",
+      "oldDefine": "defineTerminal",
+      "newDefine": "defineTerminal"
+    },
+    {
+      "kind": "provider",
+      "newSuffix": "provider",
+      "oldDefine": "defineTerminalLinkProvider",
+      "newDefine": "defineTerminalLinkProvider"
+    },
+    {
+      "kind": "provider",
+      "newSuffix": "provider",
+      "oldDefine": "defineTerminalProfileProvider",
+      "newDefine": "defineTerminalProfileProvider"
+    },
+    {
+      "kind": "test-controller",
+      "newSuffix": "test-controller",
+      "oldDefine": "defineTestController",
+      "newDefine": "defineTestController"
+    },
+    {
+      "kind": "provider",
+      "newSuffix": "provider",
+      "oldDefine": "defineTextDocumentContentProvider",
+      "newDefine": "defineTextDocumentContentProvider"
+    },
+    {
+      "kind": "text-editor-command",
+      "newSuffix": "command",
+      "oldDefine": "defineTextEditorCommand",
+      "newDefine": "defineTextEditorCommand",
+      "keys": {
+        "command": "id",
+        "callback": "run",
+        "keybinding": "shortcut"
+      },
+      "valueTransforms": [
+        {
+          "key": "shortcut",
+          "transform": "shortcut"
+        }
+      ]
+    },
+    {
+      "kind": "title-bar-action",
+      "newSuffix": "title-bar-action",
+      "oldDefine": "defineTitleBarAction",
+      "newDefine": "defineTitleBarAction"
+    },
+    {
+      "kind": "tree-view",
+      "newSuffix": "tree-view",
+      "oldDefine": "defineTreeDataProvider",
+      "newDefine": "defineTreeView"
+    },
+    {
+      "kind": "provider",
+      "newSuffix": "provider",
+      "oldDefine": "defineTypeDefinitionProvider",
+      "newDefine": "defineTypeDefinitionProvider"
+    },
+    {
+      "kind": "provider",
+      "newSuffix": "provider",
+      "oldDefine": "defineTypeHierarchyProvider",
+      "newDefine": "defineTypeHierarchyProvider"
+    },
+    {
+      "kind": "uri-handler",
+      "newSuffix": "uri-handler",
+      "oldDefine": "defineUriHandler",
+      "newDefine": "defineUriHandler"
+    },
+    {
+      "kind": "view-container",
+      "newSuffix": "view-container",
+      "oldDefine": "defineViewContainer",
+      "newDefine": "defineViewContainer"
+    },
+    {
+      "kind": "provider",
+      "newSuffix": "provider",
+      "oldDefine": "defineWebviewPanelSerializer",
+      "newDefine": "defineWebviewPanelSerializer"
+    },
+    {
+      "kind": "provider",
+      "newSuffix": "provider",
+      "oldDefine": "defineWebviewViewProvider",
+      "newDefine": "defineWebviewViewProvider"
+    },
+    {
+      "kind": "provider",
+      "newSuffix": "provider",
+      "oldDefine": "defineWorkspaceSymbolProvider",
+      "newDefine": "defineWorkspaceSymbolProvider"
+    }
+  ],
+  "identifiers": {},
+  "cli": {
+    "bin": "vscode-svelte",
+    "commands": {
+      "package": "zip"
+    },
+    "scripts": {
+      "package": "zip"
+    }
+  },
+  "shortcut": {
+    "separator": "+",
+    "modifiers": {
+      "Ctrl": "ctrl",
+      "Alt": "alt",
+      "Shift": "shift",
+      "Command": "meta",
+      "MacCtrl": "ctrl"
+    },
+    "keys": {
+      "Backspace": "backspace",
+      "Backslash": "\\"
+    }
+  }
+}

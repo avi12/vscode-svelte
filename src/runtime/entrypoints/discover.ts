@@ -4,6 +4,8 @@
 import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 
+import { ENTRYPOINT_SUFFIXES } from "./suffixes.ts";
+
 /** A host entrypoint is a TypeScript module, with JSX or without. */
 export const MODULE_EXTENSIONS = [".ts", ".tsx"];
 const FOLDER_ENTRY = "index";
@@ -29,9 +31,11 @@ export interface HostEntrypoint {
 export type Target = (typeof HostTarget)[keyof typeof HostTarget];
 
 /**
- * `<name>.ts` and `<name>/index.ts`, or `.tsx`, are host entrypoints; a `<name>/<pageEntry>` is the page `<name>`. `.node.ts` and
- * `.web.ts` in place of `.ts` limit an entrypoint to that extension host, and one of each may share a name. A file with
- * any other further dot, such as `x.test.ts` or `x.d.ts`, and a folder with neither entry are left alone.
+ * `<name>.<kind>.ts` and `<name>.<kind>/index.ts`, or `.tsx`, are host entrypoints, `<kind>` being one of
+ * `ENTRYPOINT_SUFFIXES` (`greet.command.ts`); the kind may be left out (`<name>.ts`, `<name>/index.ts`). A `<name>/<pageEntry>`
+ * is the page `<name>`. `.node.ts` and `.web.ts` after the kind limit an entrypoint to that extension host, and one of
+ * each may share a name. A file with any other further dot, such as `x.test.ts` or `x.d.ts`, and a folder with neither
+ * entry are left alone.
  * @param parts - Without `host`, the
  * entrypoints of every extension host
  * @returns Sorted by name
@@ -60,9 +64,10 @@ export function discoverEntrypoints({
         pages.push(entry.name);
       }
 
+      const folderName = nameOf(entry.name);
       addFolderHosts({
         hosts,
-        name: entry.name,
+        name: folderName?.name ?? entry.name,
         folder: file
       });
       continue;
@@ -123,22 +128,34 @@ function addFolderHosts({ hosts, name, folder }: { hosts: HostEntrypoint[]; name
   }
 }
 
-/** The entrypoint a module file's name without `.ts` gives, if any. */
+/** The entrypoint a module file's name without `.ts` gives, if any: `<name>[.<kind>][.<target>]`. */
 function nameOf(stem: string) {
-  const [name = "", suffix, ...rest] = stem.split(".");
-  if (suffix === undefined) {
-    return {
-      name
-    };
+  const parts = stem.split(".");
+  const target = TARGETS.find(candidate => candidate === parts.at(-1));
+  if (target !== undefined) {
+    parts.pop();
   }
 
-  const target = TARGETS.find(candidate => candidate === suffix);
-  return name && target && rest.length === 0
+  const last = parts.at(-1) ?? "";
+  const isKind = parts.length > 1 && ENTRYPOINT_SUFFIXES.includes(last);
+  if (isKind) {
+    parts.pop();
+  }
+
+  const name = parts.join(".");
+  const isEntrypoint = name !== "" && !name.includes(".");
+  if (!isEntrypoint) {
+    return null;
+  }
+
+  return target === undefined
     ? {
+        name
+      }
+    : {
         name,
         target
-      }
-    : null;
+      };
 }
 
 /** Whether the entrypoint runs in the extension host `host`. */
