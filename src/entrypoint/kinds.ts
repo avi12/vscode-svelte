@@ -31,6 +31,7 @@ export const EntrypointKind = {
   DECORATION_TYPE: "decorationType",
   EDITOR_PREVIEWS: "editorPreviews",
   SURROUND: "surround",
+  CSS_PROPERTIES: "cssProperties",
   SYMBOL_DOCS: "symbolDocs",
   CURSORS: "cursors",
   LANGUAGE_CLIENT: "languageClient",

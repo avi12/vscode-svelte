@@ -28,6 +28,7 @@ import type {
 
 import { EntrypointKind } from "#entrypoint/kinds.ts";
 
+import type { defineCssProperties } from "./css-properties.ts";
 import type { defineCursors } from "./cursors.ts";
 import type { defineSurround } from "./surround.ts";
 import type { defineSymbolDocs } from "./symbol-docs.ts";
@@ -389,6 +390,7 @@ export type PlatformEntrypoint = ReturnType<
   | typeof defineDecorationType
   | typeof defineEditorPreviews
   | typeof defineSurround
+  | typeof defineCssProperties
   | typeof defineSymbolDocs
   | typeof defineCursors
   | typeof defineLanguageClient

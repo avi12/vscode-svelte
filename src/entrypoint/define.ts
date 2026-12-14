@@ -31,6 +31,7 @@ export * from "./registrations/language-features.ts";
 export * from "./registrations/listeners.ts";
 export * from "./registrations/platform.ts";
 export * from "./registrations/cursors.ts";
+export * from "./registrations/css-properties.ts";
 export * from "./registrations/surround.ts";
 export * from "./gutter/index.ts";
 export * from "./registrations/symbol-docs.ts";

@@ -3,6 +3,7 @@
 
 import type { PlatformEntrypoint } from "#entrypoint/registrations/platform.ts";
 
+import { cssProperties } from "./css-properties.ts";
 import { cursors } from "./cursors.ts";
 import { editorPreviews } from "./editor-previews.ts";
 import type { Register as registrationsRegister } from "./registrations.ts";
@@ -76,6 +77,7 @@ export const PLATFORM_REGISTRATIONS: { [Kind in PlatformKind]: Register<Kind> } 
   },
   editorPreviews,
   surround,
+  cssProperties,
   symbolDocs,
   cursors,
   languageClient({ definition: { createClient }, context }) {
