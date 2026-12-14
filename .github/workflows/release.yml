@@ -109,6 +109,14 @@ jobs:
             fi
           done
           exit $missing
+      - name: Stop when the tag and package.json name different versions
+        if: startsWith(github.ref, 'refs/tags/v')
+        working-directory: vscode-svelte
+        run: |
+          if [ "${GITHUB_REF_NAME#v}" != "$(node -p 'require("./package.json").version')" ]; then
+            echo "::error::The tag ${GITHUB_REF_NAME} does not match the version in package.json"
+            exit 1
+          fi
       - name: Version the package and its platform packages from the tag, or from package.json when run by hand
         working-directory: vscode-svelte
         run: |
@@ -136,10 +144,15 @@ jobs:
           name: release-tarballs
           path: release-tarballs
           if-no-files-found: error
-      - name: Publish the platform packages, then the main package
+      - name: Publish the platform packages, then the main package, skipping a version that is already on npm
         if: startsWith(github.ref, 'refs/tags/v') || inputs.publish
         run: |
-          for folder in packages/bin-*; do
+          for folder in packages/bin-* ./vscode-svelte; do
+            name="$(node -p "require('./$folder/package.json').name")"
+            version="$(node -p "require('./$folder/package.json').version")"
+            if npm view "$name@$version" version >/dev/null 2>&1; then
+              echo "$name@$version is already published, skipping"
+              continue
+            fi
             npm publish "$folder" --provenance --access public
           done
-          npm publish ./vscode-svelte --provenance --access public
