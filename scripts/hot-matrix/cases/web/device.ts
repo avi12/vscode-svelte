@@ -31,7 +31,7 @@ import { createWeb } from "vscode-svelte/web";
 const REPLY = "reply-v1";
 
 export default defineBackground({
-  async activate(context) {
+  async main(context) {
     const device = await createWeb({ context }).devicePage({ page: "device" });
     context.subscriptions.push(
       device.webview.onDidReceiveMessage(() => void device.webview.postMessage(REPLY)),

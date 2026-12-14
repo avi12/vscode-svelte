@@ -35,7 +35,7 @@ declare global {
 const VERSION = "detached-v1";
 
 export default defineBackground({
-  async activate({ subscriptions }) {
+  async main({ subscriptions }) {
     const state = (globalThis.hotDetached ??= {
       runs: 0, ticks: 0, version: "", loop: "", found: "", taken: [], aborted: ""
     });

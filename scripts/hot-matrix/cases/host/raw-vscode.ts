@@ -12,7 +12,7 @@ import { defineBackground } from "vscode-svelte/entrypoints";
 const fires = ((globalThis as { __rawFires?: string[] }).__rawFires ??= []);
 
 export default defineBackground({
-  activate() {
+  main() {
     // Not through any wrapper of the framework: the module's own calls
     workspace.onDidOpenTextDocument(() => fires.push("raw-v${edition}"));
     window.onDidChangeWindowState(() => fires.push("window-v${edition}"));

@@ -105,7 +105,7 @@ async function plugins(context: Context) {
 
 import word from "virtual:matrix-word";
 
-export default defineCommand({ command: "${COMMAND.ADDED}", callback: () => \`\${word}+\${__MARK__}+\${__INPUT__}\` });
+export default defineCommand({ id: "${COMMAND.ADDED}", run: () => \`\${word}+\${__MARK__}+\${__INPUT__}\` });
 `
   });
   await context.host({
@@ -174,7 +174,7 @@ import.meta.hot?.accept();
 
 import "../utils/hot-value.ts";
 
-export default defineCommand({ command: "${COMMAND.ADDED}", callback: () => String(Reflect.get(globalThis, "matrixHotValue")) });
+export default defineCommand({ id: "${COMMAND.ADDED}", run: () => String(Reflect.get(globalThis, "matrixHotValue")) });
 `
   });
   await context.host({
@@ -210,7 +210,7 @@ async function hostSide(context: Context) {
 
 import { ALIASED } from "~shared/name.ts";
 
-export default defineCommand({ command: "${COMMAND.ADDED}", callback: () => \`\${__HOST_FLAG__}+\${ALIASED}\` });
+export default defineCommand({ id: "${COMMAND.ADDED}", run: () => \`\${__HOST_FLAG__}+\${ALIASED}\` });
 `
   });
   await context.host({

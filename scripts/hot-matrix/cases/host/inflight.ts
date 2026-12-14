@@ -54,7 +54,7 @@ declare global {
 const OWNER = "owner-v1";
 
 export default defineBackground({
-  activate({ subscriptions }) {
+  main({ subscriptions }) {
     subscriptions.push(
       commands.registerCommand("${COMMAND}", (url: string, file: string) => {
         const run: Run = { label: LABEL, owner: OWNER, ticks: [], bytes: 0, startedAt: Date.now(), finishedAt: 0, error: "" };

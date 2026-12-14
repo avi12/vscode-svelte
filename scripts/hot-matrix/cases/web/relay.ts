@@ -13,7 +13,7 @@ import { mark } from "@/utils/trace.ts";
 const VERSION = "bare-v1";
 
 export default defineBackground({
-  async activate() {
+  async main() {
     mark("bareStarted", VERSION);
     const url = (globalThis as { hotBareUrl?: string }).hotBareUrl;
     if (url) {
@@ -43,7 +43,7 @@ import { defineBackground } from "vscode-svelte/entrypoints";
 import held from "./held.ts";
 
 export default defineBackground({
-  activate({ subscriptions }) {
+  main({ subscriptions }) {
     subscriptions.push(commands.registerCommand("hot.held.send", (input: string) => void held.send({ input })));
   }
 });

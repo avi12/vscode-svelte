@@ -92,7 +92,7 @@ function runtimeModule({ change, file }: { change: string; file: string }) {
 function swapEntry(version: string) {
   return `import { defineCommand } from "vscode-svelte/entrypoints";
 
-export default defineCommand({ command: "${COMMAND.ADDED}", callback: () => "${version}" });
+export default defineCommand({ id: "${COMMAND.ADDED}", run: () => "${version}" });
 `;
 }
 

@@ -11,8 +11,8 @@ const SOURCE = `import { env, l10n } from "vscode";
 import { defineCommand } from "vscode-svelte/entrypoints";
 
 export default defineCommand({
-  command: "${COMMAND_ID}",
-  callback: () => env.language + " " + l10n.t("hot {0}", "word")
+  id: "${COMMAND_ID}",
+  run: () => env.language + " " + l10n.t("hot {0}", "word")
 });
 `;
 

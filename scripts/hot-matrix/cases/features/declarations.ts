@@ -24,10 +24,10 @@ const VIEW_WORDS = ["DeclaredView-v1", "DeclaredView-v2", MENU_TITLE, `view == $
 const COMMAND_SOURCE = `import { defineCommand } from "vscode-svelte/entrypoints";
 
 export default defineCommand({
-  command: "${COMMAND_ID}",
+  id: "${COMMAND_ID}",
   title: "Declared-v1",
-  keybinding: "ctrl+alt+j",
-  callback: () => {}
+  shortcut: "ctrl+alt+j",
+  run: () => {}
 });
 `;
 const SETTINGS_SOURCE = `import { defineSettings } from "vscode-svelte/entrypoints";
@@ -35,7 +35,7 @@ import * as z from "zod";
 
 export default defineSettings({
   section: "${SECTION}",
-  shape: { name: z.string().default("setting-v1") }
+  schema: { name: z.string().default("setting-v1") }
 });
 `;
 
@@ -51,10 +51,10 @@ export default defineTreeView({
 const MENU_SOURCE = `import { defineCommand } from "vscode-svelte/entrypoints";
 
 export default defineCommand({
-  command: "hot.declaredMenu",
+  id: "hot.declaredMenu",
   title: "${MENU_TITLE}",
   icon: "$(zap)",
-  callback: () => {}
+  run: () => {}
 });
 `;
 /** The labels of the sidebar's title-bar actions. */

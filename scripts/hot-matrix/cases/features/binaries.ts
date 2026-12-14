@@ -42,8 +42,8 @@ import { defineCommand } from "vscode-svelte/entrypoints";
 const MAP = { version: 3, sources: ["a.ts"], names: [], mappings: "AAAA" };
 
 export default defineCommand({
-  command: "${command}",
-  callback: async () => {
+  id: "${command}",
+  run: async () => {
     const started = getProcessStartTime(process.pid);
     const source = await SourceMapConsumer.with(MAP, null, consumer =>
       consumer.originalPositionFor({ line: 1, column: 0 }).source

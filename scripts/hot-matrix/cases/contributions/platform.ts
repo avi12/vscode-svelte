@@ -108,7 +108,7 @@ const platform: Case[] = [
 import { trace } from "@/utils/trace.ts";
 
 export default defineBackground({
-  activate({ extension }) {
+  main({ extension }) {
     trace("manifest")["title"] = extension.packageJSON.contributes.commands[0].title;
   }
 });

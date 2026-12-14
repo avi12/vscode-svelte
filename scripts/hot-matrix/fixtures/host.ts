@@ -45,8 +45,8 @@ const { getMessage } = defineI18n({
 trace("hello");
 
 export default defineCommand({
-  command: "${COMMAND.HELLO}",
-  callback: () => ["hello-v1", SHARED, ALIASED, getMessage("greeting"), workspace.getConfiguration("hot").get("greeting")]
+  id: "${COMMAND.HELLO}",
+  run: () => ["hello-v1", SHARED, ALIASED, getMessage("greeting"), workspace.getConfiguration("hot").get("greeting")]
 });
 void commands;
 `,
@@ -56,7 +56,7 @@ import { defineBackground } ${DEFINE}
 import { trace } from "@/utils/trace.ts";
 
 export default defineBackground({
-  activate({ subscriptions }) {
+  main({ subscriptions }) {
     trace("bystander");
     subscriptions.push(window.createOutputChannel("Bystander"), workspace.onDidOpenTextDocument(() => {}));
   }
@@ -78,7 +78,7 @@ export default defineHoverProvider({
 
 export default defineStatusBarItem({
   id: "hot.status",
-  name: "Hot status",
+  title: "Hot status",
   text: "status-v1"
 });
 `,
@@ -124,8 +124,8 @@ export default defineTreeView({
 import { defineCommand } ${DEFINE}
 
 export default defineCommand({
-  command: "${COMMAND.PANEL}",
-  callback() {
+  id: "${COMMAND.PANEL}",
+  run() {
     const panel = window.createWebviewPanel("${FIXTURE.PANEL_VIEW}", "Panel", ViewColumn.Two, { enableScripts: true });
     panel.webview.html = "<body>panel-v1</body>";
   }
@@ -152,8 +152,8 @@ export default requests;
 import { requests } from "./request.ts";
 
 export default defineCommand({
-  command: "${COMMAND.REQUEST}",
-  callback: (input: unknown) => requests.send({ input: String(input) })
+  id: "${COMMAND.REQUEST}",
+  run: (input: unknown) => requests.send({ input: String(input) })
 });
 `,
   "entrypoints/editor.ts": `import { defineCustomTextEditorProvider } ${DEFINE}
@@ -207,7 +207,7 @@ import { commands } from "vscode";
 import { defineBackground } ${DEFINE}
 
 export default defineBackground({
-  activate({ subscriptions, asAbsolutePath }) {
+  main({ subscriptions, asAbsolutePath }) {
     subscriptions.push(
       commands.registerCommand("${COMMAND.SERVER}", () =>
         spawnSync(process.execPath, [asAbsolutePath("out/servers/echo.cjs")], {

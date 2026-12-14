@@ -22,7 +22,7 @@ import { mark } from "@/utils/trace.ts";
 const VERSION = "web-v1";
 
 export default defineBackground({
-  activate(context) {
+  main(context) {
     const { chrome } = createWeb({ context, downloads: { location: "workspace" } });
     mark("web", VERSION);
     chrome.alarms.onAlarm.addListener(() => mark("alarm", VERSION));

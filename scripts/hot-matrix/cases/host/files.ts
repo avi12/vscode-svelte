@@ -8,7 +8,7 @@ import { edit, run, versioned } from "./shared.ts";
 function addedModule(version: string) {
   return `import { defineCommand } from "vscode-svelte/entrypoints";
 
-export default defineCommand({ command: "${COMMAND.ADDED}", callback: () => "${version}" });
+export default defineCommand({ id: "${COMMAND.ADDED}", run: () => "${version}" });
 `;
 }
 
