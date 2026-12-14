@@ -8,9 +8,9 @@ export default defineCommand({
   title: "Send Selection to Agent",
   category: "Terminal Lab",
   shortcut: {
-    key: "ctrl+alt+k",
-    mac: "cmd+alt+k",
-    when: "Editortextfocus+&&+Editorhasselection"
+    key: "Ctrl+Alt+K",
+    mac: "Command+Alt+K",
+    when: "editorTextFocus && editorHasSelection"
   },
   run: sendSelection
 });

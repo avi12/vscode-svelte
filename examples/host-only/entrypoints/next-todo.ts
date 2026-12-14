@@ -7,7 +7,7 @@ export default defineCommand({
   id: COMMAND.NEXT_TODO,
   title: "Go to Next TODO",
   category: "Host Only",
-  shortcut: "ctrl+alt+n",
+  shortcut: "Ctrl+Alt+N",
   icon: "$(arrow-down)",
   menus: {
     "view/title": {
