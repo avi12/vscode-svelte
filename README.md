@@ -54,30 +54,33 @@ The page it shows is a Svelte component, mounted by `entrypoints/main/main.ts`
 ## Quick start
 
 You need [Bun](https://bun.sh), Node 24 and VS Code's `code` command. No Rust: the dev servers and `build` tools come
-prebuilt for Windows, macOS and Linux on x64 and arm64, as optional packages (`--omit=optional` removes them). Only a
-clone of this repository, or another platform, builds them with Cargo ([Rust](https://rustup.rs), and `intellij-svelte`
-checked out beside this repository)
+prebuilt for Windows, macOS and Linux on x64 and arm64, as optional packages (`--omit=optional` removes them)
+
+```sh
+bunx vscode-svelte init my-extension
+cd my-extension && bun install
+bun run dev
+```
+
+`dev` installs the extension once if VS Code does not have it, points the installed copy at the sources and serves
+until stopped; reload the window once after the first run, then edit `entrypoints/` and watch the sidebar view change
+without a reload. `bun run build` and `bun run zip` make the VSIX
+
+### Add to an existing extension
+
+`bun add -d vscode-svelte`, then follow the [getting started guide](docs/guide/getting-started.md)
+
+### Try an example
+
+From a clone of this repository (`bun install` once), which also builds the dev servers with Cargo ([Rust](https://rustup.rs),
+and `intellij-svelte` checked out beside it) on a platform without prebuilt ones
 
 ```sh
 bun run dev counter-view          # an example, by its folder name
 bun run dev ../my-extension       # any extension folder
 ```
 
-`dev` installs the extension once if VS Code does not have it, points the installed copy at the sources and serves
-until stopped; reload the window once, after the first run
-
-## Install
-
-```sh
-bunx vscode-svelte init my-extension      # a new extension, with vscode-svelte as a dependency
-cd my-extension && bun install
-bun run dev
-```
-
-or add it to an extension you have: `bun add -d vscode-svelte`. Then `bun run build` and `bun run zip` make the VSIX
-
-To work on vscode-svelte itself, from a clone: `bun install && bun link` here, then `bun link vscode-svelte --save` in the
-extension
+To work on vscode-svelte itself: `bun link` here, then `bun link vscode-svelte --save` in the extension
 
 ## Examples
 
