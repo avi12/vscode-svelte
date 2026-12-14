@@ -3,7 +3,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
+import { setTimeout as pause } from "node:timers/promises";
 
+import { POLL_MILLISECONDS as POLL } from "#runtime/companions/poll-file.ts";
 import { createL10n } from "#runtime/live/extensions/l10n.ts";
 
 const LANGUAGE = "pt-br";
@@ -121,6 +123,8 @@ test("a bundle added or edited is read anew", { timeout: 10_000 }, async () => {
   let changed = Promise.withResolvers<void>();
   const stop = l10n.watch(() => changed.resolve());
   assert.equal(l10n.api.t("a"), "a");
+  // The poller takes the file's first stat asynchronously; a write before it is the file as it was
+  await pause(POLL * 2);
 
   for (const translation of ["first", "second one"]) {
     changed = Promise.withResolvers<void>();
