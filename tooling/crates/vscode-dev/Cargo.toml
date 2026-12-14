@@ -23,6 +23,7 @@ serde_json.workspace = true
 serde_path_to_error.workspace = true
 thiserror.workspace = true
 xxhash-rust.workspace = true
+handover.workspace = true
 vscode-api.workspace = true
 vscode-build.workspace = true
 vscode-parity.workspace = true
