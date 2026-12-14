@@ -7,8 +7,6 @@ import { test } from "node:test";
 import type { TestContext } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 
-import { openPromise } from "yauzl";
-import { ZipFile } from "yazl";
 import * as z from "zod";
 
 import { buildExtension } from "#commands/build/build.ts";
@@ -16,6 +14,7 @@ import { addPlugins } from "#commands/publish/plugins.ts";
 import { createProxy } from "#runtime/companions/typescript-proxy.ts";
 import { devConfigSchema } from "#shared/config.ts";
 import { sideEntrypointsOf } from "#shared/side-entries.ts";
+import { storedZip, zipEntryNames } from "#testing/zip.ts";
 
 import { bundleSideEntries } from "./bundle.ts";
 
@@ -130,19 +129,12 @@ test("a build writes the factory, the contribution and a package that holds both
   ]);
 
   const vsix = path.join(root, "fixture.vsix");
-  const empty = new ZipFile();
-  empty.addBuffer(Buffer.from("{}"), "extension/package.json");
-  empty.end();
-  writeFileSync(vsix, Buffer.concat(await Array.fromAsync(empty.outputStream, chunk => Buffer.from(chunk))));
+  writeFileSync(vsix, storedZip({ "extension/package.json": "{}" }));
   await addPlugins({
     vsix,
     entries: [path.join(root, ENTRY)]
   });
-  const names = [];
-  for await (const entry of (await openPromise(vsix, { lazyEntries: true })).eachEntry()) {
-    names.push(entry.fileName);
-  }
-
+  const names = zipEntryNames(readFileSync(vsix));
   assert.deepEqual(names, [
     "extension/package.json",
     "extension/node_modules/hints/index.js",
