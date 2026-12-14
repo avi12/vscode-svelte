@@ -44,7 +44,7 @@ globset = "=0.4.22"
 # Data-parallel file work: hashing the watched files, installing the runtime and contributed files
 rayon = "=1.12.0"
 # The patterns of the parity map's web areas, which use look-ahead
-fancy-regex = "=0.19.2"
+fancy-regex = "=0.21.0"
 # Maps that keep the order the manifest lists its places in
 indexmap = { version = "=2.15.0", features = ["serde"] }
 # Schema errors that name the field at fault
