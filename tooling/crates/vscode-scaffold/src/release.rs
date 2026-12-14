@@ -87,7 +87,7 @@ fn platform_package(package: &PlatformPackage<'_>) -> Result<()> {
         "os": [platform],
         "cpu": [arch],
         "files": [distribution.binary_folder],
-        "publishConfig": { "access": "public", "provenance": true }
+        "publishConfig": { "access": "public" }
     });
     let license = root.join(LICENSE);
     std::fs::copy(&license, output.join(LICENSE)).map_err(Error::file("cannot copy", &license))?;
