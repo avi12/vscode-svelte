@@ -207,23 +207,24 @@ export default defineSettings({
 
 More kinds, each the VS Code function it is named after (arguments as in the table of [More kinds](docs/guide/extension-kinds.md)):
 
-| Functions                                                                                                          | Argument                                                                                                       |
-| ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
-| `defineHoverProvider`, `defineCompletionItemProvider`, `defineCodeActionsProvider`, … 31 `define<Feature>Provider` | `{ selector, createProvider(context), extra? }`                                                                |
-| `defineWorkspaceSymbolProvider`                                                                                    | `{ createProvider }`                                                                                           |
-| `defineTerminalLinkProvider`, `defineFileDecorationProvider`                                                       | `{ createProvider }`                                                                                           |
-| `defineDecorationType`, `defineStatusBarItem`                                                                      | `{ options, onDecorationType }`, `{ id, name, text, …, onItem? }`                                              |
-| `defineEditorPreviews`                                                                                             | `{ selector, types?, find(document, { context, editors }), onDidChange?, hasHover?, isEnabled?, onPreviews? }` |
-| `defineSurround`                                                                                                   | `{ selector?, components(document, { context, range }), insertImport? }`                                       |
-| `defineCssProperties`                                                                                              | `{ selector?, properties, hasValueHints? }`                                                                    |
-| `defineCursors`                                                                                                    | `{ selector?, cursors, when?, isEnabled?, onCursors? }`                                                        |
-| `defineSymbolDocs`                                                                                                 | `{ selector, symbols?, resolvers?, when?, complete?, enrichSvelte?, onDocs? }`                                 |
-| `defineTestController`, `defineCommentController`, `defineSourceControl`                                           | `{ id, label, on<Controller>? }` (`rootUri?` for scm)                                                          |
-| `defineNotebookController`, `defineNotebookCellStatusBarItemProvider`                                              | `{ id, notebookType, label, handler?, onController? }`, `{ notebookType, createProvider }`                     |
-| `defineDebugAdapterDescriptorFactory`, `defineDebugConfigurationProvider`, `defineDebugAdapterTrackerFactory`      | `{ debugType, createFactory \| createProvider, triggerKind? }`                                                 |
-| `defineLanguageClient`                                                                                             | `{ createClient(context) }`: anything with `start()` and `stop()`                                              |
-| `defineMcpServerDefinitionProvider`, `defineLanguageModelChatProvider`                                             | `{ id \| vendor, createProvider }`                                                                             |
-| `defineCustomTextEditorProvider`, `defineCustomReadonlyEditorProvider`                                             | `{ viewType, createProvider, options?, editor? }`                                                              |
+| Functions                                                                                                          | Argument                                                                                                                               |
+| ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `defineHoverProvider`, `defineCompletionItemProvider`, `defineCodeActionsProvider`, … 31 `define<Feature>Provider` | `{ selector, createProvider(context), extra? }`                                                                                        |
+| `defineWorkspaceSymbolProvider`                                                                                    | `{ createProvider }`                                                                                                                   |
+| `defineTerminalLinkProvider`, `defineFileDecorationProvider`                                                       | `{ createProvider }`                                                                                                                   |
+| `defineDecorationType`, `defineStatusBarItem`                                                                      | `{ options, onDecorationType }`, `{ id, name, text, …, onItem? }`                                                                      |
+| `defineEditorPreviews`                                                                                             | `{ selector, types?, setup?(context), find(document, { context, editors, state }), onDidChange?, hasHover?, isEnabled?, onPreviews? }` |
+| `defineSurround`                                                                                                   | `{ selector?, components(document, { context, range }), insertImport? }`                                                               |
+| `defineCssProperties`                                                                                              | `{ selector?, properties, hasValueHints? }`                                                                                            |
+| `defineSvelteCompletions`                                                                                          | `SvelteHook`: `{ matches?, provide?, resolve?, hover? }`                                                                               |
+| `defineCursors`                                                                                                    | `{ selector?, cursors, when?, isEnabled?, onCursors? }`                                                                                |
+| `defineSymbolDocs`                                                                                                 | `{ selector, symbols?, resolvers?, when?, complete?, enrichSvelte?, onDocs? }`                                                         |
+| `defineTestController`, `defineCommentController`, `defineSourceControl`                                           | `{ id, label, on<Controller>? }` (`rootUri?` for scm)                                                                                  |
+| `defineNotebookController`, `defineNotebookCellStatusBarItemProvider`                                              | `{ id, notebookType, label, handler?, onController? }`, `{ notebookType, createProvider }`                                             |
+| `defineDebugAdapterDescriptorFactory`, `defineDebugConfigurationProvider`, `defineDebugAdapterTrackerFactory`      | `{ debugType, createFactory \| createProvider, triggerKind? }`                                                                         |
+| `defineLanguageClient`                                                                                             | `{ createClient(context) }`: anything with `start()` and `stop()`                                                                      |
+| `defineMcpServerDefinitionProvider`, `defineLanguageModelChatProvider`                                             | `{ id \| vendor, createProvider }`                                                                                                     |
+| `defineCustomTextEditorProvider`, `defineCustomReadonlyEditorProvider`                                             | `{ viewType, createProvider, options?, editor? }`                                                                                      |
 
 The 31 language features, each `define<name>`, for the `languages.register<name>` of the same name:
 
@@ -314,7 +315,7 @@ Argument types of the other functions in the two tables above:
 
 ### Previews inside the editor
 
-`defineEditorPreviews` draws in the editors of the documents `selector` matches, asks `find` again after an edit and
+`defineEditorPreviews` (`setup(context)` runs once and its result is `state` of every `find`; a `renderOptions` `before` or `after` merges into the attachment the shorthands make) draws in the editors of the documents `selector` matches, asks `find` again after an edit and
 when the settings or the color theme change, and answers the hover of each preview. A hot swap disposes and redraws it
 
 | Registration field | Type                                                                  | Default           |
@@ -446,6 +447,15 @@ server, through the middleware of its client; the wrapper is put in once and sha
 may hold `matches(document)`, `provide({ document, position, result })`, `resolve({ asked, resolved })` and
 `hover({ document, position, result })`; the types `SvelteCompletions` and `SvelteHover` are what they take and answer.
 Dispose what it returns and the hook leaves
+
+`defineSvelteCompletions(hook)` is the same hook as an entrypoint, with nothing to register by hand: it joins on activation
+and leaves when the entrypoint is swapped out. `export default defineSvelteCompletions({ provide: ({ result }) => ... })`
+
+### State the entrypoints share
+
+`defineShared(create)` declares state that a language feature's `createProvider` and an editor previews' `find` both read.
+`const sharedService = defineShared(context => createService(context))` in one module; every entrypoint that imports it
+calls `sharedService(context)` and gets the one value, made on the first ask for that extension's context
 
 ### Documentation of symbols
 

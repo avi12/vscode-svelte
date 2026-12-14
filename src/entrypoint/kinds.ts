@@ -32,6 +32,7 @@ export const EntrypointKind = {
   EDITOR_PREVIEWS: "editorPreviews",
   SURROUND: "surround",
   CSS_PROPERTIES: "cssProperties",
+  SVELTE_COMPLETIONS: "svelteCompletions",
   SYMBOL_DOCS: "symbolDocs",
   CURSORS: "cursors",
   LANGUAGE_CLIENT: "languageClient",

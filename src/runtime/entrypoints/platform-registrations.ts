@@ -8,6 +8,7 @@ import { cursors } from "./cursors.ts";
 import { editorPreviews } from "./editor-previews.ts";
 import type { Register as registrationsRegister } from "./registrations.ts";
 import { surround } from "./surround.ts";
+import { svelteCompletions } from "./svelte-completions.ts";
 import { symbolDocs } from "./symbol-docs.ts";
 import { assignDefined } from "./ui-registrations.ts";
 
@@ -78,6 +79,7 @@ export const PLATFORM_REGISTRATIONS: { [Kind in PlatformKind]: Register<Kind> } 
   editorPreviews,
   surround,
   cssProperties,
+  svelteCompletions,
   symbolDocs,
   cursors,
   languageClient({ definition: { createClient }, context }) {
