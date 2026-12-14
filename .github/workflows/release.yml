@@ -183,4 +183,4 @@ jobs:
             echo "vscode-svelte@$VERSION is already on npm"
             exit 0
           fi
-          npm publish "release-tarballs/vscode-svelte-$VERSION.tgz" --provenance --access public
+          npm publish "./release-tarballs/vscode-svelte-$VERSION.tgz" --provenance --access public
