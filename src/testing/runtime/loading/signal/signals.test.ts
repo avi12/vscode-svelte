@@ -34,6 +34,8 @@ test("only a signal written after the start is obeyed, each by its name", async 
     });
   });
 
+  // The poller takes the file's first stat asynchronously; a write before it is the file as it was
+  await pause(POLL * 2);
   writeFileSync(file, `reconfigure 22\n{"origin":"http://localhost:5000"}`);
   const deadline = Date.now() + DEADLINE_MILLISECONDS;
   while (ran.length === 0 && Date.now() < deadline) {
