@@ -1168,7 +1168,7 @@ locale. A webview's layout and motion are plain browser CSS (`transition`, `anim
 ## The VS Code API tables (`vscode-svelte/api`)
 
 Every member of the `vscode` module (stable, and proposed with its proposal named), as data generated from
-`@types/vscode`: `API_TABLES` is a list of `NamespaceTable` (`namespace`, `members`), each `Member` has `name`,
+`@types/vscode`: `allApiTables()` returns a list (`NAMESPACE_TABLES` and `TOP_LEVEL_TABLES` are its two halves; a page that reads only the namespaces imports the first) of `NamespaceTable` (`namespace`, `members`), each `Member` has `name`,
 `kind` (`Kind`: function, event, value, class, enum, interface, type), `decision` (`Decision`: `web` over `chrome` over
 `vscode` as is), and optionally `parity`, `handle` and `proposal`. `DECISIONS` is the decision table
 (`decisions.json`); `TOP_LEVEL` names the namespace of classes, enums, interfaces and types. The zod schemas

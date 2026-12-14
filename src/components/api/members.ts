@@ -1,4 +1,4 @@
-// The members of the generated tables that the stores read; the test checks each against `API_TABLES`
+// The members of the generated tables that the stores read; the test checks each against `allApiTables`
 
 /** A `value` member and the `event` member that announces its change. */
 export const Member = {

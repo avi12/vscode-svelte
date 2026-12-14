@@ -16,7 +16,7 @@ import {
   setApiPort,
   toApiPort
 } from "#components/api/api.ts";
-import { API_TABLES, Kind } from "#shared/api/api.ts";
+import { allApiTables, Kind } from "#shared/api/api.ts";
 
 import { FakePort } from "./fake-port.ts";
 
@@ -38,7 +38,7 @@ function isNumber(value: unknown): value is number {
 
 test("every member a store reads is in the generated tables, with the right kind", () => {
   const kinds = new Map(
-    API_TABLES.flatMap(table => table.members.map(member => [`${table.namespace}.${member.name}`, member.kind]))
+    allApiTables().flatMap(table => table.members.map(member => [`${table.namespace}.${member.name}`, member.kind]))
   );
   for (const member of Object.values(Member)) {
     const kind = kinds.get(member);

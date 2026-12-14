@@ -26,22 +26,17 @@ import { WINDOW } from "./generated/ui/window.generated.ts";
 import { WORKSPACE } from "./generated/workspace/workspace.generated.ts";
 import type { NamespaceTable } from "./types.generated.ts";
 
-/** Every namespace table, stable and proposed members together; the top level is several tables */
-export const API_TABLES: readonly NamespaceTable[] = [
+/** The tables of the `vscode` namespaces, stable and proposed members together: all a page needs to address a member */
+export const NAMESPACE_TABLES: readonly NamespaceTable[] = [
   AI,
   AUTHENTICATION,
   CHAT,
-  CLASSES,
   COMMANDS,
   COMMENTS,
   DEBUG,
-  ENUMS,
   ENV,
   EXTENSIONS,
   INTERACTIVE,
-  INTERFACES,
-  INTERFACES_2,
-  INTERFACES_3,
   L10N,
   LANGUAGES,
   LM,
@@ -50,7 +45,21 @@ export const API_TABLES: readonly NamespaceTable[] = [
   SPEECH,
   TASKS,
   TESTS,
-  TYPES,
   WINDOW,
   WORKSPACE
 ];
+
+/** The top level's tables: classes, enums, interfaces and types */
+export const TOP_LEVEL_TABLES: readonly NamespaceTable[] = [
+  CLASSES,
+  ENUMS,
+  INTERFACES,
+  INTERFACES_2,
+  INTERFACES_3,
+  TYPES
+];
+
+/** Every table, for what needs them all; a function so that a page that reads only the namespaces keeps the top level out of its bundle */
+export function allApiTables() {
+  return [...NAMESPACE_TABLES, ...TOP_LEVEL_TABLES];
+}

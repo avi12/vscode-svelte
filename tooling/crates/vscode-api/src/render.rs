@@ -2,7 +2,7 @@
 
 use rayon::prelude::*;
 
-use crate::build::Table;
+use crate::build::{Table, TOP_LEVEL};
 use crate::model::Member;
 
 /// A path below the folder of the API's sources, from the repository's root.
@@ -123,15 +123,43 @@ fn index_file(all: &[Part<'_>]) -> Output {
             )
         })
         .collect();
-    let names: Vec<String> = all
+    let (top_level, namespaces): (Vec<&Part<'_>>, Vec<&Part<'_>>) = all
         .iter()
-        .map(|part| format!("  {}", part.constant()))
-        .collect();
+        .partition(|part| part.table.namespace == TOP_LEVEL);
+    let names = |parts: &[&Part<'_>]| -> String {
+        parts
+            .iter()
+            .map(|part| format!("  {}", part.constant()))
+            .collect::<Vec<_>>()
+            .join(
+                ",
+",
+            )
+    };
     let text = format!(
-        "{HEADER}{}\nimport type {{ NamespaceTable }} from \"./{}\";\n\n/** Every namespace table, stable and proposed members together; the top level is several tables */\nexport const API_TABLES: readonly NamespaceTable[] = [\n{}\n];\n",
-        imports.join("\n"),
+        "{HEADER}{}
+import type {{ NamespaceTable }} from \"./{}\";
+
+/** The tables of the `vscode` namespaces, stable and proposed members together: all a page needs to address a member */
+export const NAMESPACE_TABLES: readonly NamespaceTable[] = [
+{}
+];
+
+/** The top level's tables: classes, enums, interfaces and types */
+export const TOP_LEVEL_TABLES: readonly NamespaceTable[] = [
+{}
+];
+
+/** Every table, for what needs them all; a function so that a page that reads only the namespaces keeps the top level out of its bundle */
+export function allApiTables() {{
+  return [...NAMESPACE_TABLES, ...TOP_LEVEL_TABLES];
+}}
+",
+        imports.join("
+"),
         types_name!(),
-        names.join(",\n")
+        names(&namespaces),
+        names(&top_level)
     );
     Output {
         path: INDEX_FILE.to_owned(),

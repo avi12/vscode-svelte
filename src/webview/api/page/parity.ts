@@ -1,6 +1,6 @@
 // The seam for the web-API and `chrome.*` parity layers (units E and E2): each member the decision table gives to the
 // web or to `chrome` registers one binding, which installs the page-side polyfill on top of the page's port
-import { API_TABLES, Decision, TOP_LEVEL } from "#shared/api/api.ts";
+import { Decision, NAMESPACE_TABLES } from "#shared/api/api.ts";
 import type { Decision as DecisionName } from "#shared/api/api.ts";
 import type { PageDisposable } from "#webview/api/types.ts";
 
@@ -37,9 +37,7 @@ const REFUSAL = {
 /** The table's member for a path, by namespace and name; the top level (classes, types) has no calls. */
 function tableMember(path: string) {
   const [namespace = "", name = ""] = path.split(".");
-  return API_TABLES.find(table => table.namespace === namespace && namespace !== TOP_LEVEL)?.members.find(
-    member => member.name === name
-  );
+  return NAMESPACE_TABLES.find(table => table.namespace === namespace)?.members.find(member => member.name === name);
 }
 
 /** Checks a binding against the generated tables; `undefined` when it is right. */

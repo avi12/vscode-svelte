@@ -1,5 +1,5 @@
 // Every member the generic api can address, indexed once from the generated tables
-import { API_TABLES, Kind, TOP_LEVEL } from "#shared/api/api.ts";
+import { Kind, NAMESPACE_TABLES } from "#shared/api/api.ts";
 import type { Member } from "#shared/api/api.ts";
 
 import { denialOf } from "./denylist.ts";
@@ -17,7 +17,7 @@ const CALLABLE_KINDS: readonly string[] = [Kind.FUNCTION, Kind.EVENT, Kind.VALUE
 
 /** The addressable members by path: the namespaces' functions, events and values; classes and types are not calls. */
 export const MEMBERS: ReadonlyMap<string, ApiMember> = new Map(
-  API_TABLES.filter(table => table.namespace !== TOP_LEVEL).flatMap(table =>
+  NAMESPACE_TABLES.flatMap(table =>
     table.members
       .filter(member => CALLABLE_KINDS.includes(member.kind))
       .map(member => {

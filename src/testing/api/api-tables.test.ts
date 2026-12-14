@@ -3,11 +3,11 @@ import { describe, it } from "node:test";
 
 import { DECISIONS } from "#shared/api/decisions.ts";
 import { createPresenceGuard } from "#shared/api/presence.ts";
-import { API_TABLES } from "#shared/api/tables.generated.ts";
+import { allApiTables } from "#shared/api/tables.generated.ts";
 import { Decision, isMember, isNamespaceTable, Kind, TOP_LEVEL } from "#shared/api/types.generated.ts";
 
 // The exact member counts are the Rust generator's golden test (`cargo test -p vscode-api`)
-const members = API_TABLES.flatMap(table =>
+const members = allApiTables().flatMap(table =>
   table.members.map(member => ({
     namespace: table.namespace,
     ...member
@@ -16,8 +16,8 @@ const members = API_TABLES.flatMap(table =>
 
 describe("the generated API tables", () => {
   it("are valid rows of the shapes the Rust model emits", () => {
-    assert.ok(API_TABLES.every(isNamespaceTable));
-    assert.ok(API_TABLES.every(table => table.members.every(isMember)));
+    assert.ok(allApiTables().every(isNamespaceTable));
+    assert.ok(allApiTables().every(table => table.members.every(isMember)));
   });
 
   it("carry the decision table's rule on every listed member, and the default on the rest", () => {
