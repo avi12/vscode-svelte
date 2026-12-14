@@ -5,7 +5,8 @@ import path from "node:path";
 
 /** How long a burst of events of one file waits before the file is looked at once. */
 const QUIET_MS = 100;
-const IS_CASE_INSENSITIVE = process.platform === "win32";
+// A web worker has no `process`
+const IS_CASE_INSENSITIVE = globalThis.process?.platform === "win32";
 
 /** What is told of a watcher's events: the path of a file that changed, appeared or went. */
 type Listener = (file: string) => void;

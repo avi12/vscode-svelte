@@ -1,7 +1,8 @@
+import { SymbolKind } from "#runtime/entrypoints/symbol-docs/locate.generated.ts";
 // The documentation of CSS keywords from intellij-svelte's data, as the docs `defineSymbolDocs` takes: each property
 // with its page, each value with its sentence and link, the words every property takes and the named colours with a
 // swatch. The built-in CSS service's own text stays first in a popup; these add what it lacks and the links
-import { SymbolKind } from "#runtime/entrypoints/symbol-docs/locate.generated.ts";
+import { svgDataUri } from "#runtime/shared/svg-data-uri.ts";
 
 import { CSS_KEYWORDS } from "./keywords.generated.ts";
 
@@ -33,7 +34,7 @@ function valueUrl({ property, value }: { property: KeywordProperty; value: strin
 
 function swatchOf(hex: string) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${SWATCH_SIZE}" height="${SWATCH_SIZE}"><rect width="${SWATCH_SIZE}" height="${SWATCH_SIZE}" fill="${hex}" stroke="#8a8a8a"/></svg>`;
-  return `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
+  return svgDataUri(svg);
 }
 
 function propertyDocs() {

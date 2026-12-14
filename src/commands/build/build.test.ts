@@ -282,6 +282,8 @@ test("a web bundle registers a request entrypoint where there is no Node", async
       type: "module",
       browser: "dist/web/extension.cjs"
     }),
+    // The documentation a built extension brings by itself needs `vscode`, which this realm does not have
+    "vscode-svelte.config.ts": "export const config = { cssKeywords: false, htmlAttributes: false };",
     "entrypoints/download.ts":
       'export default { kind: "request", id: "download", connect() { console.log("connected"); }, onResponse() {} };'
   };

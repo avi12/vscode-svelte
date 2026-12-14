@@ -12,6 +12,7 @@ import type {
 import { keywordPicture } from "#runtime/shared/css-drawings/keyword.ts";
 import { resolveDocLinks } from "#runtime/shared/doc-links/resolve.generated.ts";
 import type { DocSubject } from "#runtime/shared/doc-links/resolve.generated.ts";
+import { svgDataUri } from "#runtime/shared/svg-data-uri.ts";
 
 import { symbolAt, SymbolKind } from "./locate.generated.ts";
 
@@ -50,7 +51,7 @@ function pictureOf({ kind, parent, name, description }: SymbolDoc) {
     return [];
   }
 
-  return [`![${name}](data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")})`];
+  return [`![${name}](${svgDataUri(svg)})`];
 }
 
 /** The popup of a symbol without its link: the signature, the description, the values, what it expands to, an example. */
