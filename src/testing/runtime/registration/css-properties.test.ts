@@ -58,6 +58,10 @@ function hintsFor({
         this["paddingRight"] = false;
       }
     },
+    window: {
+      visibleTextEditors: [],
+      onDidChangeVisibleTextEditors: () => ({ dispose() {} })
+    },
     workspace: {
       textDocuments: [],
       onDidOpenTextDocument: () => ({ dispose() {} }),
@@ -70,6 +74,7 @@ function hintsFor({
     },
     languages: {
       registerCompletionItemProvider: () => ({ dispose() {} }),
+      registerHoverProvider: () => ({ dispose() {} }),
       createDiagnosticCollection: () => ({ dispose() {} }),
       registerInlayHintsProvider(selector: unknown, provider: Provider) {
         assert.ok(Array.isArray(selector));

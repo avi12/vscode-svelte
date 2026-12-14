@@ -5,6 +5,7 @@ import type { TextDocument } from "vscode";
 import { cssVarValueInlays } from "#runtime/shared/css-custom-properties/var-value-hints.generated.ts";
 
 import { registerVarCompletion, registerVarDiagnostics } from "./css-properties-features.ts";
+import { registerVarGutter, registerVarHover } from "./css-properties-picture.ts";
 import type { Register } from "./registrations.ts";
 
 const DEFAULT_SELECTOR = [{ language: "svelte" }, { language: "css" }, { language: "scss" }, { language: "less" }];
@@ -25,6 +26,16 @@ export function cssProperties({
     properties: listed
   });
   const diagnostics = registerVarDiagnostics({
+    vscode,
+    selector,
+    properties: listed
+  });
+  const hover = registerVarHover({
+    vscode,
+    selector,
+    properties: listed
+  });
+  const gutter = registerVarGutter({
     vscode,
     selector,
     properties: listed
@@ -59,5 +70,5 @@ export function cssProperties({
       });
     }
   });
-  return vscode.Disposable.from(provider, configuration, changed, completion, diagnostics);
+  return vscode.Disposable.from(provider, configuration, changed, completion, diagnostics, hover, gutter);
 }
