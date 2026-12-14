@@ -13,23 +13,19 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-# The package builds against two repositories checked out beside it: the dev server core (a Cargo path dependency) and
-# pade (a `file:` dependency). SIBLING_TOKEN reads them when they are private
+# The Rust build takes the dev server core from intellij-svelte, checked out beside this repository as a Cargo path
+# dependency. SIBLING_TOKEN reads it when it is private
 env:
   SIBLINGS_OWNER: avi12
 
 jobs:
   javascript:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with:
           path: vscode-svelte
-      - uses: actions/checkout@v7
-        with:
-          repository: ${{ env.SIBLINGS_OWNER }}/pade
-          path: pade
-          token: ${{ secrets.SIBLING_TOKEN || github.token }}
       - uses: oven-sh/setup-bun@v2
       - uses: actions/setup-node@v7
         with:
@@ -46,8 +42,27 @@ jobs:
         working-directory: vscode-svelte
       - run: bun run pack
         working-directory: vscode-svelte
+      - name: Type-check every example
+        shell: bash
+        working-directory: vscode-svelte
+        run: |
+          for example in examples/*/; do
+            (cd "$example" && bun run check) || exit 1
+          done
+
+  secrets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   rust:
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:

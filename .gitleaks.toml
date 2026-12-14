@@ -1,0 +1,8 @@
+title = "vscode-svelte"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "A made-up identifier in a test fixture of the contract reader, not a credential"
+paths = ['''tooling/contract/signal/reader\.json''']
