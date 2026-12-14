@@ -42,7 +42,7 @@ export function varSite({ text, path, offset }: { text: string; path: string; of
  * features that point at a `var()`: a gutter swatch, a hover, an inline hint, a diagnostic.
  *
  * @example
- *   export const markers = defineLineMarkers({
+ *   export default defineLineMarkers({
  *     filePatterns: ["*.svelte", "*.css"],
  *     run: ({ text, path }) =>
  *       cssVarReferences({ text, path, properties: TOKENS }).flatMap(({ start, picture }) =>

@@ -65,7 +65,7 @@ export function varValueHint(property: HintedProperty) {
  * so the hint, the swatch and the type-fit read the plugin's one list of custom properties.
  *
  * @example
- *   export const inlays = defineInlays({
+ *   export default defineInlayHints({
  *     filePatterns: ["*.svelte", "*.css"],
  *     run: ({ text, path }) => cssVarValueInlays({ text, path, properties: TOKENS, isEnabled: settings.isHintsOn })
  *   });
@@ -73,7 +73,7 @@ export function varValueHint(property: HintedProperty) {
  * @param options.path - The file's path.
  * @param options.properties - The custom properties the plugin defines.
  * @param options.isEnabled - The plugin's setting for these hints; left out, they show.
- * @returns Text inlays for `defineInlays`.
+ * @returns Text inlays for `defineInlayHints`.
  */
 export function cssVarValueInlays({
   text,

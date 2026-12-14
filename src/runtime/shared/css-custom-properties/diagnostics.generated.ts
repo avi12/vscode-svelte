@@ -14,7 +14,7 @@ function typeList(types: readonly string[]) {
  * unknown type, a non-standard property and a `var()` inside another function raise nothing.
  *
  * @example
- *   export const diagnostics = defineDiagnostics({
+ *   export default defineDiagnostics({
  *     filePatterns: ["*.svelte", "*.css"],
  *     run: ({ text, path }) => cssVarDiagnostics({ text, path, properties: TOKENS })
  *   });
