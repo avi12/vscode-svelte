@@ -44,8 +44,8 @@ import summary from "./summary.ts";
 ${events}
 events.push("sender ${version}");
 export default defineCommand({
-  command: "${SEND_COMMAND}",
-  callback: () => summary.send({ input: "${url}/summary", tag: "sent" })
+  id: "${SEND_COMMAND}",
+  run: () => summary.send({ input: "${url}/summary", tag: "sent" })
 });
 `,
     summary: (version: number) => `import { defineRequest } from "${define}";

@@ -47,7 +47,7 @@ const FIXTURE: Readonly<Record<string, string>> = {
     type: "module",
     main: "out/extension.cjs"
   }),
-  "vscode-svelte.config.ts": 'export const config = { shippedDependencies: ["template"] };\n',
+  "vscode-svelte.config.ts": 'export default { shippedDependencies: ["template"] };\n',
   // A wrapper of a prebuilt binary, whose own dependency is at another version than the extension's
   [`${STORE}/native/node_modules/native/package.json`]: manifest({
     name: "native",

@@ -1,4 +1,4 @@
-import { type SymbolDoc, SymbolKind } from "vscode-svelte/entrypoint";
+import { type SymbolDoc, SymbolKind } from "vscode-svelte/entrypoints";
 
 /** The type a prop is declared with, by prop name: what a user component would write in its own `$props()`. */
 export const PROP_TYPES: ReadonlyMap<string, string> = new Map([["glyph", "GlyphInput"]]);

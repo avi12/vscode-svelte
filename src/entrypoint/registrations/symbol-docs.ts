@@ -1,8 +1,9 @@
 // The entrypoint that documents the symbols an extension adds: one table per symbol, shown by the hover and by the
 // documentation of the completion row alike, in every language of the files the selector matches
-import type { DocumentSelector, ExtensionContext, TextDocument } from "vscode";
+import type { ExtensionContext, TextDocument } from "vscode";
 
 import { EntrypointKind } from "#entrypoint/kinds.ts";
+import { ALL_DOCUMENTS, type FileTargets, selectorOf } from "#entrypoint/targets.ts";
 import { SymbolKind } from "#runtime/entrypoints/symbol-docs/locate.generated.ts";
 import type { SymbolContext as LocatedSymbol } from "#runtime/entrypoints/symbol-docs/locate.generated.ts";
 
@@ -97,9 +98,7 @@ export interface SymbolDocsController {
 }
 
 /** The symbols to document, and where. */
-export interface SymbolDocsRegistration {
-  /** The documents to document symbols in, such as `["svelte", "css", "scss", "less", "typescript", "javascript"]`. */
-  selector: DocumentSelector;
+export interface SymbolDocsRegistration extends FileTargets {
   /** The symbols that are listed, by kind and name. */
   symbols?: readonly SymbolDoc[];
   /** Resolvers for the symbols that are computed from a table, tried when no listed symbol matches. */
@@ -152,9 +151,14 @@ export interface SymbolDocsRegistration {
  *   symbols: [{ kind: SymbolKind.CSS_PROPERTY, name: "-x-y", description: "Does y.", url: "https://x.dev/y" }]
  * });
  */
-export function defineSymbolDocs(registration: SymbolDocsRegistration) {
+export function defineSymbolDocs({ filePatterns, languages, ...registration }: SymbolDocsRegistration) {
   return {
     ...registration,
+    selector:
+      selectorOf({
+        filePatterns,
+        languages
+      }) ?? ALL_DOCUMENTS,
     kind: EntrypointKind.SYMBOL_DOCS
   } as const;
 }

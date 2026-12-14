@@ -7,7 +7,6 @@ import type {
   DebugConfigurationProviderTriggerKind,
   DecorationInstanceRenderOptions,
   DecorationRenderOptions,
-  DocumentSelector,
   Event,
   ExtensionContext,
   lm,
@@ -27,6 +26,7 @@ import type {
 } from "vscode";
 
 import { EntrypointKind } from "#entrypoint/kinds.ts";
+import { ALL_DOCUMENTS, type FileTargets, selectorOf } from "#entrypoint/targets.ts";
 
 import type { defineCssProperties } from "./css-properties.ts";
 import type { defineCursors } from "./cursors.ts";
@@ -116,7 +116,7 @@ export interface StatusBarItemRegistration {
   /** The item's id, which VS Code lists in the status bar's context menu. */
   id: string;
   /** The item's name there. */
-  name: string;
+  title: string;
   alignment?: StatusBarAlignment;
   priority?: number;
   text?: string;
@@ -204,9 +204,7 @@ export interface EditorPreviewsController {
 }
 
 /** What to draw inside the editors of some documents. */
-export interface EditorPreviewsRegistration<State = undefined> {
-  /** The documents to draw in, such as `"css"` or `{ pattern: "**\/*.json" }`. */
-  selector: DocumentSelector;
+export interface EditorPreviewsRegistration<State = undefined> extends FileTargets {
   /**
    * The decoration types, each VS Code's `DecorationRenderOptions` (gutter icons, whole-line backgrounds, overview
    * ruler marks, borders, light and dark variants...), by name. `"default"` is an empty one unless given.
@@ -267,7 +265,7 @@ export function defineTerminalLinkProvider(registration: TerminalLinkRegistratio
 }
 
 /** An entrypoint that decorates files in the explorer, the tabs and the search results. */
-export function defineFileDecorationProvider(registration: FileDecorationRegistration) {
+export function defineFileDecorations(registration: FileDecorationRegistration) {
   return {
     ...registration,
     kind: EntrypointKind.FILE_DECORATION_PROVIDER
@@ -339,15 +337,16 @@ export function defineCommentController(registration: CommentControllerRegistrat
 }
 
 /** An entrypoint that shows one status bar item. */
-export function defineStatusBarItem(registration: StatusBarItemRegistration) {
+export function defineStatusBarItem({ title, ...rest }: StatusBarItemRegistration) {
   return {
-    ...registration,
+    ...rest,
+    name: title,
     kind: EntrypointKind.STATUS_BAR_ITEM
   } as const;
 }
 
 /** An entrypoint that creates one text editor decoration type. */
-export function defineDecorationType(registration: DecorationTypeRegistration) {
+export function defineDecorations(registration: DecorationTypeRegistration) {
   return {
     ...registration,
     kind: EntrypointKind.DECORATION_TYPE
@@ -358,9 +357,18 @@ export function defineDecorationType(registration: DecorationTypeRegistration) {
  * An entrypoint that draws previews inside the editor: icons, color squares, images and hovers beside the text they
  * belong to, kept up to date as the user types.
  */
-export function defineEditorPreviews<State = undefined>(registration: EditorPreviewsRegistration<State>) {
+export function defineEditorPreviews<State = undefined>({
+  filePatterns,
+  languages,
+  ...registration
+}: EditorPreviewsRegistration<State>) {
   return {
     ...registration,
+    selector:
+      selectorOf({
+        filePatterns,
+        languages
+      }) ?? ALL_DOCUMENTS,
     kind: EntrypointKind.EDITOR_PREVIEWS
   } as const;
 }
@@ -392,7 +400,7 @@ export function defineLanguageModelChatProvider(registration: LanguageModelChatR
 /** What a function of this module makes. */
 export type PlatformEntrypoint = ReturnType<
   | typeof defineTerminalLinkProvider
-  | typeof defineFileDecorationProvider
+  | typeof defineFileDecorations
   | typeof defineDebugAdapterDescriptorFactory
   | typeof defineDebugConfigurationProvider
   | typeof defineDebugAdapterTrackerFactory
@@ -402,7 +410,7 @@ export type PlatformEntrypoint = ReturnType<
   | typeof defineSourceControl
   | typeof defineCommentController
   | typeof defineStatusBarItem
-  | typeof defineDecorationType
+  | typeof defineDecorations
   | typeof defineEditorPreviews
   | typeof defineSurround
   | typeof defineCssProperties

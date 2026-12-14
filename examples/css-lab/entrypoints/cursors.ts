@@ -1,4 +1,4 @@
-import { defineCursors } from "vscode-svelte/entrypoint";
+import { defineCursors } from "vscode-svelte/entrypoints";
 
 const BRUSH_TIP_X = 2;
 const BRUSH_TIP_Y = 14;

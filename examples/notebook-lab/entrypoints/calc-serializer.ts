@@ -1,5 +1,5 @@
 import { NotebookCellData, NotebookCellKind, NotebookData } from "vscode";
-import { defineNotebookSerializer } from "vscode-svelte/entrypoint";
+import { defineNotebookSerializer } from "vscode-svelte/entrypoints";
 
 import { formatCalc, parseCalc } from "@/utils/calc.ts";
 import { NOTEBOOK_TYPE } from "@/utils/ids.ts";

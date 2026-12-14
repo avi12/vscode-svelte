@@ -8,7 +8,7 @@ const BUNDLE = `${FOLDER}/bundle.l10n.${DISPLAY_LANGUAGE}.json`;
 const COMMAND_ID = "hot.words";
 
 const SOURCE = `import { env, l10n } from "vscode";
-import { defineCommand } from "vscode-svelte/entrypoint";
+import { defineCommand } from "vscode-svelte/entrypoints";
 
 export default defineCommand({
   command: "${COMMAND_ID}",

@@ -1,4 +1,4 @@
-import type { SurroundComponent } from "vscode-svelte/entrypoint";
+import type { SurroundComponent } from "vscode-svelte/entrypoints";
 
 /** The components a selection can be surrounded with; the ones with `importFrom` also get their import. */
 export const COMPONENTS: readonly SurroundComponent[] = [

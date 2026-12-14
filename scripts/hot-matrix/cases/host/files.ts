@@ -6,7 +6,7 @@ import { COMMAND } from "#matrix/fixtures/ids.ts";
 import { edit, run, versioned } from "./shared.ts";
 
 function addedModule(version: string) {
-  return `import { defineCommand } from "vscode-svelte/entrypoint";
+  return `import { defineCommand } from "vscode-svelte/entrypoints";
 
 export default defineCommand({ command: "${COMMAND.ADDED}", callback: () => "${version}" });
 `;

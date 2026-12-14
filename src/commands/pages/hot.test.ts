@@ -107,7 +107,7 @@ function extension({ context, port }: { context: TestContext; port: number }) {
 
   const files = {
     ...FILES,
-    "vscode-svelte.config.ts": `export const config = { port: ${port} };`
+    "vscode-svelte.config.ts": `export default { dev: { server: { port: ${port} } } };`
   };
   for (const [file, content] of Object.entries(files)) {
     write({

@@ -1,4 +1,4 @@
-import { defineViewContainer } from "vscode-svelte/entrypoint";
+import { defineViewContainer } from "vscode-svelte/entrypoints";
 
 import { VIEW_CONTAINER } from "@/utils/ids.ts";
 

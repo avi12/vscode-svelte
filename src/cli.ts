@@ -19,7 +19,7 @@ const USAGE = [
   "       vscode-svelte <dev|install> [--enable-proposed-api]   (consent: list the extension in VS Code's argv.json)",
   `       vscode-svelte test [--tests <file, default ${DEFAULT_TESTS_FILE}>] [--vscode-version <version>]`,
   "                         [--workspace <folder or file>] [--web] [-- <runner arguments>]",
-  "       vscode-svelte package [<vsce package arguments>]",
+  "       vscode-svelte zip [<vsce package arguments>]",
   "       vscode-svelte publish [--registry <marketplace|openvsx|both>] [--target <target>...] [<vsce publish arguments>]"
 ].join("\n");
 const ROOT = process.cwd();
@@ -95,7 +95,7 @@ const COMMANDS = {
     options: [OPTION.TESTS, OPTION.VSCODE_VERSION, OPTION.WEB, OPTION.WORKSPACE],
     takesArguments: true
   },
-  package: {
+  zip: {
     run: packageCommand,
     options: [],
     takesArguments: true,

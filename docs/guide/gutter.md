@@ -12,7 +12,7 @@ newer one was asked for is dropped, so a slow `run` never paints over a newer on
 
 ## Icons
 
-`defineMarkers` (and the title bar) take one icon model, `Icon`, from `vscode-svelte/entrypoint`:
+`defineMarkers` (and the title bar) take one icon model, `Icon`, from `vscode-svelte/entrypoints`:
 
 | Shape                                                 | Drawn as                                                   |
 | ----------------------------------------------------- | ---------------------------------------------------------- |

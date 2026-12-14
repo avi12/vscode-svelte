@@ -101,7 +101,7 @@ async function plugins(context: Context) {
   await nameHostConfig(context);
   await context.fixture.write({
     name: PLUGIN_ENTRY,
-    text: `import { defineCommand } from "vscode-svelte/entrypoint";
+    text: `import { defineCommand } from "vscode-svelte/entrypoints";
 
 import word from "virtual:matrix-word";
 
@@ -170,7 +170,7 @@ import.meta.hot?.accept();
   });
   await context.fixture.write({
     name: HOST_ENTRY,
-    text: `import { defineCommand } from "vscode-svelte/entrypoint";
+    text: `import { defineCommand } from "vscode-svelte/entrypoints";
 
 import "../utils/hot-value.ts";
 
@@ -206,7 +206,7 @@ async function hostSide(context: Context) {
   await nameHostConfig(context);
   await context.fixture.write({
     name: HOST_ENTRY,
-    text: `import { defineCommand } from "vscode-svelte/entrypoint";
+    text: `import { defineCommand } from "vscode-svelte/entrypoints";
 
 import { ALIASED } from "~shared/name.ts";
 

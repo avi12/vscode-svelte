@@ -1,6 +1,6 @@
 import { Hover, MarkdownString } from "vscode";
 import { resolveDocLinks } from "vscode-svelte/doc-links";
-import { defineHoverProvider } from "vscode-svelte/entrypoint";
+import { defineHoverProvider } from "vscode-svelte/entrypoints";
 
 import { VENDOR_PAGES } from "@/utils/links.ts";
 

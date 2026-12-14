@@ -1,4 +1,4 @@
-import { defineWebviewViewProvider } from "vscode-svelte/entrypoint";
+import { defineWebviewViewProvider } from "vscode-svelte/entrypoints";
 
 import { RADAR_VIEW, VIEW_CONTAINER } from "@/utils/ids.ts";
 import { createRadarView } from "@/utils/radar-view.ts";

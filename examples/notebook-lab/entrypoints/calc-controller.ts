@@ -1,5 +1,5 @@
 import { NotebookCellOutput, NotebookCellOutputItem } from "vscode";
-import { defineNotebookController } from "vscode-svelte/entrypoint";
+import { defineNotebookController } from "vscode-svelte/entrypoints";
 
 import { evaluate } from "@/utils/calc.ts";
 import { CONTROLLER_ID, NOTEBOOK_TYPE } from "@/utils/ids.ts";

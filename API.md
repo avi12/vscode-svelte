@@ -41,14 +41,14 @@ A file with a further dot (`x.test.ts`) is no entrypoint. Two entrypoints may no
 ## Configuration
 
 ```ts
-import { defineConfig } from "vscode-svelte";
+import { defineConfig } from "vscode-svelte/config";
 
-export const config = defineConfig({
-  port: 5174
+export default defineConfig({
+  dev: { server: { port: 5174 } }
 });
 ```
 
-Keys, all optional: `port` (5173, up to 65535), `pagesConfigFile`, `hostConfigFile`, `rootAlias` (`true`),
+Keys, all optional: `dev.server.port` (5173, up to 65535), `vite.pages`, `vite.host`, `rootAlias` (`true`),
 `shippedDependencies` (`[]`), `remote` (off), `lazyActivation` (`false`: `dev` activates by the extension's events, as
 the published one does, rather than in every window); an unknown key is an error. The export is the named `config`
 
@@ -64,7 +64,7 @@ or tunnel) off a trusted network. A proxy must strip its base path before forwar
 Changing `remote` restarts that server; open pages reconnect without reloading. The host server (`vscode-hot`) and the
 relay talk over pipes only and listen on no port.
 
-### What `build` leaves to `hostConfigFile`
+### What `build` leaves to `vite.host`
 
 - Minifying is the default; `build: { minify: false }` there keeps the class and function names some libraries read
   (server and worker bundles too)
@@ -97,30 +97,30 @@ beside the bundle (`out/node_modules` for `out/extension.cjs`, `out/servers` and
   (use `public/`). While `dev` runs, server and worker bundles require such a package from where it is installed
 
 Also, for tooling: `devConfigSchema` (the Zod schema), the type `DevConfig`, `CONFIG_FILE` (the file's name),
-`ConfiguredExtension` (`{ root, config }`), and from it `pagesConfigFile` and `hostConfigFile` (absolute path or `false`)
+`ConfiguredExtension` (`{ root, config }`), and from it `pagesConfigFile` and `hostConfigFile` (functions; absolute path or `false`)
 and `pagesOrigin(config)`
 
-## Host entrypoints (`vscode-svelte/entrypoint`)
+## Host entrypoints (`vscode-svelte/entrypoints`)
 
 Each entrypoint file has one default export made by one of these
 
 ```ts
 import { window } from "vscode";
-import { defineCommand } from "vscode-svelte/entrypoint";
+import { defineCommand } from "vscode-svelte/entrypoints";
 
 export default defineCommand({
-  command: "myExtension.greet",
-  callback: () => window.showInformationMessage("Hello")
+  id: "myExtension.greet",
+  run: () => window.showInformationMessage("Hello")
 });
 ```
 
 | Function                            | Argument                                                   |
 | ----------------------------------- | ---------------------------------------------------------- |
-| `defineExtension`                   | `{ activate(context), deactivate?() }`                     |
-| `defineCommand`                     | `{ command, callback, thisArg?, title?, … }`               |
+| `defineBackground`                  | `{ main(context), onStop?() }`                             |
+| `defineCommand`                     | `{ id, run, shortcut?, thisArg?, title?, … }`              |
 | `defineWebviewViewProvider`         | `{ viewId, createProvider(context), options?, view? }`     |
 | `defineCustomEditorProvider`        | `{ viewType, createProvider(context), options?, editor? }` |
-| `defineTreeDataProvider`            | `{ viewId, createProvider, options?, onTreeView?, view? }` |
+| `defineTreeView`                    | `{ viewId, createProvider, options?, onTreeView?, view? }` |
 | `defineWebviewPanelSerializer`      | `{ viewType, createSerializer }`                           |
 | `defineUriHandler`                  | `{ createHandler }`                                        |
 | `defineTextDocumentContentProvider` | `{ scheme, createProvider }`                               |
@@ -136,12 +136,12 @@ Each `create…` function gets the `context` and answers what the VS Code functi
 names is hand-written in `package.json` unless it is declared in code (below), and `dev` says which one is missing (see
 [The manifest](#the-manifest))
 
-What `defineExtension`'s `activate` returns is the extension's `exports`, as it is when only one entrypoint returns a
+What `defineBackground`'s `main` returns is the extension's `exports`, as it is when only one entrypoint returns a
 value; several must each return a plain object, and a key two of them export is an error. In `dev` other extensions get a
 stand-in that forwards to the newest version (a stored method keeps the old code). A change to a primitive, or between a
 function and an object, needs no reload: their next read of `exports` gets it, while a stored object silently loses its
 methods. A markdown preview plugin is
-`activate: () => ({ extendMarkdownIt: md => md.use(plugin) })` with `"markdown.markdownItPlugins": true` contributed;
+`main: () => ({ extendMarkdownIt: md => md.use(plugin) })` with `"markdown.markdownItPlugins": true` contributed;
 `dev` swaps it, also when the contribution is added or removed, and refreshes the previews.
 
 `<name>.node.ts` and `<name>.web.ts` (or `<name>/index.node.ts`, `index.web.ts`) run only in the desktop or remote
@@ -154,20 +154,20 @@ Declare these in code, and `build` and `dev` write them into `package.json`.
 ```ts
 // entrypoints/greet.ts
 export default defineCommand({
-  command: "sample.greet",
+  id: "sample.greet",
   title: "Greet",
   category: "Sample",
-  keybinding: "ctrl+alt+g",
+  shortcut: "Ctrl+Alt+G",
   icon: "$(refresh)",
   menus: { "view/title": { when: "view == sample.tree", group: "navigation" } },
-  callback: () => {}
+  run: () => {}
 });
 
 // entrypoints/container.ts
 export default defineViewContainer({ id: "sample", title: "Sample", icon: "$(beaker)", location: "activitybar" });
 
 // entrypoints/tree.ts
-export default defineTreeDataProvider({
+export default defineTreeView({
   viewId: "sample.tree",
   view: { name: "Tree", container: "sample" },
   createProvider
@@ -187,7 +187,7 @@ export default defineSettings({
 - `icon` (a path or `$(codicon)`, or `{ light, dark }`) joins the command's entry; `menus` writes
   `contributes.menus`: by menu id (`Menu`: `commandPalette`, `view/title`, `view/item/context`, `editor/title`,
   `editor/context`, `explorer/context`, …) a `{ when?, group? }` or a list of them
-- `view` on `defineTreeDataProvider` and `defineWebviewViewProvider` (`{ name, container, icon?, when?,
+- `view` on `defineTreeView` and `defineWebviewViewProvider` (`{ name, container, icon?, when?,
   contextualTitle?, visibility? }`, the type `View`) writes `contributes.views[container]`, a webview view with
   `type: "webview"`. VS Code's own containers (`BuiltInViewContainer`: `explorer`, `scm`, `debug`, `test`, `remote`)
   need no declaration; `defineViewContainer({ id, title, icon, location })` (`ViewContainerLocation`: `activitybar`,
@@ -211,8 +211,8 @@ More kinds, each the VS Code function it is named after (arguments as in the tab
 | ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
 | `defineHoverProvider`, `defineCompletionItemProvider`, `defineCodeActionsProvider`, … 31 `define<Feature>Provider` | `{ selector, createProvider(context), extra? }`                                                                                        |
 | `defineWorkspaceSymbolProvider`                                                                                    | `{ createProvider }`                                                                                                                   |
-| `defineTerminalLinkProvider`, `defineFileDecorationProvider`                                                       | `{ createProvider }`                                                                                                                   |
-| `defineDecorationType`, `defineStatusBarItem`                                                                      | `{ options, onDecorationType }`, `{ id, name, text, …, onItem? }`                                                                      |
+| `defineTerminalLinkProvider`, `defineFileDecorations`                                                              | `{ createProvider }`                                                                                                                   |
+| `defineDecorations`, `defineStatusBarItem`                                                                         | `{ options, onDecorationType }`, `{ id, name, text, …, onItem? }`                                                                      |
 | `defineEditorPreviews`                                                                                             | `{ selector, types?, setup?(context), find(document, { context, editors, state }), onDidChange?, hasHover?, isEnabled?, onPreviews? }` |
 | `defineSurround`                                                                                                   | `{ selector?, components(document, { context, range }), insertImport? }`                                                               |
 | `defineCssProperties`                                                                                              | `{ selector?, properties, hasValueHints? }`                                                                                            |
@@ -280,7 +280,7 @@ answers, and a test run in progress is run again by the new handler, so both sho
 
 ```ts
 import { workspace } from "vscode";
-import { defineEventListener } from "vscode-svelte/entrypoint";
+import { defineEventListener } from "vscode-svelte/entrypoints";
 
 export default defineEventListener({
   getEvent: () => workspace.onDidSaveTextDocument,
@@ -348,7 +348,7 @@ name, for an `editor.setDecorations` of one's own)
 
 ```ts
 import { commands } from "vscode";
-import { defineEditorPreviews } from "vscode-svelte/entrypoint";
+import { defineEditorPreviews } from "vscode-svelte/entrypoints";
 
 export default defineEditorPreviews({
   selector: "typescript",
@@ -379,7 +379,7 @@ the paths inside `url()`, so the entrypoint adds no completion
 `image` is a path from the extension's folder, or an absolute one
 
 ```ts
-import { defineCursors } from "vscode-svelte/entrypoint";
+import { defineCursors } from "vscode-svelte/entrypoints";
 
 export default defineCursors({
   cursors: { "grab-brush": { image: "media/brush.cur", hotspot: { x: 2, y: 30 } } }
@@ -408,7 +408,7 @@ isDefault })`, which answers the `{ offset, text }` to insert (`SurroundInsert`)
 the only insert then
 
 ```ts
-import { defineSurround } from "vscode-svelte/entrypoint";
+import { defineSurround } from "vscode-svelte/entrypoints";
 
 export default defineSurround({
   components: document => componentsOf(document),
@@ -433,7 +433,7 @@ setting switches the hints with no reload; the hints are asked for again when an
 | `hasValueHints`    | `boolean \| (context) => boolean`                         | `true`                                       |
 
 ```ts
-import { defineCssProperties } from "vscode-svelte/entrypoint";
+import { defineCssProperties } from "vscode-svelte/entrypoints";
 
 export default defineCssProperties({
   properties: [{ name: "--corner-radius", syntax: "<length>", light: "4px" }]
@@ -512,7 +512,7 @@ written once, as a `SymbolDoc`, and that one entry is the hover and the document
   whole file is; without one, `<style>` and `<script>` blocks are read as their languages and the rest as markup
 
 ```ts
-import { defineSymbolDocs, SymbolKind } from "vscode-svelte/entrypoint";
+import { defineSymbolDocs, SymbolKind } from "vscode-svelte/entrypoints";
 
 export default defineSymbolDocs({
   selector: ["svelte", "css", "typescript"],
@@ -529,13 +529,13 @@ documentation of the Svelte server's rows is an addition of this side, and `sele
 `swapMemory(name)` hands plain data from one hot swap to the next
 
 ```ts
-import { defineExtension, swapMemory } from "vscode-svelte/entrypoint";
+import { defineBackground, swapMemory } from "vscode-svelte/entrypoints";
 
 const memory = swapMemory("myExtension.visits");
 let visits = 0;
 
-export default defineExtension({
-  activate({ subscriptions }) {
+export default defineBackground({
+  main({ subscriptions }) {
     const kept = memory.take();
     visits = typeof kept === "number" ? kept : 0;
     subscriptions.push({ dispose: () => memory.keep(visits) });
@@ -543,7 +543,7 @@ export default defineExtension({
 });
 ```
 
-Types: `Extension`, `Command`, `WebviewViewRegistration`, `CustomEditorRegistration`, `CustomTextEditorRegistration`,
+Types: `BackgroundOptions`, `CommandOptions`, `TextEditorCommandOptions`, `Command`, `WebviewViewRegistration`, `CustomEditorRegistration`, `CustomTextEditorRegistration`,
 `CustomReadonlyEditorRegistration` are the arguments above; `Entrypoint` is what a file may export by default;
 `EntrypointKind` names the kinds
 
@@ -616,7 +616,7 @@ LinkTarget[], menu?: { title, run(GutterClick) }[], alignment?: GutterAlignment 
 (`{ title, run }`), `GutterAlignmentValue` (`center`, `fit`, `fill`) and `GlyphIcon` (`{ glyph }` of the shared `Icon`)
 
 ```ts
-import { defineMarkers } from "vscode-svelte/entrypoint";
+import { defineMarkers } from "vscode-svelte/entrypoints";
 
 export default defineMarkers({
   run: () => [{ line: 0, icon: "$(bug)", tooltip: "Starts here", onClick: ({ line }) => console.log(line) }]
@@ -648,7 +648,7 @@ makes an entrypoint whose handler gets each response, in the version that runs w
 
 ```ts
 // entrypoints/summary.ts
-import { defineRequest } from "vscode-svelte/entrypoint";
+import { defineRequest } from "vscode-svelte/entrypoints";
 
 export default defineRequest<{ title: string }>({
   id: "summary",
@@ -1081,11 +1081,11 @@ What VS Code can do is under the web's own API: a web standard where one fits (`
 else `chrome.*`. Everything else is VS Code's own, as `vscode`
 
 ```ts
-import { defineExtension } from "vscode-svelte/entrypoint";
+import { defineBackground } from "vscode-svelte/entrypoints";
 import { createWeb } from "vscode-svelte/web";
 
-export default defineExtension({
-  activate(context) {
+export default defineBackground({
+  main(context) {
     const { chrome, navigator } = createWeb({ context });
     chrome.alarms.onAlarm.addListener(({ name }) => void navigator.clipboard.writeText(name));
   }
@@ -1307,7 +1307,7 @@ beyond `vscode-svelte.config.ts`, and each installer is called from the project'
 | Command                 | Options                                                                                           | Does                                                        |
 | ----------------------- | ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
 | `vscode-svelte test`    | `--tests <file>`, `--vscode-version <version>`, `--workspace <folder>`, `--web`, `-- <arguments>` | Builds, then runs the tests in an isolated VS Code          |
-| `vscode-svelte package` | `-- <vsce package arguments>`                                                                     | Builds, then runs `vsce package --no-dependencies`          |
+| `vscode-svelte zip`     | `-- <vsce package arguments>`                                                                     | Builds, then runs `vsce package --no-dependencies`          |
 | `vscode-svelte publish` | `--registry <marketplace\|openvsx\|both>`, `--target <target>...`, `<vsce publish arguments>`     | Builds, then publishes with `vsce` and, by registry, `ovsx` |
 
 ### Publishing
@@ -1351,7 +1351,7 @@ export default defineTypeScriptPlugin({
   replaces; also `getExternalFiles` and `onConfigurationChanged`
 - Import `typescript` for types only; use the one `create` is given
 - `build` writes `node_modules/<name>/` and `contributes.typescriptServerPlugins`
-- Package with `vscode-svelte package` (or `publish`): `vsce` alone leaves `node_modules` out, so these add the plugin
+- Package with `vscode-svelte zip` (or `publish`): `vsce` alone leaves `node_modules` out, so these add the plugin
 - `dev` swaps an edit into the running tsserver: what `create` changed on `info.languageServiceHost` (its methods, and
   flags it set to `true`) is put back, then `create` runs again
 - Under `dev` the plugins sit behind one proxy plugin, so adding, removing or changing one does not restart tsserver,
@@ -1555,7 +1555,7 @@ never reloads an open page. Vite only builds, and runs the pages' plugins for `v
 - A changed `svelte.config.*`, preprocessor partial or tsconfig `paths` swaps into the open pages; an edit of the pages'
   Vite config starts their server anew, which they take without a reload
 
-- `hostConfigFile` is honoured as the pages' config is: `dev` evaluates it in Node and hands `vscode-hot` its
+- `vite.host` is honoured as the pages' config is: `dev` evaluates it in Node and hands `vscode-hot` its
   `resolve.alias` and `define` as plain data (oxc's global defines; bundled page dependencies get them too); a
   key dev cannot honour is refused naming it. An `import.meta.glob` pattern may start with an
   alias

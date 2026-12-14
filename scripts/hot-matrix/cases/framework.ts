@@ -90,7 +90,7 @@ function runtimeModule({ change, file }: { change: string; file: string }) {
 
 /** An entrypoint of the swap case's own, answering `version`. */
 function swapEntry(version: string) {
-  return `import { defineCommand } from "vscode-svelte/entrypoint";
+  return `import { defineCommand } from "vscode-svelte/entrypoints";
 
 export default defineCommand({ command: "${COMMAND.ADDED}", callback: () => "${version}" });
 `;

@@ -1,7 +1,7 @@
 // The fixture's host modules. Each answers with a version the cases bump, and traces how often it started
 import { COMMAND, FIXTURE } from "./ids.ts";
 
-const DEFINE = 'from "vscode-svelte/entrypoint";';
+const DEFINE = 'from "vscode-svelte/entrypoints";';
 
 /** One file per entry, by its path in the extension folder. */
 export const hostFiles: Record<string, string> = {
@@ -51,11 +51,11 @@ export default defineCommand({
 void commands;
 `,
   "entrypoints/bystander.ts": `import { window, workspace } from "vscode";
-import { defineExtension } ${DEFINE}
+import { defineBackground } ${DEFINE}
 
 import { trace } from "@/utils/trace.ts";
 
-export default defineExtension({
+export default defineBackground({
   activate({ subscriptions }) {
     trace("bystander");
     subscriptions.push(window.createOutputChannel("Bystander"), workspace.onDidOpenTextDocument(() => {}));
@@ -113,9 +113,9 @@ export default defineTestController({
 });
 `,
   "entrypoints/tree.ts": `import { TreeItem } from "vscode";
-import { defineTreeDataProvider } ${DEFINE}
+import { defineTreeView } ${DEFINE}
 
-export default defineTreeDataProvider({
+export default defineTreeView({
   viewId: "${FIXTURE.TREE_VIEW}",
   createProvider: () => ({ getChildren: () => ["tree-v1"], getTreeItem: (label: string) => new TreeItem(label) })
 });
@@ -204,9 +204,9 @@ import { once } from "node:events";
 import { Worker } from "node:worker_threads";
 
 import { commands } from "vscode";
-import { defineExtension } ${DEFINE}
+import { defineBackground } ${DEFINE}
 
-export default defineExtension({
+export default defineBackground({
   activate({ subscriptions, asAbsolutePath }) {
     subscriptions.push(
       commands.registerCommand("${COMMAND.SERVER}", () =>

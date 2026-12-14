@@ -21,7 +21,7 @@ const COMMAND_WORDS = ["Declared-v1", "Declared-v2", "ctrl+alt+j", "ctrl+alt+k",
 /** What the second case writes. */
 const VIEW_WORDS = ["DeclaredView-v1", "DeclaredView-v2", MENU_TITLE, `view == ${VIEW_ID}`];
 
-const COMMAND_SOURCE = `import { defineCommand } from "vscode-svelte/entrypoint";
+const COMMAND_SOURCE = `import { defineCommand } from "vscode-svelte/entrypoints";
 
 export default defineCommand({
   command: "${COMMAND_ID}",
@@ -30,7 +30,7 @@ export default defineCommand({
   callback: () => {}
 });
 `;
-const SETTINGS_SOURCE = `import { defineSettings } from "vscode-svelte/entrypoint";
+const SETTINGS_SOURCE = `import { defineSettings } from "vscode-svelte/entrypoints";
 import * as z from "zod";
 
 export default defineSettings({
@@ -40,15 +40,15 @@ export default defineSettings({
 `;
 
 const VIEW_SOURCE = `import { TreeItem } from "vscode";
-import { defineTreeDataProvider } from "vscode-svelte/entrypoint";
+import { defineTreeView } from "vscode-svelte/entrypoints";
 
-export default defineTreeDataProvider({
+export default defineTreeView({
   viewId: "${VIEW_ID}",
   view: { name: "DeclaredView-v1", container: "${FIXTURE.CONTAINER}" },
   createProvider: () => ({ getChildren: () => ["declared-row"], getTreeItem: (label: string) => new TreeItem(label) })
 });
 `;
-const MENU_SOURCE = `import { defineCommand } from "vscode-svelte/entrypoint";
+const MENU_SOURCE = `import { defineCommand } from "vscode-svelte/entrypoints";
 
 export default defineCommand({
   command: "hot.declaredMenu",

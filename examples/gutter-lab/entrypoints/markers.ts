@@ -1,13 +1,11 @@
 import { window } from "vscode";
-import { defineMarkers, GutterAlignment } from "vscode-svelte/entrypoint";
+import { defineMarkers, GutterAlignment } from "vscode-svelte/entrypoints";
 
 import { todoOffsets } from "@/utils/scan.ts";
 
 // A marker per `TODO`: a click asks to resolve it; the popup, a CodeLens and the line number's right-click menu reach it
 export default defineMarkers({
-  selector: {
-    language: "markdown"
-  },
+  languages: ["markdown"],
   hasCodeLens: true,
   lineMenuCommand: "gutterLab.lineActions",
   run: document =>

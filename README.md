@@ -17,7 +17,7 @@ in only what changed, never a window reload
 // entrypoints/main/index.ts
 import { window } from "vscode";
 import type { ExtensionContext } from "vscode";
-import { defineExtension } from "vscode-svelte/entrypoint";
+import { defineBackground } from "vscode-svelte/entrypoints";
 import { showPage } from "vscode-svelte/webview";
 
 function activate({ extensionUri, subscriptions }: ExtensionContext) {
@@ -31,7 +31,7 @@ function activate({ extensionUri, subscriptions }: ExtensionContext) {
   );
 }
 
-export default defineExtension({ activate });
+export default defineBackground({ main: activate });
 ```
 
 The page it shows is a Svelte component, mounted by `entrypoints/main/main.ts`

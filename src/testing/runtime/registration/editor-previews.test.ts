@@ -52,7 +52,8 @@ function oneEditor() {
       onDidChangeConfiguration: event
     },
     languages: {
-      match: (selector: string, { languageId }: { languageId: string }) => Number(selector === languageId),
+      match: (selector: { language: string }[], { languageId }: { languageId: string }) =>
+        Number(selector.some(({ language }) => language === languageId)),
       registerHoverProvider(_selector: unknown, provider: { provideHover: (typeof hovers)[number] }) {
         hovers.push(provider.provideHover);
         return disposable;
@@ -71,13 +72,13 @@ function rangeAt(start: number) {
   return Object.assign(JSON.parse(`{ "start": ${start}, "end": ${start + 1} }`), { contains: () => true });
 }
 
-async function drawn({ selector, preview }: { selector: string; preview: Omit<EditorPreview, "range"> }) {
+async function drawn({ language, preview }: { language: string; preview: Omit<EditorPreview, "range"> }) {
   const editor = oneEditor();
   const range = rangeAt(3);
   register({
     vscode: editor.vscode,
     definition: defineEditorPreviews({
-      selector,
+      languages: [language],
       find: () => [
         {
           range,
@@ -94,7 +95,7 @@ async function drawn({ selector, preview }: { selector: string; preview: Omit<Ed
 describe("editor previews", () => {
   it("draws a color as a square before the range", async () => {
     const editor = await drawn({
-      selector: "css",
+      language: "css",
       preview: {
         color: "red"
       }
@@ -104,7 +105,7 @@ describe("editor previews", () => {
 
   it("draws text in the font it names", async () => {
     const editor = await drawn({
-      selector: "css",
+      language: "css",
       preview: {
         text: "A",
         fontFamily: "Icons"
@@ -115,7 +116,7 @@ describe("editor previews", () => {
 
   it("merges the render options of the attachment over what the preview makes, not instead of it", async () => {
     const editor = await drawn({
-      selector: "css",
+      language: "css",
       preview: {
         text: "A",
         renderOptions: {
@@ -135,7 +136,7 @@ describe("editor previews", () => {
     register({
       vscode: editor.vscode,
       definition: defineEditorPreviews({
-        selector: "css",
+        languages: ["css"],
         setup: async () => ({ id: ++made }),
         find(_document, { state }) {
           seen.push(state);
@@ -152,7 +153,7 @@ describe("editor previews", () => {
 
   it("leaves a document the selector does not match", async () => {
     const editor = await drawn({
-      selector: "json",
+      language: "json",
       preview: {
         color: "red"
       }
@@ -162,7 +163,7 @@ describe("editor previews", () => {
 
   it("draws after the range, and on the range itself with the named type", async () => {
     const editor = await drawn({
-      selector: "css",
+      language: "css",
       preview: {
         color: "red",
         placement: "after"
@@ -177,7 +178,7 @@ describe("editor previews", () => {
     register({
       vscode: editor.vscode,
       definition: defineEditorPreviews({
-        selector: "css",
+        languages: ["css"],
         find: () => [
           {
             range: rangeAt(3),
@@ -203,7 +204,7 @@ describe("editor previews", () => {
 
   it("answers the hover of the preview under the pointer", async () => {
     const editor = await drawn({
-      selector: "css",
+      language: "css",
       preview: {
         hover: "**red**"
       }

@@ -8,7 +8,18 @@ test("every key is optional, and the webviews default to Vite's port", () => {
 });
 
 test("webviews are served from the configured port", () => {
-  assert.equal(pagesOrigin(devConfigSchema.parse({ port: 5000 })), "http://localhost:5000");
+  assert.equal(
+    pagesOrigin(
+      devConfigSchema.parse({
+        dev: {
+          server: {
+            port: 5000
+          }
+        }
+      })
+    ),
+    "http://localhost:5000"
+  );
 });
 
 test("an unknown key, such as the former host entry, is rejected", () => {

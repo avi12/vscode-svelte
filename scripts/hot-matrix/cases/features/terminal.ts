@@ -8,7 +8,7 @@ const TERMINAL = "hot-pty";
 
 const SOURCE = `import { spawn } from "node:child_process";
 import { EventEmitter } from "vscode";
-import { defineTerminal } from "vscode-svelte/entrypoint";
+import { defineTerminal } from "vscode-svelte/entrypoints";
 
 import { mark } from "@/utils/trace.ts";
 

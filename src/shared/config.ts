@@ -11,13 +11,19 @@ const DEFAULT_PAGES_CONFIG_FILE = "vite.config.ts";
 const DEFAULT_PORT = 5173;
 const MAX_PORT = 65_535;
 
-/** The shape of the `config` that `vscode-svelte.config.ts` exports; the file and every key are optional. */
+/** The shape of what `vscode-svelte.config.ts` exports by default; the file and every key are optional. */
 export const devConfigSchema = z
   .strictObject({
-    /** The Vite config file of the host modules, relative to the extension folder; omit for Vite's defaults. */
-    hostConfigFile: z.string().optional(),
-    /** The Vite config file of the webviews; `vite.config.ts` when there is one. */
-    pagesConfigFile: z.string().optional(),
+    /** The Vite config files, relative to the extension folder. */
+    vite: z
+      .strictObject({
+        /** The one of the host modules; omit for Vite's defaults. */
+        host: z.string().optional(),
+        /** The one of the webviews; `vite.config.ts` when there is one. */
+        pages: z.string().optional()
+      })
+      .readonly()
+      .prefault({}),
     /** Whether `@/` imports resolve from the extension folder; `false` for an extension that maps `@/` itself. */
     rootAlias: z.boolean().default(true),
     /**
@@ -36,8 +42,19 @@ export const devConfigSchema = z
      * without a `defineSymbolDocs`; an entrypoint that documents HTML symbols brings them too, and nothing is shown twice.
      */
     htmlAttributes: z.boolean().default(true),
-    /** The port the webviews are served from; give each extension you develop at once its own. */
-    port: z.int().min(1).max(MAX_PORT).default(DEFAULT_PORT),
+    /** The development server. */
+    dev: z
+      .strictObject({
+        server: z
+          .strictObject({
+            /** The port the webviews are served from; give each extension you develop at once its own. */
+            port: z.int().min(1).max(MAX_PORT).default(DEFAULT_PORT)
+          })
+          .readonly()
+          .prefault({})
+      })
+      .readonly()
+      .prefault({}),
     /**
      * Has `dev` leave activation to the extension's events, as the published one does, rather than activate it in every
      * window. A changed event applies at the next window reload.
@@ -71,8 +88,8 @@ export type DevConfig = z.infer<typeof devConfigSchema>;
 export const CONFIG_FILE = "vscode-svelte.config.ts";
 
 /** Where the webviews of a configuration are served in development. */
-export function pagesOrigin({ port }: DevConfig) {
-  return `http://localhost:${port}`;
+export function pagesOrigin({ dev }: DevConfig) {
+  return `http://localhost:${dev.server.port}`;
 }
 
 /** An extension folder with its configuration. */
@@ -87,13 +104,13 @@ export interface ConfiguredExtension {
  * webviews' config in the extension folder `root`.
  */
 export function hostConfigFile({ root, config }: ConfiguredExtension) {
-  return config.hostConfigFile === undefined ? false : path.resolve(root, config.hostConfigFile);
+  return config.vite.host === undefined ? false : path.resolve(root, config.vite.host);
 }
 
 /** The Vite config file of the webviews, absolute, or `false` when there is none. */
 export function pagesConfigFile({ root, config }: ConfiguredExtension) {
-  if (config.pagesConfigFile !== undefined) {
-    return path.resolve(root, config.pagesConfigFile);
+  if (config.vite.pages !== undefined) {
+    return path.resolve(root, config.vite.pages);
   }
 
   const file = path.resolve(root, DEFAULT_PAGES_CONFIG_FILE);

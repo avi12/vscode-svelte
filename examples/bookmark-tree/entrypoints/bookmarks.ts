@@ -1,6 +1,6 @@
 import { commands, window } from "vscode";
 import type { ExtensionContext } from "vscode";
-import { defineExtension } from "vscode-svelte/entrypoint";
+import { defineBackground } from "vscode-svelte/entrypoints";
 
 import { createBookmarkTree } from "@/utils/bookmark-tree.ts";
 import { createBookmarks } from "@/utils/bookmarks.ts";
@@ -37,4 +37,4 @@ function activate({ workspaceState, subscriptions }: ExtensionContext) {
   );
 }
 
-export default defineExtension({ activate });
+export default defineBackground({ main: activate });

@@ -127,9 +127,9 @@ const surfaces: Case[] = [
       await context.fixture.write({
         name: "entrypoints/second.ts",
         text: `import { TreeItem } from "vscode";
-import { defineTreeDataProvider } from "vscode-svelte/entrypoint";
+import { defineTreeView } from "vscode-svelte/entrypoints";
 
-export default defineTreeDataProvider({
+export default defineTreeView({
   viewId: "hot.second",
   createProvider: () => ({ getChildren: () => ["second-v1"], getTreeItem: (label: string) => new TreeItem(label) })
 });

@@ -1,9 +1,9 @@
-import { defineSymbolDocs, SymbolKind } from "vscode-svelte/entrypoint";
+import { defineSymbolDocs, SymbolKind } from "vscode-svelte/entrypoints";
 
 import { PROP_TYPES, SYMBOLS, TYPE_DOCS } from "@/utils/docs.ts";
 
 export default defineSymbolDocs({
-  selector: ["svelte", "css"],
+  languages: ["svelte", "css"],
   symbols: SYMBOLS,
   // A prop no symbol above documents is looked up by its declared type
   propType: ({ name }) => PROP_TYPES.get(name),

@@ -1,5 +1,5 @@
 import { Uri } from "vscode";
-import { defineEditorPreviews, type EditorPreview } from "vscode-svelte/entrypoint";
+import { defineEditorPreviews, type EditorPreview } from "vscode-svelte/entrypoints";
 
 import { flagsOf } from "@/utils/document-flags.ts";
 import { FLAG_VALUE, KNOWN_FLAGS } from "@/utils/flags.ts";
@@ -16,9 +16,7 @@ const KNOWN_ICON = Uri.parse(
 
 // A flag icon before each known name, and before each value a square of its state, or a warning sign
 export default defineEditorPreviews({
-  selector: {
-    language: "feature-flags"
-  },
+  languages: ["feature-flags"],
   find: document =>
     flagsOf(document).flatMap(({ name, value, nameRange, valueRange }) => {
       const color = VALUE_COLORS.get(value);

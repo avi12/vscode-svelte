@@ -10,8 +10,8 @@ disposes it and registers it anew. Nothing here needs a window reload
 | `define<Feature>Provider({ selector, createProvider, extra })`, thirty-one of them (see below)                 | [`languages.register<Feature>Provider`][language]                                | `onLanguage:<id>` (generated for a contributed language)             |
 | `defineWorkspaceSymbolProvider({ createProvider })`                                                            | `languages.registerWorkspaceSymbolProvider`                                      | None                                                                 |
 | `defineTerminalLinkProvider({ createProvider })`                                                               | [`window.registerTerminalLinkProvider`][window-api]                              | None                                                                 |
-| `defineFileDecorationProvider({ createProvider })`                                                             | [`window.registerFileDecorationProvider`][window-api]                            | None                                                                 |
-| `defineDecorationType({ options, onDecorationType })`                                                          | [`window.createTextEditorDecorationType`][window-api]                            | None                                                                 |
+| `defineFileDecorations({ createProvider })`                                                                    | [`window.registerFileDecorationProvider`][window-api]                            | None                                                                 |
+| `defineDecorations({ options, onDecorationType })`                                                             | [`window.createTextEditorDecorationType`][window-api]                            | None                                                                 |
 | `defineEditorPreviews({ selector, find, onDidChange })` ([below](./entrypoints.md#previews-inside-the-editor)) | A decoration type and a hover provider                                           | `onLanguage:<id>`                                                    |
 | `defineCursors({ cursors })` ([below](./entrypoints.md#custom-cursors))                                        | A hover provider and a decoration type                                           | `onLanguage:<id>`                                                    |
 | `defineSymbolDocs({ selector, symbols, resolvers })` ([below](./entrypoints.md#documentation-of-symbols))      | A hover provider, and the Svelte server's completion rows enriched               | `onLanguage:<id>`                                                    |
@@ -39,7 +39,7 @@ the provider: the trigger characters of completions, the legend of semantic toke
 is required where VS Code requires it
 
 ```ts
-import { defineCompletionItemProvider } from "vscode-svelte/entrypoint";
+import { defineCompletionItemProvider } from "vscode-svelte/entrypoints";
 
 export default defineCompletionItemProvider({
   selector: "markdown",
@@ -149,12 +149,12 @@ A page asks the host for the same through `vscode-svelte/window`; its `showQuick
 too. Buttons on quick pick rows need a host to stay open, so they are not in `window`
 
 ```ts
-import { defineCommand } from "vscode-svelte/entrypoint";
+import { defineCommand } from "vscode-svelte/entrypoints";
 import { pickValue } from "vscode-svelte/native";
 
 export default defineCommand({
-  command: "demo.pick",
-  callback: () =>
+  id: "demo.pick",
+  run: () =>
     pickValue({
       items: [{ value: 1, label: "Main", iconId: "git-branch", buttons: [{ iconId: "trash", tooltip: "Delete" }] }],
       onButton: ({ item }, controls) => controls.setItems([])

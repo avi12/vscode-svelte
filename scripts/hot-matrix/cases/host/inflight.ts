@@ -33,7 +33,7 @@ const UTILITY_SOURCE = `export const LABEL = "label-v1";\n`;
 const OWNER_SOURCE = `import { createWriteStream } from "node:fs";
 
 import { commands, ProgressLocation, window } from "vscode";
-import { defineExtension } from "vscode-svelte/entrypoint";
+import { defineBackground } from "vscode-svelte/entrypoints";
 
 import { LABEL } from "@/utils/inflight-label.ts";
 
@@ -53,7 +53,7 @@ declare global {
 
 const OWNER = "owner-v1";
 
-export default defineExtension({
+export default defineBackground({
   activate({ subscriptions }) {
     subscriptions.push(
       commands.registerCommand("${COMMAND}", (url: string, file: string) => {

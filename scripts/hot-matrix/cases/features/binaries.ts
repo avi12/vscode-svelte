@@ -37,7 +37,7 @@ const EXPECTED = "native true; wasm a.ts";
 function entrySource(command: string) {
   return `import { getProcessStartTime } from "napi-windows-process-start-time";
 import { SourceMapConsumer } from "source-map";
-import { defineCommand } from "vscode-svelte/entrypoint";
+import { defineCommand } from "vscode-svelte/entrypoints";
 
 const MAP = { version: 3, sources: ["a.ts"], names: [], mappings: "AAAA" };
 

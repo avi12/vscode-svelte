@@ -1,4 +1,4 @@
-import { defineWebviewViewProvider } from "vscode-svelte/entrypoint";
+import { defineWebviewViewProvider } from "vscode-svelte/entrypoints";
 
 import { SWATCHES_VIEW } from "@/utils/ids.ts";
 import { createSwatchesView } from "@/utils/swatches-view.ts";

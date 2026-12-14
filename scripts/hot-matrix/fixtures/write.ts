@@ -20,9 +20,9 @@ const LINKED = {
 };
 
 function devConfig(port: number) {
-  return `import { defineConfig } from "vscode-svelte";
+  return `import { defineConfig } from "vscode-svelte/config";
 
-export const config = defineConfig({ port: ${port} });
+export default defineConfig({ port: ${port} });
 `;
 }
 const VITE_CONFIG = `import { svelte } from "@sveltejs/vite-plugin-svelte";

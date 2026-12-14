@@ -1,6 +1,6 @@
 import { Hover, Range } from "vscode";
 import { cssValuePictures } from "vscode-svelte/css-values";
-import { defineHoverProvider } from "vscode-svelte/entrypoint";
+import { defineHoverProvider } from "vscode-svelte/entrypoints";
 import { previewMarkdown } from "vscode-svelte/markdown";
 
 const SCALE = 3;

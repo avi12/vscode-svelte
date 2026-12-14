@@ -1,4 +1,4 @@
-import { defineWebviewViewProvider } from "vscode-svelte/entrypoint";
+import { defineWebviewViewProvider } from "vscode-svelte/entrypoints";
 import { showPage } from "vscode-svelte/webview";
 
 export default defineWebviewViewProvider({

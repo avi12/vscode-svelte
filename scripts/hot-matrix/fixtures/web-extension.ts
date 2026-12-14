@@ -86,9 +86,9 @@ export async function writeWebExtension({ base, port }: { base: string; port: nu
     files: {
       ...FILES,
       "package.json": `${JSON.stringify(MANIFEST, null, 2)}\n`,
-      "vscode-svelte.config.ts": `import { defineConfig } from "vscode-svelte";
+      "vscode-svelte.config.ts": `import { defineConfig } from "vscode-svelte/config";
 
-export const config = defineConfig({ port: ${port} });
+export default defineConfig({ port: ${port} });
 `
     }
   });

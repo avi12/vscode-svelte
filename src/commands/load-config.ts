@@ -13,6 +13,6 @@ export async function loadConfig(root: string) {
     return devConfigSchema.parse({});
   }
 
-  const { config } = z.object({ config: devConfigSchema }).parse(await import(pathToFileURL(file).href));
+  const { default: config } = z.object({ default: devConfigSchema }).parse(await import(pathToFileURL(file).href));
   return config;
 }

@@ -7,7 +7,7 @@ import type { SurroundComponent } from "#entrypoint/registrations/surround.ts";
 import type { Register } from "./registrations.ts";
 import { importInsert } from "./surround-import.ts";
 
-const DEFAULT_SELECTOR = { language: "svelte" };
+const DEFAULT_SELECTOR = [{ language: "svelte" }];
 const SURROUND_KIND = "surround";
 const SPACES_PER_LEVEL = "  ";
 const TAB = "\t";

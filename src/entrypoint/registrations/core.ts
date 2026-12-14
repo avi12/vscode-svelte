@@ -105,7 +105,7 @@ export interface ChatParticipantRegistration {
 }
 
 /** An entrypoint that creates one tree view over its data provider. */
-export function defineTreeDataProvider<Element>(registration: TreeDataRegistration<Element>) {
+export function defineTreeView<Element>(registration: TreeDataRegistration<Element>) {
   return {
     ...registration,
     kind: EntrypointKind.TREE_DATA_PROVIDER
@@ -194,7 +194,7 @@ export function defineChatParticipant(registration: ChatParticipantRegistration)
 
 /** What a function of this module makes. */
 export type RegistrationEntrypoint = ReturnType<
-  | typeof defineTreeDataProvider<unknown>
+  | typeof defineTreeView<unknown>
   | typeof defineWebviewPanelSerializer
   | typeof defineUriHandler
   | typeof defineTextDocumentContentProvider

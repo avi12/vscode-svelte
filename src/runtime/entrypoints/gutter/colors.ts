@@ -47,7 +47,7 @@ export function formatHex({ red, green, blue, alpha }: Pick<Color, "red" | "gree
   return `#${hex}` as const;
 }
 
-const ALL_FILES = { pattern: "**" };
+const ALL_FILES = [{ pattern: "**" }];
 
 /** Registers an entrypoint that shows colour squares with a picker. */
 export function colors({

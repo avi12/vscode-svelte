@@ -1,5 +1,11 @@
-import { defineConfig } from "vscode-svelte";
+import { defineConfig } from "vscode-svelte/config";
 
-export const config = defineConfig({
-  port: 5178
+const PORT = 5178;
+
+export default defineConfig({
+  dev: {
+    server: {
+      port: PORT
+    }
+  }
 });

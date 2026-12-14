@@ -1,6 +1,6 @@
 import { commands, window } from "vscode";
 import type { ExtensionContext } from "vscode";
-import { defineExtension } from "vscode-svelte/entrypoint";
+import { defineBackground } from "vscode-svelte/entrypoints";
 import { showPage } from "vscode-svelte/webview";
 
 function activate(context: ExtensionContext) {
@@ -19,4 +19,4 @@ function activate(context: ExtensionContext) {
   );
 }
 
-export default defineExtension({ activate });
+export default defineBackground({ main: activate });

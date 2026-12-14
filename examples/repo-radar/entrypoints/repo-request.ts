@@ -1,5 +1,5 @@
 import { window } from "vscode";
-import { defineRequest } from "vscode-svelte/entrypoint";
+import { defineRequest } from "vscode-svelte/entrypoints";
 
 import { publish } from "@/utils/latest.ts";
 import { isRepository } from "@/utils/protocol.ts";

@@ -1,6 +1,6 @@
 import { commands, window } from "vscode";
 import type { ExtensionContext } from "vscode";
-import { defineExtension } from "vscode-svelte/entrypoint";
+import { defineBackground } from "vscode-svelte/entrypoints";
 
 import { createCounterView } from "@/utils/counter-view.ts";
 import { createCounter } from "@/utils/counter.ts";
@@ -22,4 +22,4 @@ function activate(context: ExtensionContext) {
   );
 }
 
-export default defineExtension({ activate });
+export default defineBackground({ main: activate });

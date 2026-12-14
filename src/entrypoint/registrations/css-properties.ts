@@ -1,16 +1,15 @@
 // The entrypoint that tells the framework which CSS custom properties an extension defines: the value each one
 // resolves to is shown as an inlay hint before every `var()` that reads it
-import type { DocumentSelector, ExtensionContext } from "vscode";
+import type { ExtensionContext } from "vscode";
 
 import { EntrypointKind } from "#entrypoint/kinds.ts";
+import { type FileTargets, selectorEntry } from "#entrypoint/targets.ts";
 import type { CssCustomProperty } from "#runtime/shared/css-custom-properties/custom-property.generated.ts";
 
 export type { CssCustomProperty } from "#runtime/shared/css-custom-properties/custom-property.generated.ts";
 
 /** What `defineCssProperties` takes. */
-export interface CssPropertiesRegistration {
-  /** The documents whose `var()`s are read: stylesheets, `<style>` blocks and `style=` attributes in them. */
-  selector?: DocumentSelector;
+export interface CssPropertiesRegistration extends FileTargets {
   /** The custom properties, or a function that lists them anew each time they are asked for. */
   properties: readonly CssCustomProperty[] | ((context: ExtensionContext) => readonly CssCustomProperty[]);
   /**
@@ -30,9 +29,13 @@ export interface CssPropertiesRegistration {
  *   hasValueHints: () => vscode.workspace.getConfiguration("myExtension").get("valueHints", true)
  * });
  */
-export function defineCssProperties(registration: CssPropertiesRegistration) {
+export function defineCssProperties({ filePatterns, languages, ...registration }: CssPropertiesRegistration) {
   return {
     ...registration,
+    ...selectorEntry({
+      filePatterns,
+      languages
+    }),
     kind: EntrypointKind.CSS_PROPERTIES
   } as const;
 }

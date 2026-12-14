@@ -174,7 +174,7 @@ async function registered(options: RegisteredOptions = {}) {
   const disposable = register({
     vscode: fake.vscode,
     definition: defineSymbolDocs({
-      selector: ["svelte", "css"],
+      languages: ["svelte", "css"],
       symbols: SYMBOLS,
       ...options
     }),
@@ -267,7 +267,7 @@ describe("symbol docs", () => {
     register({
       vscode: fake.vscode,
       definition: defineSymbolDocs({
-        selector: "css",
+        languages: ["css"],
         symbols: [
           {
             kind: SymbolKind.CSS_VALUE,
@@ -358,7 +358,7 @@ describe("symbol docs", () => {
     register({
       vscode: fake.vscode,
       definition: defineSymbolDocs({
-        selector: "svelte",
+        languages: ["svelte"],
         symbols: SYMBOLS,
         when: () => Promise.resolve(false)
       }),
@@ -378,7 +378,7 @@ describe("symbol docs", () => {
     register({
       vscode: fake.vscode,
       definition: defineSymbolDocs({
-        selector: "svelte",
+        languages: ["svelte"],
         symbols: [
           {
             kind: SymbolKind.CSS_PROPERTY,

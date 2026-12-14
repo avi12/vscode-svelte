@@ -125,8 +125,8 @@ needed.
 Contribute `"markdown.markdownItPlugins": true` in `package.json` and return the plugin:
 
 ```ts
-export default defineExtension({
-  activate: () => ({ extendMarkdownIt: md => md.use(plugin) })
+export default defineBackground({
+  main: () => ({ extendMarkdownIt: md => md.use(plugin) })
 });
 ```
 

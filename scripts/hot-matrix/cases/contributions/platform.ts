@@ -5,7 +5,7 @@ import { FIXTURE } from "#matrix/fixtures/ids.ts";
 import { contributed, declared } from "./shared.ts";
 
 const AUTH = `import { EventEmitter } from "vscode";
-import { defineAuthenticationProvider } from "vscode-svelte/entrypoint";
+import { defineAuthenticationProvider } from "vscode-svelte/entrypoints";
 
 export default defineAuthenticationProvider({
   id: "hot-auth-new",
@@ -20,7 +20,7 @@ export default defineAuthenticationProvider({
 `;
 
 const TOOL = `import { LanguageModelTextPart, LanguageModelToolResult } from "vscode";
-import { defineLanguageModelTool } from "vscode-svelte/entrypoint";
+import { defineLanguageModelTool } from "vscode-svelte/entrypoints";
 
 export default defineLanguageModelTool({
   name: "hot_tool",
@@ -103,11 +103,11 @@ const platform: Case[] = [
     async run(context) {
       await context.fixture.write({
         name: "entrypoints/manifest.ts",
-        text: `import { defineExtension } from "vscode-svelte/entrypoint";
+        text: `import { defineBackground } from "vscode-svelte/entrypoints";
 
 import { trace } from "@/utils/trace.ts";
 
-export default defineExtension({
+export default defineBackground({
   activate({ extension }) {
     trace("manifest")["title"] = extension.packageJSON.contributes.commands[0].title;
   }

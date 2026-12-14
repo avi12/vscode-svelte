@@ -20,7 +20,13 @@ function assertShape<Shape extends SettingsShape>(_values: object): asserts _val
  * An entrypoint that declares the settings `<section>.<name>`. Read them with
  * `settings.read(workspace.getConfiguration(settings.section))`.
  */
-export function defineSettings<Shape extends SettingsShape>({ section, shape }: { section: string; shape: Shape }) {
+export function defineSettings<Shape extends SettingsShape>({
+  section,
+  schema: shape
+}: {
+  section: string;
+  schema: Shape;
+}) {
   return {
     kind: EntrypointKind.SETTINGS,
     section,

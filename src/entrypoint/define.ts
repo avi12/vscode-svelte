@@ -24,6 +24,7 @@ import type { ListenerEntrypoint } from "./registrations/listeners.ts";
 import type { PlatformEntrypoint } from "./registrations/platform.ts";
 import type { UiEntrypoint } from "./registrations/ui.ts";
 import type { defineRequest } from "./requests.ts";
+import { manifestKeybinding } from "./shortcut.ts";
 import type { defineTitleBarAction } from "./title-bar/title-bar.ts";
 
 export { EntrypointKind } from "./kinds.ts";
@@ -46,17 +47,6 @@ export * from "./declared/views.ts";
 export { swapMemory } from "./swap-memory.ts";
 export * from "./registrations/ui.ts";
 export * from "./title-bar/title-bar.ts";
-
-/** VS Code's extension entry contract. */
-export interface Extension {
-  /**
-   * Called on activation with this entrypoint's `ExtensionContext`; what goes into `context.subscriptions` is
-   * disposed with it. A returned object's properties join the extension's `exports`.
-   */
-  activate(context: ExtensionContext): unknown;
-  /** Called before the subscriptions are disposed; may return a `Thenable`. */
-  deactivate?(): unknown;
-}
 
 /** The arguments of `commands.registerCommand`. */
 export interface Command {
@@ -107,18 +97,57 @@ export interface CustomEditorRegistration {
   options?: Parameters<typeof window.registerCustomEditorProvider>[2];
 }
 
-/** An entrypoint with its own `activate` and `deactivate`, in which every VS Code API is used as documented. */
-export function defineExtension(extension: Extension) {
+/** The extension's own start and stop, in which every VS Code API is used as documented. */
+export interface BackgroundOptions {
+  /**
+   * Called on activation with this entrypoint's `ExtensionContext`; what goes into `context.subscriptions` is disposed
+   * with it. A returned object's properties join the extension's `exports`.
+   */
+  main(context: ExtensionContext): unknown;
+  /** Called before the subscriptions are disposed; may return a `Thenable`. */
+  onStop?(): unknown;
+}
+
+/**
+ * An entrypoint with its own `main` and `onStop`, in which every VS Code API is used as documented.
+ *
+ * @example
+ * export default defineBackground({ main: context => context.subscriptions.push(window.setStatusBarMessage("Hi")) });
+ */
+export function defineBackground({ main, onStop }: BackgroundOptions) {
   return {
-    ...extension,
+    activate: main,
+    ...(onStop !== undefined && {
+      deactivate: onStop
+    }),
     kind: EntrypointKind.EXTENSION
   } as const;
 }
 
-/** An entrypoint that registers one command. */
-export function defineCommand(command: Command) {
+/** What {@link defineCommand} takes: the arguments of `commands.registerCommand` and what `build` writes into the manifest. */
+export interface CommandOptions extends Omit<Command, "command" | "callback" | "keybinding"> {
+  /** The command's identifier, as `contributes.commands` names it. */
+  id: string;
+  /** Runs when the command does. */
+  run: Command["callback"];
+  /** A shortcut, written into `contributes.keybindings`: `Ctrl+Alt+G`, or each platform's and when. */
+  shortcut?: string | Keybinding;
+}
+
+/**
+ * An entrypoint that registers one command.
+ *
+ * @example
+ * export default defineCommand({ id: "hello.greet", title: "Greet", shortcut: "Ctrl+Alt+G", run: () => {} });
+ */
+export function defineCommand({ id, run, shortcut, ...rest }: CommandOptions) {
   return {
-    ...command,
+    ...rest,
+    command: id,
+    callback: run,
+    ...(shortcut !== undefined && {
+      keybinding: manifestKeybinding(shortcut)
+    }),
     kind: EntrypointKind.COMMAND
   } as const;
 }
@@ -208,7 +237,7 @@ export function defineCustomReadonlyEditorProvider(registration: CustomReadonlyE
 /** What an entrypoint file exports by default. */
 export type Entrypoint =
   | ReturnType<
-      | typeof defineExtension
+      | typeof defineBackground
       | typeof defineCommand
       | typeof defineWebviewViewProvider
       | typeof defineCustomEditorProvider

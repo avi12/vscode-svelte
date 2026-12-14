@@ -1,5 +1,5 @@
 // A cycle in a view's title bar: each press sorts the items by the next order, and the button shows the order now
-import { defineTitleBarAction, TitleBarPlace } from "vscode-svelte/entrypoint";
+import { defineTitleBarAction, TitleBarPlace } from "vscode-svelte/entrypoints";
 
 import { COMMAND, SortOrder, VIEW } from "@/utils/ids.ts";
 import { itemsTree } from "@/utils/items.ts";

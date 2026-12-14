@@ -2,12 +2,12 @@
 
 ## Buttons at the top of an area
 
-`defineTitleBarAction` (from `vscode-svelte/entrypoint`) is one entrypoint for a command button that VS Code shows in a
+`defineTitleBarAction` (from `vscode-svelte/entrypoints`) is one entrypoint for a command button that VS Code shows in a
 title bar or the status bar. It has states, each with its own icon and title, so a toggle or a cycle is one file:
 
 ```ts
 // entrypoints/wrap.ts
-import { defineTitleBarAction, StatusBarSide, TitleBarPlace } from "vscode-svelte/entrypoint";
+import { defineTitleBarAction, StatusBarSide, TitleBarPlace } from "vscode-svelte/entrypoints";
 
 export default defineTitleBarAction({
   command: "lab.wrap",

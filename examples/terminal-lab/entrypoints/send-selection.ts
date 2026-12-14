@@ -1,16 +1,16 @@
-import { defineCommand } from "vscode-svelte/entrypoint";
+import { defineCommand } from "vscode-svelte/entrypoints";
 
 import { sendSelection } from "@/utils/agent.ts";
 import { COMMAND } from "@/utils/ids.ts";
 
 export default defineCommand({
-  command: COMMAND.SEND_SELECTION,
+  id: COMMAND.SEND_SELECTION,
   title: "Send Selection to Agent",
   category: "Terminal Lab",
-  keybinding: {
+  shortcut: {
     key: "ctrl+alt+k",
     mac: "cmd+alt+k",
-    when: "editorTextFocus && editorHasSelection"
+    when: "Editortextfocus+&&+Editorhasselection"
   },
-  callback: sendSelection
+  run: sendSelection
 });

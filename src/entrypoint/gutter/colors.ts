@@ -1,8 +1,9 @@
 // The entrypoint that gives each colour a document writes a square that opens the colour picker: VS Code's
 // `DocumentColorProvider`, which draws the square before the colour's text
-import type { DocumentSelector, TextDocument } from "vscode";
+import type { TextDocument } from "vscode";
 
 import { EntrypointKind } from "#entrypoint/kinds.ts";
+import { type FileTargets, selectorEntry } from "#entrypoint/targets.ts";
 
 /** A stretch of the document (offsets) that stands for a colour, and the colour as `#rrggbb` or `#rrggbbaa`. */
 export interface ColorInformation {
@@ -17,9 +18,7 @@ export interface ColorChange extends ColorInformation {
 }
 
 /** What `defineColors` takes. */
-export interface ColorsRegistration {
-  /** The documents to look in; every file when not given. */
-  selector?: DocumentSelector;
+export interface ColorsRegistration extends FileTargets {
   /** The colours of a document. */
   run(document: TextDocument): readonly ColorInformation[] | Promise<readonly ColorInformation[]>;
   /** The text a picked colour is written as; `#rrggbb` (or `#rrggbbaa` when not opaque) when not given or `undefined`. */
@@ -35,9 +34,13 @@ export interface ColorsRegistration {
  *   run: document => [...document.getText().matchAll(/#[\da-f]{6}\b/giu)].map(m => ({ start: m.index, end: m.index + 7, color: m[0] }))
  * });
  */
-export function defineColors(registration: ColorsRegistration) {
+export function defineColors({ filePatterns, languages, ...registration }: ColorsRegistration) {
   return {
     ...registration,
+    ...selectorEntry({
+      filePatterns,
+      languages
+    }),
     kind: EntrypointKind.COLORS
   } as const;
 }

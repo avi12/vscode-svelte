@@ -1,6 +1,6 @@
 import { commands, window } from "vscode";
 import type { ExtensionContext } from "vscode";
-import { defineExtension } from "vscode-svelte/entrypoint";
+import { defineBackground } from "vscode-svelte/entrypoints";
 
 import { createActivePalette } from "@/utils/active-palette.ts";
 import { COMMAND, PALETTE_EDITOR } from "@/utils/ids.ts";
@@ -28,4 +28,4 @@ function activate({ extensionUri, workspaceState, subscriptions }: ExtensionCont
   );
 }
 
-export default defineExtension({ activate });
+export default defineBackground({ main: activate });

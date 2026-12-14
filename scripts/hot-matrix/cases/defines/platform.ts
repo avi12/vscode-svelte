@@ -55,7 +55,7 @@ const DEFINED: Defined[] = [
     body: `{ createProvider: () => (ran(), { provideTerminalLinks: () => [], handleTerminalLink() {} }) }`
   },
   {
-    define: "defineFileDecorationProvider",
+    define: "defineFileDecorations",
     body: `{ createProvider: () => (ran(), {} as never) }`
   },
   {
@@ -87,7 +87,7 @@ const DEFINED: Defined[] = [
     body: `{ id: "hot.d.comments", label: "Hot", onController: ran }`
   },
   {
-    define: "defineDecorationType",
+    define: "defineDecorations",
     body: `{ options: { color: "red" }, onDecorationType: ran }`
   },
   {

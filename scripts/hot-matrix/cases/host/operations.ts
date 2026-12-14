@@ -23,7 +23,7 @@ const SHORT_BOUND_MINUTES = 0.05;
 const QUIET_MS = 2000;
 
 const SOURCE = `import { commands } from "vscode";
-import { defineExtension } from "vscode-svelte/entrypoint";
+import { defineBackground } from "vscode-svelte/entrypoints";
 import { Continuity, holdResource, operations, runDetached } from "vscode-svelte/native";
 
 declare global {
@@ -34,7 +34,7 @@ declare global {
 
 const VERSION = "detached-v1";
 
-export default defineExtension({
+export default defineBackground({
   async activate({ subscriptions }) {
     const state = (globalThis.hotDetached ??= {
       runs: 0, ticks: 0, version: "", loop: "", found: "", taken: [], aborted: ""

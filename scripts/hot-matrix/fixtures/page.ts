@@ -7,7 +7,7 @@ export function svg(fill: string) {
 }
 
 export const pageFiles: Record<string, string> = {
-  "entrypoints/page/index.ts": `import { defineWebviewViewProvider } from "vscode-svelte/entrypoint";
+  "entrypoints/page/index.ts": `import { defineWebviewViewProvider } from "vscode-svelte/entrypoints";
 import { commands } from "vscode";
 import { createWeb } from "vscode-svelte/web";
 import { showPage } from "vscode-svelte/webview";

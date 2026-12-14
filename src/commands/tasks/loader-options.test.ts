@@ -58,7 +58,13 @@ test("the loader runs the host modules from the extension folder", async context
 test("a configured port reaches the loader", async context => {
   const { options } = await loaderFor({
     root: extension({ context }),
-    config: devConfigSchema.parse({ port: 5000 })
+    config: devConfigSchema.parse({
+      dev: {
+        server: {
+          port: 5000
+        }
+      }
+    })
   });
   assert.equal(options.origin, "http://localhost:5000");
 });
@@ -71,7 +77,11 @@ test("a host Vite config gives its aliases and defines as plain data, and the co
     'export default { resolve: { alias: [{ find: "#lib", replacement: "./lib" }] }, ' +
       'define: { __NAME__: JSON.stringify("host"), __COUNT__: 2 } };\n'
   );
-  const config = devConfigSchema.parse({ hostConfigFile: "vite.host.mjs" });
+  const config = devConfigSchema.parse({
+    vite: {
+      host: "vite.host.mjs"
+    }
+  });
   const { options } = await loaderFor({
     root,
     config
@@ -87,7 +97,11 @@ test("a host Vite config gives its aliases and defines as plain data, and the co
   writeFileSync(withPlugin, 'export default { plugins: [{ name: "other" }] };\n');
   const { options: plugged } = await loaderFor({
     root,
-    config: devConfigSchema.parse({ hostConfigFile: "vite.plugin.mjs" })
+    config: devConfigSchema.parse({
+      vite: {
+        host: "vite.plugin.mjs"
+      }
+    })
   });
   assert.equal(plugged.pluginConfig, withPlugin);
 });

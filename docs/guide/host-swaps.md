@@ -37,7 +37,7 @@ if (result?.status === PadeSendStatus.FAILED) window.showWarningMessage(result.m
 | Event listeners, the context's events included        | Disposed and subscribed again, also on objects without `dispose`, such as messaging |
 
 - A kept terminal's old `pty` is closed and the new one opened, which ends what the old one ran. To keep it running,
-  make both a `HandoffPseudoterminal` from `vscode-svelte/entrypoint` with the same `handoffVersion`: the old one's
+  make both a `HandoffPseudoterminal` from `vscode-svelte/entrypoints` with the same `handoffVersion`: the old one's
   `handoff()` detaches its listeners and returns its state, such as the child process, and the new one's
   `adopt(state, dimensions)` takes it. Either happens when the new code creates the terminal again
 - An edited custom document moves to the new code by handoff when both providers are a `HandoffCustomEditorProvider`
@@ -74,7 +74,7 @@ if (result?.status === PadeSendStatus.FAILED) window.showWarningMessage(result.m
 - To go back, install the packaged `.vsix` again
 
 `vscode-svelte.config.ts` in the extension folder is optional. It exports `config` (see `src/shared/config.ts`), every
-key optional: `hostConfigFile`, a Vite config of the host modules (`dev` takes its `resolve.alias` and `define`, and refuses plugins; an edit applies without a window reload); `pagesConfigFile`, the webviews' Vite config
+key optional: `vite.host`, a Vite config of the host modules (`dev` takes its `resolve.alias` and `define`, and refuses plugins; an edit applies without a window reload); `vite.pages`, the webviews' Vite config
 (`vite.config.ts` when there is one); `rootAlias` (`true`); `cssKeywords` and `htmlAttributes` (`true`: a built extension documents CSS keywords and HTML attributes by itself, not yet under `dev`); `lazyActivation` (`false`, see [Manifest](./manifest.md#manifest)); and `port` (5173), which each extension developed at the same time needs its own.
 vscode-svelte sets the pages' Vite `root` to `entrypoints`
 
@@ -85,10 +85,10 @@ vscode-svelte sets the pages' Vite `root` to `entrypoints`
 | `pageOptions(extensionUri)`                                       | The webview options: scripts on, the built pages as the only local resources      |
 | `devPageHtml`, `devPagesOrigin()`                                 | The development shell alone, and the server it loads from                         |
 
-| `build` writes        | From                                        | As                                                                               |
-| --------------------- | ------------------------------------------- | -------------------------------------------------------------------------------- |
-| The manifest's `main` | The host entrypoints, with `hostConfigFile` | One minified file, CommonJS or an ES module; dependencies bundled, `vscode` kept |
-| `out/pages`           | Each `entrypoints/<page>/main.ts`           | `<page>.js` and, when it has styles, `<page>.css`; emptied first                 |
+| `build` writes        | From                                   | As                                                                               |
+| --------------------- | -------------------------------------- | -------------------------------------------------------------------------------- |
+| The manifest's `main` | The host entrypoints, with `vite.host` | One minified file, CommonJS or an ES module; dependencies bundled, `vscode` kept |
+| `out/pages`           | Each `entrypoints/<page>/main.ts`      | `<page>.js` and, when it has styles, `<page>.css`; emptied first                 |
 
 - `<page>.css` gathers the page's styles with those of the modules it shares with other pages
 - The built page runs under a strict policy: its script by a fresh nonce, images, fonts, media and `fetch` only from the extension,

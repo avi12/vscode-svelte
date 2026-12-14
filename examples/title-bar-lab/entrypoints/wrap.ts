@@ -1,6 +1,6 @@
 import * as vscode from "vscode";
 // A toggle in the editor's title bar and the status bar: word wrap, with an image of its own for each state
-import { defineTitleBarAction, StatusBarSide, TitleBarPlace } from "vscode-svelte/entrypoint";
+import { defineTitleBarAction, StatusBarSide, TitleBarPlace } from "vscode-svelte/entrypoints";
 
 import { COMMAND } from "@/utils/ids.ts";
 

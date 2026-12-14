@@ -1,8 +1,9 @@
 // The entrypoint that writes a column of text at the start of lines, as blame does: per-line text, colours, a tooltip
 // and a click. VS Code has no text in the gutter, so the column is drawn at the start of the text area, before the code
-import type { DocumentSelector, ExtensionContext, TextDocument } from "vscode";
+import type { ExtensionContext, TextDocument } from "vscode";
 
 import { EntrypointKind } from "#entrypoint/kinds.ts";
+import { type FileTargets, selectorEntry } from "#entrypoint/targets.ts";
 
 import type { GutterClick } from "./markers.ts";
 
@@ -22,9 +23,7 @@ export interface GutterTextLine {
 }
 
 /** What `defineGutterText` takes. */
-export interface GutterTextRegistration {
-  /** The documents to annotate; every file when not given. */
-  selector?: DocumentSelector;
+export interface GutterTextRegistration extends FileTargets {
   /** The lines of a document; asked again as it changes. */
   run(
     document: TextDocument,
@@ -45,9 +44,13 @@ export interface GutterTextRegistration {
  *   run: document => [{ line: 0, text: "avi 2d", color: "charts.blue", tooltip: "Last changed two days ago" }]
  * });
  */
-export function defineGutterText(registration: GutterTextRegistration) {
+export function defineGutterText({ filePatterns, languages, ...registration }: GutterTextRegistration) {
   return {
     ...registration,
+    ...selectorEntry({
+      filePatterns,
+      languages
+    }),
     kind: EntrypointKind.GUTTER_TEXT
   } as const;
 }

@@ -35,7 +35,7 @@ interface BoxCase {
 }
 
 function sourceOf({ define, setUp, body }: BoxCase) {
-  return `import { ${define} } from "vscode-svelte/entrypoint";
+  return `import { ${define} } from "vscode-svelte/entrypoints";
 
 const VERSION = "box-v1";
 

@@ -1,4 +1,4 @@
-import { defineCustomReadonlyEditorProvider } from "vscode-svelte/entrypoint";
+import { defineCustomReadonlyEditorProvider } from "vscode-svelte/entrypoints";
 
 import { createCsvStats } from "@/utils/csv-stats.ts";
 import { CSV_VIEWER } from "@/utils/ids.ts";

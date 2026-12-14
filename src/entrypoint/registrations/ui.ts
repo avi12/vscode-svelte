@@ -102,10 +102,20 @@ export interface LanguageStatusItemRegistration extends Partial<
   onItem?(item: LanguageStatusItem, context: ExtensionContext): void;
 }
 
+/** What {@link defineTextEditorCommand} takes. */
+export interface TextEditorCommandOptions extends Omit<TextEditorCommandRegistration, "command" | "callback"> {
+  /** The command's identifier, as `contributes.commands` names it. */
+  id: string;
+  /** Runs when the command does, with the active text editor. */
+  run: TextEditorCommandRegistration["callback"];
+}
+
 /** An entrypoint that registers one command over the active text editor. */
-export function defineTextEditorCommand(registration: TextEditorCommandRegistration) {
+export function defineTextEditorCommand({ id, run, ...rest }: TextEditorCommandOptions) {
   return {
-    ...registration,
+    ...rest,
+    command: id,
+    callback: run,
     kind: EntrypointKind.TEXT_EDITOR_COMMAND
   } as const;
 }

@@ -1,10 +1,10 @@
 import type { ExtensionContext } from "vscode";
-import { defineExtension } from "vscode-svelte/entrypoint";
+import { defineBackground } from "vscode-svelte/entrypoints";
 
 import { createToken } from "@/utils/token.ts";
 
-export default defineExtension({
-  activate({ secrets, subscriptions }: ExtensionContext) {
+export default defineBackground({
+  main({ secrets, subscriptions }: ExtensionContext) {
     subscriptions.push(createToken(secrets));
   }
 });

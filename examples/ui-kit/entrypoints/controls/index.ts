@@ -1,6 +1,6 @@
 import { commands, window } from "vscode";
 import type { ExtensionContext } from "vscode";
-import { defineExtension } from "vscode-svelte/entrypoint";
+import { defineBackground } from "vscode-svelte/entrypoints";
 
 import { createControlsView } from "@/utils/controls-view.ts";
 import { COMMAND, CONTROLS_VIEW } from "@/utils/ids.ts";
@@ -12,4 +12,4 @@ function activate({ subscriptions, extensionUri }: ExtensionContext) {
   );
 }
 
-export default defineExtension({ activate });
+export default defineBackground({ main: activate });

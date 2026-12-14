@@ -63,7 +63,7 @@ export async function pagesCommand({ root, config }: ConfiguredExtension) {
     arguments: [
       ["--root", root],
       ["--pages", folder],
-      ["--port", String(config.port)],
+      ["--port", String(config.dev.server.port)],
       ["--public", path.join(root, PUBLIC_FOLDER)],
       ["--node", process.execPath],
       ["--transform", fileURLToPath(new URL("transform/hook.ts", import.meta.url))],
@@ -81,7 +81,7 @@ export async function pagesCommand({ root, config }: ConfiguredExtension) {
         configFile: file
       })
     },
-    port: config.port
+    port: config.dev.server.port
   };
 }
 

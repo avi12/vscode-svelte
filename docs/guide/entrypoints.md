@@ -73,10 +73,10 @@ A file with a further dot (`x.test.ts`, `x.d.ts`, `vite.config.ts`) and a folder
 
 ```ts
 import { StatusBarAlignment, window } from "vscode";
-import { defineExtension } from "vscode-svelte/entrypoint";
+import { defineBackground } from "vscode-svelte/entrypoints";
 
-export default defineExtension({
-  activate({ subscriptions }) {
+export default defineBackground({
+  main({ subscriptions }) {
     const item = window.createStatusBarItem(StatusBarAlignment.Left);
     item.show();
     subscriptions.push(item);
@@ -126,28 +126,28 @@ URI: rename the file, or add a query to the URI (`uri.with({ query: "2" })`).
 
 ### How each kind maps to VS Code's documentation
 
-| Define function, from `vscode-svelte/entrypoint`                          | VS Code concept                                                | Contribution point                                                                     |
-| ------------------------------------------------------------------------- | -------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `defineExtension({ activate, deactivate })`                               | [Extension entry file][anatomy]                                | Any                                                                                    |
-| `defineCommand({ command, callback, thisArg })`                           | [`commands.registerCommand`][command]                          | [`commands`][c-commands]                                                               |
-| `defineWebviewViewProvider({ viewId, createProvider, options })`          | [`window.registerWebviewViewProvider`][window-api]             | [`views`][c-views]                                                                     |
-| `defineCustomEditorProvider({ viewType, createProvider, options })`       | [`window.registerCustomEditorProvider`][editors]               | [`customEditors`][c-editors]                                                           |
-| `defineTreeDataProvider({ viewId, createProvider, options, onTreeView })` | [`window.createTreeView`][tree]                                | `views`                                                                                |
-| `defineWebviewPanelSerializer({ viewType, createSerializer })`            | [`window.registerWebviewPanelSerializer`][webview]             | `activationEvents`                                                                     |
-| `defineUriHandler({ createHandler })`                                     | [`window.registerUriHandler`][window-api]                      | `activationEvents` (`onUri`)                                                           |
-| `defineTextDocumentContentProvider({ scheme, createProvider })`           | [`workspace.registerTextDocumentContentProvider`][documents]   | None                                                                                   |
-| `defineFileSystemProvider({ scheme, createProvider, options })`           | [`workspace.registerFileSystemProvider`][file-system]          | `activationEvents` (`onFileSystem:<scheme>`)                                           |
-| `defineNotebookSerializer({ notebookType, createSerializer, options })`   | [`workspace.registerNotebookSerializer`][notebooks]            | `notebooks`, and `onNotebook:<type>` in `activationEvents`                             |
-| `defineTaskProvider({ type, createProvider })`                            | [`tasks.registerTaskProvider`][tasks]                          | `taskDefinitions`                                                                      |
-| `defineTerminalProfileProvider({ id, createProvider })`                   | [`window.registerTerminalProfileProvider`][window-api]         | `terminal`, and `onTerminalProfile:<id>` in `activationEvents`                         |
-| `defineAuthenticationProvider({ id, label, createProvider, options })`    | [`authentication.registerAuthenticationProvider`][auth]        | `authentication`                                                                       |
-| `defineLanguageModelTool({ name, createTool })`                           | [`lm.registerTool`][tools]                                     | `languageModelTools`, and `onLanguageModelTool:<name>` in `activationEvents`           |
-| `defineChatParticipant({ id, createHandler, onParticipant })`             | [`chat.createChatParticipant`][chat] (the guide is deprecated) | `chatParticipants`, which the contribution points page lists as [`chatAgents`][c-chat] |
+| Define function, from `vscode-svelte/entrypoints`                       | VS Code concept                                                | Contribution point                                                                     |
+| ----------------------------------------------------------------------- | -------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `defineBackground({ main, onStop })`                                    | [Extension entry file][anatomy]                                | Any                                                                                    |
+| `defineCommand({ command, callback, thisArg })`                         | [`commands.registerCommand`][command]                          | [`commands`][c-commands]                                                               |
+| `defineWebviewViewProvider({ viewId, createProvider, options })`        | [`window.registerWebviewViewProvider`][window-api]             | [`views`][c-views]                                                                     |
+| `defineCustomEditorProvider({ viewType, createProvider, options })`     | [`window.registerCustomEditorProvider`][editors]               | [`customEditors`][c-editors]                                                           |
+| `defineTreeView({ viewId, createProvider, options, onTreeView })`       | [`window.createTreeView`][tree]                                | `views`                                                                                |
+| `defineWebviewPanelSerializer({ viewType, createSerializer })`          | [`window.registerWebviewPanelSerializer`][webview]             | `activationEvents`                                                                     |
+| `defineUriHandler({ createHandler })`                                   | [`window.registerUriHandler`][window-api]                      | `activationEvents` (`onUri`)                                                           |
+| `defineTextDocumentContentProvider({ scheme, createProvider })`         | [`workspace.registerTextDocumentContentProvider`][documents]   | None                                                                                   |
+| `defineFileSystemProvider({ scheme, createProvider, options })`         | [`workspace.registerFileSystemProvider`][file-system]          | `activationEvents` (`onFileSystem:<scheme>`)                                           |
+| `defineNotebookSerializer({ notebookType, createSerializer, options })` | [`workspace.registerNotebookSerializer`][notebooks]            | `notebooks`, and `onNotebook:<type>` in `activationEvents`                             |
+| `defineTaskProvider({ type, createProvider })`                          | [`tasks.registerTaskProvider`][tasks]                          | `taskDefinitions`                                                                      |
+| `defineTerminalProfileProvider({ id, createProvider })`                 | [`window.registerTerminalProfileProvider`][window-api]         | `terminal`, and `onTerminalProfile:<id>` in `activationEvents`                         |
+| `defineAuthenticationProvider({ id, label, createProvider, options })`  | [`authentication.registerAuthenticationProvider`][auth]        | `authentication`                                                                       |
+| `defineLanguageModelTool({ name, createTool })`                         | [`lm.registerTool`][tools]                                     | `languageModelTools`, and `onLanguageModelTool:<name>` in `activationEvents`           |
+| `defineChatParticipant({ id, createHandler, onParticipant })`           | [`chat.createChatParticipant`][chat] (the guide is deprecated) | `chatParticipants`, which the contribution points page lists as [`chatAgents`][c-chat] |
 
 `createProvider(context)` is the one addition: it makes the provider on activation, with the
 [`ExtensionContext`][context]
 
-Every API not listed here is called inside `defineExtension`'s `activate`, as documented: [webview panels][webview],
+Every API not listed here is called inside `defineBackground`s `main`, as documented: [webview panels][webview],
 the rest of [language features][language] such as diagnostic collections, and [`window.createOutputChannel`][window-api]
 
 [anatomy]: https://code.visualstudio.com/api/get-started/extension-anatomy
@@ -183,7 +183,7 @@ hot swap are done for you
 ```ts
 // entrypoints/color-previews.ts
 import { Range } from "vscode";
-import { defineEditorPreviews } from "vscode-svelte/entrypoint";
+import { defineEditorPreviews } from "vscode-svelte/entrypoints";
 
 export default defineEditorPreviews({
   selector: ["css", "json"],
@@ -235,7 +235,7 @@ keyword drawn, and a small copy sits before the value. A table names cursors of 
 previews too. VS Code already completes the paths in `url()`
 
 ```ts
-import { defineCursors } from "vscode-svelte/entrypoint";
+import { defineCursors } from "vscode-svelte/entrypoints";
 
 export default defineCursors({
   cursors: { "grab-brush": { image: "media/brush.cur", hotspot: { x: 2, y: 30 } } }
@@ -251,7 +251,7 @@ language server lists are enriched in place, never repeated
 
 ```ts
 // entrypoints/symbol-docs.ts
-import { defineSymbolDocs, SymbolKind } from "vscode-svelte/entrypoint";
+import { defineSymbolDocs, SymbolKind } from "vscode-svelte/entrypoints";
 
 export default defineSymbolDocs({
   selector: ["svelte", "css", "typescript"],
@@ -269,7 +269,7 @@ spans several
 
 ```ts
 // entrypoints/surround.ts
-import { defineSurround } from "vscode-svelte/entrypoint";
+import { defineSurround } from "vscode-svelte/entrypoints";
 
 export default defineSurround({
   components: document => ["Card", { name: "Stack", attributes: 'gap="2"', label: "Stack the selection" }]

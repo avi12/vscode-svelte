@@ -7,11 +7,11 @@ const FILE = "entrypoints/raw.ts";
 
 function rawModule(edition: number) {
   return `import { commands, window, workspace } from "vscode";
-import { defineExtension } from "vscode-svelte/entrypoint";
+import { defineBackground } from "vscode-svelte/entrypoints";
 
 const fires = ((globalThis as { __rawFires?: string[] }).__rawFires ??= []);
 
-export default defineExtension({
+export default defineBackground({
   activate() {
     // Not through any wrapper of the framework: the module's own calls
     workspace.onDidOpenTextDocument(() => fires.push("raw-v${edition}"));

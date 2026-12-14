@@ -1,4 +1,4 @@
-import { defineSurround } from "vscode-svelte/entrypoint";
+import { defineSurround } from "vscode-svelte/entrypoints";
 
 import { COMPONENTS } from "@/utils/components.ts";
 

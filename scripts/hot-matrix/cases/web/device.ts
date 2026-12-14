@@ -25,12 +25,12 @@ if (target) {
 `;
 
 const HOST = `import { commands } from "vscode";
-import { defineExtension } from "vscode-svelte/entrypoint";
+import { defineBackground } from "vscode-svelte/entrypoints";
 import { createWeb } from "vscode-svelte/web";
 
 const REPLY = "reply-v1";
 
-export default defineExtension({
+export default defineBackground({
   async activate(context) {
     const device = await createWeb({ context }).devicePage({ page: "device" });
     context.subscriptions.push(

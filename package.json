@@ -14,6 +14,7 @@
     "!src/**/*.test.ts",
     "!src/testing",
     "README.md",
+    "migrations.json",
     "docs/guide",
     "NOTICE",
     "API.md"
@@ -48,8 +49,9 @@
     "#*": "./src/*"
   },
   "exports": {
-    ".": "./src/shared/config.ts",
-    "./entrypoint": "./src/entrypoint/define.ts",
+    "./entrypoints": "./src/entrypoint/define.ts",
+    "./config": "./src/shared/config.ts",
+    "./migrations.json": "./migrations.json",
     "./webview": "./src/webview/webview.ts",
     "./inset": "./src/webview/inset.ts",
     "./page": "./src/webview/page.ts",

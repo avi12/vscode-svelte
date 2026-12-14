@@ -1,8 +1,9 @@
 // The entrypoint that offers "Surround with <Component>" for a selection: a code action of kind
 // `refactor.rewrite.surround`, which VS Code shows in the lightbulb and the Refactor menu
-import type { DocumentSelector, ExtensionContext, Range, TextDocument } from "vscode";
+import type { ExtensionContext, Range, TextDocument } from "vscode";
 
 import { EntrypointKind } from "#entrypoint/kinds.ts";
+import { type FileTargets, selectorEntry } from "#entrypoint/targets.ts";
 
 /** One component a selection can be surrounded with: its name, or the name with attributes and a title. */
 export type SurroundComponent =
@@ -47,9 +48,7 @@ export interface SurroundFind {
 }
 
 /** What to offer around a selection. */
-export interface SurroundRegistration {
-  /** The documents to offer it in; `{ language: "svelte" }` when not given. */
-  selector?: DocumentSelector;
+export interface SurroundRegistration extends FileTargets {
   /** The components valid at the selection: the ones completion of `<` offers there. */
   components(
     document: TextDocument,
@@ -75,9 +74,13 @@ export interface SurroundRegistration {
  *   components: document => componentsOf(document)
  * });
  */
-export function defineSurround(registration: SurroundRegistration) {
+export function defineSurround({ filePatterns, languages, ...registration }: SurroundRegistration) {
   return {
     ...registration,
+    ...selectorEntry({
+      filePatterns,
+      languages
+    }),
     kind: EntrypointKind.SURROUND
   } as const;
 }

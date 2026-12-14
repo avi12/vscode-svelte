@@ -1,10 +1,11 @@
 // The entrypoint that puts icons in the gutter beside lines: any image, a tooltip, a click that runs the extension's
 // code or opens a place, a popup and a menu. VS Code has no click on the gutter, so the click and the menu are reached
 // through the hover, an optional CodeLens and the line number's right-click menu (see `docs/guide/gutter.md`)
-import type { DocumentSelector, ExtensionContext, TextDocument } from "vscode";
+import type { ExtensionContext, TextDocument } from "vscode";
 
 import type { Icon } from "#entrypoint/icons/icon.ts";
 import { EntrypointKind } from "#entrypoint/kinds.ts";
+import { type FileTargets, selectorEntry } from "#entrypoint/targets.ts";
 
 /** Where an icon sits in the gutter, the closed set VS Code's `gutterIconSize` reaches. */
 export const GutterAlignment = {
@@ -63,9 +64,7 @@ export interface LineMarker {
 }
 
 /** What `defineMarkers` takes. */
-export interface MarkersRegistration {
-  /** The documents to mark; every file when not given. */
-  selector?: DocumentSelector;
+export interface MarkersRegistration extends FileTargets {
   /** The markers of a document; asked again as it changes. */
   run(document: TextDocument, context: ExtensionContext): readonly LineMarker[] | Promise<readonly LineMarker[]>;
   /** Shows a CodeLens above each marker that has a click, so a keyboard reaches it too; off unless `true`. */
@@ -87,9 +86,13 @@ export interface MarkersRegistration {
  *   run: document => [{ line: 0, icon: "$(bug)", tooltip: "Starts here", onClick: ({ line }) => console.log(line) }]
  * });
  */
-export function defineMarkers(registration: MarkersRegistration) {
+export function defineMarkers({ filePatterns, languages, ...registration }: MarkersRegistration) {
   return {
     ...registration,
+    ...selectorEntry({
+      filePatterns,
+      languages
+    }),
     kind: EntrypointKind.MARKERS
   } as const;
 }

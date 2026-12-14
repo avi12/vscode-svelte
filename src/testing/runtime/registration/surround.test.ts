@@ -141,7 +141,7 @@ function fakeVscode() {
     },
     languages: {
       registerCodeActionsProvider(selector: unknown, provider: (typeof providers)[number]) {
-        assert.deepEqual(selector, { language: "svelte" });
+        assert.deepEqual(selector, [{ language: "svelte" }]);
         providers.push(provider);
         return { dispose() {} };
       }

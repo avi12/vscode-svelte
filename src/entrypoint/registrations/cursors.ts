@@ -1,8 +1,9 @@
 // The entrypoint that shows the cursors a stylesheet names: the image of each `cursor: url(...)` and of each cursor an
 // extension defines by name, in the hover and in a small preview before the value
-import type { DocumentSelector, ExtensionContext, TextDocument } from "vscode";
+import type { ExtensionContext, TextDocument } from "vscode";
 
 import { EntrypointKind } from "#entrypoint/kinds.ts";
+import { type FileTargets, selectorEntry } from "#entrypoint/targets.ts";
 
 /** The pixel of a cursor image that points at what is clicked, counted from its top left corner. */
 export interface CursorHotspot {
@@ -19,9 +20,7 @@ export interface CursorDefinition {
 }
 
 /** What `defineCursors` takes. */
-export interface CursorsRegistration {
-  /** The documents to show cursors in; the stylesheets and the markup that holds one when not given. */
-  selector?: DocumentSelector;
+export interface CursorsRegistration extends FileTargets {
   /** The named cursors, by the name that `cursor: <name>` is written with. May be empty: `url()` cursors show anyway. */
   cursors: Record<string, CursorDefinition>;
   /** Whether a matching document shows them, such as only the files of one project; every one when not given. */
@@ -42,9 +41,13 @@ export interface CursorsRegistration {
  *   cursors: { "grab-brush": { image: "media/brush.cur", hotspot: { x: 2, y: 30 } } }
  * });
  */
-export function defineCursors(registration: CursorsRegistration) {
+export function defineCursors({ filePatterns, languages, ...registration }: CursorsRegistration) {
   return {
     ...registration,
+    ...selectorEntry({
+      filePatterns,
+      languages
+    }),
     kind: EntrypointKind.CURSORS
   } as const;
 }

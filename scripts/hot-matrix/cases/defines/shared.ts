@@ -23,7 +23,7 @@ const VERSION = "defined-v1";
 
 function moduleOf({ define, body, uses }: Defined) {
   const imports = uses === undefined ? "" : `import { ${uses} } from "vscode";\n`;
-  return `${imports}import { ${define} } from "vscode-svelte/entrypoint";
+  return `${imports}import { ${define} } from "vscode-svelte/entrypoints";
 
 import { mark } from "@/utils/trace.ts";
 

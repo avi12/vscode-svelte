@@ -1,4 +1,4 @@
-import { defineCommand } from "vscode-svelte/entrypoint";
+import { defineCommand } from "vscode-svelte/entrypoints";
 import { askText, notify, pickValue, Place, runWithProgress, Severity } from "vscode-svelte/native";
 import type { PickItem } from "vscode-svelte/native";
 
@@ -87,6 +87,6 @@ async function showNativeSurfaces() {
 }
 
 export default defineCommand({
-  command: COMMAND.NATIVE,
-  callback: showNativeSurfaces
+  id: COMMAND.NATIVE,
+  run: showNativeSurfaces
 });

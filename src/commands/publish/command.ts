@@ -1,4 +1,4 @@
-// `vscode-svelte package` and `vscode-svelte publish`: builds the extension, then hands over to the official `vsce`
+// `vscode-svelte zip` and `vscode-svelte publish`: builds the extension, then hands over to the official `vsce`
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { copyFile, mkdtemp, readdir, rm } from "node:fs/promises";

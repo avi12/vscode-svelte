@@ -6,13 +6,13 @@ import { until } from "#matrix/lib/wait.ts";
 
 const HELD_MILLISECONDS = 12_000;
 
-const BARE = `import { defineExtension } from "vscode-svelte/entrypoint";
+const BARE = `import { defineBackground } from "vscode-svelte/entrypoints";
 
 import { mark } from "@/utils/trace.ts";
 
 const VERSION = "bare-v1";
 
-export default defineExtension({
+export default defineBackground({
   async activate() {
     mark("bareStarted", VERSION);
     const url = (globalThis as { hotBareUrl?: string }).hotBareUrl;
@@ -25,7 +25,7 @@ export default defineExtension({
 });
 `;
 
-const REQUEST = `import { defineRequest } from "vscode-svelte/entrypoint";
+const REQUEST = `import { defineRequest } from "vscode-svelte/entrypoints";
 
 import { mark } from "@/utils/trace.ts";
 
@@ -38,11 +38,11 @@ export default defineRequest({
 `;
 
 const SEND = `import { commands } from "vscode";
-import { defineExtension } from "vscode-svelte/entrypoint";
+import { defineBackground } from "vscode-svelte/entrypoints";
 
 import held from "./held.ts";
 
-export default defineExtension({
+export default defineBackground({
   activate({ subscriptions }) {
     subscriptions.push(commands.registerCommand("hot.held.send", (input: string) => void held.send({ input })));
   }

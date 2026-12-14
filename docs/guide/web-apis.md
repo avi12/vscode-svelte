@@ -75,7 +75,7 @@ hidden and not retained. A remounted page gets back what was typed in it.
 An edited rune module (`*.svelte.ts` or `*.svelte.js`) keeps its `$state`: each value goes on in the new code, unless you
 edited its initial value, which then applies. State made after the module was evaluated is not carried.
 
-A swapped host module starts over. `swapMemory(name)` of `vscode-svelte/entrypoint` keeps plain data for the next
+A swapped host module starts over. `swapMemory(name)` of `vscode-svelte/entrypoints` keeps plain data for the next
 version: `keep` it in a disposable or `deactivate`, `take` it in `activate`, and check what comes back
 
 ## Graphics across hot swaps

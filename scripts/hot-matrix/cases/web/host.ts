@@ -14,14 +14,14 @@ const DOWNLOAD_PATH = "/download";
 const PENDING_MILLISECONDS = 12_000;
 
 const MODULE = `import { commands } from "vscode";
-import { defineExtension } from "vscode-svelte/entrypoint";
+import { defineBackground } from "vscode-svelte/entrypoints";
 import { createWeb } from "vscode-svelte/web";
 
 import { mark } from "@/utils/trace.ts";
 
 const VERSION = "web-v1";
 
-export default defineExtension({
+export default defineBackground({
   activate(context) {
     const { chrome } = createWeb({ context, downloads: { location: "workspace" } });
     mark("web", VERSION);
