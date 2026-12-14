@@ -17,7 +17,7 @@
     "build": "vscode-svelte build",
     "install:dev": "vscode-svelte install",
     "check": "tsc -p tsconfig.json && svelte-check --tsconfig entrypoints/tsconfig.json --fail-on-warnings",
-    "package": "vscode-svelte package -- --no-dependencies --skip-license --allow-missing-repository"
+    "zip": "vscode-svelte zip -- --no-dependencies --skip-license --allow-missing-repository"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.3.2",
