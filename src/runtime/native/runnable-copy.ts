@@ -49,8 +49,11 @@ export function runnableCopy({
     return copy;
   }
 
+  // The current copy's own half written files belong to a process making it now, so they stay
+  const current = path.basename(copy);
   for (const other of readdirSync(folder)) {
-    if (other.startsWith(`${name}-`)) {
+    const isOlderCopy = other.startsWith(`${name}-`) && !other.startsWith(current);
+    if (isOlderCopy) {
       removeUnlessRunning(path.join(folder, other));
     }
   }
