@@ -3,6 +3,7 @@
 
 import path from "node:path";
 
+import { loadWhenHandlesAllow } from "./handle-exhaustion.ts";
 import type * as sessionTypes from "./host/session.ts";
 import type { Change, Session, Startup } from "./host/session.ts";
 
@@ -22,7 +23,7 @@ function requireStart() {
 }
 
 /** The session of the modules as they are on disk now; on a failure the loaded ones stay. */
-function requireStartAnew() {
+async function requireStartAnew() {
   const folder = __dirname + path.sep;
   const loaded = Object.entries(require.cache).filter(([file]) => file.startsWith(folder) && file !== __filename);
   for (const [file] of loaded) {
@@ -30,7 +31,7 @@ function requireStartAnew() {
   }
 
   try {
-    return requireStart();
+    return await loadWhenHandlesAllow({ load: requireStart });
   } catch (error) {
     Object.assign(require.cache, Object.fromEntries(loaded));
     throw error;
@@ -68,7 +69,7 @@ export function createLoader(options: Startup["options"]) {
         const { start, session } = running;
         let next;
         try {
-          next = requireStartAnew();
+          next = await requireStartAnew();
         } catch (error) {
           const said = error instanceof Error ? (error.stack ?? error) : error;
           session.log(`Could not apply the changed loader\n${said}`);
@@ -92,7 +93,7 @@ export function createLoader(options: Startup["options"]) {
           };
         }
       }
-      const start = requireStart();
+      const start = await loadWhenHandlesAllow({ load: requireStart });
       running = {
         start,
         session: await start(startup)
