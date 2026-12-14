@@ -10,6 +10,7 @@ import type * as esModuleLexerTypes from "es-module-lexer";
 
 import { importFromFolder } from "#runtime/host/import-from-folder.ts";
 import { compileModule } from "#runtime/native/modules/compile.ts";
+import { mapLimit } from "#runtime/shared/map-limit.ts";
 import { loadZod } from "#runtime/shared/zod/load.ts";
 
 import {
@@ -293,7 +294,10 @@ export async function createPluginCompiler({
     const inputs = [...recorded];
     const moduleId = isStub(module.id) ? module.source : module.id;
     inputsOf.set(moduleId, inputs);
-    await Promise.all(inputs.map(async file => seen.set(file, await digestOf(file))));
+    await mapLimit({
+      items: inputs,
+      run: async file => seen.set(file, await digestOf(file))
+    });
     const compiled: Compiled = {
       ...made,
       // A stylesheet of the pages' stays CSS, for their server to make a module of

@@ -16,24 +16,21 @@ const UNSCANNED = new Set(["node_modules", "out", "dist"]);
 
 /** The sources under a folder, installed and built ones left out. */
 async function sourcesUnder(folder: string) {
-  const entries = await readdir(folder, { withFileTypes: true });
-  const found = await Promise.all(
-    entries.map(async entry => {
-      const file = path.join(folder, entry.name);
-      const sources: string[] = [];
-      if (entry.isDirectory()) {
-        const isSkipped = entry.name.startsWith(".") || UNSCANNED.has(entry.name);
-        if (!isSkipped) {
-          sources.push(...(await sourcesUnder(file)));
-        }
-      } else if (SCANNED.test(entry.name)) {
-        sources.push(file.replaceAll("\\", "/"));
+  const sources: string[] = [];
+  // One folder at a time: a tree of thousands of folders never has more than the one being read open
+  for (const entry of await readdir(folder, { withFileTypes: true })) {
+    const file = path.join(folder, entry.name);
+    if (entry.isDirectory()) {
+      const isSkipped = entry.name.startsWith(".") || UNSCANNED.has(entry.name);
+      if (!isSkipped) {
+        sources.push(...(await sourcesUnder(file)));
       }
+    } else if (SCANNED.test(entry.name)) {
+      sources.push(file.replaceAll("\\", "/"));
+    }
+  }
 
-      return sources;
-    })
-  );
-  return found.flat();
+  return sources;
 }
 
 /** Whether a module's id is a stylesheet's, as it is rather than asked something of. */
