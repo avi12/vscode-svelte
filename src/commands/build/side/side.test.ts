@@ -59,12 +59,16 @@ const FIXTURE: Readonly<Record<string, string>> = {
   "entrypoints/hash.worker.ts": 'console.log("worker");\n'
 };
 
+const REMOVE_RETRIES = 5;
+
 function fixture({ context, files = FIXTURE }: { context: TestContext; files?: typeof FIXTURE }) {
   const root = mkdtempSync(path.join(tmpdir(), "vscode-svelte-side-"));
   context.after(() =>
+    // A bundle that failed may still be writing as the test ends, so removing retries
     rmSync(root, {
       recursive: true,
-      force: true
+      force: true,
+      maxRetries: REMOVE_RETRIES
     })
   );
   for (const [file, content] of Object.entries(files)) {
