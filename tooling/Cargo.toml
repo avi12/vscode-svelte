@@ -46,7 +46,7 @@ rayon = "=1.12.0"
 # The patterns of the parity map's web areas, which use look-ahead
 fancy-regex = "=0.19.2"
 # Maps that keep the order the manifest lists its places in
-indexmap = { version = "=2.14.2", features = ["serde"] }
+indexmap = { version = "=2.15.0", features = ["serde"] }
 # Schema errors that name the field at fault
 serde_path_to_error = "=0.1.20"
 # The relay's wire schema, derived from its types and committed under `contract/relay/`
