@@ -3,8 +3,10 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
+import { setTimeout as pause } from "node:timers/promises";
 
 import { ASSETS_FILE, HOT_FOLDER } from "#runtime/companions/files.ts";
+import { POLL_MILLISECONDS } from "#runtime/companions/poll-file.ts";
 import { planKey } from "#runtime/web/protocol.ts";
 
 import { createEventQueue } from "./bridge/events.ts";
@@ -36,6 +38,8 @@ test("tells a web extension host of the files copied into its folder", async con
       force: true
     });
   });
+  // The poller takes the file's first stat asynchronously; a write before it is the file as it was
+  await pause(POLL_MILLISECONDS * 2);
   writeFileSync(path.join(folder, HOT_FOLDER, ASSETS_FILE), JSON.stringify({ files: ["media/icon.svg"] }));
   await copied.promise;
   const event = await events.next({

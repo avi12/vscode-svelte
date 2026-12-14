@@ -6,6 +6,7 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import { setTimeout } from "node:timers/promises";
 
+import { POLL_MILLISECONDS as FILE_POLL } from "#runtime/companions/poll-file.ts";
 import { createProxy } from "#runtime/companions/typescript-proxy.ts";
 
 const POLL_MILLISECONDS = 25;
@@ -117,6 +118,8 @@ describe("the TypeScript proxy plugin", () => {
       'configure second {"level":2}'
     ]);
 
+    // The poller takes the file's first stat asynchronously; a write before it is the file as it was
+    await setTimeout(FILE_POLL * 2);
     writeFileSync(list, JSON.stringify({ plugins: [plugin("second")] }));
     const deadline = performance.now() + WAIT_MILLISECONDS;
     while (events.length === 0 && performance.now() < deadline) {
