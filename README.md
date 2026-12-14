@@ -1,8 +1,8 @@
 # vscode-svelte
 
 [![npm](https://img.shields.io/npm/v/vscode-svelte?logo=npm)](https://www.npmjs.com/package/vscode-svelte)
-[![license](https://img.shields.io/npm/l/vscode-svelte)](LICENSE)
-[![ci](https://img.shields.io/github/actions/workflow/status/avi12/vscode-svelte/ci.yml?branch=main&label=ci)](https://github.com/avi12/vscode-svelte/actions/workflows/ci.yml)
+[![CI](https://img.shields.io/github/actions/workflow/status/avi12/vscode-svelte/ci.yml?branch=main&logo=github&label=CI)](https://github.com/avi12/vscode-svelte/actions/workflows/ci.yml)
+[![license](https://img.shields.io/github/license/avi12/vscode-svelte)](LICENSE)
 
 <img src="assets/logo.svg" alt="The vscode-svelte logo" width="96" height="96">
 
