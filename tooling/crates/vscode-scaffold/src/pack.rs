@@ -9,13 +9,13 @@ use std::process::{Command, ExitCode};
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
-use crate::distribution::Distribution;
 use crate::release::bin_modules;
 use crate::{read, Error, Result};
 
-/// A package that needs these at install time fetches or builds something, which this one never does.
+/// Scripts that run at install, which none may: the binaries are fetched the first time they are needed.
 const INSTALL_SCRIPTS: [&str; 3] = ["preinstall", "install", "postinstall"];
-const REQUIRED: [&str; 13] = [
+const REQUIRED: [&str; 14] = [
+    "scripts/install-binaries.mjs",
     "src/launch.mjs",
     "src/typescript-hook.mjs",
     "src/register-typescript.mjs",
@@ -179,10 +179,11 @@ impl Tarball<'_> {
             .iter()
             .filter(|name| self.manifest.scripts.contains_key(**name))
             .map(|script| {
-                format!(
-                    "runs {script} at install: binaries are resolved from optional packages, never fetched"
-                )
+                format!("runs {script} at install: the binaries are fetched when first needed")
             });
+        let optional = (!self.manifest.optional_dependencies.is_empty())
+            .then(|| "has optionalDependencies: the binaries are fetched, not packaged".to_owned());
+        let scripts = scripts.chain(optional);
         files.chain(scripts)
     }
 
@@ -211,28 +212,16 @@ impl Tarball<'_> {
 }
 
 /// What is wrong with a tarball of `files`.
-fn problems(
-    manifest: &Manifest,
-    files: &[String],
-    sources: &[String],
-    distribution: &Distribution,
-) -> Vec<String> {
+fn problems(manifest: &Manifest, files: &[String], sources: &[String]) -> Vec<String> {
     let tarball = Tarball {
         manifest,
         packed: files.iter().map(String::as_str).collect(),
         files,
     };
-    let unlisted = distribution
-        .platforms
-        .iter()
-        .map(|platform| distribution.package_name(platform))
-        .filter(|name| !manifest.optional_dependencies.contains_key(name))
-        .map(|name| format!("no optional dependency {name}"));
     tarball
         .missing(sources)
         .chain(tarball.unwanted())
         .chain(tarball.dangling())
-        .chain(unlisted)
         .collect()
 }
 
@@ -262,7 +251,7 @@ pub(crate) fn command(
         .map_err(|error| Error::Invalid(format!("package.json: {error}")))?;
     let mut sources = Vec::new();
     runtime_sources(&folder.join(RUNTIME), RUNTIME, &mut sources)?;
-    let found = problems(&manifest, &files, &sources, &Distribution::read()?);
+    let found = problems(&manifest, &files, &sources);
     if !found.is_empty() {
         eprintln!("{}", found.join("\n"));
         return Ok(ExitCode::FAILURE);
@@ -276,7 +265,6 @@ pub(crate) fn command(
 
 #[cfg(test)]
 mod tests {
-    use crate::distribution::Distribution;
     use crate::pack::{packed_path, problems, Manifest, REQUIRED};
 
     #[test]
@@ -287,21 +275,20 @@ mod tests {
 
     #[test]
     fn names_what_a_tarball_lacks_and_must_not_ship() {
-        let distribution = Distribution::read().unwrap();
         let manifest: Manifest = serde_json::from_str(
-            r#"{"scripts":{"postinstall":"x"},"bin":{"a":"./src/launch.mjs"},"exports":{".":"./src/gone.ts","./x":{"default":"./src/cli.ts"}}}"#,
+            r#"{"scripts":{"postinstall":"x"},"optionalDependencies":{"a":"1"},"bin":{"a":"./src/launch.mjs"},"exports":{".":"./src/gone.ts","./x":{"default":"./src/cli.ts"}}}"#,
         )
         .unwrap();
         let mut files: Vec<String> = REQUIRED.iter().map(|file| (*file).to_owned()).collect();
         files.push("src/a.test.ts".to_owned());
         let sources = ["src/runtime/b.ts".to_owned()];
-        let found = problems(&manifest, &files, &sources, &distribution).join("\n");
+        let found = problems(&manifest, &files, &sources).join("\n");
         for expected in [
             "the compiled src/runtime/b.cjs",
             "must not ship: src/a.test.ts",
-            "runs postinstall",
+            "runs postinstall at install",
+            "has optionalDependencies",
             "an export points at ./src/gone.ts",
-            "no optional dependency vscode-svelte-linux-x64",
         ] {
             assert!(found.contains(expected), "{expected}: {found}");
         }

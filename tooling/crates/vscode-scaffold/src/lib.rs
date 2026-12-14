@@ -4,7 +4,7 @@
 //! `vsix add <package> [<file> <name in the package>]...` adds files to a VSIX;
 //! `file-size [--update | --init]` fails a source file that grew past the size limit;
 //! `pack` proves the npm tarball of the current folder;
-//! `release platform-package <platform> <arch> <binaries> <output> <version>`,
+//! `release stage-binaries <platform> <arch> <binaries> <output>`,
 //! `release set-version <version>` and `release bin-modules [--clean]` are the release's steps.
 
 use std::ffi::OsString;
@@ -18,7 +18,7 @@ mod pack;
 mod release;
 mod vsix;
 
-const USAGE: &str = "Usage: vscode-dev <create <name> --version <version> | vsix add <package> [<file> <name>]... | file-size [--update | --init] | pack | release <platform-package <platform> <arch> <binaries> <output> <version> | set-version <version> | bin-modules [--clean]>>";
+const USAGE: &str = "Usage: vscode-dev <create <name> --version <version> | vsix add <package> [<file> <name>]... | file-size [--update | --init] | pack | release <stage-binaries <platform> <arch> <binaries> <output> | set-version <version> | bin-modules [--clean]>>";
 
 type Result<T> = std::result::Result<T, Error>;
 

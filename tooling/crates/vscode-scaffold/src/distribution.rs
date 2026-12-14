@@ -10,10 +10,6 @@ const WINDOWS: &str = "win32";
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Distribution {
-    /// The start of the names of the packages that carry the binaries.
-    name_prefix: String,
-    /// The folder of a platform package that holds them.
-    pub(crate) binary_folder: String,
     pub(crate) binaries: Vec<String>,
     /// The optional Node addons that ride in the same folder, each built from a library crate.
     pub(crate) addons: std::collections::BTreeMap<String, Addon>,
@@ -38,14 +34,6 @@ impl Distribution {
     pub(crate) fn read() -> Result<Self> {
         serde_json::from_str(LIST)
             .map_err(|error| Error::Invalid(format!("platforms.json is malformed: {error}")))
-    }
-
-    /// The name of the optional package that carries the binaries of one platform.
-    pub(crate) fn package_name(&self, platform: &Platform) -> String {
-        format!(
-            "{}-{}-{}",
-            self.name_prefix, platform.platform, platform.arch
-        )
     }
 }
 
