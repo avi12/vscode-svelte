@@ -1,10 +1,10 @@
 # vscode-svelte
 
+<img src="assets/logo.svg" alt="The vscode-svelte logo" width="96" height="96">
+
 [![npm](https://img.shields.io/npm/v/vscode-svelte?logo=npm)](https://www.npmjs.com/package/vscode-svelte)
 [![CI](https://img.shields.io/github/actions/workflow/status/avi12/vscode-svelte/ci.yml?branch=main&logo=github&label=CI)](https://github.com/avi12/vscode-svelte/actions/workflows/ci.yml)
 [![license](https://img.shields.io/github/license/avi12/vscode-svelte)](LICENSE)
-
-<img src="assets/logo.svg" alt="The vscode-svelte logo" width="96" height="96">
 
 Live development for a VS Code extension with Svelte webviews, the counterpart of `intellij-svelte dev`: edits swap
 in only what changed, never a window reload
