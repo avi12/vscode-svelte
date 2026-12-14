@@ -17,9 +17,11 @@ function read(file: string) {
 
 test("API.md names everything the package exports", () => {
   const { exports } = packageSchema.parse(JSON.parse(read("package.json")));
-  const files = Object.values(exports).map(entry =>
-    fileURLToPath(new URL(typeof entry === "string" ? entry : entry.default, REPOSITORY))
-  );
+  const files = Object.values(exports)
+    .map(entry => (typeof entry === "string" ? entry : entry.default))
+    // Data files, such as `css-data/missing.json`, export no names
+    .filter(entry => entry.endsWith(".ts"))
+    .map(entry => fileURLToPath(new URL(entry, REPOSITORY)));
   const program = typescript.createProgram(files, {
     allowImportingTsExtensions: true,
     noEmit: true,

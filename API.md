@@ -418,7 +418,7 @@ export default defineSurround({
 
 ### CSS custom properties
 
-`defineCssProperties` lists the custom properties an extension defines (`{ name, syntax?, light?, dark?, description? }`,
+`defineCssProperties` (registration type `CssPropertiesRegistration`) lists the custom properties an extension defines (`{ name, syntax?, light?, dark?, description? }`,
 `syntax` as `@property` writes it). Each `var(--name)` of one of them, in a stylesheet, a `<style>` block or a `style=`
 attribute, gets the value it resolves to as an inlay hint before the `var`: `4px`, or `1 | 0.8` when the light and dark
 themes differ, each value cut at 32 characters, with the whole declaration in the tooltip. A colour gets no hint, since
@@ -438,6 +438,14 @@ export default defineCssProperties({
   properties: [{ name: "--corner-radius", syntax: "<length>", light: "4px" }]
 });
 ```
+
+### The Svelte language server's rows (`vscode-svelte/svelte-completions`)
+
+`hookSvelteCompletions(hook)` joins an extension to the completions, resolved rows and hovers of the Svelte language
+server, through the middleware of its client; the wrapper is put in once and shared with the symbol docs. A `SvelteHook`
+may hold `matches(document)`, `provide({ document, position, result })`, `resolve({ asked, resolved })` and
+`hover({ document, position, result })`; the types `SvelteCompletions` and `SvelteHover` are what they take and answer.
+Dispose what it returns and the hook leaves
 
 ### Documentation of symbols
 
@@ -1582,6 +1590,7 @@ never reloads an open page. Vite only builds, and runs the pages' plugins for `v
 
 ## Video thumbnails (`vscode-svelte/video`)
 
+- Types: `VideoPreview` (what `videoPreview` answers), `VideoPreviewOptions` (`{ at?, size? }`)
 - `videoPreview(file, { at?, size? })`, `videoImage` and `videoDocumentation` have the names and shapes of intellij-svelte's
   `web-apis/devices`, so plugin code ports unchanged: `{ image: { png }, thumbnail, width, height, duration?, codec? }`,
   the picture as base64 PNG, and the hover HTML. `file` is an absolute path or a `file:` URL; the kind of file comes from its
