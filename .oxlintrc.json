@@ -70,6 +70,14 @@
       }
     },
     {
+      "files": ["src/runtime/web/shims/node-events.ts", "src/runtime/web/shims/node-path.ts"],
+      "rules": {
+        "house/positional-parameters": "off",
+        "naming/convention": "off",
+        "no-restricted-exports": "off"
+      }
+    },
+    {
       "files": ["src/i18n/messages.ts", "src/video/video.ts"],
       "rules": {
         "house/positional-parameters": "off"

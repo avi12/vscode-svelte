@@ -60,6 +60,9 @@ Exemptions live in config with a reason, never as a disable comment:
   - `examples/*/entrypoints/` turn `no-restricted-exports` off: an entrypoint is its default export
   - `src/i18n/messages.ts` turns `house/positional-parameters` off: `getMessage(name, substitutions)` mirrors
     `chrome.i18n.getMessage`'s positional signature
+  - `src/runtime/web/shims/node-{events,path}.ts` turn `house/positional-parameters`, `naming/convention` and
+    `no-restricted-exports` off: they mirror Node's `EventEmitter` and POSIX `path` (positional signatures, a static
+    `EventEmitter`, a default export), which an extension's `import "events"` / `"path"` expects
   - `src/video/video.ts` turns `house/positional-parameters` off: `videoPreview(file, options)` mirrors intellij-svelte's
     helpers of the same names, so plugin code ports unchanged
 - `.oxlintrc.json`, `.oxfmtrc.json` ignore `src/shared/api/**/*.generated.ts` (written by `gen api`) and
