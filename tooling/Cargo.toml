@@ -10,16 +10,16 @@ publish = false
 
 [workspace.dependencies]
 # The TypeScript parser that reads the declaration files of the VS Code API
-oxc_allocator = "=0.162.0"
-oxc_ast = "=0.162.0"
-oxc_parser = "=0.162.0"
-oxc_span = "=0.162.0"
+oxc_allocator = "=0.163.0"
+oxc_ast = "=0.163.0"
+oxc_parser = "=0.163.0"
+oxc_span = "=0.163.0"
 # The runtime's transpiler: TypeScript to CommonJS, in `vscode-dev`
-oxc_ast_visit = "=0.162.0"
-oxc_codegen = "=0.162.0"
-oxc_diagnostics = "=0.162.0"
-oxc_semantic = "=0.162.0"
-oxc_transformer = "=0.162.0"
+oxc_ast_visit = "=0.163.0"
+oxc_codegen = "=0.163.0"
+oxc_diagnostics = "=0.163.0"
+oxc_semantic = "=0.163.0"
+oxc_transformer = "=0.163.0"
 # The request relay: bodies are base64 on its pipe, held as shared byte chunks, named by a SHA-256
 base64 = "=0.23.1"
 bytes = "=1.12.2"
