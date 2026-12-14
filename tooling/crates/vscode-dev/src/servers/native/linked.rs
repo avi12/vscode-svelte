@@ -55,15 +55,21 @@ struct DependencyKind {
     kind: Option<String>,
 }
 
-/// What cargo knows of `workspace`; `None` when it cannot say.
+/// What cargo knows of `workspace`; `None` when it cannot say. It asks without the network first,
+/// which suffices once everything is downloaded; a fresh checkout lacks the packages only other
+/// platforms use, and cargo then fetches them.
 pub(super) fn metadata(workspace: &Path) -> Option<Metadata> {
-    let output = framework::background("cargo")
-        .args(["metadata", "--format-version", "1", "--offline"])
-        .current_dir(workspace)
-        .stderr(Stdio::inherit())
-        .output()
-        .ok()?;
-    serde_json::from_slice(&output.stdout).ok()
+    let ask = |extra: &[&str]| {
+        let output = framework::background("cargo")
+            .args(["metadata", "--format-version", "1"])
+            .args(extra)
+            .current_dir(workspace)
+            .stderr(Stdio::null())
+            .output()
+            .ok()?;
+        serde_json::from_slice(&output.stdout).ok()
+    };
+    ask(&["--offline"]).or_else(|| ask(&[]))
 }
 
 /// The folders of `package`'s crate and the local ones it links; `None` for an unknown package.
