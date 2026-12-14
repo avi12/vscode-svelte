@@ -31,6 +31,8 @@
     "src",
     "!src/**/*.test.ts",
     "!src/testing",
+    "scripts/install-binaries.mjs",
+    "binaries.json",
     "README.md",
     "migrations.json",
     "docs/guide",
@@ -52,6 +54,7 @@
   "imports": {
     "#matrix/*": "./scripts/hot-matrix/*",
     "#generate": "./scripts/generate.ts",
+    "#install-binaries": "./scripts/install-binaries.mjs",
     "#node-features": {
       "browser": "./src/web/node-features/worker.ts",
       "default": "./src/web/node-features/node.ts"
@@ -128,7 +131,7 @@
     "gen:api:check": "cargo run --quiet --manifest-path tooling/Cargo.toml -p vscode-dev -- gen api --check",
     "matrix": "node scripts/hot-matrix/main.ts",
     "pack": "cargo run --quiet --manifest-path tooling/Cargo.toml -p vscode-dev -- pack",
-    "release:platform-package": "cargo run --quiet --manifest-path tooling/Cargo.toml -p vscode-dev -- release platform-package"
+    "release:stage-binaries": "cargo run --quiet --manifest-path tooling/Cargo.toml -p vscode-dev -- release stage-binaries"
   },
   "dependencies": {
     "@vscode/test-electron": "3.1.0",
@@ -182,14 +185,6 @@
     "typescript": {
       "optional": true
     }
-  },
-  "optionalDependencies": {
-    "vscode-svelte-darwin-arm64": "0.0.1",
-    "vscode-svelte-darwin-x64": "0.0.1",
-    "vscode-svelte-linux-arm64": "0.0.1",
-    "vscode-svelte-linux-x64": "0.0.1",
-    "vscode-svelte-win32-arm64": "0.0.1",
-    "vscode-svelte-win32-x64": "0.0.1"
   },
   "engines": {
     "node": ">=24"

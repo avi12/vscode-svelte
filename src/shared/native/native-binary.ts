@@ -1,12 +1,12 @@
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { NATIVE_BINARY_ENV } from "#shared/protocol.ts";
 
-import { executableName, PLATFORM_BINARY_FOLDER, platformPackageName } from "./platforms.ts";
+import { fetchPackagedBinaries, isRelease, PACKAGE_ROOT, packagedFolder } from "./package-binaries.ts";
+import { executableName } from "./platforms.ts";
 
 /** The Cargo workspace of the dev server. */
 const NATIVE_WORKSPACE = fileURLToPath(new URL("../../../tooling", import.meta.url));
@@ -35,8 +35,10 @@ interface BinarySource {
   name?: (typeof Binary)[keyof typeof Binary];
   env?: NodeJS.ProcessEnv;
   workspace?: string;
-  /** Finds a module's file, as `require.resolve` does; throws when there is none. */
-  resolve?: (specifier: string) => string;
+  /** The package folder, whose `bin/<platform>-<arch>/` holds the binaries a release installs. */
+  root?: string;
+  /** Fetches the release's binaries into the package; the install script when left out. */
+  install?: (run: { root: string }) => boolean;
   /** Runs `cargo` in the workspace. */
   cargo?: (run: { args: string[]; cwd: string }) => {
     status: number | null;
@@ -44,30 +46,16 @@ interface BinarySource {
   };
 }
 
-const requireModule = createRequire(import.meta.url);
-
-/** The binary in this platform's optional package, which npm installs beside this one; `undefined` when it is not. */
-function packagedBinary({ name, resolve }: { name: string; resolve: (specifier: string) => string }) {
-  const { platform, arch } = process;
-  try {
-    const manifest = resolve(
-      `${platformPackageName({
-        platform,
-        arch
-      })}/package.json`
-    );
-    const binary = path.join(
-      path.dirname(manifest),
-      PLATFORM_BINARY_FOLDER,
-      executableName({
-        name,
-        platform
-      })
-    );
-    return existsSync(binary) ? binary : undefined;
-  } catch {
-    return undefined;
-  }
+/** The binary in this package's `bin/<platform>-<arch>/`, where its install script put it; `undefined` when it is not. */
+function packagedBinary({ name, root }: { name: string; root: string }) {
+  const binary = path.join(
+    packagedFolder({ root }),
+    executableName({
+      name,
+      platform: process.platform
+    })
+  );
+  return existsSync(binary) ? binary : undefined;
 }
 
 function runCargo({ args, cwd }: { args: string[]; cwd: string }) {
@@ -78,15 +66,15 @@ function runCargo({ args, cwd }: { args: string[]; cwd: string }) {
 }
 
 /**
- * Where a binary is, built or not: what its variable names, else the one in this platform's package, else the release
+ * Where a binary is, built or not: what its variable names, else the one in this package's `bin/`, else the release
  * build in this package.
  */
 export function serverBinaryPath({
   name = Binary.HOST,
   env = process.env,
   workspace = NATIVE_WORKSPACE,
-  resolve = requireModule.resolve
-}: Omit<BinarySource, "cargo"> = {}) {
+  root = PACKAGE_ROOT
+}: Omit<BinarySource, "cargo" | "install"> = {}) {
   const executable = executableName({
     name,
     platform: process.platform
@@ -95,7 +83,7 @@ export function serverBinaryPath({
     env[BINARY_VARIABLES[name]] ??
     packagedBinary({
       name,
-      resolve
+      root
     }) ??
     path.join(workspace, "target", "release", executable)
   );
@@ -131,7 +119,7 @@ function buildInWorkspace({
 
 /**
  * Builds the binaries `ensureServerBinary` takes from this package's own workspace, a linked checkout's, so none is
- * older than its sources; `cargo` does nothing for a current one. Those a variable or the platform's package names are
+ * older than its sources; `cargo` does nothing for a current one. Those a variable or the package's `bin/` names are
  * left as they are.
  *
  * @throws {Error} When the build fails, rather than running a stale binary.
@@ -139,9 +127,9 @@ function buildInWorkspace({
 export function refreshServerBinaries({
   env = process.env,
   workspace = NATIVE_WORKSPACE,
-  resolve = requireModule.resolve,
+  root = PACKAGE_ROOT,
   cargo = runCargo
-}: Omit<BinarySource, "name"> = {}) {
+}: Omit<BinarySource, "name" | "install"> = {}) {
   if (!existsSync(path.join(workspace, "Cargo.toml"))) {
     return;
   }
@@ -151,7 +139,7 @@ export function refreshServerBinaries({
       env[BINARY_VARIABLES[name]] === undefined &&
       packagedBinary({
         name,
-        resolve
+        root
       }) === undefined
   );
   if (names.length > 0) {
@@ -164,9 +152,9 @@ export function refreshServerBinaries({
 }
 
 /**
- * A dev server's binary, `vscode-hot` unless `name` says: the one its variable names, else the one in this platform's
- * package (`vscode-svelte-<platform>-<arch>`, an optional dependency), else the release build in this package,
- * which `cargo` builds first when it is missing and the Cargo workspace is there.
+ * A dev server's binary, `vscode-hot` unless `name` says: the one its variable names, else the one in this package's
+ * `bin/<platform>-<arch>/` (a release's install script fetches it, and so does this the first time it is needed), else the release build in this package, which `cargo` builds first when it is missing and the Cargo
+ * workspace is there.
  *
  * @returns Its absolute path.
  * @throws {Error} When it is missing and cannot be built, saying what to install or run.
@@ -175,7 +163,8 @@ export function ensureServerBinary({
   name = Binary.HOST,
   env = process.env,
   workspace = NATIVE_WORKSPACE,
-  resolve = requireModule.resolve,
+  root = PACKAGE_ROOT,
+  install,
   cargo = runCargo
 }: BinarySource = {}) {
   const variable = BINARY_VARIABLES[name];
@@ -184,7 +173,7 @@ export function ensureServerBinary({
     name,
     env,
     workspace,
-    resolve
+    root
   });
   if (named !== undefined) {
     if (!existsSync(named)) {
@@ -198,14 +187,25 @@ export function ensureServerBinary({
     return binary;
   }
 
+  const isFetched = fetchPackagedBinaries({
+    root,
+    ...(install && {
+      install
+    })
+  });
+  const fetched = packagedBinary({
+    name,
+    root
+  });
+  if (isFetched && fetched !== undefined) {
+    return fetched;
+  }
+
   if (!existsSync(path.join(workspace, "Cargo.toml"))) {
-    const target = platformPackageName({
-      platform: process.platform,
-      arch: process.arch
-    });
-    throw new Error(
-      `No ${name} binary for ${process.platform}-${process.arch}: install ${target} (an optional dependency, skipped by --omit=optional), or build it and set ${variable}`
-    );
+    const advice = isRelease({ root })
+      ? `run \`node ${path.join(root, "scripts", "install-binaries.mjs")}\` to see why they were not fetched (set VSCODE_SVELTE_BINARY_MIRROR or VSCODE_SVELTE_BINARIES_DIR behind a firewall)`
+      : "build it";
+    throw new Error(`No ${name} binary for ${process.platform}-${process.arch}: ${advice}, or set ${variable}`);
   }
 
   console.log(`Building ${name}, a dev server, in ${workspace} (once)`);

@@ -1,12 +1,12 @@
 // Finds and loads the native addon that decodes video: the file the environment names, else the one in this
-// platform's optional package
+// package's `bin/<platform>-<arch>/`
 import { existsSync } from "node:fs";
-import { createRequire } from "node:module";
 import path from "node:path";
 
 import { z } from "zod";
 
-import { ADDON_FILES, PLATFORM_BINARY_FOLDER, platformPackageName } from "#shared/native/platforms.ts";
+import { fetchPackagedBinaries, packagedFolder } from "#shared/native/package-binaries.ts";
+import { ADDON_FILES } from "#shared/native/platforms.ts";
 
 /** The environment variable that names an addon built elsewhere. */
 const VIDEO_ADDON_ENV = "VSCODE_SVELTE_VIDEO_ADDON";
@@ -24,30 +24,20 @@ function candidates() {
     return [named];
   }
 
-  const { platform, arch } = process;
-  try {
-    const manifest = createRequire(import.meta.url).resolve(
-      `${platformPackageName({
-        platform,
-        arch
-      })}/package.json`
-    );
-    return [path.join(path.dirname(manifest), PLATFORM_BINARY_FOLDER, ADDON_FILE)];
-  } catch {
-    return [];
-  }
+  return [path.join(packagedFolder(), ADDON_FILE)];
 }
 
 /** The addon's functions, loaded from the first file that exists; rejects as `NotSupportedError` when none does. */
 export function loadVideoAddon() {
-  const [file] = candidates().filter(candidate => existsSync(candidate));
-  if (file === undefined) {
-    const { platform, arch } = process;
+  const isMissing = candidates().every(candidate => !existsSync(candidate));
+  if (isMissing && !process.env[VIDEO_ADDON_ENV]) {
+    fetchPackagedBinaries();
+  }
+
+  const [found] = candidates().filter(candidate => existsSync(candidate));
+  if (found === undefined) {
     throw new DOMException(
-      `The video addon is not installed: install ${platformPackageName({
-        platform,
-        arch
-      })} (npm installs it beside vscode-svelte), or build tooling/crates/video-addon and name its file in ${VIDEO_ADDON_ENV}`,
+      `The video addon is not installed: vscode-svelte's install script fetches it into the package's bin folder (run \`node node_modules/vscode-svelte/scripts/install-binaries.mjs\` to see why it did not), or build tooling/crates/video-addon and name its file in ${VIDEO_ADDON_ENV}`,
       "NotSupportedError"
     );
   }
@@ -55,7 +45,7 @@ export function loadVideoAddon() {
   const holder = {
     exports: {}
   };
-  process.dlopen(holder, file);
+  process.dlopen(holder, found);
   const parsed = loadedAddon.parse(holder.exports);
   return {
     videoThumbnail: (path: string, atMillis: number, maxEdge: number) =>

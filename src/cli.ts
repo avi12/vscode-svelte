@@ -22,6 +22,7 @@ const USAGE = [
   "                         [--workspace <folder or file>] [--web] [-- <runner arguments>]",
   "       vscode-svelte zip [<vsce package arguments>]",
   "       vscode-svelte check",
+  "       vscode-svelte fetch [--target <platform-arch|all>...]   (download prebuilt binaries now; VSCODE_SVELTE_TARGET sets the default)",
   "       vscode-svelte submit [--registry <marketplace|openvsx|both>] [--target <target>...] [<vsce publish arguments>]"
 ].join("\n");
 const ROOT = process.cwd();
@@ -114,6 +115,14 @@ const COMMANDS = {
     takesArguments: true,
     isPassThrough: true
   },
+  // Downloads this machine's prebuilt binaries now, which the first command that needs one does otherwise
+  fetch: {
+    run: fetchBinaries,
+    options: [],
+    takesArguments: true,
+    isPassThrough: true,
+    isOutsideExtension: true
+  },
   init: {
     run: create,
     options: [],
@@ -201,6 +210,17 @@ async function dev({ extensionsDir, isWeb, isProposedApiConsent }: CommandOption
     ...(isWeb ? [`--${OPTION.WEB}`] : []),
     ...(isProposedApiConsent ? [`--${OPTION.ENABLE_PROPOSED_API}`] : [])
   ]);
+}
+
+/** Fetches the prebuilt binaries ahead of time, for a CI cache or an offline machine. */
+async function fetchBinaries({ rest }: CommandOptions) {
+  const { isRelease, runInstaller } = await import("./shared/native/package-binaries.ts");
+  if (!isRelease()) {
+    console.log("This is a checkout: it builds its binaries with Cargo");
+    return;
+  }
+
+  process.exitCode = runInstaller({ args: rest }) ? 0 : 1;
 }
 
 /** Points the installed copy at the sources once, which `vscode-dev` does in Rust. */

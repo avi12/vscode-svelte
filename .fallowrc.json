@@ -61,16 +61,9 @@
     { "file": "src/runtime/shared/css-custom-properties/*.generated.ts", "exports": ["*"] },
     { "file": "src/web/chrome/downloads/*.generated.ts", "exports": ["*"] }
   ],
-  // The platform packages are resolved at run time (native-binary.ts) from the optional dependencies
   "ignoreDependencies": [
     // `avi12-lint` runs its binary
     "@ast-grep/cli",
-    "vscode-svelte",
-    "vscode-svelte-win32-x64",
-    "vscode-svelte-win32-arm64",
-    "vscode-svelte-darwin-x64",
-    "vscode-svelte-darwin-arm64",
-    "vscode-svelte-linux-x64",
-    "vscode-svelte-linux-arm64"
+    "vscode-svelte"
   ]
 }

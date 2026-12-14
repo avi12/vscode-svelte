@@ -1,6 +1,4 @@
 {
-  "namePrefix": "vscode-svelte",
-  "binaryFolder": "bin",
   "binaries": ["vscode-hot", "vscode-web", "vscode-dev", "vscode-relay"],
   "addons": { "video": { "built": "video_addon", "file": "video-addon.node" } },
   "platforms": [

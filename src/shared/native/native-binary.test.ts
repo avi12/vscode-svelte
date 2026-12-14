@@ -5,8 +5,9 @@ import path from "node:path";
 import { after, test } from "node:test";
 
 import { Binary, ensureServerBinary, refreshServerBinaries } from "./native-binary.ts";
+import { packagedFolder } from "./package-binaries.ts";
 import distribution from "./platforms.json" with { type: "json" };
-import { executableName, platformPackageName } from "./platforms.ts";
+import { executableName } from "./platforms.ts";
 
 const workspace = mkdtempSync(path.join(tmpdir(), "vscode-hot-binary-"));
 after(() =>
@@ -75,78 +76,98 @@ test("never builds in the place of a named binary", () => {
   );
 });
 
-test("prefers the binary of the platform package over a build", () => {
-  const { platform, arch } = process;
-  const packageFolder = mkdtempSync(path.join(tmpdir(), "vscode-hot-platform-"));
+test("prefers the binary in the package's bin folder over a build", () => {
+  const root = mkdtempSync(path.join(tmpdir(), "vscode-hot-package-"));
   const packaged = path.join(
-    packageFolder,
-    "bin",
+    packagedFolder({ root }),
     executableName({
       name: "vscode-web",
-      platform
+      platform: process.platform
     })
   );
   mkdirSync(path.dirname(packaged), { recursive: true });
   writeFileSync(packaged, "");
-  const manifest = path.join(packageFolder, "package.json");
   const found = ensureServerBinary({
     name: "vscode-web",
     env: {},
     workspace,
-    resolve(specifier) {
-      assert.equal(
-        specifier,
-        `${platformPackageName({
-          platform,
-          arch
-        })}/package.json`
-      );
-      return manifest;
-    },
+    root,
     cargo: () => assert.fail("built")
   });
   assert.equal(found, packaged);
-  rmSync(packageFolder, {
+  rmSync(root, {
     recursive: true,
     force: true
   });
 });
 
-test("the platform packages carry every binary", () => {
+test("the release's archives carry every binary", () => {
   assert.deepEqual(distribution.binaries.toSorted(), Object.values(Binary).toSorted());
 });
 
-test("names the platform package when a published install has no binary", () => {
+test("fetches a release's binaries once when the install script did not run, and says why when that fails", () => {
+  const root = mkdtempSync(path.join(tmpdir(), "vscode-hot-release-"));
+  writeFileSync(path.join(root, "binaries.json"), "{}");
   const bare = mkdtempSync(path.join(tmpdir(), "vscode-hot-bare-"));
+  let runs = 0;
+  const executableFile = executableName({
+    name: "vscode-hot",
+    platform: process.platform
+  });
+  const fetched = ensureServerBinary({
+    env: {},
+    workspace: bare,
+    root,
+    install({ root: installed }) {
+      runs++;
+      mkdirSync(packagedFolder({ root: installed }), { recursive: true });
+      writeFileSync(path.join(packagedFolder({ root: installed }), executableFile), "");
+      return true;
+    },
+    cargo: () => assert.fail("built")
+  });
+  assert.equal(fetched, path.join(packagedFolder({ root }), executableFile));
+  assert.equal(runs, 1);
+  const failing = mkdtempSync(path.join(tmpdir(), "vscode-hot-failing-"));
+  writeFileSync(path.join(failing, "binaries.json"), "{}");
   assert.throws(
     () =>
       ensureServerBinary({
         env: {},
         workspace: bare,
-        resolve() {
-          throw new Error("not found");
-        },
+        root: failing,
+        install: () => false,
         cargo: () => assert.fail("built")
       }),
-    /install vscode-svelte-[a-z0-9]+-[a-z0-9]+ \(an optional dependency/u
+    /install-binaries\.mjs/u
   );
-  rmSync(bare, {
-    recursive: true,
-    force: true
-  });
+  assert.throws(
+    () =>
+      ensureServerBinary({
+        env: {},
+        workspace: bare,
+        root: bare,
+        cargo: () => assert.fail("built")
+      }),
+    /build it, or set VSCODE_SVELTE_HOT/u
+  );
+  for (const folder of [root, bare, failing]) {
+    rmSync(folder, {
+      recursive: true,
+      force: true
+    });
+  }
 });
 
 test("builds a linked checkout's binaries anew, and refuses stale ones when it cannot", () => {
   const built: string[][] = [];
-  function resolve(): never {
-    throw new Error("not found");
-  }
+  const root = path.join(workspace, "no-package");
   refreshServerBinaries({
     env: {
       VSCODE_SVELTE_HOT: "named"
     },
     workspace,
-    resolve,
+    root,
     cargo({ args }) {
       built.push(args.filter((_, index) => args[index - 1] === "--package"));
       return { status: 0 };
@@ -158,7 +179,7 @@ test("builds a linked checkout's binaries anew, and refuses stale ones when it c
       refreshServerBinaries({
         env: {},
         workspace,
-        resolve,
+        root,
         cargo: () => ({ status: 1 })
       }),
     /cargo build --release/u
