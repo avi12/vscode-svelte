@@ -30,17 +30,18 @@ export function runGenerator({
 }: {
   /** The mirror's name. */
   name: string;
-  /** The file or folder the data comes from; it is a failure when it is not here. */
-  source: string;
+  /** The file or folder, or each of several, the data comes from; it is a failure when one is not here. */
+  source: string | readonly string[];
   /** The absolute path of each file and what it holds; a file whose text is `undefined` is not made. */
   outputs(): ReadonlyMap<string, string | undefined>;
   /** Files that were generated before and no longer are. */
   leftovers?(): readonly string[];
 }) {
   const isChecking = process.argv.includes("--check");
-  if (!existsSync(source)) {
+  const missing = [source].flat().find(each => !existsSync(each));
+  if (missing !== undefined) {
     // A silent pass would let a copy drift unseen: CI checks the sibling out, so a missing source is a failure
-    console.error(`${name}: ${source} is not here; check out intellij-svelte beside this repository`);
+    console.error(`${name}: ${missing} is not here; check out intellij-svelte beside this repository`);
     process.exitCode = 1;
     return;
   }

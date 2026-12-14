@@ -1,7 +1,7 @@
-import { isInStyle } from "./context.ts";
-import { valuePicture } from "./picture.generated.ts";
+import { isInStyle } from "#runtime/shared/css-values/context.generated.ts";
+import { valuePicture } from "#runtime/shared/css-values/picture.generated.ts";
 
-export { valuePicture } from "./picture.generated.ts";
+export { valuePicture } from "#runtime/shared/css-values/picture.generated.ts";
 
 const DECLARATION = /(?<property>[a-z-]+)\s*:\s*(?<value>(?:[^;{}"']|"[^"]*"|'[^']*')+)/giu;
 

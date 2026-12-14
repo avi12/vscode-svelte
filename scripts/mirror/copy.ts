@@ -10,25 +10,17 @@ export const SIBLING = path.resolve(import.meta.dirname, "../../../intellij-svel
 const GENERATED = ".generated.ts";
 const TS_EXTENSION = /\.ts$/u;
 
-/** One folder or file of intellij-svelte copied into a folder of this repository. */
+/** One or more folders or files of intellij-svelte copied into a folder of this repository. */
 interface CopyRow {
   name: string;
-  /** Absolute: a file, or a folder of which every `.ts` that is not a test is copied. */
-  source: string;
+  /** Absolute: each a file, or a folder of which every `.ts` that is not a test is copied. */
+  source: string | readonly string[];
   /** Absolute folder the `*.generated.ts` copies are written to. */
   target: string;
   /** The names left out, without the extension. */
   exclude?: readonly string[];
   /** Each import specifier of the copied code that names a sibling file, rewritten to the copy's name. */
   rewrites: readonly (readonly [RegExp, string])[];
-}
-
-function namesOf({ source, exclude = [] }: CopyRow) {
-  const isFolder = readdirSyncSafe(source) !== undefined;
-  const names = isFolder ? (readdirSyncSafe(source) ?? []) : [path.basename(source)];
-  return names.filter(
-    name => name.endsWith(".ts") && !name.endsWith(".test.ts") && !exclude.includes(name.replace(TS_EXTENSION, ""))
-  );
 }
 
 function readdirSyncSafe(folder: string) {
@@ -39,12 +31,27 @@ function readdirSyncSafe(folder: string) {
   }
 }
 
+/** The files each source stands for, as the folder they are in and their names. */
+function filesOf({ source, exclude = [] }: CopyRow) {
+  return [source].flat().flatMap(each => {
+    const listed = readdirSyncSafe(each);
+    const folder = listed === undefined ? path.dirname(each) : each;
+    return (listed ?? [path.basename(each)])
+      .filter(
+        name => name.endsWith(".ts") && !name.endsWith(".test.ts") && !exclude.includes(name.replace(TS_EXTENSION, ""))
+      )
+      .map(name => ({
+        folder,
+        name
+      }));
+  });
+}
+
 /** Turns a copy row into what `runGenerator` takes. */
 export function copyRowOf(row: CopyRow) {
-  const folder = readdirSyncSafe(row.source) === undefined ? path.dirname(row.source) : row.source;
   function outputs() {
     return new Map(
-      namesOf(row).map(name => {
+      filesOf(row).map(({ folder, name }) => {
         let code = readFileSync(path.join(folder, name), "utf8");
         for (const [pattern, replacement] of row.rewrites) {
           code = code.replaceAll(pattern, replacement);

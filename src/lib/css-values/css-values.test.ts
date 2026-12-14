@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { functionsOf, splitTopLevel } from "./args.generated.ts";
+import { functionsOf, splitTopLevel } from "#runtime/shared/css-values/args.generated.ts";
+
 import { cssValuePictures, valuePicture } from "./index.ts";
 
 test("arguments split at top-level commas only", () => {
