@@ -1,9 +1,11 @@
-# Pushing a tag `v<version>` builds the four dev servers per platform, publishes one optional package per platform
-# (vscode-svelte-<platform>-<arch>), then the main package, all with npm provenance. The job signs in with its GitHub
-# OIDC identity (id-token: write, environment npm); until a package has a trusted publisher (it must exist first), the
-# repository secret NPM_TOKEN, a granular token limited to these packages, publishes it. A version already on npm is
-# skipped, so a failed run can be run again. Run by hand, it builds and packs the version of package.json and uploads the tarballs as an
-# artifact; the `publish` input publishes them too
+# Pushing a tag `v<version>` builds the four dev servers and the video addon per platform, packs one archive per
+# target (vscode-svelte-<target>-<version>.tgz) and writes binaries.json (each archive's sha256) into the package. The
+# archives go to the GitHub release v<version> first, since the package downloads them on first use from there, then
+# the ONE package goes to npm with provenance. The job signs in with its GitHub OIDC identity (id-token: write,
+# environment npm): the package's npm settings name this repository, this workflow file (release.yml) and the
+# environment npm; the repository secret NPM_TOKEN stays unset once that trust exists. A version already on npm is
+# skipped, so a failed run can be run again. Run by hand, it builds and packs the version of package.json and uploads
+# the files as artifacts; the `publish` input releases them too
 name: release
 
 on:
@@ -18,6 +20,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 env:
   SIBLINGS_OWNER: avi12
@@ -63,18 +69,17 @@ jobs:
           key: ${{ matrix.target }}
       - run: cargo build --release --locked --target ${{ matrix.target }}
         working-directory: vscode-svelte/tooling
-      - name: Make the platform package
+      - name: Stage this platform's binaries
         shell: bash
         working-directory: vscode-svelte
         run: |
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then VERSION="${GITHUB_REF_NAME#v}"; else VERSION="$(node -p 'require("./package.json").version')"; fi
-          tooling/target/${{ matrix.target }}/release/vscode-dev release platform-package \
+          tooling/target/${{ matrix.target }}/release/vscode-dev release stage-binaries \
             ${{ matrix.platform }} ${{ matrix.arch }} \
-            tooling/target/${{ matrix.target }}/release "$RUNNER_TEMP/package" "$VERSION"
+            tooling/target/${{ matrix.target }}/release "$RUNNER_TEMP/stage"
       - uses: actions/upload-artifact@v7
         with:
           name: bin-${{ matrix.platform }}-${{ matrix.arch }}
-          path: ${{ runner.temp }}/package
+          path: ${{ runner.temp }}/stage
           if-no-files-found: error
 
   publish:
@@ -82,7 +87,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: npm
     permissions:
-      contents: read
+      contents: write
       id-token: write
     steps:
       - uses: actions/checkout@v7
@@ -100,14 +105,12 @@ jobs:
           path: packages
       - run: bun install --frozen-lockfile
         working-directory: vscode-svelte
-      # An uploaded artifact loses the mode that lets a file run
-      - run: chmod +x packages/bin-linux-x64/bin/*
       - name: Stop unless every platform has its binaries
         shell: bash
         run: |
           missing=0
           for target in $(node -e 'for (const {platform, arch} of require("./vscode-svelte/src/shared/native/platforms.json").platforms) console.log(`${platform}-${arch}`)'); do
-            if [ -z "$(ls -A "packages/bin-$target/bin" 2>/dev/null)" ]; then
+            if [ -z "$(ls -A "packages/bin-$target" 2>/dev/null)" ]; then
               echo "::error::No bin-$target artifact, so the release would not run on $target"
               missing=1
             fi
@@ -121,45 +124,62 @@ jobs:
             echo "::error::The tag ${GITHUB_REF_NAME} does not match the version in package.json"
             exit 1
           fi
-      - name: Version the package and its platform packages from the tag, or from package.json when run by hand
+      - name: The version, from the tag, or from package.json when run by hand
+        id: version
         working-directory: vscode-svelte
         run: |
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then VERSION="${GITHUB_REF_NAME#v}"; else VERSION="$(node -p 'require("./package.json").version')"; fi
-          ${{ github.workspace }}/packages/bin-linux-x64/bin/vscode-dev release set-version "$VERSION"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          # An uploaded artifact loses the mode that lets a file run; packing here, on Linux, keeps it in the archive
+          mkdir release-assets
+          for folder in ../packages/bin-*; do
+            chmod +x "$folder"/*
+            target="${folder##*/bin-}"
+            tar -czf "release-assets/vscode-svelte-$target-$VERSION.tgz" -C "$folder" .
+          done
+          ${{ github.workspace }}/packages/bin-linux-x64/vscode-dev release set-version "$VERSION"
+          node scripts/release/binaries-manifest.ts "$VERSION" release-assets binaries.json
       - name: Check the tarball, with the runtime compiled by the Linux build of vscode-dev
         working-directory: vscode-svelte
-        run: ${{ github.workspace }}/packages/bin-linux-x64/bin/vscode-dev pack
+        run: ${{ github.workspace }}/packages/bin-linux-x64/vscode-dev pack
       - name: Compile the runtime's TypeScript modules into the .cjs files the package ships
         working-directory: vscode-svelte
         env:
           VSCODE_SVELTE_FOLDER: ${{ github.workspace }}/vscode-svelte
-        run: ${{ github.workspace }}/packages/bin-linux-x64/bin/vscode-dev compile runtime
+        run: ${{ github.workspace }}/packages/bin-linux-x64/vscode-dev compile runtime
       - name: Compile the command line's entry modules
         working-directory: vscode-svelte
-        run: ${{ github.workspace }}/packages/bin-linux-x64/bin/vscode-dev release bin-modules
-      - name: Pack every package
+        run: ${{ github.workspace }}/packages/bin-linux-x64/vscode-dev release bin-modules
+      - name: Pack the package
         run: |
           mkdir release-tarballs
-          for folder in packages/bin-* ./vscode-svelte; do
-            npm pack "$folder" --pack-destination release-tarballs
-          done
+          npm pack ./vscode-svelte --pack-destination release-tarballs
       - uses: actions/upload-artifact@v7
         with:
-          name: release-tarballs
-          path: release-tarballs
+          name: release-files
+          path: |
+            release-tarballs
+            vscode-svelte/release-assets
+            vscode-svelte/binaries.json
           if-no-files-found: error
+      # The archives go first: the package downloads them from this release
+      - name: Upload the archives and binaries.json to the GitHub release v<version>
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          gh release view "v$VERSION" >/dev/null 2>&1 || gh release create "v$VERSION" --target "$GITHUB_SHA" --title "v$VERSION" --notes "See CHANGELOG.md"
+          gh release upload "v$VERSION" vscode-svelte/release-assets/*.tgz vscode-svelte/binaries.json --clobber
       # npm publish, never bun publish: bun refuses publishConfig, and trusted publishing needs npm
-      - name: Publish what npm does not have yet, the platform packages first
+      - name: Publish the package, unless npm has it
         if: startsWith(github.ref, 'refs/tags/v') || inputs.publish
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
-          version="$(node -p "require('./vscode-svelte/package.json').version")"
-          for tarball in $(ls release-tarballs/*.tgz | grep -v "release-tarballs/vscode-svelte-$version.tgz") "release-tarballs/vscode-svelte-$version.tgz"; do
-            name="$(tar -xzOf "$tarball" package/package.json | node -p "JSON.parse(require('fs').readFileSync(0)).name")"
-            if npm view "$name@$version" version >/dev/null 2>&1; then
-              echo "$name@$version is already on npm"
-              continue
-            fi
-            npm publish "$tarball" --provenance --access public
-          done
+          if npm view "vscode-svelte@$VERSION" version >/dev/null 2>&1; then
+            echo "vscode-svelte@$VERSION is already on npm"
+            exit 0
+          fi
+          npm publish "release-tarballs/vscode-svelte-$VERSION.tgz" --provenance --access public
