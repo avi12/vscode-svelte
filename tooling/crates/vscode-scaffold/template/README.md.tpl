@@ -1,6 +1,6 @@
 # __TITLE__
 
-Created by `vscode-svelte create`.
+Created by `vscode-svelte init`.
 
 1. `bun install`
 2. `bun run dev` develops it in your own VS Code, with no reload

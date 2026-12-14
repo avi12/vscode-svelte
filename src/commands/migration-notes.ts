@@ -18,7 +18,8 @@ const migrationsSchema = z.object({
       newDefine: z.string().optional()
     })
   ),
-  config: z.object({ oldExport: z.string() })
+  config: z.object({ oldExport: z.string() }),
+  cli: z.object({ commands: z.record(z.string(), z.string()) })
 });
 
 function sourcesUnder(folder: string) {
@@ -65,4 +66,15 @@ export function migrationWarnings(root: string) {
         ...notes,
         "Rename them all with: bun <intellij-svelte>/tooling/svelte-fw-migrate/src/main.ts . --framework vs --write"
       ];
+}
+
+/**
+ * The verb that took the place of a command-line verb of an earlier version, or `undefined` for one that was not renamed.
+ *
+ * @example
+ * renamedVerb("publish"); // "submit"
+ */
+export function renamedVerb(verb: string) {
+  const { cli } = migrationsSchema.parse(JSON.parse(readFileSync(MIGRATIONS_FILE, "utf8")));
+  return Object.hasOwn(cli.commands, verb) ? cli.commands[verb] : undefined;
 }

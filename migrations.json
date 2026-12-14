@@ -669,7 +669,9 @@
   "cli": {
     "bin": "vscode-svelte",
     "commands": {
-      "package": "zip"
+      "package": "zip",
+      "create": "init",
+      "publish": "submit"
     },
     "scripts": {
       "package": "zip"

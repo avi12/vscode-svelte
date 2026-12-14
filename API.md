@@ -85,7 +85,7 @@ beside the bundle (`out/node_modules` for `out/extension.cjs`, `out/servers` and
 - Keep that `node_modules` out of the reach of `.vscodeignore`, as the rest of `out/`. A build only changes one it wrote,
   so the bundle needs a folder of its own, not the extension folder
 - Only the installed platform's binaries are there. The build warns; package and publish once per platform, on or for
-  it: `vsce package --target win32-x64`, `vscode-svelte publish -- --target win32-x64`. Nothing checks that the target
+  it: `vsce package --target win32-x64`, `vscode-svelte submit -- --target win32-x64`. Nothing checks that the target
   matches what is installed
 - A shipped package is required when the bundle loads, so one that fails to load stops the whole extension
 - A renderer or preview script takes a package's files by URL: `import { folder } from "some-package?folder"` copies the
@@ -1304,11 +1304,11 @@ beyond `vscode-svelte.config.ts`, and each installer is called from the project'
 
 ## Command line
 
-| Command                 | Options                                                                                           | Does                                                        |
-| ----------------------- | ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| `vscode-svelte test`    | `--tests <file>`, `--vscode-version <version>`, `--workspace <folder>`, `--web`, `-- <arguments>` | Builds, then runs the tests in an isolated VS Code          |
-| `vscode-svelte zip`     | `-- <vsce package arguments>`                                                                     | Builds, then runs `vsce package --no-dependencies`          |
-| `vscode-svelte publish` | `--registry <marketplace\|openvsx\|both>`, `--target <target>...`, `<vsce publish arguments>`     | Builds, then publishes with `vsce` and, by registry, `ovsx` |
+| Command                | Options                                                                                           | Does                                                        |
+| ---------------------- | ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `vscode-svelte test`   | `--tests <file>`, `--vscode-version <version>`, `--workspace <folder>`, `--web`, `-- <arguments>` | Builds, then runs the tests in an isolated VS Code          |
+| `vscode-svelte zip`    | `-- <vsce package arguments>`                                                                     | Builds, then runs `vsce package --no-dependencies`          |
+| `vscode-svelte submit` | `--registry <marketplace\|openvsx\|both>`, `--target <target>...`, `<vsce publish arguments>`     | Builds, then publishes with `vsce` and, by registry, `ovsx` |
 
 ### Publishing
 

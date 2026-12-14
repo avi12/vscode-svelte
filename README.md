@@ -66,7 +66,7 @@ To start your own (vscode-svelte is not on npm yet, so link it to this checkout)
 
 ```sh
 bun install && bun link                    # in vscode-svelte, once
-cd .. && node vscode-svelte/src/cli.ts create my-extension
+cd .. && node vscode-svelte/src/cli.ts init my-extension
 cd my-extension && bun link vscode-svelte --save
 ```
 

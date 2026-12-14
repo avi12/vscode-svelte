@@ -5,7 +5,7 @@ import path from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-// What `vscode-svelte create` writes is a working extension; its files and refusals are tested in `vscode-scaffold`
+// What `vscode-svelte init` writes is a working extension; its files and refusals are tested in `vscode-scaffold`
 const REPOSITORY = fileURLToPath(new URL("../../..", import.meta.url));
 const CLI = path.join(REPOSITORY, "src", "cli.ts");
 const TSC = path.join(REPOSITORY, "node_modules", "typescript", "lib", "tsc.js");

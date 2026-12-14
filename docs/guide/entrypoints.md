@@ -275,3 +275,8 @@ export default defineSurround({
   components: document => ["Card", { name: "Stack", attributes: 'gap="2"', label: "Stack the selection" }]
 });
 ```
+
+## Planned after 0.0.1
+
+- `definePanel`, `defineHover`, `defineDiagnostics` and the other high-level kinds, which take `filePatterns`, `languages` and `run`; the raw `define<Feature>Provider` functions stay as the escape hatch
+- `<name>.page/` folders for webview pages, and `.provider.ts` and the other kind suffixes written for every entrypoint by the codemod

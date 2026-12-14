@@ -34,7 +34,7 @@ Create one beside this repository, and link it to this checkout (vscode-svelte i
 
 ```sh
 bun install && bun link                    # in vscode-svelte, once
-cd .. && node vscode-svelte/src/cli.ts create my-extension
+cd .. && node vscode-svelte/src/cli.ts init my-extension
 cd my-extension && bun link vscode-svelte --save
 ```
 

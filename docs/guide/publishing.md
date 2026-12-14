@@ -1,12 +1,12 @@
 # Publishing
 
-`vscode-svelte publish` builds the extension, packages it, and publishes it to the VS Code Marketplace, to Open VSX, or
+`vscode-svelte submit` builds the extension, packages it, and publishes it to the VS Code Marketplace, to Open VSX, or
 to both.
 
 ```sh
-vscode-svelte publish                                        # Marketplace, for this machine
-vscode-svelte publish --registry openvsx                     # Open VSX only
-vscode-svelte publish --registry both --target win32-x64 linux-x64 darwin-arm64 web
+vscode-svelte submit                                        # Marketplace, for this machine
+vscode-svelte submit --registry openvsx                     # Open VSX only
+vscode-svelte submit --registry both --target win32-x64 linux-x64 darwin-arm64 web
 ```
 
 ## Registries
