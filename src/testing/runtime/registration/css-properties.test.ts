@@ -59,12 +59,18 @@ function hintsFor({
       }
     },
     workspace: {
+      textDocuments: [],
+      onDidOpenTextDocument: () => ({ dispose() {} }),
+      onDidChangeTextDocument: () => ({ dispose() {} }),
+      onDidCloseTextDocument: () => ({ dispose() {} }),
       onDidChangeConfiguration(listener: () => void) {
         configurationListeners.push(listener);
         return { dispose() {} };
       }
     },
     languages: {
+      registerCompletionItemProvider: () => ({ dispose() {} }),
+      createDiagnosticCollection: () => ({ dispose() {} }),
       registerInlayHintsProvider(selector: unknown, provider: Provider) {
         assert.ok(Array.isArray(selector));
         providers.push(provider);

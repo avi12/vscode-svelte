@@ -4,6 +4,7 @@ import type { TextDocument } from "vscode";
 
 import { cssVarValueInlays } from "#runtime/shared/css-custom-properties/var-value-hints.generated.ts";
 
+import { registerVarCompletion, registerVarDiagnostics } from "./css-properties-features.ts";
 import type { Register } from "./registrations.ts";
 
 const DEFAULT_SELECTOR = [{ language: "svelte" }, { language: "css" }, { language: "scss" }, { language: "less" }];
@@ -14,6 +15,20 @@ export function cssProperties({
   definition: { selector = DEFAULT_SELECTOR, properties, hasValueHints = true },
   context
 }: Parameters<Register<"cssProperties">>[0]) {
+  function listed() {
+    return typeof properties === "function" ? properties(context) : properties;
+  }
+
+  const completion = registerVarCompletion({
+    vscode,
+    selector,
+    properties: listed
+  });
+  const diagnostics = registerVarDiagnostics({
+    vscode,
+    selector,
+    properties: listed
+  });
   const changed = new vscode.EventEmitter<void>();
   const configuration = vscode.workspace.onDidChangeConfiguration(() => changed.fire());
   const provider = vscode.languages.registerInlayHintsProvider(selector, {
@@ -26,7 +41,7 @@ export function cssProperties({
       return cssVarValueInlays({
         text: document.getText(),
         path: document.fileName,
-        properties: typeof properties === "function" ? properties(context) : properties
+        properties: listed()
       }).flatMap(({ offset, text, tooltip }) => {
         const position = document.positionAt(offset);
         if (!range.contains(position)) {
@@ -44,5 +59,5 @@ export function cssProperties({
       });
     }
   });
-  return vscode.Disposable.from(provider, configuration, changed);
+  return vscode.Disposable.from(provider, configuration, changed, completion, diagnostics);
 }
