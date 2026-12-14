@@ -15,7 +15,7 @@
 - The installer and the manifest and i18n checks are Rust, in `vscode-dev` (`install`, `check manifest|i18n`); `src/`
   only calls them. `tooling/crates/vscode-sources` is the one scan of the folders outside an extension, for both servers
 - `tooling/`: the Rust server `vscode-hot`, which takes `hot-core` by path from `../intellij-svelte/tooling`, never a
-  copy. After a change there: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`; after a change of the
+  copy; an exact pin both manifests share must match the sibling's, which `bun run check:pins` (part of `check`) verifies. After a change there: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`; after a change of the
   core, `cargo test` in its workspace too
 - Publishing: `src/launch.ts` (the bin, compiled to `.mjs` in the tarball) registers a hook that strips `.ts` types,
   since Node refuses to under `node_modules`; `bun run pack` proves the tarball; there is ONE npm package: the Rust binaries are release assets
