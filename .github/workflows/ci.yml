@@ -39,6 +39,13 @@ jobs:
         working-directory: vscode-svelte
       - run: bun run check
         working-directory: vscode-svelte
+      # The tests that run a dev server use the release binaries; building them here keeps a test from waiting on cargo
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: vscode-svelte/tooling
+      - run: cargo build --release --locked
+        working-directory: vscode-svelte/tooling
       - run: bun run test
         working-directory: vscode-svelte
       - run: bun run lint
