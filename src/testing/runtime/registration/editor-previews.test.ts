@@ -113,6 +113,43 @@ describe("editor previews", () => {
     assert.match(JSON.stringify(editor.drawn), /"contentText":"A".*font-family: \\"Icons\\"/);
   });
 
+  it("merges the render options of the attachment over what the preview makes, not instead of it", async () => {
+    const editor = await drawn({
+      selector: "css",
+      preview: {
+        text: "A",
+        renderOptions: {
+          before: {
+            color: "red"
+          }
+        }
+      }
+    });
+    assert.match(JSON.stringify(editor.drawn), /"before":\{[^}]*"contentText":"A"[^}]*"color":"red"/);
+  });
+
+  it("makes the setup once, and hands what it made to every search", async () => {
+    const editor = oneEditor();
+    const seen: unknown[] = [];
+    let made = 0;
+    register({
+      vscode: editor.vscode,
+      definition: defineEditorPreviews({
+        selector: "css",
+        setup: async () => ({ id: ++made }),
+        find(_document, { state }) {
+          seen.push(state);
+          return [];
+        }
+      }),
+      context: JSON.parse("{}")
+    });
+    await setImmediate();
+    await editor.hovers[0]?.(editor.document, rangeAt(0));
+    assert.equal(made, 1);
+    assert.deepEqual(seen, [{ id: 1 }, { id: 1 }]);
+  });
+
   it("leaves a document the selector does not match", async () => {
     const editor = await drawn({
       selector: "json",

@@ -73,9 +73,26 @@ function decorationOf({ vscode, preview }: { vscode: typeof vscodeTypes; preview
     margin: isAfter ? AFTER_GAP : BEFORE_GAP
   });
   const made: DecorationInstanceRenderOptions = attachment ? { [isAfter ? "after" : "before"]: attachment } : {};
-  const merged = {
+  // The attachment's own options are merged, not replaced, so a `color` given here leaves the preview's `contentText`
+  const merged: DecorationInstanceRenderOptions = {
     ...made,
-    ...renderOptions
+    ...renderOptions,
+    ...(made.before || renderOptions?.before
+      ? {
+          before: {
+            ...made.before,
+            ...renderOptions?.before
+          }
+        }
+      : {}),
+    ...(made.after || renderOptions?.after
+      ? {
+          after: {
+            ...made.after,
+            ...renderOptions?.after
+          }
+        }
+      : {})
   };
   const anchor = isAfter ? range.end : range.start;
   const isOnRange = placement === "range";
@@ -88,7 +105,7 @@ function decorationOf({ vscode, preview }: { vscode: typeof vscodeTypes; preview
 /** Registers an entrypoint that draws previews inside the editor. */
 export function editorPreviews({
   vscode,
-  definition: { selector, types = {}, find, onDidChange, hasHover = true, isEnabled = true, onPreviews },
+  definition: { selector, types = {}, find, setup, onDidChange, hasHover = true, isEnabled = true, onPreviews },
   context
 }: Parameters<Register<"editorPreviews">>[0]) {
   const decorationTypes = new Map<string, TextEditorDecorationType>(
@@ -101,6 +118,10 @@ export function editorPreviews({
   const searches = new WeakMap<TextDocument, symbol>();
   // The files `find` named through a helper such as `videoPreview`, by document: they are dependencies of its previews
   const named = new WeakMap<TextDocument, Set<string>>();
+  // Made once; every search waits for it
+  const state = Promise.resolve(setup?.(context));
+  // A failed setup is reported by each search that waits for it, not as an unhandled rejection of its own
+  state.catch(() => undefined);
   let isDisposed = false;
   let enabled = isEnabled;
   // The files the drawn previews were made of, watched while an editor shows the document: a change draws it again
@@ -157,10 +178,11 @@ export function editorPreviews({
       return [];
     }
 
-    const { result, files } = await recordFileReads(() =>
+    const { result, files } = await recordFileReads(async () =>
       find(document, {
         context,
-        editors: editorsOf(document)
+        editors: editorsOf(document),
+        state: await state
       })
     );
     named.set(document, files);

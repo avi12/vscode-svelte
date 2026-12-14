@@ -31,6 +31,7 @@ import { EntrypointKind } from "#entrypoint/kinds.ts";
 import type { defineCssProperties } from "./css-properties.ts";
 import type { defineCursors } from "./cursors.ts";
 import type { defineSurround } from "./surround.ts";
+import type { defineSvelteCompletions } from "./svelte-completions.ts";
 import type { defineSymbolDocs } from "./symbol-docs.ts";
 
 /** The arguments of `window.registerTerminalLinkProvider`. */
@@ -172,13 +173,18 @@ export interface EditorPreview {
   fontFamily?: string;
   /** Markdown, shown when the pointer rests on the range. */
   hover?: string | MarkdownString | (string | MarkdownString)[];
-  /** VS Code's own per-instance options; merged over what the shorthands above make. */
+  /**
+   * VS Code's own per-instance options; merged over what the shorthands above make, `before` and `after` too: a
+   * `contentText` of the shorthand stays when only a `color` is given here.
+   */
   renderOptions?: DecorationInstanceRenderOptions;
 }
 
 /** What `find` is given besides the document. */
-export interface EditorPreviewsFind {
+export interface EditorPreviewsFind<State = undefined> {
   context: ExtensionContext;
+  /** What `setup` made: asked for once, before the first search. */
+  state: State;
   /** The editors that show the document now; their `visibleRanges` let `find` look only at what is on screen. */
   editors: readonly TextEditor[];
 }
@@ -198,7 +204,7 @@ export interface EditorPreviewsController {
 }
 
 /** What to draw inside the editors of some documents. */
-export interface EditorPreviewsRegistration {
+export interface EditorPreviewsRegistration<State = undefined> {
   /** The documents to draw in, such as `"css"` or `{ pattern: "**\/*.json" }`. */
   selector: DocumentSelector;
   /**
@@ -207,7 +213,16 @@ export interface EditorPreviewsRegistration {
    */
   types?: Record<string, DecorationRenderOptions>;
   /** The previews of a document. Asked again after an edit, and when the settings or the color theme change. */
-  find(document: TextDocument, found: EditorPreviewsFind): readonly EditorPreview[] | Promise<readonly EditorPreview[]>;
+  find(
+    document: TextDocument,
+    found: EditorPreviewsFind<State>
+  ): readonly EditorPreview[] | Promise<readonly EditorPreview[]>;
+  /**
+   * Runs once when the registration starts, and its result is `state` of every `find`: what the extension prepares for
+   * its previews, such as the TypeScript service, is made here and not by each search. A rejection is logged at each
+   * search, which then shows nothing.
+   */
+  setup?(context: ExtensionContext): State | Promise<State>;
   /** Fires when `find` would answer differently for a reason of the extension's own. */
   onDidChange?: Event<unknown>;
   /** Whether the previews' hovers are answered; on when not given. */
@@ -343,7 +358,7 @@ export function defineDecorationType(registration: DecorationTypeRegistration) {
  * An entrypoint that draws previews inside the editor: icons, color squares, images and hovers beside the text they
  * belong to, kept up to date as the user types.
  */
-export function defineEditorPreviews(registration: EditorPreviewsRegistration) {
+export function defineEditorPreviews<State = undefined>(registration: EditorPreviewsRegistration<State>) {
   return {
     ...registration,
     kind: EntrypointKind.EDITOR_PREVIEWS
@@ -391,6 +406,7 @@ export type PlatformEntrypoint = ReturnType<
   | typeof defineEditorPreviews
   | typeof defineSurround
   | typeof defineCssProperties
+  | typeof defineSvelteCompletions
   | typeof defineSymbolDocs
   | typeof defineCursors
   | typeof defineLanguageClient
