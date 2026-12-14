@@ -31,6 +31,12 @@ jobs:
           repository: ${{ env.SIBLINGS_OWNER }}/intellij-svelte
           path: intellij-svelte
           token: ${{ secrets.SIBLING_TOKEN || github.token }}
+      # The hot swap matrix's runner (scripts/hot-matrix/runner) takes a crate from here, which the Rust lint reads
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ env.SIBLINGS_OWNER }}/ext-dev-server
+          path: ext-dev-server
+          token: ${{ secrets.SIBLING_TOKEN || github.token }}
       - uses: oven-sh/setup-bun@v2
       - uses: actions/setup-node@v7
         with:
