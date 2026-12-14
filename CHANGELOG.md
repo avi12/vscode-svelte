@@ -5,6 +5,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Security
+
+- Every `vite` range is `^8.4.3` or newer (the package, the examples and the `init` template), so a version with CVE-2026-140097 (remote code execution through `__vite-browser-external`, fixed in 8.3.7) cannot satisfy it
+
 ## [0.0.1]
 
 ### Added

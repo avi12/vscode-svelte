@@ -27,7 +27,7 @@
     "svelte": "^5.59.2",
     "svelte-check": "^4.7.8",
     "typescript": "^5.9.0",
-    "vite": "^8.4.0",
+    "vite": "^8.4.3",
     "vscode-svelte": "__VERSION__",
     "zod": "4.6.7"
   },
