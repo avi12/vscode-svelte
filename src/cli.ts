@@ -128,7 +128,8 @@ async function build() {
     root: ROOT,
     config
   });
-  for (const warning of warnings) {
+  const { migrationWarnings } = await import("./commands/migration-notes.ts");
+  for (const warning of [...warnings, ...migrationWarnings(ROOT)]) {
     console.warn(`Warning: ${warning}`);
   }
 
