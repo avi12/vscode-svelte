@@ -3,6 +3,12 @@
   "version": "0.0.1",
   "description": "Live development for VS Code extensions with Svelte webviews: edits apply in your own VS Code, no window reload",
   "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/avi12/vscode-svelte.git"
+  },
+  "bugs": "https://github.com/avi12/vscode-svelte/issues",
+  "homepage": "https://github.com/avi12/vscode-svelte#readme",
   "bin": {
     "vscode-svelte": "./src/launch.mjs"
   },
@@ -119,7 +125,7 @@
     "es-module-lexer": "3.0.5",
     "events": "^3.3.0",
     "ovsx": "1.5.0",
-    "pade-ide-bridge": "file:../pade/packages/ide-bridge-client",
+    "pade-ide-bridge": "github:avi12/pade#ide-bridge-client-v0.1.0",
     "pathe": "^2.0.3",
     "vite": "^8.4.1",
     "zod": "4.6.7"
@@ -136,7 +142,7 @@
     "fallow": "3.54.0",
     "globals": "^17.15.0",
     "jiti": "^2.7.0",
-    "lint-config": "github:avi12/lint-config#v0.13.4",
+    "lint-config": "github:avi12/lint-config#v0.15.1",
     "oxfmt": "^0.82.0",
     "oxlint": "1.97.0",
     "postcss-html": "^2.0.1",

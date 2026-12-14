@@ -10,7 +10,7 @@
         "es-module-lexer": "3.0.5",
         "events": "^3.3.0",
         "ovsx": "1.5.0",
-        "pade-ide-bridge": "file:../pade/packages/ide-bridge-client",
+        "pade-ide-bridge": "github:avi12/pade#ide-bridge-client-v0.1.0",
         "pathe": "^2.0.3",
         "vite": "^8.4.1",
         "zod": "4.6.7",
@@ -27,7 +27,7 @@
         "fallow": "3.54.0",
         "globals": "^17.15.0",
         "jiti": "^2.7.0",
-        "lint-config": "github:avi12/lint-config#v0.13.4",
+        "lint-config": "github:avi12/lint-config#v0.15.1",
         "oxfmt": "^0.82.0",
         "oxlint": "1.97.0",
         "postcss-html": "^2.0.1",
@@ -1184,7 +1184,7 @@
 
     "link-resolver": ["link-resolver@workspace:examples/link-resolver"],
 
-    "lint-config": ["lint-config@github:avi12/lint-config#f43bab6", { "dependencies": { "@stylistic/eslint-plugin": "^5.10.0", "eslint-plugin-jsdoc": "^65.4.2", "eslint-plugin-perfectionist": "^5.12.1", "eslint-plugin-unused-imports": "^4.4.1" }, "peerDependencies": { "@biomejs/biome": ">=2.0.0", "eslint": "^9.20.0 || ^10.0.0", "eslint-plugin-svelte": "^3.0.0", "eslint-plugin-vue": "^10.0.0", "fallow": ">=2.103.0", "globals": "^17.13.0", "oxfmt": ">=0.78.0", "oxlint": ">=1.90.0", "postcss-html": "^1.8.1", "stylelint": "^17.0.0 || ^18.0.0", "stylelint-config-ccb": "^3.32.0", "svelte-eslint-parser": "^1.0.0", "typescript": ">=5.5", "typescript-eslint": "^8.72.1", "vue-eslint-parser": "^10.0.0" }, "optionalPeers": ["@biomejs/biome", "eslint", "eslint-plugin-svelte", "eslint-plugin-vue", "fallow", "globals", "oxfmt", "oxlint", "postcss-html", "stylelint", "stylelint-config-ccb", "svelte-eslint-parser", "typescript", "typescript-eslint", "vue-eslint-parser"], "bin": { "avi12-lint": "./packages/avi12-lint/bin/avi12-lint.js", "avi12-svelte-check": "./packages/avi12-lint/bin/svelte-check.js" } }, "avi12-lint-config-f43bab6", "sha512-6jrvjrs2qfN9Y/IyW18XLInmX/YSAd8q7mVy1IgixqK9ssJU/rMHcqKINmdkuEGtgTnjrOEWjB5L3CXrOe7xxw=="],
+    "lint-config": ["lint-config@github:avi12/lint-config#9b5ca65", { "dependencies": { "@stylistic/eslint-plugin": "^5.10.0", "eslint-plugin-jsdoc": "^65.4.2", "eslint-plugin-perfectionist": "^5.12.1", "eslint-plugin-unused-imports": "^4.4.1" }, "peerDependencies": { "@biomejs/biome": ">=2.0.0", "eslint": "^9.20.0 || ^10.0.0", "eslint-plugin-svelte": "^3.0.0", "eslint-plugin-vue": "^10.0.0", "fallow": ">=2.103.0", "globals": "^17.13.0", "oxfmt": ">=0.78.0", "oxlint": ">=1.90.0", "postcss-html": "^1.8.1", "stylelint": "^17.0.0 || ^18.0.0", "stylelint-config-ccb": "^3.32.0", "svelte-eslint-parser": "^1.0.0", "typescript": ">=5.5", "typescript-eslint": "^8.72.1", "vue-eslint-parser": "^10.0.0" }, "optionalPeers": ["@biomejs/biome", "eslint", "eslint-plugin-svelte", "eslint-plugin-vue", "fallow", "globals", "oxfmt", "oxlint", "postcss-html", "stylelint", "stylelint-config-ccb", "svelte-eslint-parser", "typescript", "typescript-eslint", "vue-eslint-parser"], "bin": { "avi12-lint": "./packages/avi12-lint/bin/avi12-lint.js", "avi12-svelte-check": "./packages/avi12-lint/bin/svelte-check.js" } }, "avi12-lint-config-9b5ca65", "sha512-l0xsE5rInEqIFpZQITifeHa6dNApKCkCqdhKHn9nU3zodybn/bke+Tu9Am5szwiuzqokAM0DyVcjPGHJQXrLrg=="],
 
     "locate-character": ["locate-character@3.0.0", "", {}, "sha512-SW13ws7BjaeJ6p7Q6CO2nchbYEc3X3J6WrmTTDto7yMPqVSZTUyY5Tjbid+Ab8gLnATtygYtiDIJGQRRn2ZOiA=="],
 
@@ -1290,7 +1290,7 @@
 
     "p-locate": ["p-locate@5.0.0", "", { "dependencies": { "p-limit": "^3.0.2" } }, "sha512-LaNjtRWUBY++zB5nE/NwcaoMylSPk+S+ZHNB1TzdbMJMny6dynpAGt7X/tl/QYq3TIeE6nxHppbo2LGymrG5Pw=="],
 
-    "pade-ide-bridge": ["pade-ide-bridge@file:../pade/packages/ide-bridge-client", { "dependencies": { "zod": "^4.6.7" }, "hasInstallScript": true }],
+    "pade-ide-bridge": ["pade-ide-bridge@github:avi12/pade#242c2e1", { "dependencies": { "zod": "^4.6.7" } }, "avi12-pade-242c2e1", "sha512-efHKPJyqfO4OdD8OBr18AT77Vqjvz2KuCp9ImyJqt4jC52+JPwUSqYSM3r4Zk8sd71ky3gzwIlWQ6BcmDDNjmQ=="],
 
     "pako": ["pako@1.0.11", "", {}, "sha512-4hLB8Py4zZce5s4yd9XzopqwVv/yGNhV1Bl8NTmCq1763HeK2+EwVTv+leGeL13Dnh2wfbqowVPXCIO0z4taYw=="],
 
@@ -1693,8 +1693,6 @@
     "table/string-width": ["string-width@4.2.3", "", { "dependencies": { "emoji-regex": "^8.0.0", "is-fullwidth-code-point": "^3.0.0", "strip-ansi": "^6.0.1" } }, "sha512-wKyQRQpjJ0sIp62ErSZdGsjMJWsap5oRNihHhu6G7JVO/9jIB6UyevL+tXuOqrng8j/cxKTWyWUwvSTriiZz/g=="],
 
     "table/strip-ansi": ["strip-ansi@6.0.1", "", { "dependencies": { "ansi-regex": "^5.0.1" } }, "sha512-Y38VPSHcqkFrCpFnQ9vuSXmquuv5oXOKpGeT6aGrr3o3Gc9AlVa6JBfUSOCnbxGGZF+/0ooI7KrPuUSztUdU5A=="],
-
-    "vscode-svelte/pade-ide-bridge": ["pade-ide-bridge@file:../pade/packages/ide-bridge-client", { "dependencies": { "zod": "^4.6.7" }, "hasInstallScript": true }],
 
     "wrap-ansi/string-width": ["string-width@4.2.3", "", { "dependencies": { "emoji-regex": "^8.0.0", "is-fullwidth-code-point": "^3.0.0", "strip-ansi": "^6.0.1" } }, "sha512-wKyQRQpjJ0sIp62ErSZdGsjMJWsap5oRNihHhu6G7JVO/9jIB6UyevL+tXuOqrng8j/cxKTWyWUwvSTriiZz/g=="],
 
