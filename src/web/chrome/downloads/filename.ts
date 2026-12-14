@@ -5,7 +5,7 @@ import path from "node:path";
 
 import { Platform } from "#web/core/platform.ts";
 
-import { FALLBACK_FILENAME, filenameSegments } from "./filename-rules.generated.ts";
+import { filenameSegments, sanitizeFilename } from "./filename-rules.generated.ts";
 
 export { suggestedFilename as suggestedName } from "./filename-rules.generated.ts";
 
@@ -34,7 +34,7 @@ export async function prepareTarget({ root, segments }: { root: string; segments
       throw new Error("Invalid filename");
     }
   }
-  return path.join(folder, segments.at(-1) ?? FALLBACK_FILENAME);
+  return path.join(folder, segments.at(-1) ?? sanitizeFilename(""));
 }
 
 /** Whether anything is at the path. */

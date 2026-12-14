@@ -12,7 +12,7 @@ const LEADING_DOTS = /^\.+/u;
 const TRAILING_DOTS_AND_SPACES = /[. ]+$/u;
 const DATA_SCHEME = "data:";
 /** The name a download takes when nothing else gives one. */
-export const FALLBACK_FILENAME = "download";
+const FALLBACK_FILENAME = "download";
 
 function isSafeSegment(segment: string) {
   return (
