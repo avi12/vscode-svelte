@@ -53,8 +53,12 @@ The page it shows is a Svelte component, mounted by `entrypoints/main/main.ts`
 
 ## Quick start
 
-You need [Bun](https://bun.sh), Node 24 and VS Code's `code` command. No Rust: the dev servers and `build` tools come
-prebuilt for Windows, macOS and Linux on x64 and arm64, as optional packages (`--omit=optional` removes them)
+You need [Bun](https://bun.sh), Node 24 and VS Code's `code` command. No Rust: installing `vscode-svelte` also fetches the
+dev servers and `build` tools for your system (Windows, macOS and Linux glibc, x64 and arm64) from the GitHub release of
+the same version, the first time a command needs them (no install script runs), checked against the sha256 the package
+lists; `vscode-svelte fetch` does it ahead of time (`--target linux-x64 --target darwin-arm64`, or `--target all`, for other
+systems' binaries; `VSCODE_SVELTE_TARGET` sets the default). Behind a firewall, `VSCODE_SVELTE_BINARY_MIRROR` names another base
+URL for them, and `VSCODE_SVELTE_BINARIES_DIR` a folder of the downloaded files
 
 ```sh
 bunx vscode-svelte init my-extension

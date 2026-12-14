@@ -18,9 +18,11 @@
   copy. After a change there: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`; after a change of the
   core, `cargo test` in its workspace too
 - Publishing: `src/launch.ts` (the bin, compiled to `.mjs` in the tarball) registers a hook that strips `.ts` types,
-  since Node refuses to under `node_modules`; `bun run pack` proves the tarball; the Rust binaries ship in optional `vscode-svelte-<platform>-<arch>`
-  packages (`src/shared/native/platforms.ts` is the one list), made by `scripts/release/` in the release workflow
-  (`vscode-dev release platform-package`). The same packages carry the optional Node addons of `platforms.json`'s `addons`
+  since Node refuses to under `node_modules`; `bun run pack` proves the tarball; there is ONE npm package: the Rust binaries are release assets
+  `vscode-svelte-<target>-<version>.tgz` (`src/shared/native/platforms.json` is the one list of targets) that
+  `scripts/install-binaries.mjs` (plain Node; no install script: the runtime runs it lazily through
+  `src/shared/native/package-binaries.ts`, and `vscode-svelte fetch` does) downloads, checks against `binaries.json` and unpacks to `bin/<target>/`;
+  the release workflow stages them (`vscode-dev release stage-binaries`). The same archives carry the optional Node addons of `platforms.json`'s `addons`
   (`video-addon.node`, built from `tooling/crates/video-addon`); only an extension that imports `vscode-svelte/video` needs it,
   and no ffmpeg is bundled. The `rust` CI job decodes a real MP4 through it on all three systems
 - `scripts/mirror/rows.ts` is the one table of what this repository takes from `../intellij-svelte` (CSS drawings, CSS and HTML data,

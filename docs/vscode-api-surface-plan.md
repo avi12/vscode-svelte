@@ -195,7 +195,7 @@ Order: A -> B -> (C, D, E, E2 in parallel) -> F. Ownership is disjoint.
 
 ## Publishing
 
-The generated TypeScript and `decisions.json` are committed and ship under `src` (`files`), with `./api` in `exports`; a consumer never needs cargo, the generator or `@types/vscode`. `bun run pack` requires them in the tarball. The generator is a subcommand of `vscode-dev`, already in the platform packages, so no new binary. Files that ship to the web host use only `#`-aliased and relative imports and no Node builtins. The version and changelog are not bumped here.
+The generated TypeScript and `decisions.json` are committed and ship under `src` (`files`), with `./api` in `exports`; a consumer never needs cargo, the generator or `@types/vscode`. `bun run pack` requires them in the tarball. The generator is a subcommand of `vscode-dev`, already among the fetched binaries, so no new binary. Files that ship to the web host use only `#`-aliased and relative imports and no Node builtins. The version and changelog are not bumped here.
 
 ## Risks
 

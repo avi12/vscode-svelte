@@ -16,8 +16,10 @@ the sources and serves until stopped. Reload the window once, after the first ru
 see [`API.md`](../../API.md#the-dev-server). `build` bundles with Vite, and checks the manifest and the catalogs with
 `vscode-dev`
 
-Prebuilt binaries: neither needs Rust. Every binary ships prebuilt for win32, darwin and linux on x64 and arm64, in
-optional `vscode-svelte-<platform>-<arch>` packages (`--omit=optional` removes them). Only a clone of this
+Prebuilt binaries: neither needs Rust. The first `dev` or `build` fetches the binaries of your system (win32, darwin and glibc linux, on x64 and arm64) from
+the GitHub release of the same version into the package's `bin/<platform>-<arch>/` (else `~/.vscode-svelte/bin/`), and
+checks their sha256; no install script runs, and `vscode-svelte fetch` does it ahead of time. `VSCODE_SVELTE_BINARY_MIRROR` names another base URL, and
+`VSCODE_SVELTE_BINARIES_DIR` a folder of the files, for a network that cannot reach GitHub. Only a clone of this
 repository, or an unlisted platform, builds them with Cargo, which needs [Rust](https://rustup.rs) and `intellij-svelte`
 checked out beside this repository. A built extension holds the native files installed for the building machine alone;
 `build` warns naming the other platforms, and how to get theirs
