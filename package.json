@@ -2,9 +2,21 @@
   "name": "vscode-svelte",
   "version": "0.0.1",
   "description": "Live development for VS Code extensions with Svelte webviews: edits apply in your own VS Code, no window reload",
+  "keywords": [
+    "framework",
+    "hot-reload",
+    "svelte",
+    "vscode",
+    "vscode-extension",
+    "webview"
+  ],
   "homepage": "https://github.com/avi12/vscode-svelte#readme",
   "bugs": "https://github.com/avi12/vscode-svelte/issues",
   "license": "Apache-2.0",
+  "author": {
+    "name": "avi12",
+    "url": "https://github.com/avi12"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/avi12/vscode-svelte.git"
