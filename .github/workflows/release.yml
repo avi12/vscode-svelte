@@ -1,10 +1,18 @@
 # Pushing a tag `v<version>` builds the four dev servers per platform, publishes one optional package per platform
-# (@vscode-svelte/bin-<platform>-<arch>), then the main package, all with npm provenance
+# (@vscode-svelte/bin-<platform>-<arch>), then the main package, all with npm provenance through trusted publishing
+# (OIDC, no token). Run by hand, it builds and packs the version of package.json and uploads the tarballs as an
+# artifact; the `publish` input publishes them too
 name: release
 
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish to npm as well as pack
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -57,7 +65,7 @@ jobs:
         shell: bash
         working-directory: vscode-svelte
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then VERSION="${GITHUB_REF_NAME#v}"; else VERSION="$(node -p 'require("./package.json").version')"; fi
           tooling/target/${{ matrix.target }}/release/vscode-dev release platform-package \
             ${{ matrix.platform }} ${{ matrix.arch }} \
             tooling/target/${{ matrix.target }}/release "$RUNNER_TEMP/package" "$VERSION"
@@ -78,11 +86,6 @@ jobs:
       - uses: actions/checkout@v7
         with:
           path: vscode-svelte
-      - uses: actions/checkout@v7
-        with:
-          repository: ${{ env.SIBLINGS_OWNER }}/pade
-          path: pade
-          token: ${{ secrets.SIBLING_TOKEN || github.token }}
       - uses: oven-sh/setup-bun@v2
       - uses: actions/setup-node@v7
         with:
@@ -106,9 +109,11 @@ jobs:
             fi
           done
           exit $missing
-      - name: Version the package and its platform packages from the tag
+      - name: Version the package and its platform packages from the tag, or from package.json when run by hand
         working-directory: vscode-svelte
-        run: ${{ github.workspace }}/packages/bin-linux-x64/bin/vscode-dev release set-version "${GITHUB_REF_NAME#v}"
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then VERSION="${GITHUB_REF_NAME#v}"; else VERSION="$(node -p 'require("./package.json").version')"; fi
+          ${{ github.workspace }}/packages/bin-linux-x64/bin/vscode-dev release set-version "$VERSION"
       - name: Check the tarball, with the runtime compiled by the Linux build of vscode-dev
         working-directory: vscode-svelte
         run: ${{ github.workspace }}/packages/bin-linux-x64/bin/vscode-dev pack
@@ -120,9 +125,19 @@ jobs:
       - name: Compile the command line's entry modules
         working-directory: vscode-svelte
         run: ${{ github.workspace }}/packages/bin-linux-x64/bin/vscode-dev release bin-modules
+      - name: Pack every package
+        run: |
+          mkdir release-tarballs
+          for folder in packages/bin-* ./vscode-svelte; do
+            npm pack "$folder" --pack-destination release-tarballs
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-tarballs
+          path: release-tarballs
+          if-no-files-found: error
       - name: Publish the platform packages, then the main package
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.publish
         run: |
           for folder in packages/bin-*; do
             npm publish "$folder" --provenance --access public
