@@ -14,10 +14,14 @@ pub(crate) mod bin_modules;
 
 const MANIFEST: &str = "package.json";
 const CLEAN_FLAG: &str = "--clean";
+const LICENSE: &str = "LICENSE";
+const README: &str = "README.md";
 
 /// What one platform package is made from.
 #[derive(Debug)]
 struct PlatformPackage<'args> {
+    /// The repository, whose license the package carries.
+    root: &'args Path,
     platform: &'args str,
     arch: &'args str,
     /// The folder of the built binaries.
@@ -30,6 +34,7 @@ pub(crate) fn command(folder: &Path, arguments: &[OsString]) -> Result<ExitCode>
     match words(arguments)?[..] {
         ["platform-package", platform, arch, binaries, output, version] => {
             platform_package(&PlatformPackage {
+                root: folder,
                 platform,
                 arch,
                 binaries: &folder.join(binaries),
@@ -49,6 +54,7 @@ pub(crate) fn command(folder: &Path, arguments: &[OsString]) -> Result<ExitCode>
 /// publishes beside the main package.
 fn platform_package(package: &PlatformPackage<'_>) -> Result<()> {
     let PlatformPackage {
+        root,
         platform,
         arch,
         binaries,
@@ -83,6 +89,18 @@ fn platform_package(package: &PlatformPackage<'_>) -> Result<()> {
         "files": [distribution.binary_folder],
         "publishConfig": { "access": "public", "provenance": true }
     });
+    let license = root.join(LICENSE);
+    std::fs::copy(&license, output.join(LICENSE)).map_err(Error::file("cannot copy", &license))?;
+    write(
+        &output.join(README),
+        format!(
+            "# {}
+
+The prebuilt dev servers of [vscode-svelte](https://github.com/avi12/vscode-svelte) for {platform}-{arch}.              It is an optional dependency of `vscode-svelte`, which installs the one for your system; install that instead.
+",
+            distribution.package_name(found)
+        ),
+    )?;
     write(&output.join(MANIFEST), pretty_json(&manifest)?)
 }
 
@@ -123,7 +141,9 @@ mod tests {
         }
         std::fs::write(folder.path().join("video_addon.dll"), "x").unwrap();
         let output = folder.path().join("package");
+        std::fs::write(folder.path().join("LICENSE"), "license").unwrap();
         let package = PlatformPackage {
+            root: folder.path(),
             platform: "win32",
             arch: "arm64",
             binaries: folder.path(),
@@ -140,6 +160,8 @@ mod tests {
         assert_eq!(manifest.get("version").unwrap(), "1.2.3");
         assert!(output.join("bin/vscode-dev.exe").is_file());
         assert!(output.join("bin/video-addon.node").is_file());
+        assert!(output.join("LICENSE").is_file());
+        assert!(output.join("README.md").is_file());
         let unknown = PlatformPackage {
             arch: "mips",
             ..package
