@@ -1391,8 +1391,8 @@ host (vscode.dev, github.dev, Codespaces in the browser), as `examples/host-only
 
 - Under `"type": "module"` the entry is a `.cjs` file: the host takes a `.js` one for an ES module, which it cannot run.
   It fetches `web.cjs.js`, so the same bundle is written under that name too
-- A web worker has no Node builtins. `events`, `path` and `path/posix` are answered by the packages `events` and
-  `pathe`; `build` stops at an import of any other and names the importing module. An installed package of the same name
+- A web worker has no Node builtins. `events`, `path` and `path/posix` are answered by shims of Node's own
+  `EventEmitter` and POSIX `path` that ship with vscode-svelte; `build` stops at an import of any other and names the importing module. An installed package of the same name
   is bundled in its place
 - A failing import names the importing module and offers two ways out: move the code to `<name>.node.ts` with a
   `<name>.web.ts` fallback, or replace the builtin (`vscode.workspace.fs`, `fetch`, a browser package of the same name)

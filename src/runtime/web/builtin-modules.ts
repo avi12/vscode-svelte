@@ -1,18 +1,16 @@
 // The web runner's instances of the builtins `builtins.cjs` names, as an import of each answers
 
-// The npm package, as `events` alone would name Node's own, which a web worker lacks
-import events from "events/events.js";
-import * as path from "pathe";
+import * as events from "#runtime/web/shims/node-events.ts";
+import * as path from "#runtime/web/shims/node-path.ts";
 
 const MODULES = {
   events: {
     ...events,
-    EventEmitter: events,
-    default: events
+    default: events.EventEmitter
   },
   path: {
     ...path,
-    default: path.posix
+    default: path
   }
 };
 
