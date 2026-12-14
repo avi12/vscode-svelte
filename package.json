@@ -185,12 +185,12 @@
     }
   },
   "optionalDependencies": {
-    "@vscode-svelte/bin-darwin-arm64": "0.0.1",
-    "@vscode-svelte/bin-darwin-x64": "0.0.1",
-    "@vscode-svelte/bin-linux-arm64": "0.0.1",
-    "@vscode-svelte/bin-linux-x64": "0.0.1",
-    "@vscode-svelte/bin-win32-arm64": "0.0.1",
-    "@vscode-svelte/bin-win32-x64": "0.0.1"
+    "vscode-svelte-darwin-arm64": "0.0.1",
+    "vscode-svelte-darwin-x64": "0.0.1",
+    "vscode-svelte-linux-arm64": "0.0.1",
+    "vscode-svelte-linux-x64": "0.0.1",
+    "vscode-svelte-win32-arm64": "0.0.1",
+    "vscode-svelte-win32-x64": "0.0.1"
   },
   "engines": {
     "node": ">=24"

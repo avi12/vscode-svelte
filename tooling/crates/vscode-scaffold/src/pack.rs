@@ -301,7 +301,7 @@ mod tests {
             "must not ship: src/a.test.ts",
             "runs postinstall",
             "an export points at ./src/gone.ts",
-            "no optional dependency @vscode-svelte/bin-linux-x64",
+            "no optional dependency vscode-svelte-linux-x64",
         ] {
             assert!(found.contains(expected), "{expected}: {found}");
         }

@@ -6,7 +6,7 @@ export const PLATFORM_BINARY_FOLDER = distribution.binaryFolder;
 
 /** The name of the optional package that carries the binaries of one platform. */
 export function platformPackageName({ platform, arch }: { platform: string; arch: string }) {
-  return `${distribution.scope}/bin-${platform}-${arch}`;
+  return `${distribution.namePrefix}-${platform}-${arch}`;
 }
 
 /** A binary's file name on `platform`: Windows names its executables `.exe`. */

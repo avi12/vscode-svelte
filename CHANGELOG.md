@@ -12,7 +12,7 @@ All notable changes to this project are documented here. The format follows
 - First release: live development for VS Code extensions with Svelte webviews, the `vscode-svelte` command line
   (`init`, `dev`, `build`, `zip`, `submit`, `check`, `install`, `test`) and the file-based entrypoints of
   `vscode-svelte/entrypoints`
-- Prebuilt dev servers in the optional `@vscode-svelte/bin-<platform>-<arch>` packages
+- Prebuilt dev servers in the optional `vscode-svelte-<platform>-<arch>` packages
 - `migrations.json`, which `svelte-fw-migrate` reads to move an extension to these names
 
 [Unreleased]: https://github.com/avi12/vscode-svelte/compare/v0.0.1...HEAD

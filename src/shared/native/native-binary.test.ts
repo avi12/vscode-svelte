@@ -128,7 +128,7 @@ test("names the platform package when a published install has no binary", () => 
         },
         cargo: () => assert.fail("built")
       }),
-    /install @vscode-svelte\/bin-.*optional dependency/u
+    /install vscode-svelte-[a-z0-9]+-[a-z0-9]+ \(an optional dependency/u
   );
   rmSync(bare, {
     recursive: true,

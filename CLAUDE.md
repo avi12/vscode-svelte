@@ -18,7 +18,7 @@
   copy. After a change there: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`; after a change of the
   core, `cargo test` in its workspace too
 - Publishing: `src/launch.ts` (the bin, compiled to `.mjs` in the tarball) registers a hook that strips `.ts` types,
-  since Node refuses to under `node_modules`; `bun run pack` proves the tarball; the Rust binaries ship in optional `@vscode-svelte/bin-<platform>-<arch>`
+  since Node refuses to under `node_modules`; `bun run pack` proves the tarball; the Rust binaries ship in optional `vscode-svelte-<platform>-<arch>`
   packages (`src/shared/native/platforms.ts` is the one list), made by `scripts/release/` in the release workflow
   (`vscode-dev release platform-package`). The same packages carry the optional Node addons of `platforms.json`'s `addons`
   (`video-addon.node`, built from `tooling/crates/video-addon`); only an extension that imports `vscode-svelte/video` needs it,

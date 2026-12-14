@@ -153,10 +153,7 @@ mod tests {
         platform_package(&package).unwrap();
         let text = std::fs::read_to_string(output.join("package.json")).unwrap();
         let manifest: serde_json::Value = serde_json::from_str(&text).unwrap();
-        assert_eq!(
-            manifest.get("name").unwrap(),
-            "@vscode-svelte/bin-win32-arm64"
-        );
+        assert_eq!(manifest.get("name").unwrap(), "vscode-svelte-win32-arm64");
         assert_eq!(manifest.get("version").unwrap(), "1.2.3");
         assert!(output.join("bin/vscode-dev.exe").is_file());
         assert!(output.join("bin/video-addon.node").is_file());

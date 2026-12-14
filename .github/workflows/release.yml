@@ -1,5 +1,5 @@
 # Pushing a tag `v<version>` builds the four dev servers per platform, publishes one optional package per platform
-# (@vscode-svelte/bin-<platform>-<arch>), then the main package, all with npm provenance through trusted publishing
+# (vscode-svelte-<platform>-<arch>), then the main package, all with npm provenance through trusted publishing
 # (OIDC, no token). Run by hand, it builds and packs the version of package.json and uploads the tarballs as an
 # artifact; the `publish` input publishes them too
 name: release

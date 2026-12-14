@@ -66,11 +66,11 @@
     // `avi12-lint` runs its binary
     "@ast-grep/cli",
     "vscode-svelte",
-    "@vscode-svelte/bin-win32-x64",
-    "@vscode-svelte/bin-win32-arm64",
-    "@vscode-svelte/bin-darwin-x64",
-    "@vscode-svelte/bin-darwin-arm64",
-    "@vscode-svelte/bin-linux-x64",
-    "@vscode-svelte/bin-linux-arm64"
+    "vscode-svelte-win32-x64",
+    "vscode-svelte-win32-arm64",
+    "vscode-svelte-darwin-x64",
+    "vscode-svelte-darwin-arm64",
+    "vscode-svelte-linux-x64",
+    "vscode-svelte-linux-arm64"
   ]
 }

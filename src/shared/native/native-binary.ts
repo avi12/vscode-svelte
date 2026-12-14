@@ -165,7 +165,7 @@ export function refreshServerBinaries({
 
 /**
  * A dev server's binary, `vscode-hot` unless `name` says: the one its variable names, else the one in this platform's
- * package (`@vscode-svelte/bin-<platform>-<arch>`, an optional dependency), else the release build in this package,
+ * package (`vscode-svelte-<platform>-<arch>`, an optional dependency), else the release build in this package,
  * which `cargo` builds first when it is missing and the Cargo workspace is there.
  *
  * @returns Its absolute path.

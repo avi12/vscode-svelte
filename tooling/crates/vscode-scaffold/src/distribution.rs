@@ -10,8 +10,8 @@ const WINDOWS: &str = "win32";
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Distribution {
-    /// The scope of the packages that carry the binaries.
-    scope: String,
+    /// The start of the names of the packages that carry the binaries.
+    name_prefix: String,
     /// The folder of a platform package that holds them.
     pub(crate) binary_folder: String,
     pub(crate) binaries: Vec<String>,
@@ -42,7 +42,10 @@ impl Distribution {
 
     /// The name of the optional package that carries the binaries of one platform.
     pub(crate) fn package_name(&self, platform: &Platform) -> String {
-        format!("{}/bin-{}-{}", self.scope, platform.platform, platform.arch)
+        format!(
+            "{}-{}-{}",
+            self.name_prefix, platform.platform, platform.arch
+        )
     }
 }
 

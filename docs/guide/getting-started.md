@@ -17,7 +17,7 @@ see [`API.md`](../../API.md#the-dev-server). `build` bundles with Vite, and chec
 `vscode-dev`
 
 Prebuilt binaries: neither needs Rust. Every binary ships prebuilt for win32, darwin and linux on x64 and arm64, in
-optional `@vscode-svelte/bin-<platform>-<arch>` packages (`--omit=optional` removes them). Only a clone of this
+optional `vscode-svelte-<platform>-<arch>` packages (`--omit=optional` removes them). Only a clone of this
 repository, or an unlisted platform, builds them with Cargo, which needs [Rust](https://rustup.rs) and `intellij-svelte`
 checked out beside this repository. A built extension holds the native files installed for the building machine alone;
 `build` warns naming the other platforms, and how to get theirs
