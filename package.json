@@ -1,6 +1,6 @@
 {
   "name": "vscode-svelte",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "Live development for VS Code extensions with Svelte webviews: edits apply in your own VS Code, no window reload",
   "keywords": [
     "framework",
@@ -135,13 +135,13 @@
     "release:stage-binaries": "cargo run --quiet --manifest-path tooling/Cargo.toml -p vscode-dev -- release stage-binaries"
   },
   "dependencies": {
-    "@vscode/test-electron": "3.1.0",
-    "@vscode/vsce": "4.1.1",
-    "es-module-lexer": "3.0.6",
-    "ovsx": "1.5.0",
+    "@vscode/test-electron": "^3.1.0",
+    "@vscode/vsce": "^4.1.1",
+    "es-module-lexer": "^3.0.5",
+    "ovsx": "^1.5.0",
     "pade-ide-bridge": "github:avi12/pade#ide-bridge-client-v0.1.0",
-    "vite": "^8.4.3",
-    "zod": "4.6.7"
+    "vite": "^8.4.2",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@ast-grep/cli": "^0.51.3",

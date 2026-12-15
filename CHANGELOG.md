@@ -5,9 +5,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.0.2]
+
+### Changed
+
+- The package's dependencies are caret ranges (`vite` `^8.4.2`, `es-module-lexer` `^3.0.5`, the rest at the version in use), so an installer that holds back versions younger than a day still resolves them
+- `events`, `pathe`, `yauzl` and `yazl` are no longer dependencies: web bundles use shims written here, and the tests write their own zip
+
 ### Security
 
-- Every `vite` range is `^8.4.3` or newer (the package, the examples and the `init` template), so a version with CVE-2026-140097 (remote code execution through `__vite-browser-external`, fixed in 8.3.7) cannot satisfy it
+- Every `vite` range is `^8.4.2` or newer (`^8.4.3` in the examples and the `init` template), so a version with CVE-2026-140097 (remote code execution through `__vite-browser-external`, fixed in 8.3.7) cannot satisfy it
 
 ## [0.0.1]
 

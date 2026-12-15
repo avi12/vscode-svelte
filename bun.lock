@@ -5,13 +5,13 @@
     "": {
       "name": "vscode-svelte",
       "dependencies": {
-        "@vscode/test-electron": "3.1.0",
-        "@vscode/vsce": "4.1.1",
-        "es-module-lexer": "3.0.6",
-        "ovsx": "1.5.0",
+        "@vscode/test-electron": "^3.1.0",
+        "@vscode/vsce": "^4.1.1",
+        "es-module-lexer": "^3.0.5",
+        "ovsx": "^1.5.0",
         "pade-ide-bridge": "github:avi12/pade#ide-bridge-client-v0.1.0",
-        "vite": "^8.4.3",
-        "zod": "4.6.7",
+        "vite": "^8.4.2",
+        "zod": "^4.6.7",
       },
       "devDependencies": {
         "@ast-grep/cli": "^0.51.3",
