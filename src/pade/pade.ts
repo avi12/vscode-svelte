@@ -1,10 +1,11 @@
-// PADE's IDE bridge for the open workspace: the shared client (`pade-ide-bridge`) with the folder filled in.
-import { findPadeSession as findSessionOfFolder } from "pade-ide-bridge";
-import type { PadeEnvironment } from "pade-ide-bridge";
 import { window, workspace } from "vscode";
 
-export { PadeSendStatus } from "pade-ide-bridge";
-export type { PadeSendResult, PadeSession } from "pade-ide-bridge";
+// PADE's IDE bridge for the open workspace: the shared client (`pade-ide-bridge`) with the folder filled in.
+import { findPadeSession as findSessionOfFolder } from "#vendor/pade-ide-bridge/index.js";
+import type { PadeEnvironment } from "#vendor/pade-ide-bridge/index.js";
+
+export { PadeSendStatus } from "#vendor/pade-ide-bridge/index.js";
+export type { PadeSendResult, PadeSession } from "#vendor/pade-ide-bridge/index.js";
 
 /** What `findPadeSession` looks for, and where; everything is found by default. */
 export interface PadeSessionOptions {

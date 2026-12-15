@@ -2,16 +2,7 @@
 import { build } from "vite";
 
 const ENTRY = "\0entry";
-const EXTERNAL = [
-  /^zod($|\/)/u,
-  /^pade-ide-bridge/u,
-  /^vscode$/u,
-  /^svelte(\/|$)/u,
-  /^vite$/u,
-  /^typescript$/u,
-  /\.svelte$/u,
-  /^node:/u
-];
+const EXTERNAL = [/^zod($|\/)/u, /^vscode$/u, /^svelte(\/|$)/u, /^vite$/u, /^typescript$/u, /\.svelte$/u, /^node:/u];
 const ASSET = /\.(?:css|svg|node|wasm)$/u;
 
 /** The bundle of `import { name } from "<specifier>"` with the package's dependencies and `vscode` left out. */
