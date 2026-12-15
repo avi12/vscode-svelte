@@ -2,3 +2,5 @@ node_modules/
 .verify/
 .idea/
 src/*.mjs
+
+.vscode-svelte/

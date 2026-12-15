@@ -17,6 +17,7 @@ const USAGE = [
   "Usage: vscode-svelte <build|dev|install> [--extensions-dir <folder>]",
   "       vscode-svelte init <name>",
   "       vscode-svelte dev --web",
+  "       vscode-svelte dev --sandbox [--vscode-version <version>]   (a VS Code of its own, under .vscode-svelte/sandbox/)",
   "       vscode-svelte <dev|install> [--enable-proposed-api]   (consent: list the extension in VS Code's argv.json)",
   `       vscode-svelte test [--tests <file, default ${DEFAULT_TESTS_FILE}>] [--vscode-version <version>]`,
   "                         [--workspace <folder or file>] [--web] [-- <runner arguments>]",
@@ -35,6 +36,7 @@ const { version: PACKAGE_VERSION } = z
 const OPTION = {
   ENABLE_PROPOSED_API: "enable-proposed-api",
   EXTENSIONS_DIR: "extensions-dir",
+  SANDBOX: "sandbox",
   TESTS: "tests",
   VSCODE_VERSION: "vscode-version",
   WEB: "web",
@@ -54,6 +56,8 @@ interface CommandOptions {
   workspace: string | undefined;
   /** Whether `dev` serves a web extension host. */
   isWeb: boolean;
+  /** Whether `dev` runs in a VS Code of its own, whose profile is under `.vscode-svelte/sandbox/`. */
+  isSandbox: boolean;
   /** Whether the user agreed to list the extension in VS Code's `argv.json`, which a restart reads. */
   isProposedApiConsent: boolean;
   /** The arguments after the command, for a command that passes them on. */
@@ -82,7 +86,7 @@ const COMMANDS = {
   },
   dev: {
     run: dev,
-    options: [OPTION.EXTENSIONS_DIR, OPTION.WEB, OPTION.ENABLE_PROPOSED_API]
+    options: [OPTION.EXTENSIONS_DIR, OPTION.WEB, OPTION.ENABLE_PROPOSED_API, OPTION.SANDBOX, OPTION.VSCODE_VERSION]
   },
   // What `dev --web` keeps running; not for the command line
   [WEB_BRIDGE_COMMAND]: {
@@ -201,15 +205,27 @@ async function handOver(args: string[]) {
 }
 
 /** The dev loop. A package script can name `vscode-dev` itself, which keeps no Node process alive. */
-async function dev({ extensionsDir, isWeb, isProposedApiConsent }: CommandOptions) {
+async function dev({ extensionsDir, isWeb, isSandbox, isProposedApiConsent, vscodeVersion }: CommandOptions) {
   const { refreshServerBinaries } = await import("./shared/native/native-binary.ts");
   refreshServerBinaries();
-  await handOver([
-    `--${OPTION.EXTENSIONS_DIR}`,
-    extensionsDir,
-    ...(isWeb ? [`--${OPTION.WEB}`] : []),
-    ...(isProposedApiConsent ? [`--${OPTION.ENABLE_PROPOSED_API}`] : [])
-  ]);
+  const sandbox = isSandbox
+    ? await (
+        await import("./commands/sandbox/sandbox.ts")
+      ).startSandbox({
+        root: ROOT,
+        version: vscodeVersion
+      })
+    : undefined;
+  try {
+    await handOver([
+      `--${OPTION.EXTENSIONS_DIR}`,
+      sandbox?.extensionsDir ?? extensionsDir,
+      ...(isWeb ? [`--${OPTION.WEB}`] : []),
+      ...(isProposedApiConsent ? [`--${OPTION.ENABLE_PROPOSED_API}`] : [])
+    ]);
+  } finally {
+    sandbox?.stop();
+  }
 }
 
 /** Fetches the prebuilt binaries ahead of time, for a CI cache or an offline machine. */
@@ -332,6 +348,9 @@ function parseArguments() {
         [OPTION.WEB]: {
           type: "boolean"
         },
+        [OPTION.SANDBOX]: {
+          type: "boolean"
+        },
         [OPTION.ENABLE_PROPOSED_API]: {
           type: "boolean"
         }
@@ -375,6 +394,7 @@ function parseCommand() {
       workspace: values[OPTION.WORKSPACE],
       vscodeVersion: values[OPTION.VSCODE_VERSION],
       isWeb: values[OPTION.WEB] ?? false,
+      isSandbox: values[OPTION.SANDBOX] ?? false,
       isProposedApiConsent: values[OPTION.ENABLE_PROPOSED_API] ?? false,
       rest
     }

@@ -5,6 +5,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `vscode-svelte dev --sandbox [--vscode-version <version>]` runs the dev loop in a VS Code of its own, opened on the extension, whose user data and extensions are under `.vscode-svelte/sandbox/` (git-ignored), so the real profile is never touched; it is started and closed by its process id only
+
 ## [0.0.3]
 
 ### Fixed
