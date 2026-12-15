@@ -5,6 +5,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.0.3]
+
+### Fixed
+
+- `pade-ide-bridge` was a dependency installed from GitHub, which pnpm refuses in a subdependency and npm cannot verify; its build now ships inside the package (`src/vendor/`)
+- `vscode-svelte pack` fails a tarball whose dependencies are `git:`, `github:`, `file:` or `link:` specifiers, naming the dependency
+
 ## [0.0.2]
 
 ### Changed

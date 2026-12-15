@@ -1,6 +1,6 @@
 {
   "name": "vscode-svelte",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "description": "Live development for VS Code extensions with Svelte webviews: edits apply in your own VS Code, no window reload",
   "keywords": [
     "framework",
