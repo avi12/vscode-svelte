@@ -44,6 +44,9 @@ const EXECUTABLE_ENDING: &str = ".exe";
 const RUNTIME: &str = "src/runtime";
 /// How the stems of declarations and tests end, which are no modules.
 const NOT_MODULES: [&str; 2] = [".d", ".test"];
+/// How a specifier starts when it names no registry version: pnpm refuses it in a subdependency
+/// and npm records no integrity for it.
+const UNREGISTERED_SPECIFIERS: [&str; 5] = ["git:", "git+", "github:", "file:", "link:"];
 const PACKED_LINE: &str = "packed ";
 
 #[derive(Debug, Deserialize)]
@@ -54,6 +57,10 @@ struct Manifest {
     bin: BTreeMap<String, String>,
     #[serde(default)]
     optional_dependencies: BTreeMap<String, String>,
+    #[serde(default)]
+    dependencies: BTreeMap<String, String>,
+    #[serde(default)]
+    peer_dependencies: BTreeMap<String, String>,
     exports: Map<String, Value>,
 }
 
@@ -184,7 +191,23 @@ impl Tarball<'_> {
         let optional = (!self.manifest.optional_dependencies.is_empty())
             .then(|| "has optionalDependencies: the binaries are fetched, not packaged".to_owned());
         let scripts = scripts.chain(optional);
-        files.chain(scripts)
+        files.chain(scripts).chain(self.unregistered())
+    }
+
+    /// The dependencies a consumer would install from somewhere other than the registry.
+    fn unregistered(&self) -> impl Iterator<Item = String> + '_ {
+        self.manifest
+            .dependencies
+            .iter()
+            .chain(&self.manifest.peer_dependencies)
+            .filter(|(_, specifier)| {
+                UNREGISTERED_SPECIFIERS
+                    .iter()
+                    .any(|start| specifier.starts_with(start))
+            })
+            .map(|(name, specifier)| {
+                format!("dependency {name} is {specifier}: bundle it, a consumer cannot install it")
+            })
     }
 
     /// The paths the manifest names that it lacks.
@@ -276,7 +299,7 @@ mod tests {
     #[test]
     fn names_what_a_tarball_lacks_and_must_not_ship() {
         let manifest: Manifest = serde_json::from_str(
-            r#"{"scripts":{"postinstall":"x"},"optionalDependencies":{"a":"1"},"bin":{"a":"./src/launch.mjs"},"exports":{".":"./src/gone.ts","./x":{"default":"./src/cli.ts"}}}"#,
+            r#"{"scripts":{"postinstall":"x"},"optionalDependencies":{"a":"1"},"dependencies":{"pade-ide-bridge":"github:avi12/pade#x","zod":"^4.0.0"},"bin":{"a":"./src/launch.mjs"},"exports":{".":"./src/gone.ts","./x":{"default":"./src/cli.ts"}}}"#,
         )
         .unwrap();
         let mut files: Vec<String> = REQUIRED.iter().map(|file| (*file).to_owned()).collect();
@@ -288,10 +311,12 @@ mod tests {
             "must not ship: src/a.test.ts",
             "runs postinstall at install",
             "has optionalDependencies",
+            "dependency pade-ide-bridge is github:avi12/pade#x",
             "an export points at ./src/gone.ts",
         ] {
             assert!(found.contains(expected), "{expected}: {found}");
         }
         assert!(!found.contains("bin points at"));
+        assert!(!found.contains("dependency zod"));
     }
 }
