@@ -4,6 +4,8 @@
   "$schema": "./node_modules/fallow/schema.json",
   "extends": ["./node_modules/lint-config/packages/fallow-config/fallow.json"],
   "entry": [
+    // `bin` names its compiled `.mjs`, which a checkout that was packed keeps, so fallow no longer sees this as the entry
+    "src/launch.ts",
     "src/runtime/**/*.ts",
     // The test script preloads it with `--import`
     "src/testing/runtime/module-globals.ts",

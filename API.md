@@ -1299,6 +1299,27 @@ const { chrome } = connectChrome({ id: "my.ext", extensionUrl });
 await chrome.storage.local.set({ theme: "dark" });
 ```
 
+### Lifecycle and management
+
+`chrome.runtime` and `chrome.management` follow Chrome's names, over what VS Code has:
+
+- `runtime.onSuspend` runs once, when the extension really stops (`deactivate`), before its entrypoints deactivate and
+  its subscriptions are disposed. A dev hot swap does not fire it. A listener may return a promise, which is awaited up to
+  1.5 s in all, since VS Code gives `deactivate` about 5 s
+- `runtime.setUninstallURL(url)` takes an `http` or `https` URL (`""` forgets it; anything else rejects, naming `http or
+  https`) and keeps it in `uninstall-url.json` of the global storage folder. To have it opened, add
+  `"vscode:uninstall": "node ./out/uninstall-url.cjs"` to `scripts`: `vscode-svelte build` then writes that file. VS Code
+  runs the script only at its next start after the uninstall, with no VS Code API, so it looks for the file under the user
+  data of VS Code, VS Code Insiders and VSCodium (and `VSCODE_PORTABLE`): a custom `--user-data-dir` is not found
+- `management.getAll()` and `get(id)` read `extensions.all`, so only enabled extensions; `get` rejects for an id that is
+  not there. An `ExtensionInfo` has `id`, `name`, `version`, `description`, `enabled`, `installType` (`normal`,
+  `development` for the extension under development, `other` for a built-in one) and `vendor` (the publisher)
+- `management.onInstalled`, `onUninstalled`, `onEnabled` and `onDisabled` come from comparing `extensions.all` on each
+  `extensions.onDidChange`, and only while one has a listener. A disabled extension just leaves the list, so one that
+  left is `onUninstalled` when its folder is gone and `onDisabled` when it is still there; VS Code can delete a folder
+  late, so an uninstall may be reported as a disable. An extension that was disabled before the first listener and is
+  enabled later is reported as `onInstalled`, as it was never seen
+
 A project keeps its layout (`entrypoints/`, `components/`, `utils/`, the `@/` alias); none of this needs a file of its own
 beyond `vscode-svelte.config.ts`, and each installer is called from the project's own entrypoints.
 

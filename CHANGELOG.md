@@ -7,7 +7,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- `chrome.runtime.setUninstallURL` (an `http` or `https` URL kept in the global storage; `vscode-svelte build` writes `out/uninstall-url.cjs` for a `vscode:uninstall` script that opens it at the next start of VS Code)
+- `chrome.management.onInstalled`, `onUninstalled`, `onEnabled` and `onDisabled`, found by comparing `extensions.all` on each change; `ExtensionInfo` gains `installType` and `vendor`
 - `vscode-svelte dev --sandbox [--vscode-version <version>]` runs the dev loop in a VS Code of its own, opened on the extension, whose user data and extensions are under `.vscode-svelte/sandbox/` (git-ignored), so the real profile is never touched; it is started and closed by its process id only
+
+### Changed
+
+- `chrome.runtime.onSuspend` fires once, when the extension really stops, and waits up to 1.5 s for listeners that return a promise; a dev hot swap no longer fires it
 
 ## [0.0.3]
 
@@ -22,6 +28,10 @@ All notable changes to this project are documented here. The format follows
 
 - The package's dependencies are caret ranges (`vite` `^8.4.2`, `es-module-lexer` `^3.0.5`, the rest at the version in use), so an installer that holds back versions younger than a day still resolves them
 - `events`, `pathe`, `yauzl` and `yazl` are no longer dependencies: web bundles use shims written here, and the tests write their own zip
+
+### Changed
+
+- `chrome.runtime.onSuspend` fires once, when the extension really stops, and waits up to 1.5 s for listeners that return a promise; a dev hot swap no longer fires it
 
 ### Security
 
