@@ -11,6 +11,7 @@ import { archName, platformName } from "#web/core/platform.ts";
 
 import { createMessaging } from "./messaging.ts";
 import { OnInstalledReason } from "./types.ts";
+import { createUninstallUrl } from "./uninstall-url.ts";
 
 /** Where the version that last ran is remembered. */
 const VERSION_KEY = "chrome.runtime.version";
@@ -70,7 +71,7 @@ export function createRuntime({
 }: {
   disposal: Disposal;
   context: HostContext;
-  host: Pick<EditorHost, "executeCommand" | "joinExtensionUri">;
+  host: Pick<EditorHost, "executeCommand" | "joinExtensionUri" | "files">;
   state: KeptState;
 }) {
   const { id, packageJSON } = context.extension;
@@ -105,6 +106,10 @@ export function createRuntime({
         args: [`@ext:${id}`]
       });
     },
+    setUninstallURL: createUninstallUrl({
+      host,
+      context
+    }),
     onInstalled: channelEvent({
       disposal,
       channel: state.installed

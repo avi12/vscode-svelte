@@ -20,6 +20,7 @@ import type { Shipment, Shipped } from "./externals/shipment.ts";
 import { ModuleFormat } from "./format.ts";
 import { buildHost, HostTarget } from "./host-bundle.ts";
 import type { BuiltHost, Entrypoints } from "./host-bundle.ts";
+import { writeUninstallScript } from "./uninstall-script.ts";
 import { pageStylesPlugin } from "./page-styles.ts";
 import { bundleSideEntries } from "./side/bundle.ts";
 import { webPlatformWarnings } from "./web-warnings.ts";
@@ -104,6 +105,7 @@ export async function buildExtension({ root, config }: ConfiguredExtension) {
     shipment
   });
   const shipped = await shipment.write();
+  writeUninstallScript(root);
   warnings.push(...platformWarnings(shipped));
   warnings.push(
     ...webPlatformWarnings({
