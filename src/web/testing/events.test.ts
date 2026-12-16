@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { describe, it, mock } from "node:test";
 import { setImmediate as tick } from "node:timers/promises";
 
+import { announceRealStop } from "#runtime/shared/suspension.ts";
+
 import { createFake } from "./fake-host.ts";
 
 describe("storage", () => {
@@ -146,8 +148,14 @@ describe("notifications, runtime and shell", () => {
     assert.equal(await one.web.chrome.runtime.sendMessage("ping"), "ping:pong");
     let isSuspended = false;
     two.web.chrome.runtime.onSuspend.addListener(() => (isSuspended = true));
+    // A hot swap ends a generation without suspending; only the real stop does
     two.end();
+    assert.equal(isSuspended, false);
+    const three = fake.generation({ id: "runtime" });
+    three.web.chrome.runtime.onSuspend.addListener(() => (isSuspended = true));
+    await announceRealStop();
     assert.ok(isSuspended);
+    three.end();
   });
 
   it("registers commands once per generation and leaves no VS Code listener behind", async () => {
