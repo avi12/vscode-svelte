@@ -5,6 +5,7 @@ import type * as vscodeTypes from "vscode";
 
 import type { Entrypoint } from "#entrypoint/define.ts";
 import type { EntrypointKind } from "#entrypoint/define.ts";
+import { announceRealStop } from "#runtime/shared/suspension.ts";
 
 import { startImplicitKeywords } from "./implicit-keywords.ts";
 import { register, REGISTRATIONS } from "./registrations.ts";
@@ -214,6 +215,8 @@ export function createExtension({
       return publicApiOf(returns);
     },
     async deactivate() {
+      // First, while everything the listeners use is still there
+      await announceRealStop();
       const stopping = started;
       started = [];
       const outcomes = await Promise.allSettled(stopping.map(deactivateEntrypoint));

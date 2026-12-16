@@ -60,6 +60,21 @@ export class ChromeEvent<Args extends unknown[]> implements ChromeEventListening
     return this.listeners.size > 0;
   }
 
+  /**
+   * Runs the listeners and waits for those that return a promise; one that throws or rejects is logged.
+   * @example
+   *   await event.dispatchAndWait();
+   */
+  // Positional, as a listener's own parameters are
+  async dispatchAndWait(...args: Args) {
+    const running = Array.from(this.listeners, async listener => listener(...args));
+    for (const outcome of await Promise.allSettled(running)) {
+      if (outcome.status === "rejected") {
+        console.error("An event listener threw", outcome.reason);
+      }
+    }
+  }
+
   /** One listener that throws is logged and does not stop the others. */
   // Positional, as a listener's own parameters are
   dispatch(...args: Args) {

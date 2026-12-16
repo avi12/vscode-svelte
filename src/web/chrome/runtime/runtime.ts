@@ -1,6 +1,7 @@
 // `chrome.runtime` over the extension's context and manifest
 import * as z from "zod";
 
+import { onRealStop } from "#runtime/shared/suspension.ts";
 import { publish } from "#web/core/channel.ts";
 import { channelEvent, ChromeEvent } from "#web/core/event.ts";
 import type { Disposal } from "#web/core/event.ts";
@@ -77,9 +78,10 @@ export function createRuntime({
     context,
     state
   });
-  // Its own disposal, so its listeners are still there when the generation ends
+  // Its own disposal, so its listeners are still there when a generation ends: a hot swap does not suspend
   const onSuspend = new ChromeEvent<[]>({ disposal: new Set() });
-  disposal.add(() => onSuspend.dispatch());
+  const forget = onRealStop(async () => onSuspend.dispatchAndWait());
+  disposal.add(forget);
 
   return {
     id,
