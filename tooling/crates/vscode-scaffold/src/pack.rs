@@ -248,14 +248,14 @@ fn problems(manifest: &Manifest, files: &[String], sources: &[String]) -> Vec<St
         .collect()
 }
 
-/// The files of the tarball of `folder`, with the build output it ships written for the look and
-/// removed after, whether or not the packing worked.
+/// The files of the tarball of `folder`, with the build output it ships written for the look. The
+/// compiled runtime is removed after, whether or not the packing worked; the `.mjs` the `bin` names
+/// stay, since a checkout that other repositories link needs them to run the command line.
 fn tarball_files(folder: &Path, folder_variable: &str) -> Result<Vec<String>> {
     let packed = compile_runtime(folder, folder_variable, Compile::Write)
         .and_then(|()| bin_modules::write_all(folder))
         .and_then(|()| packed_files(folder));
-    let cleaned = compile_runtime(folder, folder_variable, Compile::Clean)
-        .and(bin_modules::remove_all(folder));
+    let cleaned = compile_runtime(folder, folder_variable, Compile::Clean);
     let files = packed?;
     cleaned?;
     Ok(files)
