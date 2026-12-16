@@ -39,6 +39,8 @@ export interface WebOptions {
   identity?: IdentityOptions;
 }
 
+/** VS Code's `ExtensionMode.Development`. */
+const DEVELOPMENT_MODE = 2;
 const titled = z.looseObject({ displayName: z.string() });
 
 interface Parts {
@@ -110,8 +112,10 @@ function createExtensionApis({ disposal, host, context, options, state }: Parts)
       options: options.identity
     }),
     management: createManagement({
+      disposal,
       host,
-      selfId: id
+      selfId: id,
+      isDevelopment: context.extensionMode === DEVELOPMENT_MODE
     })
   };
 }

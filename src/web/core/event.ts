@@ -6,7 +6,7 @@ import type { Channel } from "./channel.ts";
 export type Disposal = Set<() => void>;
 
 /** Starts producing events, answering what stops it; `isDisposal` says the generation is ending. */
-export type EventSource<Args extends unknown[]> = (emit: (...args: Args) => void) => (isDisposal: boolean) => void;
+type EventSource<Args extends unknown[]> = (emit: (...args: Args) => void) => (isDisposal: boolean) => void;
 
 /** What an extension calls of an event, as `chrome.events.Event` names it. */
 interface ChromeEventListening<Args extends unknown[]> {

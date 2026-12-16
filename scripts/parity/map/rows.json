@@ -294,7 +294,8 @@
         "names": "onDidChange",
         "tier": "chrome",
         "api": "management.onEnabled",
-        "why": "No web API lists extensions"
+        "why": "No web API lists extensions",
+        "has": "web.chrome.management.onInstalled web.chrome.management.onUninstalled web.chrome.management.onEnabled web.chrome.management.onDisabled"
       }
     ]
   },

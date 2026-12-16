@@ -11,7 +11,7 @@ Sources: the installed `@types/vscode` (444 members), TypeScript 6.0.3 `lib.dom`
 | Tier   | Members | implemented | page bridge only | native in host | in progress | not yet | as is |
 | ------ | ------- | ----------- | ---------------- | -------------- | ----------- | ------- | ----- |
 | web    | 40      | 25          | 3                | 7              | 0           | 5       | 0     |
-| chrome | 20      | 13          | 0                | 0              | 0           | 7       | 0     |
+| chrome | 20      | 14          | 0                | 0              | 0           | 6       | 0     |
 | as is  | 384     | 0           | 18               | 0              | 0           | 0       | 366   |
 
 ## Possible but not implemented
@@ -21,7 +21,6 @@ Sources: the installed `@types/vscode` (444 members), TypeScript 6.0.3 `lib.dom`
 | `window.registerUriHandler`            | `Navigator.registerProtocolHandler` |
 | `workspace.registerFileSystemProvider` | `chrome.fileSystemProvider.mount`   |
 | `env.machineId`                        | `chrome.instanceID.getID`           |
-| `extensions.onDidChange`               | `chrome.management.onEnabled`       |
 | `authentication.getAccounts`           | `chrome.identity.getAccounts`       |
 | `authentication.onDidChangeSessions`   | `chrome.identity.onSignInChanged`   |
 | `l10n.t`                               | `chrome.i18n.getMessage`            |
@@ -102,11 +101,11 @@ None, exposed as is: `registerTextEditorCommand`
 
 ### extensions (3)
 
-| Member         | Tier   | Counterpart                   | Status      | Exports                        | Why not higher              |
-| -------------- | ------ | ----------------------------- | ----------- | ------------------------------ | --------------------------- |
-| `getExtension` | chrome | `chrome.management.get`       | implemented | `web.chrome.management.get`    | No web API lists extensions |
-| `all`          | chrome | `chrome.management.getAll`    | implemented | `web.chrome.management.getAll` | No web API lists extensions |
-| `onDidChange`  | chrome | `chrome.management.onEnabled` | not yet     |                                | No web API lists extensions |
+| Member         | Tier   | Counterpart                   | Status      | Exports                                                                                                                                        | Why not higher              |
+| -------------- | ------ | ----------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
+| `getExtension` | chrome | `chrome.management.get`       | implemented | `web.chrome.management.get`                                                                                                                    | No web API lists extensions |
+| `all`          | chrome | `chrome.management.getAll`    | implemented | `web.chrome.management.getAll`                                                                                                                 | No web API lists extensions |
+| `onDidChange`  | chrome | `chrome.management.onEnabled` | implemented | `web.chrome.management.onInstalled` `web.chrome.management.onUninstalled` `web.chrome.management.onEnabled` `web.chrome.management.onDisabled` | No web API lists extensions |
 
 ### authentication (4)
 
@@ -322,11 +321,11 @@ None, exposed as is: `FileChangeType` `version` `Position` `ThemeColor` `ThemeIc
 | `chrome.i18n`               | VS Code API         | `l10n.t` `env.language`                                                           | not yet         |
 | `chrome.identity`           | VS Code API         | `authentication.getSession` `authentication.getAccounts`                          | 1 of 9          |
 | `chrome.idle`               | VS Code API         | `window.state` `window.onDidChangeWindowState`                                    | not yet         |
-| `chrome.management`         | VS Code API         | `extensions.all` `extensions.getExtension`                                        | 3 of 21         |
+| `chrome.management`         | VS Code API         | `extensions.all` `extensions.getExtension`                                        | 7 of 21         |
 | `chrome.notifications`      | VS Code API         | `window.showInformationMessage`                                                   | 4 of 12         |
 | `chrome.omnibox`            | VS Code API         | `window.showQuickPick`                                                            | not yet         |
 | `chrome.permissions`        | VS Code API         | `ExtensionContext.languageModelAccessInformation`                                 | not yet         |
-| `chrome.runtime`            | VS Code API         | `ExtensionContext.extension` `ExtensionContext.extensionUri`                      | 11 of 41        |
+| `chrome.runtime`            | VS Code API         | `ExtensionContext.extension` `ExtensionContext.extensionUri`                      | 12 of 41        |
 | `chrome.scripting`          | VS Code API         | `workspace.applyEdit`                                                             | not yet         |
 | `chrome.sidePanel`          | VS Code API         | `window.registerWebviewViewProvider`                                              | 1 of 10         |
 | `chrome.storage`            | VS Code API         | `ExtensionContext.globalState` `ExtensionContext.workspaceState` `Memento.update` | 4 of 6          |

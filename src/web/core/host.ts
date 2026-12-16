@@ -19,6 +19,8 @@ export interface HostContext {
     packageJSON: unknown;
   };
   extensionUri: { toString(): string };
+  /** VS Code's `ExtensionMode`: 1 production, 2 development, 3 test. */
+  extensionMode?: number;
   globalStorageUri: { toString(): string };
 }
 
@@ -57,7 +59,7 @@ export interface StatusItem extends Disposable {
 }
 
 /** Where a status bar item goes. */
-export interface StatusItemRequest {
+interface StatusItemRequest {
   id: string;
   isRight: boolean;
   priority: number | undefined;
@@ -67,10 +69,12 @@ export interface StatusItemRequest {
 export interface HostExtension {
   id: string;
   packageJSON: unknown;
+  /** Where its folder is. */
+  uri: string;
 }
 
 /** What is known of a file. */
-export interface HostStat {
+interface HostStat {
   isDirectory: boolean;
   mtime: number;
 }
@@ -92,7 +96,7 @@ export interface HostFiles {
 }
 
 /** What a file dialog is asked. */
-export interface PickRequest {
+interface PickRequest {
   /** Extensions without dots, by the dialog's label for them. */
   filters: Record<string, string[]> | undefined;
 }
@@ -136,6 +140,8 @@ export interface EditorHost {
     | undefined
   >;
   extensions(): HostExtension[];
+  /** The list of extensions changed: one was installed, uninstalled, enabled or disabled. */
+  onDidChangeExtensions(listener: () => void): Disposable;
   joinExtensionUri(path: string): string;
   /** The URL by which VS Code's window reaches `url` of the extension host, forwarded in a remote window. */
   externalUrl(url: string): PromiseLike<string>;

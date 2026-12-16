@@ -162,10 +162,12 @@ export function vscodeHost(extensionUri: ExtensionContext["extensionUri"]) {
     getSession: ({ provider, scopes, isInteractive }) =>
       authentication.getSession(provider, scopes, isInteractive ? { createIfNone: true } : { silent: true }),
     extensions: () =>
-      extensions.all.map(({ id, packageJSON }) => ({
+      extensions.all.map(({ id, packageJSON, extensionUri: uri }) => ({
         id,
-        packageJSON
+        packageJSON,
+        uri: uri.toString()
       })),
+    onDidChangeExtensions: listener => extensions.onDidChange(listener),
     joinExtensionUri: path => Uri.joinPath(extensionUri, path).toString(),
     externalUrl: async url => (await env.asExternalUri(parse(url))).toString(true),
     // The webview's own shell, for a browser: the same pages, built or served by `dev`, under the page's own origin

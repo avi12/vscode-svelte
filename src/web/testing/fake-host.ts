@@ -1,4 +1,4 @@
-import type { EditorHost, HostContext, HostWindowState, TabChanges } from "#web/core/host.ts";
+import type { EditorHost, HostContext, HostExtension, HostWindowState, TabChanges } from "#web/core/host.ts";
 // A VS Code in memory: what the web APIs are tested over
 import { createWebOn } from "#web/create.ts";
 import type { WebOptions } from "#web/create.ts";
@@ -35,6 +35,8 @@ export function createFake() {
       active: true
     }
   };
+  const extensionList: HostExtension[] = [];
+  const extensionListeners = new Set<() => void>();
   const memento = new Map<string, unknown>();
   const synced: string[][] = [];
   const asked: string[] = [];
@@ -130,7 +132,11 @@ export function createFake() {
       return disposableOf(() => stateListeners.delete(listener));
     },
     getSession: async () => undefined,
-    extensions: () => [],
+    extensions: () => [...extensionList],
+    onDidChangeExtensions(listener) {
+      extensionListeners.add(listener);
+      return disposableOf(() => extensionListeners.delete(listener));
+    },
     joinExtensionUri: path => `file:///extension/${path}`,
     externalUrl: async url => url,
     pageShell: ({ page, base }) => `<script src="${base}/${page}.js"></script>`
@@ -199,6 +205,12 @@ export function createFake() {
     host,
     generation,
     files,
+    extensionList,
+    changeExtensions() {
+      for (const listener of extensionListeners) {
+        listener();
+      }
+    },
     commands,
     messages,
     answers,
