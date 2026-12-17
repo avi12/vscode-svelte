@@ -245,6 +245,7 @@ ${describeError(error)}`
       return;
     }
 
+    runner().settle?.({ isApplied: started.ok });
     for (const [id, previous] of batch.previousExports) {
       forwardExports({
         previous,

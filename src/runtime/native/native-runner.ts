@@ -100,6 +100,12 @@ export async function createNativeRunner(parts: RunnerParts) {
   const graph = createModuleGraph({
     hot,
     onRead: dataInputs.read,
+    onMigrated({ id, name, migrated, kept }) {
+      const note = kept > 0 ? `; ${kept} hold #private members and keep the old class` : "";
+      log(
+        `Class ${name} (${id}): ${migrated} live instance${migrated === 1 ? "" : "s"} moved to the new version${note}`
+      );
+    },
     onLoaded: retained.loaded,
     format: moduleFormat,
     fetchCode,
@@ -204,6 +210,7 @@ export async function createNativeRunner(parts: RunnerParts) {
     runner: {
       evaluatedModules: graph.evaluatedModules,
       import: (file: string) => graph.load(realpathSync.native(file).replaceAll("\\", "/")),
+      settle: graph.settle,
       close: () => Promise.resolve()
     }
   };

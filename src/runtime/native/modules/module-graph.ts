@@ -70,6 +70,8 @@ interface GraphParts {
   handles?: Handles | undefined;
   /** Told of a file a project module reads with `fs`, with the module's file. */
   onRead?: ((read: { module: string; file: string }) => void) | undefined;
+  /** Told what a new version of a class did to the live instances of the one before it. */
+  onMigrated?: ((report: { id: string; name: string; migrated: number; kept: number }) => void) | undefined;
   /** Tells this graph's URLs from those of every other one in the process. */
   token: string;
   /** The modules' `import.meta.hot`. */
@@ -100,7 +102,20 @@ function isProject(specifier: string) {
 
 /** The graph of the loaded project modules, which swaps the ones that changed. */
 export function createModuleGraph(parts: GraphParts) {
-  const { fetchCode, staticOf, dynamicOf, fileOf, api, fetch: ownFetch, preamble, token, hot, handles, onRead } = parts;
+  const {
+    fetchCode,
+    staticOf,
+    dynamicOf,
+    fileOf,
+    api,
+    fetch: ownFetch,
+    preamble,
+    token,
+    hot,
+    handles,
+    onRead,
+    onMigrated
+  } = parts;
   const { isDependency } = parts;
   const ownMark = `${VERSION_QUERY}${token}-`;
   const apiUrl = `${API_SCHEME}${token}`;
@@ -270,6 +285,7 @@ export function createModuleGraph(parts: GraphParts) {
           return source;
         },
         hotOf: id => hot?.contextOf(id),
+        onMigrated,
         onExports({ id, exports }) {
           const version = versions.get(id);
           if (version) {
@@ -317,6 +333,8 @@ export function createModuleGraph(parts: GraphParts) {
 
   return {
     hooks,
+    /** A swap is over, whether it took. */
+    settle: ({ isApplied }: { isApplied: boolean }) => evaluator?.settle({ isApplied }),
     /** The view the swapper and the owner lookup read, shaped like Vite's evaluated modules. */
     evaluatedModules: {
       idToModuleMap: versions,

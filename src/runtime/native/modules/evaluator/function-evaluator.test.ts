@@ -33,6 +33,10 @@ function callMember({ exported, name }: { exported: Record<string, unknown>; nam
 type Fixtures = Record<string, string>;
 
 function harness(fixtures: Fixtures) {
+  return harnessReporting({ fixtures });
+}
+
+function harnessReporting({ fixtures, onMigrated }: { fixtures: Fixtures; onMigrated?: (report: unknown) => void }) {
   const versions = new Map<string, FunctionVersion>();
   const sources = new Map<string, string>();
   let count = 0;
@@ -61,7 +65,8 @@ function harness(fixtures: Fixtures) {
       sources.delete(url);
       return source;
     },
-    external: async ({ specifier }) => ({ specifier })
+    external: async ({ specifier }) => ({ specifier }),
+    onMigrated
   });
   return {
     evaluator,
@@ -380,6 +385,15 @@ __vite_ssr_exportName__("run", () => run);`;
   fixtures["/a.ts"] = source("v2");
   edit("/a.ts");
   await evaluator.importModule("/a.ts");
+  // While the swap is on, the old generation is still stopped by the code it ran
+  assert.equal(
+    callMember({
+      exported: first,
+      name: "run"
+    }),
+    "v1"
+  );
+  evaluator.settle({ isApplied: true });
   // The version that was running when the swap landed
   assert.equal(
     callMember({
@@ -388,4 +402,44 @@ __vite_ssr_exportName__("run", () => run);`;
     }),
     "v2"
   );
+});
+
+test("a live instance of a class moves to its new version and gets the fields the new one has", async () => {
+  const fixtures: Record<string, string> = {};
+  /** The code hot-core writes for a class of this shape. */
+  function source({ label, hasExtra }: { label: string; hasExtra: boolean }) {
+    return `
+class Panel {[Symbol.for("vscode-svelte.instance")]=typeof __vite_ssr_track__==="function"?__vite_ssr_track__(this,"Panel",false):undefined;static [Symbol.for("vscode-svelte.fields")](o){if(!("title" in o)){o["title"]=(function(){return ("t");}).call(o);}${hasExtra ? 'if(!("badge" in o)){o["badge"]=(function(){return ("b");}).call(o);}' : ""}}
+  title = "t";
+  ${hasExtra ? 'badge = "b";' : ""}
+  describe() { return "${label}:" + this.title + ":" + (this.badge ?? "none"); }
+};typeof __vite_ssr_class__==="function"&&__vite_ssr_class__("Panel", Panel);
+__vite_ssr_exportName__("make", () => () => new Panel());`;
+  }
+  fixtures["/panel.ts"] = source({
+    label: "v1",
+    hasExtra: false
+  });
+  const reports: unknown[] = [];
+  const { evaluator, edit } = harnessReporting({
+    fixtures,
+    onMigrated: report => reports.push(report)
+  });
+  const first = await evaluator.importModule("/panel.ts");
+  const make = member({
+    exported: first,
+    name: "make"
+  });
+  assert.ok(make instanceof Function);
+  const live: { describe(): string } = make();
+  assert.equal(live.describe(), "v1:t:none");
+  fixtures["/panel.ts"] = source({
+    label: "v2",
+    hasExtra: true
+  });
+  edit("/panel.ts");
+  await evaluator.importModule("/panel.ts");
+  // The instance built by the old code now runs the new class and has its new field
+  assert.equal(live.describe(), "v2:t:b");
+  assert.equal(reports.length, 1);
 });
