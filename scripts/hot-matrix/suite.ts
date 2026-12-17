@@ -117,7 +117,8 @@ async function attempt({ made, running, before }: { made: Case; running: Context
 
 /** What the loader wrote to its output channel. */
 async function loaderLog(logs: string) {
-  const files = await readdir(logs, { recursive: true });
+  // Before VS Code has written any, there is nothing yet, and a run that failed early must say why it did
+  const files = await readdir(logs, { recursive: true }).catch(() => []);
   const texts = await Promise.all(
     files.filter(file => file.endsWith(LOADER_LOG)).map(file => readFile(path.join(logs, file), "utf8"))
   );
