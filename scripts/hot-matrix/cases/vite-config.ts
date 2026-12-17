@@ -42,14 +42,14 @@ export default {
 /** Names the host modules' Vite config, once. */
 async function nameHostConfig({ fixture }: Context) {
   const configuration = await fixture.read(CONFIG_FILE);
-  if (configuration.includes("hostConfigFile")) {
+  if (configuration.includes("vite: { host")) {
     return;
   }
 
   await fixture.edit({
     name: CONFIG_FILE,
     from: "defineConfig({",
-    to: `defineConfig({ hostConfigFile: "${HOST_CONFIG}",`
+    to: `defineConfig({ vite: { host: "${HOST_CONFIG}" },`
   });
 }
 
