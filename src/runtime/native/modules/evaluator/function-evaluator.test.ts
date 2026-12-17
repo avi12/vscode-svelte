@@ -357,3 +357,33 @@ test("the environment picks native modules only when it says so", () => {
   assert.equal(moduleFormatOfEnvironment({ [MODULE_FORMAT_ENV]: "function" }), ModuleFormat.FUNCTION);
   assert.equal(moduleFormatOfEnvironment({ [MODULE_FORMAT_ENV]: "native" }), ModuleFormat.NATIVE);
 });
+
+test("a module's own call of a forwarded function reaches the newest version, even from an older closure", async () => {
+  const fixtures: Record<string, string> = {};
+  const source = (answer: string) => `
+function answer() { return "${answer}"; }
+answer = __vite_ssr_forward__("answer", answer);
+function run() { return answer(); }
+__vite_ssr_exportName__("run", () => run);`;
+  fixtures["/a.ts"] = source("v1");
+  const { evaluator, edit } = harness(fixtures);
+  const first = await evaluator.importModule("/a.ts");
+  assert.equal(
+    callMember({
+      exported: first,
+      name: "run"
+    }),
+    "v1"
+  );
+  fixtures["/a.ts"] = source("v2");
+  edit("/a.ts");
+  await evaluator.importModule("/a.ts");
+  // The version that was running when the swap landed
+  assert.equal(
+    callMember({
+      exported: first,
+      name: "run"
+    }),
+    "v2"
+  );
+});
