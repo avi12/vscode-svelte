@@ -120,6 +120,10 @@ export function createModuleGraph(parts: GraphParts) {
   let versionCount = 0;
 
   apis().set(token, api);
+  /** Lets a timer find out which export its callback is. */
+  const removeExportSource = handles?.addExportSource(() =>
+    [...versions].map(([id, version]) => [id, version.exports])
+  );
   const tracked = handles
     ? handleRegistry({
         handles,
@@ -394,6 +398,7 @@ export function createModuleGraph(parts: GraphParts) {
       apis().delete(token);
       fetches().delete(token);
       hotRegistry().delete(token);
+      removeExportSource?.();
       tracked?.close();
       forgetModules(ownMark);
       versions.clear();

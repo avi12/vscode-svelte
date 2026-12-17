@@ -3,7 +3,7 @@
 import type { OwningModule } from "./registry.ts";
 import type { Handles } from "./registry.ts";
 
-type Owner = Pick<Handles, "own" | "forget">;
+type Owner = Pick<Handles, "own" | "forget"> & Partial<Pick<Handles, "locateExport" | "latestExport" | "handedOver">>;
 
 type ScheduleName = "setTimeout" | "setInterval" | "setImmediate";
 type CancelName = "clearTimeout" | "clearInterval" | "clearImmediate";
@@ -51,11 +51,32 @@ export function createTimers({
         });
       }
 
+      // A callback that is an export of a module is called as the latest version of it, wherever the swap put it
+      const location = handles.locateExport?.(callback);
+      const key = location && `${location.id}#${location.name}#${schedule}#${String(rest[0])}`;
+      const handed =
+        key === undefined
+          ? undefined
+          : handles.handedOver?.({
+              key,
+              module: moduleOf()
+            });
+      if (handed !== undefined) {
+        return handed;
+      }
+
+      function latest() {
+        const found = location && handles.latestExport?.(location);
+        return typeof found === "function" ? found : callback;
+      }
+
       const task = isRepeating
-        ? callback
+        ? function tick(this: unknown, ...given: unknown[]) {
+            return latest().apply(this, given);
+          }
         : function fired(this: unknown, ...given: unknown[]) {
             handles.forget(handle);
-            return callback.apply(this, given);
+            return latest().apply(this, given);
           };
       const handle = callHost({
         name: schedule,
@@ -68,7 +89,14 @@ export function createTimers({
             name: cancel,
             args: [handle]
           }),
-        module: moduleOf()
+        module: moduleOf(),
+        ...(location &&
+          key !== undefined && {
+            handover: {
+              key,
+              location
+            }
+          })
       });
       return handle;
     };

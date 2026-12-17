@@ -69,6 +69,7 @@ export function createWebRunner({ fetchModule, fetchDependency, api, preamble, f
 
   const evaluated: WeakSet<WebModule> = new WeakSet();
   let versionCount = 0;
+  handles?.addExportSource(() => [...modules].map(([id, module]) => [id, module.exports]));
 
   function timersOf(module: WebModule) {
     versionCount += 1;

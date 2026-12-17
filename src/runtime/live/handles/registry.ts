@@ -47,7 +47,41 @@ export interface OwningModule {
   lifetime?: LifetimeName;
 }
 
+/** What an export is now; one still being defined, as a module's is while it runs, is nothing yet. */
+function readExport({ exports, name }: { exports: unknown; name: string }) {
+  try {
+    return Object(exports)[name];
+  } catch {
+    return undefined;
+  }
+}
+
+/** The name `candidate` is exported under, if it is one of the exports. */
+function nameOfExport({ exports, candidate }: { exports: unknown; candidate: unknown }) {
+  return Object.keys(Object(exports)).find(
+    name =>
+      readExport({
+        exports,
+        name
+      }) === candidate
+  );
+}
+
+/** Where a timer's callback is exported from, so a swap can call the new version of it. */
+export interface ExportLocation {
+  /** The module's id. */
+  id: string;
+  /** The export's name. */
+  name: string;
+}
+
 type Owned = Tag & {
+  /** Set on a timer whose callback is an export: a swap hands it to the next version rather than ending it. */
+  handover?: {
+    key: string;
+    location: ExportLocation;
+    isHandedOver: boolean;
+  };
   module: OwningModule | undefined;
   cancel: () => unknown;
   phase?: PhaseName;
@@ -91,10 +125,20 @@ export function createHandles({
     return last !== undefined && generation <= last;
   }
 
-  function cancelWhere(isEnded: (entry: Owned) => boolean) {
+  /** Where each module's exports can be found, to tell which export a timer's callback is. */
+  const exportSources = new Set<() => Iterable<[string, unknown]>>();
+
+  function cancelWhere({ isEnded, isSwap = false }: { isEnded: (entry: Owned) => boolean; isSwap?: boolean }) {
     for (const [handle, entry] of owned) {
       // One already being cancelled, as a cancel that ends more handles reaches it again, is left to finish
       const isCancellable = phaseOf(entry) === Phase.LIVE && isEnded(entry);
+      if (isCancellable && isSwap && entry.handover) {
+        // Not ended: the next version's code takes it over, and it stays until the extension itself ends
+        entry.module = LASTING;
+        entry.handover.isHandedOver = true;
+        continue;
+      }
+
       if (isCancellable) {
         advance({
           handle: entry,
@@ -125,7 +169,7 @@ export function createHandles({
     }
 
     owner.isEnded = true;
-    cancelWhere(entry => entry.module === owner);
+    cancelWhere({ isEnded: entry => entry.module === owner });
   }
 
   const stopHandBack = onHandBack(handBack);
@@ -149,7 +193,20 @@ export function createHandles({
       /** Whether the code that runs now is known to be the extension's, without a look at the stack. */
       isEntered: () => keeping.getStore() !== undefined || isEntered(),
       /** Takes a handle just made; one made by a generation already swapped out is ended at once. */
-      own({ handle, cancel, module }: { handle: unknown; cancel: () => unknown; module?: OwningModule | undefined }) {
+      own({
+        handle,
+        cancel,
+        module,
+        handover
+      }: {
+        handle: unknown;
+        cancel: () => unknown;
+        module?: OwningModule | undefined;
+        handover?: {
+          key: string;
+          location: ExportLocation;
+        };
+      }) {
         const tag = clock.tagFor(currentScope());
         const owner = module ?? keeping.getStore() ?? currentOwner();
         const isTooLate = owner ? owner.isEnded : isReleased(tag);
@@ -162,7 +219,13 @@ export function createHandles({
           ...tag,
           module: owner,
           cancel,
-          phase: Phase.LIVE
+          phase: Phase.LIVE,
+          ...(handover && {
+            handover: {
+              ...handover,
+              isHandedOver: false
+            }
+          })
         });
       },
       /**
@@ -179,7 +242,7 @@ export function createHandles({
       /** Ends what the owner's tasks started, and whatever they still start. */
       endOwner(owner: OwningModule) {
         owner.isEnded = true;
-        cancelWhere(entry => entry.module === owner);
+        cancelWhere({ isEnded: entry => entry.module === owner });
       },
       /** The lifetime of what an owner holds: an operation's outlasts a swap, anything else's ends with it. */
       lifetimeOf,
@@ -216,21 +279,82 @@ export function createHandles({
       /** Ends what the entrypoint's generations up to this one made. */
       release({ scope, generation }: Tag) {
         released.set(scope, generation);
-        cancelWhere(entry => !entry.module && entry.scope === scope && entry.generation <= generation);
+        cancelWhere({
+          isEnded: entry => !entry.module && entry.scope === scope && entry.generation <= generation,
+          isSwap: true
+        });
       },
       /** A newer version of the module ran, or this one never will. */
       releaseModule(key: string) {
-        cancelWhere(entry => entry.module?.key === key);
+        cancelWhere({
+          isEnded: entry => entry.module?.key === key,
+          isSwap: true
+        });
+      },
+      /** Tells where the exports of the modules can be read, as `[id, exports]` pairs. */
+      addExportSource(source: () => Iterable<[string, unknown]>) {
+        exportSources.add(source);
+        return () => exportSources.delete(source);
+      },
+      /** Which export of a module of the extension the function is, if any. */
+      locateExport(candidate: unknown) {
+        for (const source of exportSources) {
+          for (const [id, exports] of source()) {
+            const name = nameOfExport({
+              exports,
+              candidate
+            });
+            if (name !== undefined) {
+              return {
+                id,
+                name
+              };
+            }
+          }
+        }
+        return undefined;
+      },
+      /** What an export is now, in the latest version of its module. */
+      latestExport({ id, name }: ExportLocation) {
+        for (const source of exportSources) {
+          for (const [moduleId, exports] of source()) {
+            if (moduleId === id) {
+              return readExport({
+                exports,
+                name
+              });
+            }
+          }
+        }
+        return undefined;
+      },
+      /**
+       * A timer of an earlier version of the code, with the same export as callback and the same period, that the
+       * code now asking for one takes over: it is the older version's setup coming again, so it is not armed twice.
+       */
+      handedOver({ key, module }: { key: string; module: OwningModule | undefined }) {
+        for (const [handle, entry] of owned) {
+          const { handover } = entry;
+          const isEarlier = handover?.isHandedOver || (entry.module !== undefined && entry.module.key !== module?.key);
+          const isMatch = handover?.key === key && isEarlier && phaseOf(entry) === Phase.LIVE;
+          if (handover && isMatch) {
+            // A second ask is its own timer
+            handover.isHandedOver = false;
+            entry.module = module;
+            return handle;
+          }
+        }
+        return undefined;
       },
       /** The file is no entrypoint any more. */
       releaseFile(file: string) {
-        cancelWhere(entry => entry.module?.file === file);
+        cancelWhere({ isEnded: entry => entry.module?.file === file });
       },
       /** Resets the keys no later generation set again, once the next one has activated. */
       resetContexts,
       dispose() {
         stopHandBack();
-        cancelWhere(() => true);
+        cancelWhere({ isEnded: () => true });
         for (const key of contexts.keys()) {
           resetContext(key);
         }
