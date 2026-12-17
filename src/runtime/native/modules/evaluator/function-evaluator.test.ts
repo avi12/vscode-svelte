@@ -360,11 +360,13 @@ test("the environment picks native modules only when it says so", () => {
 
 test("a module's own call of a forwarded function reaches the newest version, even from an older closure", async () => {
   const fixtures: Record<string, string> = {};
-  const source = (answer: string) => `
+  function source(answer: string) {
+    return `
 function answer() { return "${answer}"; }
 answer = __vite_ssr_forward__("answer", answer);
 function run() { return answer(); }
 __vite_ssr_exportName__("run", () => run);`;
+  }
   fixtures["/a.ts"] = source("v1");
   const { evaluator, edit } = harness(fixtures);
   const first = await evaluator.importModule("/a.ts");
