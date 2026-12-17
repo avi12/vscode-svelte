@@ -3,7 +3,13 @@ import { test } from "node:test";
 
 import { createInstanceTracker, FIELDS_METHOD } from "./instance-tracker.ts";
 
-const ID = "/panel.ts";
+const MODULE_ID = "/panel.ts";
+
+/** A field of an instance. */
+function fieldOf({ instance, name }: { instance: object; name: string }) {
+  const holder = new Map(Object.entries(instance));
+  return holder.get(name);
+}
 
 /** What the emitter writes for a class: the symbol-keyed field, and the static method that fills in public fields. */
 function declare({ extra, hasPrivate = false }: { extra?: string; hasPrivate?: boolean }) {
@@ -13,7 +19,7 @@ function declare({ extra, hasPrivate = false }: { extra?: string; hasPrivate?: b
     title = "one";
     constructor() {
       tracker.track({
-        id: ID,
+        id: MODULE_ID,
         name: "Panel",
         instance: this,
         hasPrivate
@@ -21,7 +27,7 @@ function declare({ extra, hasPrivate = false }: { extra?: string; hasPrivate?: b
     }
   };
   tracker.replace({
-    id: ID,
+    id: MODULE_ID,
     name: "Panel",
     next: first
   });
@@ -36,12 +42,12 @@ function declare({ extra, hasPrivate = false }: { extra?: string; hasPrivate?: b
 
     static [FIELDS_METHOD](target: Record<string, unknown>) {
       if (!("badge" in target)) {
-        target.badge = extra;
+        target["badge"] = extra;
       }
     }
   };
   const report = tracker.replace({
-    id: ID,
+    id: MODULE_ID,
     name: "Panel",
     next: second
   });
@@ -55,9 +61,21 @@ function declare({ extra, hasPrivate = false }: { extra?: string; hasPrivate?: b
 test("a live instance moves to the new class and gets the fields it lacks", () => {
   const { instance, report, second } = declare({ extra: "new" });
   assert.equal(Object.getPrototypeOf(instance), second.prototype);
-  assert.equal(Reflect.get(instance, "badge"), "new");
+  assert.equal(
+    fieldOf({
+      instance,
+      name: "badge"
+    }),
+    "new"
+  );
   // What it already held stays: only what it lacks is filled in
-  assert.equal(Reflect.get(instance, "title"), "one");
+  assert.equal(
+    fieldOf({
+      instance,
+      name: "title"
+    }),
+    "one"
+  );
   assert.deepEqual(report, {
     name: "Panel",
     migrated: 1,
