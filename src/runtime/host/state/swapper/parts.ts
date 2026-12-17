@@ -4,6 +4,7 @@ import type { HostEntrypoint } from "#runtime/entrypoints/discover.ts";
 import type { Generations } from "#runtime/host/generations.ts";
 import type { Log } from "#runtime/host/log.ts";
 import type { HostModule, HostModules } from "#runtime/host/module-graph.ts";
+import type { createReporter } from "#runtime/host/problems/reporter.ts";
 import type { LegacySwapperState, SwapperState } from "#runtime/host/state/states.ts";
 import type { GenerationClock } from "#runtime/relay/generation-clock.ts";
 
@@ -35,6 +36,8 @@ export interface SwapperParts {
   discover: () => HostEntrypoint[];
   /** Awaited before entrypoints start: their contributions must be there. */
   beforeStart?: () => Promise<unknown>;
+  /** Tells the feed and the notification what each batch left standing or applied. */
+  reporter?: ReturnType<typeof createReporter> | undefined;
   /** What an earlier session's left. */
   state?: SwapperState | LegacySwapperState;
 }

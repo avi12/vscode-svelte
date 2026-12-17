@@ -11,6 +11,7 @@ import { checkTakeover } from "#runtime/host/guard/steps.ts";
 import { settlePending } from "#runtime/host/guard/takeover.ts";
 import { vscodeModule } from "#runtime/host/guard/vscode-module.ts";
 import { describeError, logDisposeErrors } from "#runtime/host/log.ts";
+import { createRealReporter } from "#runtime/host/problems/sink.ts";
 import { createReporter, REPORT_FILE } from "#runtime/host/signal/signals.ts";
 import type { Startup } from "#runtime/host/state/session-types.ts";
 import { createOperationsPort } from "#runtime/live/operations/host-port.ts";
@@ -165,7 +166,14 @@ export async function startSession(
       clock,
       discover,
       log,
-      beforeStart: companions.reconcile
+      beforeStart: companions.reconcile,
+      reporter: createRealReporter({
+        root: options.root,
+        vscode: {
+          window: vscode.window,
+          location: () => vscode.ProgressLocation.Notification
+        }
+      })
     });
     if (!handed) {
       // The plan says whether the code runs here at all, before any of it does

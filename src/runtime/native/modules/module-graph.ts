@@ -265,7 +265,13 @@ export function createModuleGraph(parts: GraphParts) {
           unloaded.delete(url);
           return source;
         },
-        hotOf: id => hot?.contextOf(id)
+        hotOf: id => hot?.contextOf(id),
+        onExports({ id, exports }) {
+          const version = versions.get(id);
+          if (version) {
+            version.exports = exports;
+          }
+        }
       })
     : undefined;
 

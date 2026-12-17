@@ -12,6 +12,8 @@ export interface HostModule {
   file: string;
   /** The ids of the modules that import it. */
   importers: Set<string>;
+  /** What it exports, as the engine keeps it. */
+  exports?: unknown;
   /** How stack frames name it, when not by its file. */
   stackName?: string;
 }

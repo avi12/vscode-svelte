@@ -5,6 +5,8 @@ import { countingModule, leafSource, ORIGIN_GLOBAL } from "#testing/runtime/load
 
 import { globals, setUpLoader, waitFor } from "./harness.ts";
 
+const APPLIED_LEAF =
+  /^applied host: 3 modules \(entrypoints\/main\.ts, lib\/extension\.ts, lib\/leaf\.ts\) \(\d+ ms\)$/;
 const SWAPPED_LEAF = /^Swapped 3 modules \(entrypoints\/main\.ts, lib\/extension\.ts, lib\/leaf\.ts\) in \d+ ms$/;
 
 describe("an edit swaps the entrypoint's generation", defineTests);
@@ -51,7 +53,8 @@ function defineTests() {
       other: 1,
       unused: 0
     });
-    assert.match(step.output.at(-1) ?? "", SWAPPED_LEAF);
+    assert.match(step.output.at(-2) ?? "", SWAPPED_LEAF);
+    assert.match(step.output.at(-1) ?? "", APPLIED_LEAF);
   });
 
   it("keeps the running generation when an edit doesn't compile, and logs why", async () => {
@@ -96,7 +99,8 @@ function defineTests() {
       other: 1,
       unused: 0
     });
-    assert.match(step.output.at(-1) ?? "", SWAPPED_LEAF);
+    assert.match(step.output.at(-2) ?? "", SWAPPED_LEAF);
+    assert.match(step.output.at(-1) ?? "", APPLIED_LEAF);
   });
 
   it("still disposes subscriptions and activates the next generation when deactivate throws", async () => {

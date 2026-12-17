@@ -7,9 +7,11 @@ import type { HostEntrypoint } from "#runtime/entrypoints/discover.ts";
 
 import { modulesNaming, modulesReading } from "./changes/named-files.ts";
 import { isPlan, planSwap } from "./changes/plan.ts";
+import { forwardExports } from "./forward-exports.ts";
 import { describeError } from "./log.ts";
 import { collectStaleModules } from "./module-graph.ts";
 import type { HostModule } from "./module-graph.ts";
+import { AppliedKind } from "./problems/feed.ts";
 import { fail, ok, Reason } from "./state/result.ts";
 import {
   adoptSwapperState,
@@ -43,6 +45,7 @@ export function createSwapper({
   root,
   discover,
   beforeStart,
+  reporter,
   state: handed = createSwapperState()
 }: SwapperParts) {
   const state = adoptSwapperState(handed);
@@ -52,6 +55,8 @@ export function createSwapper({
       state.entries.set(name, EntryStatus.RUNNING);
     }
   }
+  /** The first line of what each entrypoint's import threw last, for the build error's notification. */
+  const importErrors = new Map<string, string>();
   let queue = Promise.resolve();
   let isFlushQueued = false;
   let isClosed = false;
@@ -60,16 +65,57 @@ export function createSwapper({
   let batch: {
     startedAt: number;
     staleModules: Set<HostModule>;
+    /** What each stale module exported before, which work still running holds. */
+    previousExports: Map<string, unknown>;
     entrypoints: Map<string, HostEntrypoint>;
   } = {
     startedAt: 0,
     staleModules: new Set(),
+    previousExports: new Map(),
     entrypoints: new Map()
   };
 
   function enqueue(task: () => Promise<void>) {
-    queue = queue.then(task).catch(error => log(describeError(error)));
+    queue = queue
+      .then(task)
+      .catch(error => log(describeError(error)))
+      .then(reportBatch);
     return queue;
+  }
+
+  /** Raises the build error that stands after a batch, or recovers it and says what was applied. */
+  function reportBatch() {
+    if (reporter === undefined) {
+      return;
+    }
+
+    const failures = [
+      ...failedEdits(state).map(id => path.relative(root, id).split(path.sep).join("/")),
+      ...failedNames(state).map(name => `${name}: ${importErrors.get(name) ?? "did not start"}`)
+    ];
+    try {
+      const line = reporter.batchEnded({
+        failures,
+        applied:
+          batch.staleModules.size === 0
+            ? undefined
+            : {
+                kind: AppliedKind.SWAP,
+                summary: `host: ${describeModules({
+                  root,
+                  modules: batch.staleModules
+                })} (${elapsedMilliseconds(batch.startedAt)} ms)`
+              }
+      });
+      if (line !== undefined) {
+        log(line);
+      }
+    } catch (error) {
+      log(
+        `The problem report failed
+${describeError(error)}`
+      );
+    }
   }
 
   function send(event: SwapperEventData) {
@@ -113,6 +159,7 @@ export function createSwapper({
         evaluatedModules,
         ids
       })) {
+        batch.previousExports.set(module.id, module.exports);
         evaluatedModules.invalidateModule(module);
       }
     },
@@ -145,6 +192,7 @@ export function createSwapper({
     batch = {
       startedAt,
       staleModules: new Set(),
+      previousExports: new Map(),
       entrypoints: new Map()
     };
   }
@@ -195,6 +243,13 @@ export function createSwapper({
     })?.result;
     if (started === undefined) {
       return;
+    }
+
+    for (const [id, previous] of batch.previousExports) {
+      forwardExports({
+        previous,
+        next: runner().evaluatedModules.getModuleById(id)?.exports
+      });
     }
 
     await send({
@@ -272,7 +327,13 @@ export function createSwapper({
             scope: name,
             generation
           },
-          task: () => runner().import(file)
+          task: () =>
+            runner()
+              .import(file)
+              .catch((error: unknown) => {
+                importErrors.set(name, describeError(error).split("\n")[0] ?? "");
+                throw error;
+              })
         })
     });
     return generations.switchTo({

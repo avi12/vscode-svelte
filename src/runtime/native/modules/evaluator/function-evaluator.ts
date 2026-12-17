@@ -66,6 +66,8 @@ interface EvaluatorParts {
   external?: ((request: { specifier: string; version: FunctionVersion }) => Promise<unknown>) | undefined;
   /** Whether a specifier names a project file. */
   isProject: (specifier: string) => boolean;
+  /** Told the exports of each version as it starts to run, so that what holds them can forward them to a newer one. */
+  onExports?: ((parts: { id: string; exports: unknown }) => void) | undefined;
   /** What a version's `import.meta.hot` is; nothing for one that does not use it. */
   hotOf?: ((id: string) => unknown) | undefined;
 }
@@ -89,7 +91,7 @@ function isNamespace(value: unknown): value is Namespace {
  * const exported = await evaluator.importModule("/project/entry.ts");
  */
 export function functionEvaluator(parts: EvaluatorParts) {
-  const { versionOf, takeSource, external = importFrom, isProject, hotOf } = parts;
+  const { versionOf, takeSource, external = importFrom, isProject, hotOf, onExports } = parts;
   const records: Map<string, ModuleRecord> = new Map();
 
   function evaluate({ version, chain }: { version: FunctionVersion; chain: ReadonlySet<string> }) {
@@ -117,6 +119,10 @@ export function functionEvaluator(parts: EvaluatorParts) {
       done: Promise.resolve()
     };
     records.set(version.id, record);
+    onExports?.({
+      id: version.id,
+      exports
+    });
     record.done = Promise.resolve(
       run(
         exports,

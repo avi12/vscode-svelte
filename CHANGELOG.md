@@ -10,9 +10,11 @@ All notable changes to this project are documented here. The format follows
 - `chrome.runtime.setUninstallURL` (an `http` or `https` URL kept in the global storage; `vscode-svelte build` writes `out/uninstall-url.cjs` for a `vscode:uninstall` script that opens it at the next start of VS Code)
 - `chrome.management.onInstalled`, `onUninstalled`, `onEnabled` and `onDisabled`, found by comparing `extensions.all` on each change; `ExtensionInfo` gains `installType` and `vendor`
 - `vscode-svelte dev --sandbox [--vscode-version <version>]` runs the dev loop in a VS Code of its own, opened on the extension, whose user data and extensions are under `.vscode-svelte/sandbox/` (git-ignored), so the real profile is never touched; it is started and closed by its process id only
+- A build error in a hot swap shows as a notification that closes itself on the next good swap, and is written to `.vscode-svelte/dev/problems.jsonl` in the shape of intellij-svelte's problem feed (`raised`, then `recovered`); each good swap prints `applied host: ...` and updates `last-applied.json` and `recent-applied.json` beside it
 
 ### Changed
 
+- After a swap, work still running from the old code (a fetch, a stream, a timer) calls what its imports export now, not the old versions: the old instance's exports are pointed at the new one's
 - `chrome.runtime.onSuspend` fires once, when the extension really stops, and waits up to 1.5 s for listeners that return a promise; a dev hot swap no longer fires it
 
 ## [0.0.3]

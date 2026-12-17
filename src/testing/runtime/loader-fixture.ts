@@ -16,6 +16,10 @@ export interface FixtureState {
   secretsSeen: unknown;
   /** The registered commands by their identifier. */
   commands: Record<string, () => void>;
+  /** What the play command waits for before it reads the leaf's version, when a test sets it. */
+  gate?: Promise<unknown>;
+  /** The leaf's version the play command read once it was let go. */
+  played?: number;
   /** Where the host modules read the pages to be served. */
   originSeen: unknown;
   /** The language feature providers registered now, by the feature's name; a disposed one leaves. */
@@ -75,7 +79,7 @@ export function start(context: { subscriptions: { dispose(): void }[]; secrets?:
   state.originSeen = loaderTestOrigin;
   state.events.push(\`activate \${version}\`);
   context.subscriptions.push({ dispose: () => state.events.push(\`dispose \${version}\`) });
-  context.subscriptions.push(vscode.commands.registerCommand("${PLAY_COMMAND}", () => {}));
+  context.subscriptions.push(vscode.commands.registerCommand("${PLAY_COMMAND}", async () => { await state.gate; state.played = version; }));
   if (throwsOnActivate) throw new Error(\`activate \${version} \${otherValue}\`);
 }
 export function stop() {

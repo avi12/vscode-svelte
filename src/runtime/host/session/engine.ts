@@ -5,6 +5,7 @@ import type { Core } from "#runtime/host/core.ts";
 import type { Generations } from "#runtime/host/generations.ts";
 import type { Log } from "#runtime/host/log.ts";
 import { createOwnerLookup } from "#runtime/host/module-graph.ts";
+import type { createReporter } from "#runtime/host/problems/reporter.ts";
 import { createSwapper } from "#runtime/host/swapper.ts";
 import type { createLiveApi } from "#runtime/live-api.ts";
 import type { LoaderOptions } from "#runtime/native/options.ts";
@@ -21,7 +22,8 @@ export async function startEngine({
   clock,
   discover,
   log,
-  beforeStart
+  beforeStart,
+  reporter
 }: {
   core: Core;
   options: LoaderOptions;
@@ -31,6 +33,7 @@ export async function startEngine({
   discover: () => HostEntrypoint[];
   log: Log;
   beforeStart: () => Promise<unknown>;
+  reporter?: ReturnType<typeof createReporter>;
 }) {
   const { ports } = core;
 
@@ -90,6 +93,7 @@ export async function startEngine({
     root: options.root,
     discover,
     beforeStart,
+    reporter,
     state: core.swapper
   });
   ports.recordEdits = swapper.record;
