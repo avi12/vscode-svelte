@@ -93,3 +93,21 @@ test("the file of a url() with modifiers ships, from an imported stylesheet and 
   assert.ok(built.includes('url("./logo.svg" referrer-policy(no-referrer))'), built);
   assert.ok(built.includes('url("https://example.com/remote.svg" cross-origin(anonymous))'), built);
 });
+
+test("a remote stylesheet that one part of a page imports comes before the rules of every part", async context => {
+  const remote = '@import url("https://example.com/fonts.css?family=A;B");';
+  const shared = "entrypoints/shared.ts";
+  const { read } = await builtPages({
+    context,
+    files: {
+      [MAIN]: 'import "../shared.ts";\nimport "./panel.css";\n',
+      "entrypoints/other/main.ts": 'import "../shared.ts";\n',
+      [shared]: 'import "./shared.css";\nconsole.log("shared");\n',
+      "entrypoints/shared.css": ".shared { color: red }\n",
+      "entrypoints/panel/panel.css": `${remote}\n.own { color: red }\n`
+    }
+  });
+  const built = read("panel.css");
+  assert.ok(built.startsWith(remote), built);
+  assert.match(built, /\.shared\b[^]*\.own\b/u);
+});
