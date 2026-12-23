@@ -1,11 +1,8 @@
 // Runs a bundle of the declarations' build in this process: `vscode` is a stand-in inside it, as a CommonJS module, so
 // an ES module's named imports of it read the stand-in too
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import { tmpdir } from "node:os";
+import { createRequire, registerHooks } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { compileFunction } from "node:vm";
 
 import type { Plugin } from "vite";
 
@@ -15,7 +12,7 @@ const VSCODE_MODULE = "vscode";
 const STAND_IN_ID = "\0vscode-svelte:vscode-stand-in";
 /** The global the stand-in module reaches the stand-in by. */
 const STAND_IN_GLOBAL = "vscodeSvelteStandIn";
-const BUNDLE_FILE = "declarations.mjs";
+const BUNDLE_NAME = "vscode-svelte-declarations";
 
 /** Anything read, called or constructed on `vscode` is itself. */
 function standIn() {
@@ -53,31 +50,50 @@ export function standInPlugin() {
 interface Bundle {
   code: string;
   format: ModuleFormat;
-  /** The file whose folder a CommonJS `require` resolves from. */
+  /** The file in whose place it runs: what it imports, and `__dirname`, go from that folder. */
   from: string;
 }
 
-/** Runs the bundle and returns its exports. */
+let runs = 0;
+
+/**
+ * Runs the bundle and returns its exports. Node loads it as a file of the folder of `from`, which is never written, so
+ * `import()`, `require` and `__filename` are there as in any module.
+ */
 export async function runBundle({ code, format, from }: Bundle) {
   Object.assign(globalThis, { [STAND_IN_GLOBAL]: standIn() });
-
-  if (format !== ModuleFormat.ES) {
-    const bundle = {
-      exports: {}
-    };
-    compileFunction(code, ["require", "module", "exports"])(createRequire(from), bundle, bundle.exports);
-    return bundle.exports;
-  }
-
-  const folder = mkdtempSync(path.join(tmpdir(), "vscode-svelte-declarations-"));
+  const isEsModule = format === ModuleFormat.ES;
+  runs++;
+  const file = path.join(path.dirname(from), `${BUNDLE_NAME}-${runs}.${isEsModule ? "mjs" : "cjs"}`);
+  const url = pathToFileURL(file).href;
+  const hooks = registerHooks({
+    resolve: (specifier, context, next) =>
+      specifier === url
+        ? {
+            url,
+            shortCircuit: true
+          }
+        : next(specifier, context),
+    load: (loaded, context, next) =>
+      loaded === url
+        ? {
+            format: isEsModule ? "module" : "commonjs",
+            source: code,
+            shortCircuit: true
+          }
+        : next(loaded, context)
+  });
   try {
-    const file = path.join(folder, BUNDLE_FILE);
-    writeFileSync(file, code);
-    return await import(pathToFileURL(file).href);
+    if (isEsModule) {
+      return await import(url);
+    }
+
+    const load = createRequire(from);
+    const exported: unknown = load(url);
+    // `dev` runs one after each edit
+    delete load.cache[file];
+    return exported;
   } finally {
-    rmSync(folder, {
-      recursive: true,
-      force: true
-    });
+    hooks.deregister();
   }
 }
