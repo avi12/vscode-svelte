@@ -1,9 +1,7 @@
-import { isInStyle } from "#runtime/shared/css-values/context.generated.ts";
-import { valuePicture } from "#runtime/shared/css-values/picture.generated.ts";
+import { anyPicture } from "./any-picture.ts";
+import { declarationsOf } from "./declarations.ts";
 
 export { valuePicture } from "#runtime/shared/css-values/picture.generated.ts";
-
-const DECLARATION = /(?<property>[a-z-]+)\s*:\s*(?<value>(?:[^;{}"']|"[^"]*"|'[^']*')+)/giu;
 
 /** A declaration of a stylesheet, a `<style>` block or a `style=` attribute that has a picture. */
 export interface CssValuePicture {
@@ -17,7 +15,8 @@ export interface CssValuePicture {
 
 /**
  * The pictures of every value in the file that has one: gradients, shadows, transforms, filters, clip paths, easings
- * and font samples, in a stylesheet (`.css`, `.scss`, `.less`), a `<style>` block or a `style=` attribute.
+ * and font samples, in a stylesheet (`.css`, `.scss`, `.less`), a `<style>` block or a `style=` attribute. A custom
+ * property draws the gradient, shadow or easing it holds, and an `if()` its first branch that has a picture.
  *
  * @example
  * cssValuePictures({ text: "a { background: linear-gradient(red, blue) }", path: "a.css", scale: 3 });
@@ -26,26 +25,23 @@ export interface CssValuePicture {
  * @returns One picture per value that has something to draw, in text order.
  */
 export function cssValuePictures({ text, path, scale }: { text: string; path: string; scale?: number | undefined }) {
-  return [...text.matchAll(DECLARATION)].flatMap(match => {
-    const { property = "", value = "" } = match.groups ?? {};
-    const start = match.index + match[0].length - value.length;
-    const svg = isInStyle({
-      before: text.slice(0, start),
-      path
-    })
-      ? valuePicture({
-          property,
-          value: value.trim(),
-          ...(scale === undefined ? {} : { scale })
-        })
-      : undefined;
+  const declarations = declarationsOf({
+    text,
+    path
+  });
+  return declarations.flatMap(({ property, value, start, end }) => {
+    const svg = anyPicture({
+      property,
+      value,
+      scale
+    });
     return svg === undefined
       ? []
       : [
           {
-            property: property.toLowerCase(),
+            property,
             start,
-            end: start + value.trimEnd().length,
+            end,
             svg
           } satisfies CssValuePicture
         ];

@@ -94,3 +94,88 @@ test("a font shorthand and a family list draw the sample in the font", () => {
   assert.match(shorthand, /font-weight="700"/u);
   assert.match(shorthand, /font-style="italic"/u);
 });
+
+/** The property and the text of each value a picture was found for. */
+function drawnIn({ text, path = "a.css" }: { text: string; path?: string }) {
+  return cssValuePictures({
+    text,
+    path
+  }).map(({ property, start, end }) => [property, text.slice(start, end)]);
+}
+
+test("a semicolon or a colon inside url(), a string or parentheses is part of the value", () => {
+  const bare = "url(data:image/svg+xml;utf8,x), linear-gradient(red,blue)";
+  assert.deepEqual(drawnIn({ text: `a{background:${bare}}` }), [["background", bare]]);
+  const quoted = "url(\"data:image/svg+xml;utf8,<svg xmlns='a:b'>\") , linear-gradient(red, blue)";
+  assert.deepEqual(drawnIn({ text: `a { color: red; background: ${quoted} }` }), [["background", quoted]]);
+});
+
+test("a comment is neither a declaration nor a part of a value", () => {
+  assert.deepEqual(drawnIn({ text: "a{/* background: linear-gradient(red,blue) */ color:red}" }), []);
+  assert.deepEqual(
+    drawnIn({
+      text: "a {\n  // filter: blur(2px);\n  color: red;\n}",
+      path: "a.scss"
+    }),
+    []
+  );
+  assert.deepEqual(drawnIn({ text: "a{background: linear-gradient(red, /* ; */ blue) /* end */; color: red}" }), [
+    ["background", "linear-gradient(red, /* ; */ blue)"]
+  ]);
+});
+
+test("a custom property draws the gradient, the shadow or the easing it holds, and no other value", () => {
+  const text = `:root {
+    --Glow1: linear-gradient(red, blue);
+    --lift: 0 1px 2px rgb(0 0 0 / 30%), inset 0 1px var(--line);
+    --ease: cubic-bezier(.4, 0, .2, 1);
+    --space: 4px 8px;
+    --inset-top: 0 4px calc(1px + 2px);
+    --edge: 1px solid red;
+    --accent: red;
+  }
+  @function --fade(--to) { result: linear-gradient(red, var(--to)); }`;
+  assert.deepEqual(
+    drawnIn({ text }).map(([property]) => property),
+    ["--Glow1", "--lift", "--ease", "result"]
+  );
+});
+
+test("an if() draws its first branch that has a picture", () => {
+  const [first] = cssValuePictures({
+    text: "a{background:if(style(--d): linear-gradient(red,blue); else: linear-gradient(lime,navy))}",
+    path: "a.css"
+  });
+  assert.equal(first?.property, "background");
+  assert.match(first?.svg ?? "", /red/u);
+  assert.doesNotMatch(first?.svg ?? "", /lime/u);
+  const nested = "if(media(print): none; else: if(style(--x: 1): 0 1px 2px red; else: none))";
+  assert.deepEqual(drawnIn({ text: `a { box-shadow: ${nested}; }` }), [["box-shadow", nested]]);
+  assert.deepEqual(drawnIn({ text: "a { box-shadow: if(style(--x): none; else: none) }" }), []);
+});
+
+test("nested rules, selectors and a parenthesis still to be closed leave the other declarations", () => {
+  const text = `.a { &:hover { filter: blur(1px) } background: linear-gradient(red, blue; }
+    .b:is(.c, .d) { transform: rotate(3deg); transform: rotate(4deg) }`;
+  assert.deepEqual(
+    drawnIn({ text }).filter(([property]) => property !== "background"),
+    [
+      ["filter", "blur(1px)"],
+      ["transform", "rotate(3deg)"],
+      ["transform", "rotate(4deg)"]
+    ]
+  );
+});
+
+test("an apostrophe in the text of a page hides nothing", () => {
+  assert.deepEqual(
+    drawnIn({
+      text: "<p>don't</p><i style='filter: blur(2px); color: {color}; transform: rotate(3deg)'></i>",
+      path: "a.svelte"
+    }),
+    [
+      ["filter", "blur(2px)"],
+      ["transform", "rotate(3deg)"]
+    ]
+  );
+});
