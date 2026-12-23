@@ -4,7 +4,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { PAGES_SETTINGS } from "#commands/pages/transform/hook.ts";
+import { PAGES_SETTINGS } from "#commands/pages/transform/settings.ts";
 import { loadDevSettings } from "#commands/vite-config.ts";
 import { rootAliases } from "#runtime/host/root-alias.ts";
 import { runnableCopy } from "#runtime/native/runnable-copy.ts";
@@ -15,8 +15,10 @@ import { Binary, ensureServerBinary } from "#shared/native/native-binary.ts";
 import { PUBLIC_FOLDER } from "#shared/protocol.ts";
 import { HOST_VITE_FOLDER, importOwnVite } from "#shared/vite/own-vite.ts";
 
-/** The scripts the config's plugins transform, which the server would otherwise only strip of their types. */
-const SCRIPT_SUFFIXES = [".ts", ".mts", ".tsx", ".js", ".mjs"];
+/** The scripts that go through the transform: it bundles the workers they start, and runs the config's plugins. */
+const SCRIPT_SUFFIXES = [".ts", ".mts", ".js", ".mjs"];
+/** The one that only a plugin has something to do with. */
+const PLUGIN_SUFFIX = ".tsx";
 /** The Vite config files, in the order Vite looks for them in a root. */
 const CONFIG_NAMES = ["vite.config.ts", "vite.config.js", "vite.config.mts", "vite.config.mjs"];
 
@@ -67,7 +69,7 @@ export async function pagesCommand({ root, config }: ConfiguredExtension) {
       ["--public", path.join(root, PUBLIC_FOLDER)],
       ["--node", process.execPath],
       ["--transform", fileURLToPath(new URL("transform/hook.ts", import.meta.url))],
-      hasPlugins ? SCRIPT_SUFFIXES.flatMap(suffix => ["--compile", suffix]) : [],
+      [...SCRIPT_SUFFIXES, ...(hasPlugins ? [PLUGIN_SUFFIX] : [])].flatMap(suffix => ["--compile", suffix]),
       [...aliases, ...own].flatMap(([find, replacement]) => ["--alias", `${find}=${replacement}`]),
       defines.flatMap(([name, value]) => ["--define", `${name}=${value}`]),
       remoteArguments(config.remote)
@@ -79,6 +81,8 @@ export async function pagesCommand({ root, config }: ConfiguredExtension) {
         folder,
         packageFolder: HOST_VITE_FOLDER,
         configFile: file,
+        hasPlugins,
+        defines: Object.fromEntries(defines),
         isRootAliased: config.rootAlias
       })
     },

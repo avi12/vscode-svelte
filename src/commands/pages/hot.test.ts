@@ -75,6 +75,8 @@ mount(App, { target: document.body });`,
   import { said } from "./said.ts";
   $effect(() => {
     using held = { [Symbol.dispose]() {} };
+    const tock = new Worker(new URL("./tock.ts", import.meta.url));
+    return () => tock.terminate();
   });
 </script>
 <Badge /><p class="first">{old}{styles.card}{inline}{init}{Ping}{said}</p>`,
@@ -94,7 +96,10 @@ self.postMessage(pong + late + new URL("./parts/part.svg", import.meta.url));`,
   "entrypoints/panel/late.ts": "export const late: string = import.meta.url;",
   "entrypoints/panel/pong.js": `export const pong = "pong one";`,
   "entrypoints/panel/said.ts": `import word from "virtual:word";
-export const said: string = word + __SHOUT__;`
+export const said: string = word + __SHOUT__;
+export const again = () => new Worker(new URL("./tock.ts", import.meta.url));`,
+  "entrypoints/panel/tock.ts": `const tock: string = "tock one";
+self.postMessage(tock);`
 };
 
 const VIRTUAL_STYLE = "virtual:classes";
@@ -292,7 +297,9 @@ test("serves what the Vite config and installed packages add, and swaps each edi
     "inline.css?inline": /export default "i \{ color: red[^]*panel\/parts\/part\.svg[^]*import\.meta\.url/u,
     "empty.wasm?init": /WebAssembly\.instantiate/u,
     "ping.js?worker": /pong one[^]*await [^]*type: "module"/u,
-    "App.svelte": /using held = /u,
+    "tock.ts?worker&url=": /tock one/u,
+    "App.svelte": /using held = [^]*tock\.ts\?[^"]*worker/u,
+    "said.ts": /HEY[^]*tock\.ts\?[^"]*worker/u,
     [VIRTUAL_STYLE]: /\.first/u,
     "Badge.svelte": /badge one/u
   };
@@ -326,6 +333,12 @@ test("serves what the Vite config and installed packages add, and swaps each edi
       content: `export const late: string = "late two";`,
       module: "ping.js?worker",
       expected: /late two/u
+    },
+    {
+      file: "entrypoints/panel/tock.ts",
+      content: `self.postMessage("tock two");`,
+      module: "tock.ts?worker&url=",
+      expected: /tock two/u
     },
     {
       file: "node_modules/ui-kit/Badge.svelte",

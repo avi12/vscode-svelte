@@ -30,7 +30,8 @@ const REQUEST = "https://github.com/sveltejs/svelte/issues/16192";
 /** How many lines an error quotes on each side of its own. */
 const QUOTED_LINES = 2;
 
-type Compile = (source: string, options: { filename?: string }) => CompileResult;
+/** One of Svelte's two compiling functions, `compile` and `compileModule`. */
+export type Compile = (source: string, options: { filename?: string }) => CompileResult;
 
 /** What the check reads of a compiled component's syntax tree. */
 const treeSchema = z.object({
@@ -47,13 +48,6 @@ const treeSchema = z.object({
       })
     })
   )
-});
-const failureSchema = z.object({
-  message: z.string(),
-  start: z.object({
-    line: z.number(),
-    column: z.number()
-  })
 });
 
 const state = {
@@ -136,28 +130,19 @@ function refuseTopLevelUsing({
   });
 }
 
-/** One of Svelte's compiling functions with the check, and with its errors' places in their messages if asked. */
-function checkedCompiler({ compile, isPlaceNamed }: { compile: Compile; isPlaceNamed: boolean }) {
+/** One of Svelte's compiling functions with the check of what its components open. */
+function checkedCompiler(compile: Compile) {
   return (...[source, options]: Parameters<Compile>) => {
-    try {
-      const compiled = compile(source, options);
-      if (USING_WORD.test(source)) {
-        refuseTopLevelUsing({
-          source,
-          ast: compiled.ast,
-          filename: options.filename
-        });
-      }
-
-      return compiled;
-    } catch (error) {
-      const { data: failure } = z.safeParse(failureSchema, error);
-      if (isPlaceNamed && error instanceof Error && failure !== undefined) {
-        error.message = `${failure.start.line}:${failure.start.column} ${failure.message}`;
-      }
-
-      throw error;
+    const compiled = compile(source, options);
+    if (USING_WORD.test(source)) {
+      refuseTopLevelUsing({
+        source,
+        ast: compiled.ast,
+        filename: options.filename
+      });
     }
+
+    return compiled;
   };
 }
 
@@ -222,10 +207,10 @@ function changed(url: string) {
  *   const vite = await importOwnVite(root);
  */
 export function acceptLatestSyntax({
-  isPlaceNamed = false
+  wrapping = compile => compile
 }: {
-  /** Whether errors carry their line and column in the message, for a caller that shows nothing else of them. */
-  isPlaceNamed?: boolean;
+  /** What a caller puts around Svelte's compiling functions besides. */
+  wrapping?: (compile: Compile) => Compile;
 } = {}) {
   if (state.isAccepting) {
     return;
@@ -233,11 +218,7 @@ export function acceptLatestSyntax({
 
   state.isAccepting = true;
   Object.assign(globalThis, {
-    [Symbol.for(CHECKED)]: (compile: Compile) =>
-      checkedCompiler({
-        compile,
-        isPlaceNamed
-      })
+    [Symbol.for(CHECKED)]: (compile: Compile) => wrapping(checkedCompiler(compile))
   });
   registerHooks({
     load(...[url, context, nextLoad]) {
