@@ -97,6 +97,9 @@ stays CommonJS. VS Code loads ES modules from 1.100, so set `engines.vscode` to 
   one. The web bundle has no `import.meta.dirname`, `filename` or `resolve`: `build` stops and names the module
 - Every bundle runs in strict mode, as ES modules do. A CommonJS dependency that needs sloppy mode still runs in an
   extension host; in a Markdown preview script, which may not compile code, `build` warns of it
+- A regular expression with `(?i:…)`, or with one group name in several alternatives, throws where it is used in a
+  remote window of VS Code before 1.123, whose Node does not know it: `build` names each one while `engines.vscode`
+  takes such a version
 
 ### Web extensions, remote and proposed APIs
 

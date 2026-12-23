@@ -11,6 +11,7 @@ import { pageDefaults } from "#commands/build/pages/defaults.ts";
 import { noPreloadPlugin, noVscodePlugin, recordPlugin } from "#commands/build/side/plugins.ts";
 import type { BuildRecord } from "#commands/build/side/plugins.ts";
 import { importMetaInNode, importMetaInScript } from "#commands/build/syntax/import-meta.ts";
+import { regexpLiterals } from "#commands/build/syntax/regexp-literals.ts";
 import { sloppyDependencies } from "#commands/build/syntax/sloppy-mode.ts";
 import { targetByDefault } from "#commands/build/syntax/target.ts";
 import { buildAwaiting, isAwaitRefusal } from "#commands/build/syntax/top-level-await.ts";
@@ -83,6 +84,10 @@ function enginePlugins({ vite, root, entry, format }: FileBuild & { vite: Vite }
   if (format === ModuleFormat.CJS) {
     return [
       targetByDefault(targets.node),
+      regexpLiterals({
+        vite,
+        root
+      }),
       importMetaInNode({
         vite,
         root,

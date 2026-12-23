@@ -24,6 +24,7 @@ import { HOST_ENTRY_ID, hostEntryPlugin } from "./host-entry.ts";
 import { minifyByDefault } from "./minify.ts";
 import { nodeBuiltinsPlugin } from "./node-builtins.ts";
 import { importMetaInNode, importMetaInScript } from "./syntax/import-meta.ts";
+import { regexpLiterals } from "./syntax/regexp-literals.ts";
 import { sloppyDependencies } from "./syntax/sloppy-mode.ts";
 import { targetByDefault } from "./syntax/target.ts";
 import { buildAwaiting } from "./syntax/top-level-await.ts";
@@ -165,6 +166,10 @@ async function bundleHost({ vite, root, config, entrypoints, shipment, target, f
               externalsPlugin({
                 listed: shipment.listed,
                 collect: shipment.collectorFor(path.dirname(file))
+              }),
+              regexpLiterals({
+                vite,
+                root
               }),
               importMetaInNode({
                 vite,
