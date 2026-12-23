@@ -78,7 +78,8 @@ export async function pagesCommand({ root, config }: ConfiguredExtension) {
         root,
         folder,
         packageFolder: HOST_VITE_FOLDER,
-        configFile: file
+        configFile: file,
+        isRootAliased: config.rootAlias
       })
     },
     port: config.dev.server.port

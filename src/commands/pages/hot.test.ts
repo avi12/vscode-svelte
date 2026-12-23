@@ -15,12 +15,16 @@ import { loadConfig } from "#commands/load-config.ts";
 
 import { pagesCommand } from "./command.ts";
 
-/** A plugin that answers a virtual module and a virtual stylesheet of the classes it saw, and rewrites scripts. */
+/**
+ * Svelte's plugin, whose work the server does, and one that answers a virtual module and a virtual stylesheet of the
+ * classes it saw, and rewrites scripts.
+ */
 const VITE_CONFIG = `import { readFileSync } from "node:fs";
+import { svelte } from "@sveltejs/vite-plugin-svelte";
 const word = new URL("./word.txt", import.meta.url);
 const classes = new Set();
 export default {
-  plugins: [{
+  plugins: [svelte(), {
     name: "words",
     resolveId: id => id === "virtual:word" ? "\\0virtual:word" : id === "virtual:classes.css" ? "/__classes.css" : undefined,
     load(id) {
@@ -69,14 +73,25 @@ mount(App, { target: document.body });`,
   import init from "./empty.wasm?init";
   import Ping from "./ping.js?worker";
   import { said } from "./said.ts";
+  $effect(() => {
+    using held = { [Symbol.dispose]() {} };
+  });
 </script>
 <Badge /><p class="first">{old}{styles.card}{inline}{init}{Ping}{said}</p>`,
-  "entrypoints/panel/plain.css": "p { color: tomato }",
-  "entrypoints/panel/inline.css": "i { color: tomato }",
+  "entrypoints/panel/plain.css": `@import "./parts/part.css";
+@import "@/shared/named.css";
+p { color: tomato }`,
+  "entrypoints/panel/parts/part.css": `.part { background: url("./part.svg") }`,
+  "entrypoints/panel/parts/part.svg": "<svg/>",
+  "shared/named.css": `.named { background: url("@/shared/named.svg#dark") }`,
+  "shared/named.svg": "<svg/>",
+  "entrypoints/panel/inline.css": `i { color: tomato; background: url("./parts/part.svg") }`,
   "entrypoints/panel/card.module.css": ".card { color: tomato }",
   "entrypoints/panel/empty.wasm": "\0asm\u0001\0\0\0",
   "entrypoints/panel/ping.js": `import { pong } from "./pong.js";
-self.postMessage(pong);`,
+const { late } = await import("./late.ts");
+self.postMessage(pong + late + new URL("./parts/part.svg", import.meta.url));`,
+  "entrypoints/panel/late.ts": "export const late: string = import.meta.url;",
   "entrypoints/panel/pong.js": `export const pong = "pong one";`,
   "entrypoints/panel/said.ts": `import word from "virtual:word";
 export const said: string = word + __SHOUT__;`
@@ -116,9 +131,16 @@ function extension({ context, port }: { context: TestContext; port: number }) {
     });
   }
 
-  const linked = ["svelte", "vite"].map(name => {
+  // The repository has Svelte's plugin for its examples alone
+  const packages = {
+    svelte: "node_modules/svelte",
+    vite: "node_modules/vite",
+    "@sveltejs/vite-plugin-svelte": "examples/counter-view/node_modules/@sveltejs/vite-plugin-svelte"
+  };
+  const linked = Object.entries(packages).map(([name, folder]) => {
     const link = path.join(root, "node_modules", name);
-    const installed = fileURLToPath(new URL(`../../../node_modules/${name}`, import.meta.url));
+    const installed = fileURLToPath(new URL(`../../../${folder}`, import.meta.url));
+    mkdirSync(path.dirname(link), { recursive: true });
     symlinkSync(realpathSync.native(installed), link, "junction");
     return link;
   });
@@ -265,11 +287,12 @@ test("serves what the Vite config and installed packages add, and swaps each edi
   });
 
   const served = {
-    "plain.css": /color: red/u,
+    "plain.css": /panel\/parts\/part\.svg[^]*\/shared\/named\.svg#dark[^]*color: red/u,
     "card.module.css": /red/u,
-    "inline.css?inline": /export default "i \{ color: red/u,
+    "inline.css?inline": /export default "i \{ color: red[^]*panel\/parts\/part\.svg[^]*import\.meta\.url/u,
     "empty.wasm?init": /WebAssembly\.instantiate/u,
-    "ping.js?worker": /pong one/u,
+    "ping.js?worker": /pong one[^]*await [^]*type: "module"/u,
+    "App.svelte": /using held = /u,
     [VIRTUAL_STYLE]: /\.first/u,
     "Badge.svelte": /badge one/u
   };
@@ -278,6 +301,13 @@ test("serves what the Vite config and installed packages add, and swaps each edi
   }
 
   const edits = [
+    {
+      file: "entrypoints/panel/parts/part.css",
+      content: ".part { margin: 2px }",
+      module: "plain.css",
+      expected: /margin: 2px/u,
+      allowed: UPDATE
+    },
     {
       file: "entrypoints/panel/plain.css",
       content: "p { margin: 1px; color: tomato }",
@@ -290,6 +320,12 @@ test("serves what the Vite config and installed packages add, and swaps each edi
       content: `export const pong = "pong two";`,
       module: "ping.js?worker",
       expected: /pong two/u
+    },
+    {
+      file: "entrypoints/panel/late.ts",
+      content: `export const late: string = "late two";`,
+      module: "ping.js?worker",
+      expected: /late two/u
     },
     {
       file: "node_modules/ui-kit/Badge.svelte",

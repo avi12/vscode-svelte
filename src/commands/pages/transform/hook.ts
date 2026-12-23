@@ -1,7 +1,8 @@
 // `vscode-web`'s transform: what it cannot make of a file by itself is made with the pages' own Vite config, as `build`
-// makes it. Its plugins, preprocessors and PostCSS run over stylesheets and other files, a `?worker` is bundled and
-// `?inline`, `?init` and what a plugin answers are the file's module. Components are Svelte's, not this hook's. It all
-// runs in the server compiler's thread for project settings, which is replaced once a module it loaded changes.
+// makes it. Its plugins, preprocessors and PostCSS run over stylesheets and other files, a `?worker` is bundled
+// (`worker.ts`) and `?inline`, `?init` and what a plugin answers are the file's module. Components are Svelte's, not
+// this hook's. It all runs in the server compiler's thread for project settings, which is replaced once a module it
+// loaded changes.
 import { createHash } from "node:crypto";
 import { mkdirSync, realpathSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -9,7 +10,11 @@ import path from "node:path";
 
 import * as z from "zod/mini";
 
+import { rootAliases } from "#runtime/host/root-alias.ts";
+import { isStub } from "#runtime/native/plugins/compile-parts/stub-names.ts";
 import { createPluginCompiler } from "#runtime/native/plugins/compiler.ts";
+
+import { workerModule } from "./worker.ts";
 
 /** The variable the pages' server is started with, which holds {@link PagesSettings} as JSON. */
 export const PAGES_SETTINGS = "VSCODE_SVELTE_PAGES";
@@ -22,7 +27,9 @@ const settingsSchema = z.object({
   /** vscode-svelte's folder. */
   packageFolder: z.string(),
   /** The pages' Vite config, where there is one. */
-  configFile: z.optional(z.string())
+  configFile: z.optional(z.string()),
+  /** Whether `@/` is the extension folder in every module, as `build` has it. */
+  isRootAliased: z.boolean()
 });
 
 const STUBS_FOLDER = "vscode-svelte-pages-stubs";
@@ -84,7 +91,7 @@ function compilerFor(stamp: string) {
   }
 
   running?.compiling.then(({ close }) => close()).catch(error => console.error(String(error)));
-  const { root, folder, packageFolder, configFile } = settings();
+  const { root, folder, packageFolder, configFile, isRootAliased } = settings();
   const key = createHash("sha256").update(folder).digest("hex").slice(0, KEY_LENGTH);
   // One folder per extension, as a stub's content is its name's
   const stubFolder = path.join(realpathSync.native(tmpdir()), STUBS_FOLDER, key);
@@ -96,7 +103,11 @@ function compilerFor(stamp: string) {
     sourceRoot: root,
     configFile,
     stubFolder,
-    isPages: true
+    isPages: true,
+    aliases: rootAliases({
+      root,
+      isEnabled: isRootAliased
+    })
   });
   running = {
     compiling,
@@ -115,6 +126,25 @@ export async function transform({ id, source }: { id: string; source: string }) 
   }
 
   const read = configs();
+  const configFiles = read.map(config => config.file);
+  const { root, folder, configFile, isRootAliased } = settings();
+  const worker = await workerModule({
+    id: isStub(id) ? source : id,
+    root,
+    folder,
+    configFile,
+    aliases: rootAliases({
+      root,
+      isEnabled: isRootAliased
+    })
+  });
+  if (worker !== undefined) {
+    return {
+      code: worker.code,
+      inputs: [...worker.inputs, ...configFiles]
+    };
+  }
+
   const { compile } = await compilerFor(JSON.stringify(read));
   const { code, isStylesheet, inputs, error } = await compile({
     id,
@@ -128,7 +158,7 @@ export async function transform({ id, source }: { id: string; source: string }) 
     return undefined;
   }
 
-  const made = [...inputs, ...read.map(config => config.file)];
+  const made = [...inputs, ...configFiles];
   return isStylesheet
     ? {
         css: code,
