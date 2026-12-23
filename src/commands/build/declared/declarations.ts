@@ -9,6 +9,7 @@ import { runBundle, standInPlugin } from "#commands/build/evaluate/bundle.ts";
 import { externalsPlugin } from "#commands/build/externals/plugin.ts";
 import { nodeFormatOf } from "#commands/build/format.ts";
 import { importMetaOfSources } from "#commands/build/syntax/import-meta.ts";
+import { sloppyDependencies } from "#commands/build/syntax/sloppy-mode.ts";
 import { targetByDefault } from "#commands/build/syntax/target.ts";
 import { TYPESCRIPT_PLUGIN_KIND } from "#entrypoint/kinds.ts";
 import { rootAliases } from "#runtime/host/root-alias.ts";
@@ -105,6 +106,7 @@ async function loadDefinitions({ root, config }: ConfiguredExtension) {
       targetByDefault(targetsFor(oldestEnginesOf(root)).node),
       importAttributes({ isPage: false }),
       ownEffects(root),
+      sloppyDependencies({ vite }),
       importMetaOfSources(vite),
       externalsPlugin({
         listed: config.shippedDependencies,
@@ -138,6 +140,7 @@ async function loadDefinitions({ root, config }: ConfiguredExtension) {
         input: ENTRY_ID,
         output: {
           format,
+          strict: true,
           codeSplitting: false
         }
       }

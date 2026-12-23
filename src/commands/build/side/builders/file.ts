@@ -11,6 +11,7 @@ import { pageDefaults } from "#commands/build/pages/defaults.ts";
 import { noVscodePlugin, recordPlugin } from "#commands/build/side/plugins.ts";
 import type { BuildRecord } from "#commands/build/side/plugins.ts";
 import { importMetaInNode, importMetaInScript } from "#commands/build/syntax/import-meta.ts";
+import { sloppyDependencies } from "#commands/build/syntax/sloppy-mode.ts";
 import { targetByDefault } from "#commands/build/syntax/target.ts";
 import { rootAliases } from "#runtime/host/root-alias.ts";
 import { hostConfigFile, pagesConfigFile } from "#shared/config.ts";
@@ -153,6 +154,10 @@ export async function buildFile(build: FileBuild) {
       noVscodePlugin(entry.file),
       importAttributes({ isPage: PAGE_KINDS.has(entry.kind) }),
       ownEffects(root),
+      sloppyDependencies({
+        vite,
+        canCompile: !PAGE_KINDS.has(entry.kind)
+      }),
       ...enginePlugins({
         ...build,
         vite
@@ -178,6 +183,8 @@ export async function buildFile(build: FileBuild) {
         preserveEntrySignatures: format === ModuleFormat.IIFE ? false : "strict",
         output: {
           format,
+          // As the sources are, which are ES modules
+          strict: true,
           // tsserver calls the module itself, `module.exports = factory`
           ...(isModuleDefault ? { exports: "default" as const } : {}),
           entryFileNames: fileName,

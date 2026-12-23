@@ -24,6 +24,7 @@ import { HOST_ENTRY_ID, hostEntryPlugin } from "./host-entry.ts";
 import { minifyByDefault } from "./minify.ts";
 import { nodeBuiltinsPlugin } from "./node-builtins.ts";
 import { importMetaInNode, importMetaInScript } from "./syntax/import-meta.ts";
+import { sloppyDependencies } from "./syntax/sloppy-mode.ts";
 import { targetByDefault } from "./syntax/target.ts";
 
 /** The module the extension host provides, which stays external. */
@@ -137,6 +138,7 @@ async function bundleHost({ vite, root, config, entrypoints, shipment, target, f
       targetByDefault(isNode ? targets.node : targets.web),
       importAttributes({ isPage: false }),
       ownEffects(root),
+      sloppyDependencies({ vite }),
       hostEntryPlugin({
         entrypoints: entrypoints.hosts.filter(entrypoint =>
           runsOn({
@@ -209,6 +211,8 @@ async function bundleHost({ vite, root, config, entrypoints, shipment, target, f
         external: [VSCODE_MODULE],
         output: {
           format,
+          // As the sources are, which are ES modules
+          strict: true,
           entryFileNames: path.basename(file),
           // One file: each entrypoint's dynamic import still evaluates it only when called
           codeSplitting: false
