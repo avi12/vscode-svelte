@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 
 import type { Plugin } from "vite";
 
+import { findDependency, packageNameOf } from "#commands/build/externals/packages.ts";
 import { WEB_BUILTINS } from "#runtime/web/builtins.ts";
 
 /** How the id Vite gives an import it stubs for the browser starts. */
@@ -23,16 +24,25 @@ export function nodeBuiltinsPlugin(root: string) {
         return undefined;
       }
 
-      const resolved = await this.resolve(source, importer, {
-        ...options,
-        skipSelf: true
-      });
-      if (resolved !== null && !resolved.id.startsWith(BROWSER_STUB)) {
-        return resolved;
-      }
-
       const name = source.replace(/^node:/u, "");
       const answered = Object.entries(WEB_BUILTINS).find(([builtin]) => builtin === name)?.[1];
+      // Asked only where it can lead to a package: Vite warns of each builtin that it finds none for
+      const isInstalled =
+        name === source &&
+        findDependency({
+          name: packageNameOf(name),
+          from: importer === undefined ? root : path.dirname(importer)
+        }) !== undefined;
+      if (answered === undefined || isInstalled) {
+        const resolved = await this.resolve(source, importer, {
+          ...options,
+          skipSelf: true
+        });
+        if (resolved !== null && !resolved.id.startsWith(BROWSER_STUB)) {
+          return resolved;
+        }
+      }
+
       if (answered !== undefined) {
         // From vscode-svelte's own dependencies, which the extension need not install
         return this.resolve(fileURLToPath(import.meta.resolve(answered)), importer, {
