@@ -7,11 +7,24 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { createInterface } from "node:readline";
 import { test } from "node:test";
+import type { TestContext } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
 const compilerScript = path.join(root, "../intellij-svelte/tooling/crates/web-hot/browser/compiler.mjs");
 const runtime = import.meta.resolve("svelte/internal/client");
+
+/** What each evaluates its state from: `await` in the module, in a function of a value, and as a word. */
+function awaitingSource(step: number) {
+  return `using opened = { [Symbol.dispose]() {} };
+let count = $state(await Promise.resolve(0));
+let api = $state({ calls: 0, load: async () => { await 1; } });
+let word = $state("await");
+export function* made() { let given = $state(yield 1); given += 1; yield given; }
+export function bump() { count += ${step}; api.calls += ${step}; word += "ed"; }
+export function read() { return [count, api.calls, word]; }
+`;
+}
 
 function source(step: number) {
   return `let count = $state(0);
@@ -64,7 +77,8 @@ function startCompiler() {
   };
 }
 
-test("state goes on over a swap, in the new code, and an edited initial value applies", async context => {
+/** Evaluates each version of a rune module that a swap would, one after the other. */
+function startEvaluating({ context, sourceOf }: { context: TestContext; sourceOf: (step: number) => string }) {
   const folder = mkdtempSync(path.join(tmpdir(), "vscode-svelte-runes-"));
   const compiler = startCompiler();
   context.after(async () => {
@@ -75,13 +89,19 @@ test("state goes on over a swap, in the new code, and an edited initial value ap
     });
   });
 
-  async function evaluate(step: number) {
-    const code = await compiler.compile(source(step));
+  return async function evaluate(step: number) {
+    const code = await compiler.compile(sourceOf(step));
     const file = path.join(folder, `version-${step}.mjs`);
     writeFileSync(file, code.replace("'svelte/internal/client'", JSON.stringify(runtime)));
     return import(pathToFileURL(file).href);
-  }
+  };
+}
 
+test("state goes on over a swap, in the new code, and an edited initial value applies", async context => {
+  const evaluate = startEvaluating({
+    context,
+    sourceOf: source
+  });
   const first = await evaluate(1);
   first.bump();
   assert.deepEqual(first.read(), [1, [1], 11]);
@@ -90,4 +110,21 @@ test("state goes on over a swap, in the new code, and an edited initial value ap
   assert.equal(second.version(), 5);
   second.bump();
   assert.deepEqual(second.read(), [6, [1, 6], 16]);
+});
+
+test("state that awaits its initial value goes on too, as does one that only holds the word", async context => {
+  const evaluate = startEvaluating({
+    context,
+    sourceOf: awaitingSource
+  });
+  const first = await evaluate(1);
+  first.bump();
+  assert.deepEqual(first.read(), [1, 1, "awaited"]);
+  const second = await evaluate(5);
+  assert.deepEqual(second.read(), [1, 1, "awaited"]);
+  second.bump();
+  assert.deepEqual(second.read(), [6, 6, "awaiteded"]);
+  const generated = second.made();
+  generated.next();
+  assert.equal(generated.next(2).value, 3);
 });

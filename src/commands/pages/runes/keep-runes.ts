@@ -8,20 +8,33 @@ import * as z from "zod/mini";
 /** The runtime's functions that make state, and those that name what they make. */
 const MAKERS = new Set(["state", "proxy"]);
 const TAGS = new Set(["tag", "tag_proxy"]);
+/** The syntax nodes with an `await` and a `yield` of their own. */
+const FUNCTION = /Function/u;
 /** Put into the module on one line, so the source map keeps its lines. */
 const KEEPER = [
   "(id => {",
   'const all = (globalThis[Symbol.for("vscode-svelte.runes")] ??= new Map());',
   "const before = all.get(id), now = new Map(), counts = new Map();",
   "let isDone = false;",
+  "const slotOf = (label, text) => {",
+  "const count = counts.get(label) ?? 0; counts.set(label, count + 1);",
+  "const key = `${label}#${count}`, old = before?.get(key);",
+  "return { key, text, old: old?.text === text ? old : undefined };",
+  "};",
+  "const hold = ({ key, text }, made, read) => {",
+  "now.set(key, { text, value: read ? () => read(made) : () => made });",
+  "return made;",
+  "};",
   "return {",
   "rune(label, text, init, make, read) {",
   "if (isDone) return make(init());",
-  "const count = counts.get(label) ?? 0; counts.set(label, count + 1);",
-  "const key = `${label}#${count}`, old = before?.get(key);",
-  "const made = make(old && old.text === text ? old.value() : init());",
-  "now.set(key, { text, value: read ? () => read(made) : () => made });",
-  "return made;",
+  "const slot = slotOf(label, text);",
+  "return hold(slot, make(slot.old ? slot.old.value() : init()), read);",
+  "},",
+  "async awaited(label, text, init, make, read) {",
+  "if (isDone) return make(await init());",
+  "const slot = slotOf(label, text);",
+  "return hold(slot, make(slot.old ? slot.old.value() : await init()), read);",
   "},",
   "done() { isDone = true; all.set(id, now); }",
   "};",
@@ -59,6 +72,25 @@ const parserSchema = z.looseObject({
 interface StateCall {
   call: z.infer<typeof callSchema>;
   label: string;
+}
+
+/** Whether an expression itself, not a function in it, holds a node of a type. */
+function holds({ node, type }: { node: unknown; type: string }) {
+  const waiting = [node];
+  for (const next of waiting) {
+    const { data: found } = nodeSchema.safeParse(next);
+    const isLeftOut = !found || FUNCTION.test(found.type);
+    if (isLeftOut) {
+      continue;
+    }
+
+    if (found.type === type) {
+      return true;
+    }
+
+    waiting.push(...Object.values(found).flat());
+  }
+  return false;
 }
 
 /** The outermost calls that make state. */
@@ -115,7 +147,14 @@ export function createRuneKeeper(root: string) {
     );
     const calls = stateCalls(tree).filter(({ call }) => {
       const [initial] = call.arguments;
-      return initial !== undefined && !/\bawait\b/u.test(code.slice(initial.start, initial.end));
+      // A generator's state cannot be made in another function
+      return (
+        initial !== undefined &&
+        !holds({
+          node: initial,
+          type: "YieldExpression"
+        })
+      );
     });
     const lastImport = tree.body.findLast(node => node.type === "ImportDeclaration");
     if (calls.length === 0 || !lastImport) {
@@ -133,7 +172,14 @@ export function createRuneKeeper(root: string) {
       const text = code.slice(initial.start, initial.end);
       const maker = call.callee.property.name;
       const read = maker === "state" ? ", $.get" : "";
-      const replaced = `__runes.rune(${JSON.stringify(label)}, ${JSON.stringify(text)}, () => (${text}), $.${maker}${read})`;
+      const isAwaited = holds({
+        node: initial,
+        type: "AwaitExpression"
+      });
+      const given = `${JSON.stringify(label)}, ${JSON.stringify(text)}`;
+      const replaced = isAwaited
+        ? `(await __runes.awaited(${given}, async () => (${text}), $.${maker}${read}))`
+        : `__runes.rune(${given}, () => (${text}), $.${maker}${read})`;
       result = result.slice(0, call.start) + replaced + result.slice(call.end);
     }
     const keeper = ` const __runes = ${KEEPER}(${JSON.stringify(id)});`;
