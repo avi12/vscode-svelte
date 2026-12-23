@@ -1597,6 +1597,10 @@ never reloads an open page. Vite only builds, and runs the pages' plugins for `v
 - A virtual module is imported from a script, not from a `<script>` of a component. A virtual stylesheet such as
   UnoCSS's is made anew from every source once one changes
 - Component `<style>` blocks go through `svelte.config.js`'s `preprocess` alone: add `vitePreprocess()` for PostCSS there
+- `using` and `await using` work in components and `.svelte.ts` modules, in `dev` and `build`, but not at the top level of
+  a component's own `<script>`, which both refuse: it would close the resource once the component is set up
+  (sveltejs/svelte#16192). Open it in an `$effect` that returns its cleanup, or use it inside a function. `svelte-check`
+  still reports `using` in a component without `lang="ts"` and in markup
 - A changed `svelte.config.*`, preprocessor partial or tsconfig `paths` swaps into the open pages; an edit of the pages'
   Vite config starts their server anew, which they take without a reload
 
