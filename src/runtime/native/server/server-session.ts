@@ -38,7 +38,7 @@ interface ServerSessionParts {
   onCommand: (command: Command) => Promise<void>;
   /** Called once the extension's settings differ. */
   onSettingsChanged: () => void;
-  /** The server ended without being asked to. */
+  /** The server ended without being asked to, or could not start serving. */
   onLost: (reason: Error) => void;
 }
 
@@ -51,6 +51,8 @@ export function createServerSession(parts: ServerSessionParts) {
   let fetchCount = 0;
 
   let lost: Error | undefined;
+  /** Whether the entry module went out to whoever runs the session. */
+  let isServing = false;
   /** Of the compiles since the last command: whether a plugin's hook took each change on itself. */
   let handled: boolean[] = [];
 
@@ -69,6 +71,32 @@ export function createServerSession(parts: ServerSessionParts) {
       id
     });
     return pending.promise;
+  }
+
+  function failFetches(reason: Error) {
+    for (const pending of fetches.values()) {
+      pending.reject(reason);
+    }
+    fetches.clear();
+  }
+
+  /** The session says so and ends its wait, unless it already serves: then an edit may still put it right. */
+  function failStart(reason: Error) {
+    log(reason.message);
+
+    if (!isServing) {
+      onLost(reason);
+    }
+  }
+
+  async function start(entry: string) {
+    try {
+      await onStart(entry);
+      isServing = true;
+      applied();
+    } catch (error) {
+      failStart(error instanceof Error ? error : new Error(String(error)));
+    }
   }
 
   async function compile({ requestId, id, source }: { requestId: number; id: string; source: string }) {
@@ -138,9 +166,7 @@ export function createServerSession(parts: ServerSessionParts) {
         break;
       case MESSAGE.START:
         handled = [];
-        onStart(message.entry)
-          .then(applied)
-          .catch(error => log(String(error)));
+        void start(message.entry);
         break;
       default:
         (takeHandled() ? Promise.resolve() : onCommand(message)).then(applied).catch(error => log(String(error)));
@@ -154,14 +180,16 @@ export function createServerSession(parts: ServerSessionParts) {
     receive,
     log,
     onSettingsChanged,
+    // It does not say which request it answers, so all of them fail rather than one of them wait forever
+    onUnreadable(reason) {
+      failFetches(reason);
+      failStart(reason);
+    },
     onLost(reason) {
       lost = reason;
       log(reason.message);
       onLost(reason);
-      for (const pending of fetches.values()) {
-        pending.reject(reason);
-      }
-      fetches.clear();
+      failFetches(reason);
     }
   });
 

@@ -1,12 +1,11 @@
 // `vscode-svelte web-bridge`, which `vscode-dev --web` keeps: it takes a line of the loader's options per sync on its input, serves the web
 // extension host with the latest, and ends with that input
-import { createInterface } from "node:readline";
-
 import * as z from "zod";
 
 import { startBridge } from "#commands/web-dev/bridge/bridge.ts";
 import { stageSchema } from "#commands/web-dev/staged.ts";
 import type * as runner from "#runtime/native/options.ts";
+import { linesOf } from "#runtime/shared/lines.ts";
 
 /** What `vscode-dev` writes: the options of the dev task's answer, which wrote them from their one definition. */
 export const lineSchema = z.object({
@@ -18,7 +17,7 @@ export const lineSchema = z.object({
 /** Serves until the input ends. */
 export async function serveWebBridge() {
   let bridge: Awaited<ReturnType<typeof startBridge>> | undefined;
-  for await (const line of createInterface({ input: process.stdin })) {
+  for await (const line of linesOf(process.stdin)) {
     try {
       const { options, isRestartNeeded, staged } = lineSchema.parse(JSON.parse(line));
       if (bridge) {

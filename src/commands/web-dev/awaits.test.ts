@@ -46,3 +46,8 @@ test("a syntax error is reported, and the service keeps answering", async () => 
   await assert.rejects(service.keepScopeOverAwaits("const = ;"));
   assert.equal(await service.keepScopeOverAwaits("return 1;"), "return 1;");
 });
+
+test("code that holds U+2028 comes back whole", async () => {
+  const code = await service.keepScopeOverAwaits("const text = 'a\u2028b'; await text;");
+  assert.ok(code.includes("'a\u2028b'"), code);
+});

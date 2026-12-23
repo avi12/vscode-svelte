@@ -1,21 +1,34 @@
 // Rewrites where a host module suspends (`await`, `yield`, `for await`) for the web runner, which carries the scope of
 // the suspending code over it. The rewriting is `vscode-web await-scopes`, which this asks one line at a time
 import { spawn } from "node:child_process";
-import { createInterface } from "node:readline";
 
 import * as z from "zod";
 
 import { runnableCopy } from "#runtime/native/runnable-copy.ts";
+import { onEachLine } from "#runtime/shared/lines.ts";
 import { AWAIT_HOOKS } from "#runtime/web/protocol.ts";
 
 /** The argument that makes `vscode-web` the service of the rewriting. */
 const SERVICE_COMMAND = "await-scopes";
 
-const answerSchema = z.object({
-  id: z.number(),
-  code: z.string().optional(),
-  error: z.string().optional()
-});
+/** A line of the service. */
+const answerSchema = z
+  .string()
+  .transform((line, context) => {
+    try {
+      return JSON.parse(line);
+    } catch {
+      context.addIssue("not JSON");
+      return z.NEVER;
+    }
+  })
+  .pipe(
+    z.object({
+      id: z.number(),
+      code: z.string().optional(),
+      error: z.string().optional()
+    })
+  );
 
 /** Starts the service of `binary`; ends it with {@link ScopeService.close}. */
 export function startScopeService(binary: string) {
@@ -24,30 +37,42 @@ export function startScopeService(binary: string) {
   let counter = 0;
   let ended: Error | undefined;
 
-  function end(reason: Error) {
-    ended = reason;
+  function failAll(reason: Error) {
     for (const waiting of pending.values()) {
       waiting.reject(reason);
     }
     pending.clear();
   }
 
-  createInterface({ input: child.stdout }).on("line", line => {
-    const answer = answerSchema.safeParse(JSON.parse(line));
-    const data = answer.data;
-    const waiting = data ? pending.get(data.id) : undefined;
-    if (!data || !waiting) {
+  function end(reason: Error) {
+    ended = reason;
+    failAll(reason);
+  }
+
+  function take({ id, code, error }: z.infer<typeof answerSchema>) {
+    const waiting = pending.get(id);
+    pending.delete(id);
+
+    if (code === undefined) {
+      waiting?.reject(new Error(error ?? "the scope service answered nothing"));
       return;
     }
 
-    pending.delete(data.id);
+    waiting?.resolve(code);
+  }
 
-    if (data.code === undefined) {
-      waiting.reject(new Error(data.error ?? "the scope service answered nothing"));
-      return;
+  onEachLine({
+    input: child.stdout,
+    onLine(line) {
+      const { data } = answerSchema.safeParse(line);
+      if (data) {
+        take(data);
+        return;
+      }
+
+      // It does not say whose answer it is, so all of them fail rather than one of them wait forever
+      failAll(new Error("the scope service gave an answer that cannot be read"));
     }
-
-    waiting.resolve(data.code);
   });
   child.stdin.on("error", end);
   child.on("error", end);

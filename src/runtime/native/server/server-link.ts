@@ -1,9 +1,9 @@
 // The `vscode-hot` process and its pipes: one JSON message per line each way
 
 import { spawn } from "node:child_process";
-import { createInterface } from "node:readline";
 
 import type { Log } from "#runtime/host/log.ts";
+import { onEachLine } from "#runtime/shared/lines.ts";
 
 import { SETTINGS_CHANGED } from "./protocol.ts";
 
@@ -16,6 +16,8 @@ interface ServerLinkParts {
   cwd: string;
   /** Takes each message. */
   receive: (json: unknown) => void;
+  /** A message came that is no JSON, or that `receive` threw at: whoever waits for it would wait forever. */
+  onUnreadable: (reason: Error) => void;
   /** The server ended without being asked to. */
   onLost: (reason: Error) => void;
   /** Takes what the server logs. */
@@ -25,7 +27,8 @@ interface ServerLinkParts {
 }
 
 /** Starts the server process and carries messages to and from it. */
-export function startServer({ binary, args, cwd, receive, onLost, log, onSettingsChanged }: ServerLinkParts) {
+export function startServer(parts: ServerLinkParts) {
+  const { binary, args, cwd, receive, onUnreadable, onLost, log, onSettingsChanged } = parts;
   const child = spawn(binary, args, {
     cwd,
     stdio: ["pipe", "pipe", "pipe"],
@@ -38,21 +41,28 @@ export function startServer({ binary, args, cwd, receive, onLost, log, onSetting
     child.once("close", resolve);
   });
 
-  createInterface({ input: child.stdout }).on("line", line => {
-    hasSpoken = true;
-    try {
-      receive(JSON.parse(line));
-    } catch (error) {
-      log(`Unreadable message of vscode-hot: ${error instanceof Error ? error.message : String(error)}`);
+  onEachLine({
+    input: child.stdout,
+    onLine(line) {
+      hasSpoken = true;
+      try {
+        receive(JSON.parse(line));
+      } catch (error) {
+        const reason = error instanceof Error ? error.message : String(error);
+        onUnreadable(new Error(`Unreadable message of vscode-hot: ${reason}`));
+      }
     }
   });
-  createInterface({ input: child.stderr }).on("line", line => {
-    if (line === SETTINGS_CHANGED) {
-      onSettingsChanged();
-      return;
-    }
+  onEachLine({
+    input: child.stderr,
+    onLine(line) {
+      if (line === SETTINGS_CHANGED) {
+        onSettingsChanged();
+        return;
+      }
 
-    log(line);
+      log(line);
+    }
   });
   // A write after the server has gone fails here; its end is what gets reported
   child.stdin.on("error", () => {});

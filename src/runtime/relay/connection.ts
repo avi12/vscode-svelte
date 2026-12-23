@@ -2,9 +2,9 @@
 
 import { spawn } from "node:child_process";
 import { tmpdir } from "node:os";
-import { createInterface } from "node:readline";
 
 import type { Log } from "#runtime/host/log.ts";
+import { onEachLine } from "#runtime/shared/lines.ts";
 
 import { attempt, fail, ok, RelayFailure } from "./failure.ts";
 import type { RelayReason } from "./failure.ts";
@@ -65,20 +65,31 @@ export function createConnection({ program, schema, log, onLost }: ConnectionPar
     failAll(lost);
   }
 
-  createInterface({ input: child.stdout }).on("line", line => {
-    const read = attempt({
-      run: () => schema.parse(line),
-      reason: RelayFailure.UNREADABLE_ANSWER
-    });
-    if (!read.ok) {
-      // The line is not logged: it may hold a response
-      log("An answer of vscode-relay could not be read");
-      return;
-    }
+  onEachLine({
+    input: child.stdout,
+    onLine(line) {
+      const read = attempt({
+        run: () => schema.parse(line),
+        reason: RelayFailure.UNREADABLE_ANSWER
+      });
+      if (!read.ok) {
+        // The line is not logged: it may hold a response. Nor does it say whose it is, so no request waits for it forever
+        const message = "An answer of vscode-relay could not be read";
+        log(message);
+        failAll({
+          reason: RelayFailure.UNREADABLE_ANSWER,
+          message
+        });
+        return;
+      }
 
-    listeners.get(read.value.id)?.(read.value);
+      listeners.get(read.value.id)?.(read.value);
+    }
   });
-  createInterface({ input: child.stderr }).on("line", log);
+  onEachLine({
+    input: child.stderr,
+    onLine: log
+  });
   // A write after the process has gone fails here; its end is what gets reported
   child.stdin.on("error", () => {});
   child.on("error", error =>
