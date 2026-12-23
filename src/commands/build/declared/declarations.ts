@@ -8,10 +8,13 @@ import * as z from "zod";
 import { runBundle, standInPlugin } from "#commands/build/evaluate/bundle.ts";
 import { externalsPlugin } from "#commands/build/externals/plugin.ts";
 import { nodeFormatOf } from "#commands/build/format.ts";
+import { targetByDefault } from "#commands/build/syntax/target.ts";
 import { TYPESCRIPT_PLUGIN_KIND } from "#entrypoint/kinds.ts";
 import { rootAliases } from "#runtime/host/root-alias.ts";
 import { hostConfigFile } from "#shared/config.ts";
 import type { ConfiguredExtension } from "#shared/config.ts";
+import { oldestEnginesOf } from "#shared/engines/oldest-engines.ts";
+import { targetsFor } from "#shared/engines/targets.ts";
 import { entrypointsOf } from "#shared/entrypoints.ts";
 import { MANIFEST_FILE, readManifest } from "#shared/manifest/manifest.ts";
 import { writeDeclarations } from "#shared/manifest/write.ts";
@@ -97,6 +100,7 @@ async function loadDefinitions({ root, config }: ConfiguredExtension) {
     plugins: [
       // A dependency that needs its own files loads from where it is installed
       standInPlugin(),
+      targetByDefault(targetsFor(oldestEnginesOf(root)).node),
       importAttributes({ isPage: false }),
       externalsPlugin({
         listed: config.shippedDependencies,

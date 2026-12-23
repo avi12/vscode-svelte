@@ -9,6 +9,8 @@ import type { Target } from "#runtime/entrypoints/discover.ts";
 import { rootAliases } from "#runtime/host/root-alias.ts";
 import { hostConfigFile } from "#shared/config.ts";
 import type { ConfiguredExtension } from "#shared/config.ts";
+import { oldestEnginesOf } from "#shared/engines/oldest-engines.ts";
+import { targetsFor } from "#shared/engines/targets.ts";
 import type { entrypointsOf } from "#shared/entrypoints.ts";
 import { browserSchema, mainSchema, readManifest, webEntryFiles } from "#shared/manifest/manifest.ts";
 import { importAttributes } from "#shared/vite/import-attributes.ts";
@@ -20,6 +22,7 @@ import { ModuleFormat, nodeFormatOf } from "./format.ts";
 import { HOST_ENTRY_ID, hostEntryPlugin } from "./host-entry.ts";
 import { minifyByDefault } from "./minify.ts";
 import { nodeBuiltinsPlugin } from "./node-builtins.ts";
+import { targetByDefault } from "./syntax/target.ts";
 
 /** The module the extension host provides, which stays external. */
 const VSCODE_MODULE = "vscode";
@@ -111,6 +114,7 @@ async function bundleHost({ vite, root, config, entrypoints, shipment, target, f
   const isNode = target === HostTarget.NODE;
   // The web extension host runs only CommonJS
   const format = isNode ? nodeFormatOf(file) : ModuleFormat.CJS;
+  const targets = targetsFor(oldestEnginesOf(root));
   await vite.build({
     root,
     configFile: hostConfigFile({
@@ -128,6 +132,7 @@ async function bundleHost({ vite, root, config, entrypoints, shipment, target, f
     },
     plugins: [
       minifyByDefault(),
+      targetByDefault(isNode ? targets.node : targets.web),
       importAttributes({ isPage: false }),
       hostEntryPlugin({
         entrypoints: entrypoints.hosts.filter(entrypoint =>
@@ -169,7 +174,6 @@ async function bundleHost({ vite, root, config, entrypoints, shipment, target, f
       ...(isNode
         ? { ssr: true }
         : {
-            target: "es2022",
             // As a library, `import()` stays itself: an application's gets Vite's preload helper, which reads
             // `import.meta` and `window`
             lib: {

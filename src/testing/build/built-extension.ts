@@ -1,10 +1,12 @@
 // Builds a small extension and runs its bundles as each extension host does, for the tests of the build
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
+import { registerHooks } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { mock } from "node:test";
 import type { TestContext } from "node:test";
-import { compileFunction, createContext, runInContext } from "node:vm";
+import { pathToFileURL } from "node:url";
+import { createContext, runInContext } from "node:vm";
 
 import * as z from "zod";
 
@@ -22,6 +24,9 @@ const MANIFEST = {
     vscode: "^1.105.0"
   }
 };
+/** Where the module of `vscode` finds the stand-in. */
+const STAND_IN_GLOBAL = "vscodeSvelteBuiltVscode";
+const STAND_IN_URL = "vscode-stand-in:";
 /** The bundler may still hold a file as a test ends. */
 const REMOVE_RETRIES = 5;
 
@@ -100,34 +105,62 @@ async function activated({ exports, errors }: { exports: unknown; errors: unknow
   };
 }
 
-/** Runs the CommonJS bundle of the Node extension host, and returns what its one entrypoint's `activate` did. */
-export function activateInNode({ root, file = MANIFEST.main }: { root: string; file?: string }) {
-  const bundle = path.join(root, file);
-  const errors: unknown[][] = [];
-  const module = {
-    exports: {}
-  };
-  const load = createRequire(bundle);
-  const vscode = vscodeStandIn();
-  compileFunction(
-    readFileSync(bundle, "utf8"),
-    ["require", "module", "exports", "__filename", "__dirname", "console"],
-    { filename: bundle }
-  )(
-    (id: string) => (id === "vscode" ? vscode : load(id)),
-    module,
-    module.exports,
-    bundle,
-    path.dirname(bundle),
-    {
-      ...console,
-      error: (...parts: unknown[]) => errors.push(parts)
+/** Answers `vscode` to `require` and to `import`, as the Node extension host does. */
+const VSCODE_MODULES = {
+  commonjs: `module.exports = globalThis.${STAND_IN_GLOBAL};`,
+  module: [
+    `const vscode = globalThis.${STAND_IN_GLOBAL};`,
+    "export default vscode;",
+    "export const { commands, l10n, languages, Uri, window, workspace } = vscode;"
+  ].join("\n")
+} as const;
+
+/** Has `vscode` resolve in this process until the hooks leave. */
+function answerVscode() {
+  Object.assign(globalThis, { [STAND_IN_GLOBAL]: vscodeStandIn() });
+  const hooks = registerHooks({
+    resolve(specifier, context, next) {
+      if (specifier !== "vscode") {
+        return next(specifier, context);
+      }
+
+      const format = context.conditions.includes("require") ? "commonjs" : "module";
+      return {
+        url: `${STAND_IN_URL}${format}`,
+        format,
+        shortCircuit: true
+      };
+    },
+    load(url, context, next) {
+      const format = url.startsWith(STAND_IN_URL) ? url.slice(STAND_IN_URL.length) : undefined;
+      return format === "commonjs" || format === "module"
+        ? {
+            format,
+            source: VSCODE_MODULES[format],
+            shortCircuit: true
+          }
+        : next(url, context);
     }
-  );
-  return activated({
-    exports: module.exports,
-    errors
   });
+  return hooks;
+}
+
+/** Runs the Node extension host's bundle, CommonJS or an ES module, and returns what `activate` did. */
+export async function activateInNode({ root, file = MANIFEST.main }: { root: string; file?: string }) {
+  const errors: unknown[][] = [];
+  const logged = mock.method(console, "error", (...parts: unknown[]) => {
+    errors.push(parts);
+  });
+  const hooks = answerVscode();
+  try {
+    return await activated({
+      exports: await import(pathToFileURL(path.join(root, file)).href),
+      errors
+    });
+  } finally {
+    hooks.deregister();
+    logged.mock.restore();
+  }
 }
 
 /** Runs the web extension host's bundle in a realm without anything of Node, `vscode` the only module there is. */
