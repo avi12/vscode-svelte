@@ -49,6 +49,7 @@ async function used({ file, use }: { file: string; use: string }) {
         root,
         file: fileURLToPath(url)
       }),
+    resolveComputed: async () => undefined,
     api,
     preamble: "",
     fetch: globalThis.fetch

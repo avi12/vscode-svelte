@@ -7,6 +7,8 @@ export const ROUTE = Object.freeze({
   APPLIED: "applied",
   MODULE: "module",
   DEPENDENCY: "dependency",
+  /** The project file a specifier that was computed as the module ran names. */
+  RESOLVE: "resolve",
   RUNTIME: "runtime",
   /** The plan of the companions, empty when there is none. */
   PLAN: "plan",
@@ -21,7 +23,9 @@ export const QUERY = Object.freeze({
   EPOCH: "epoch",
   PLAN: "plan",
   ID: "id",
-  URL: "url"
+  URL: "url",
+  SPECIFIER: "specifier",
+  IMPORTER: "importer"
 });
 
 /** The method of a request that sends something; the rest are GETs. */
@@ -80,6 +84,13 @@ export interface DependencyCode {
   code: string;
   /** Whether it is CommonJS: its default export is then what it assigned to `module.exports` */
   isCommonJs: boolean;
+}
+/** An import whose specifier was computed as the module ran. */
+export interface ComputedImport {
+  /** The specifier, as `./words/en.json` */
+  specifier: string;
+  /** The id of the importing module */
+  importer: string;
 }
 
 /**

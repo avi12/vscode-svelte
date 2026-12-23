@@ -119,6 +119,7 @@ export async function start({ url, context, exports, log, replace, handed: relea
     return createWebRunner({
       fetchModule: bridge.module,
       fetchDependency: bridge.dependency,
+      resolveComputed: bridge.resolve,
       api: live.api,
       preamble: `const ${hello.originGlobal}=${JSON.stringify(hello.origin)};`,
       fetch: relay.fetch,

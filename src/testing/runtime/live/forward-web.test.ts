@@ -27,6 +27,7 @@ test("the exports of an old version of a web module answer what the new one expo
   const runner = createWebRunner({
     fetchModule: async () => `__vite_ssr_exportName__("value", () => ${version});`,
     fetchDependency: () => Promise.reject(new Error("no dependencies here")),
+    resolveComputed: async () => undefined,
     api: live.api,
     preamble: "",
     fetch: globalThis.fetch,

@@ -84,6 +84,18 @@ test("the web loader runs the entrypoints from the bridge and swaps an edit", as
       'export default { kind: "extension", activate() { vscode.window.showInformationMessage(greeting); } };',
       ""
     ].join("\n"),
+    "entrypoints/words.ts": [
+      'import * as vscode from "vscode";',
+      'const language: string = ["e", "n"].join("");',
+      'export default { kind: "extension", async activate() {',
+      "  const { word } = await import(`../words/${language}.ts`);",
+      '  const { default: text } = await import(`@/words/${language}.txt`, { with: { type: "text" } });',
+      "  vscode.window.showInformationMessage(`${word} ${text}`); } };",
+      ""
+    ].join("\n"),
+    "words/en.ts": 'export const word: string = "one";\n',
+    "words/en.txt": "word",
+    "tsconfig.json": '{ "compilerOptions": { "paths": { "@/*": ["./*"] } } }',
     "utils/greeting.ts": greetingModule("first")
   };
   for (const [file, content] of Object.entries(files)) {
@@ -132,7 +144,7 @@ test("the web loader runs the entrypoints from the bridge and swaps an edit", as
       async update() {}
     }
   });
-  assert.deepEqual(said, ["first"], logged.join("\n"));
+  assert.deepEqual(said.toSorted(), ["first", "one word"], logged.join("\n"));
 
   function logs() {
     return logged.join("\n");
@@ -140,6 +152,13 @@ test("the web loader runs the entrypoints from the bridge and swaps an edit", as
   writeFileSync(path.join(root, "utils/greeting.ts"), greetingModule("second"));
   await eventually({
     isMet: () => said.includes("second"),
+    what: logs
+  });
+
+  // The module a computed specifier named swaps as any other
+  writeFileSync(path.join(root, "words/en.ts"), 'export const word: string = "two";\n');
+  await eventually({
+    isMet: () => said.includes("two word"),
     what: logs
   });
 

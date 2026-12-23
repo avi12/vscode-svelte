@@ -10,6 +10,7 @@ import type * as runner from "#runtime/native/options.ts";
 import type { DependencyCode } from "#runtime/web/protocol.ts";
 import type { importHostVite } from "#shared/vite/own-vite.ts";
 
+import { createComputedImports } from "./computed-imports.ts";
 import type { EventQueue } from "./events.ts";
 import { describe, log } from "./report.ts";
 
@@ -54,6 +55,11 @@ export function createServing({
 
   return {
     restart,
+    /** The id of the project module that a computed specifier names, if there is one. */
+    resolve: createComputedImports({
+      vite,
+      options: () => options
+    }),
     get options() {
       return options;
     },

@@ -22,6 +22,7 @@ test("a new version of a module ends the interval of the one before", async cont
   const runner = createWebRunner({
     fetchModule: async () => "setInterval(() => {}, 1000);",
     fetchDependency: () => Promise.reject(new Error("no dependencies here")),
+    resolveComputed: async () => undefined,
     api: live.api,
     preamble: "",
     fetch: globalThis.fetch,

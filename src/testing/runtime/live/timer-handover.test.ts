@@ -36,6 +36,7 @@ function setup({
       __vite_ssr_exportName__("tick", () => tick);
       ${version === 1 || isSetupAgain ? `${isInterval ? `setInterval(tick, ${INTERVAL_MILLISECONDS});` : `setTimeout(tick, ${DUE_MILLISECONDS});`}` : ""}`,
     fetchDependency: () => Promise.reject(new Error("no dependencies here")),
+    resolveComputed: async () => undefined,
     api: live.api,
     preamble: "",
     fetch: globalThis.fetch,

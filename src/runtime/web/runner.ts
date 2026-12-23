@@ -8,7 +8,7 @@ import { membersOf } from "#runtime/shared/zod/shapes.ts";
 
 import { builtinModule } from "./builtin-modules.ts";
 import { AWAIT_HOOKS } from "./protocol.ts";
-import type { DependencyCode } from "./protocol.ts";
+import type { ComputedImport, DependencyCode } from "./protocol.ts";
 import { pauseScopes, resumeScopes } from "./shims/suspensions.ts";
 
 /** The server's mark of a dependency, followed by its file URL. */
@@ -26,9 +26,30 @@ const HOOK = {
   EXPORT_ALL: "__vite_ssr_exportAll__",
   META: "__vite_ssr_import_meta__"
 } as const;
+/** The kinds of module an `import()` can ask for by its `type` attribute. */
+const ImportType = {
+  TEXT: "text",
+  JSON: "json"
+} as const;
+/** What the server's id of a file's text ends with. */
+const TEXT_QUERY = "?text";
+
 const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
 
 type Exports = Record<string, unknown>;
+
+/** What a module's `import` declarations and `import()` answer. */
+type Importing = (specifier: string) => Promise<unknown>;
+
+/** The options `import()` takes. */
+interface ImportOptions {
+  with?: ImportAttributes;
+}
+/** The attributes of an import. */
+interface ImportAttributes {
+  /** The kind of module wanted */
+  type?: string;
+}
 
 /** The namespace object of a module, which its code fills. */
 function createExports() {
@@ -58,6 +79,22 @@ function exportHooks(exports: Exports) {
   return {
     [HOOK.EXPORT_NAME]: exportName,
     [HOOK.EXPORT_ALL]: exportAll
+  };
+}
+
+/**
+ * `import()` as code calls it whose specifier the server could not read, so what it asks for is still to be told.
+ * @param called - The specifier, then the options
+ */
+function dynamicImport(importing: Importing) {
+  return async (...[specifier, options]: [specifier: unknown, options?: ImportOptions]) => {
+    const type = options?.with?.type;
+    const isKnown = type === undefined || Object.values<string>(ImportType).includes(type);
+    if (!isKnown) {
+      throw new TypeError(`Import attribute "type" with value "${type}" is not supported`);
+    }
+
+    return importing(type === ImportType.TEXT ? `${String(specifier)}${TEXT_QUERY}` : String(specifier));
   };
 }
 
@@ -91,6 +128,8 @@ interface WebRunnerParts {
   fetchModule: (id: string) => Promise<string>;
   /** The bundle of a dependency */
   fetchDependency: (url: string) => Promise<DependencyCode>;
+  /** The id of the project module that a computed specifier names, if there is one */
+  resolveComputed: (computed: ComputedImport) => Promise<string | undefined>;
   /** What an import of `vscode` answers */
   api: object;
   /** Runs before each module, on its first line */
@@ -103,7 +142,7 @@ interface WebRunnerParts {
 
 /** Runs the extension's modules in the web worker and swaps the ones that changed. */
 export function createWebRunner(parts: WebRunnerParts) {
-  const { fetchModule, fetchDependency, api, preamble, fetch, handles } = parts;
+  const { fetchModule, fetchDependency, resolveComputed, api, preamble, fetch, handles } = parts;
   const modules: Map<string, WebModule> = new Map();
   /** Kept apart from the modules, so a new version knows who imports it. */
   const importers: Map<string, Set<string>> = new Map();
@@ -176,7 +215,7 @@ export function createWebRunner(parts: WebRunnerParts) {
       name: url,
       scope: {
         [HOOK.IMPORT]: imported,
-        [HOOK.DYNAMIC_IMPORT]: imported,
+        [HOOK.DYNAMIC_IMPORT]: dynamicImport(imported),
         ...exportHooks(exports),
         [HOOK.META]: {
           url
@@ -218,16 +257,23 @@ export function createWebRunner(parts: WebRunnerParts) {
       return answer;
     }
 
-    if (!PROJECT_ID.test(specifier)) {
+    // The server writes the ids of the specifiers it can read; one that is computed arrives as it is
+    const id = PROJECT_ID.test(specifier)
+      ? specifier
+      : await resolveComputed({
+          specifier,
+          importer
+        });
+    if (id === undefined) {
       throw new Error(
         `${importer} imports ${specifier}, which the web extension host (a web worker) does not have: use ` +
           "`vscode.workspace.fs`, `fetch` or a browser package"
       );
     }
 
-    importersOf(specifier).add(importer);
+    importersOf(id).add(importer);
     return load({
-      id: specifier,
+      id,
       chain
     });
   }
@@ -256,7 +302,7 @@ export function createWebRunner(parts: WebRunnerParts) {
       name: id,
       scope: {
         [HOOK.IMPORT]: imported,
-        [HOOK.DYNAMIC_IMPORT]: imported,
+        [HOOK.DYNAMIC_IMPORT]: dynamicImport(imported),
         ...exportHooks(exports),
         [HOOK.META]: {
           url: `file:///${id.replace(/^\//u, "")}`

@@ -68,6 +68,13 @@ export function answerRoutes({
         return made(async () => ({ code: await serving.runtime() }));
       case ROUTE.DEPENDENCY:
         return made(() => serving.dependency(query.get(QUERY.URL) ?? ""));
+      case ROUTE.RESOLVE:
+        return made(async () => ({
+          id: await serving.resolve({
+            specifier: query.get(QUERY.SPECIFIER) ?? "",
+            importer: query.get(QUERY.IMPORTER) ?? ""
+          })
+        }));
       default:
         return undefined;
     }

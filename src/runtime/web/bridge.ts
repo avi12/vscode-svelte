@@ -3,7 +3,7 @@
 import type { CompanionIo } from "#runtime/companions/extensions/reconcile.ts";
 
 import { planKey, POST, QUERY, ROUTE } from "./protocol.ts";
-import type { CodeAnswer, DependencyCode } from "./protocol.ts";
+import type { CodeAnswer, ComputedImport, DependencyCode } from "./protocol.ts";
 
 /** A web extension host's `getExtension` sees no companion, so VS Code is given this long to follow its list. */
 const FOLLOW_MILLISECONDS = 1000;
@@ -100,6 +100,17 @@ export function createBridge(url: string) {
         query: {
           [QUERY.URL]: file
         }
-      })
+      }),
+    /** The id of the project module a computed specifier names, if there is one. */
+    async resolve({ specifier, importer }: ComputedImport) {
+      const { id } = await made<{ id?: string }>({
+        route: ROUTE.RESOLVE,
+        query: {
+          [QUERY.SPECIFIER]: specifier,
+          [QUERY.IMPORTER]: importer
+        }
+      });
+      return id;
+    }
   };
 }
