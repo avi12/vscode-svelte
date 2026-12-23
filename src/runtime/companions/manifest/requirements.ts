@@ -3,28 +3,22 @@
 
 import type * as vscodeTypes from "vscode";
 
+import { compareVersions, lowestVersionOf } from "#runtime/shared/versions.ts";
 import { messageOf } from "#runtime/shared/zod/errors.ts";
 import { membersOf } from "#runtime/shared/zod/shapes.ts";
 
 const INSTALL_COMMAND = "workbench.extensions.installExtension";
-/** The first version a range such as `^1.90.0` or `>=1.90.0` names. */
-const VERSION = /(\d+)\.(\d+)(?:\.(\d+))?/u;
-
-function parts(text: string) {
-  const [, major = "0", minor = "0", patch = "0"] = VERSION.exec(text) ?? [];
-  return [Number(major), Number(minor), Number(patch)];
-}
 
 /** Whether `version` is older than the lowest one `range` takes. */
 function isTooOld({ range, version }: { range: string; version: string }) {
-  if (!VERSION.test(range)) {
-    return false;
-  }
-
-  const wanted = parts(range);
-  const running = parts(version);
-  const first = wanted.findIndex((part, index) => part !== running[index]);
-  return first !== -1 && Number(running[first]) < Number(wanted[first]);
+  const lowest = lowestVersionOf(range);
+  return (
+    lowest !== undefined &&
+    compareVersions({
+      version,
+      other: lowest
+    }) < 0
+  );
 }
 
 function ids(list: unknown) {
