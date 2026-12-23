@@ -5,6 +5,11 @@ import type { Plugin } from "vite";
 
 import { ModuleFormat } from "#commands/build/format.ts";
 import { nodeBuiltinsPlugin } from "#commands/build/node-builtins.ts";
+import { sloppyDependencies } from "#commands/build/syntax/sloppy-mode.ts";
+import type { DependencyCode } from "#runtime/web/protocol.ts";
+import { oldestEnginesOf } from "#shared/engines/oldest-engines.ts";
+import { targetsFor } from "#shared/engines/targets.ts";
+import { importAttributes } from "#shared/vite/import-attributes.ts";
 import type { Vite } from "#shared/vite/own-vite.ts";
 
 const VSCODE_MODULE = "vscode";
@@ -30,12 +35,14 @@ interface Bundled {
   vite: Vite;
   root: string;
   entry: string;
+  /** What the code is run as: the body of a CommonJS module, or an ES module */
+  format: ModuleFormat;
   plugins: Plugin[];
   alias: Record<string, string>;
 }
 
-/** One CommonJS file in memory, which requires only `vscode`. */
-async function bundle({ vite, root, entry, plugins, alias }: Bundled) {
+/** One file in memory, which imports only `vscode`. */
+async function bundle({ vite, root, entry, format, plugins, alias }: Bundled) {
   const built = await vite.build({
     root,
     configFile: false,
@@ -49,12 +56,12 @@ async function bundle({ vite, root, entry, plugins, alias }: Bundled) {
     },
     build: {
       write: false,
-      target: "es2022",
+      target: targetsFor(oldestEnginesOf(root)).web,
       minify: false,
       copyPublicDir: false,
       lib: {
         entry,
-        formats: [ModuleFormat.CJS]
+        formats: [format]
       },
       rollupOptions: {
         input: entry,
@@ -75,15 +82,42 @@ async function bundle({ vite, root, entry, plugins, alias }: Bundled) {
   return code;
 }
 
+/** The first line of a script that a shell runs, which is no code inside a function. */
+const HASHBANG = /^#!/u;
+
 /** A dependency, with what it depends on. */
-export function bundleDependency({ vite, root, file }: { vite: Vite; root: string; file: string }) {
-  return bundle({
+export async function bundleDependency({ vite, root, file }: { vite: Vite; root: string; file: string }) {
+  // Asked of the module itself: published CommonJS may carry the marks of an ES module on its exports
+  let isCommonJs = false;
+  const code = await bundle({
     vite,
     root,
     entry: file,
-    plugins: [nodeBuiltinsPlugin(root)],
+    format: ModuleFormat.ES,
+    plugins: [
+      importAttributes({ isPage: false }),
+      nodeBuiltinsPlugin(root),
+      sloppyDependencies({ vite }),
+      {
+        name: "vscode-svelte:dependency-format",
+        moduleParsed({ isEntry, inputFormat }) {
+          isCommonJs ||= isEntry && inputFormat === "cjs";
+        }
+      }
+    ],
     alias: {}
   });
+  const written = code.replace(HASHBANG, "//");
+  const transformed = await vite.moduleRunnerTransform(written, null, file, written);
+  if (!transformed) {
+    throw new Error(`${file} could not be transformed`);
+  }
+
+  return {
+    // Strict throughout, as the built extension is
+    code: `"use strict";${transformed.code}`,
+    isCommonJs
+  } satisfies DependencyCode;
 }
 
 /** The web runtime's stand-ins for what it names of Node. */
@@ -107,6 +141,7 @@ function bundleSource({ vite, root, source }: { vite: Vite; root: string; source
     vite,
     root,
     entry: SOURCE_ID,
+    format: ModuleFormat.CJS,
     plugins: [
       shimDefaults(),
       {

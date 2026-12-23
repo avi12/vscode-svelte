@@ -21,7 +21,7 @@ test("a new version of a module ends the interval of the one before", async cont
   context.mock.method(globalThis, "clearInterval", (timer: unknown) => cleared.push(timer));
   const runner = createWebRunner({
     fetchModule: async () => "setInterval(() => {}, 1000);",
-    fetchDependency: async () => "",
+    fetchDependency: () => Promise.reject(new Error("no dependencies here")),
     api: live.api,
     preamble: "",
     fetch: globalThis.fetch,

@@ -3,7 +3,7 @@
 import type { CompanionIo } from "#runtime/companions/extensions/reconcile.ts";
 
 import { planKey, POST, QUERY, ROUTE } from "./protocol.ts";
-import type { CodeAnswer } from "./protocol.ts";
+import type { CodeAnswer, DependencyCode } from "./protocol.ts";
 
 /** A web extension host's `getExtension` sees no companion, so VS Code is given this long to follow its list. */
 const FOLLOW_MILLISECONDS = 1000;
@@ -35,16 +35,17 @@ export function createBridge(url: string) {
     return response.json();
   }
 
-  async function code({ route, query }: { route: string; query: Record<string, string> }) {
-    const answer: CodeAnswer = await ask({
+  /** What the bridge made for a request, or the error for which there is none. */
+  async function made<Answer extends object>({ route, query }: { route: string; query: Record<string, string> }) {
+    const answer: Answer | { error: string } = await ask({
       route,
       query
     });
     if ("error" in answer) {
-      throw new Error(answer.error);
+      throw new Error(String(answer.error));
     }
 
-    return answer.code;
+    return answer;
   }
 
   const companions: CompanionIo = {
@@ -84,15 +85,17 @@ export function createBridge(url: string) {
         route: ROUTE.APPLIED,
         method: POST
       }),
-    module: (id: string) =>
-      code({
+    async module(id: string) {
+      const { code } = await made<Exclude<CodeAnswer, { error: string }>>({
         route: ROUTE.MODULE,
         query: {
           [QUERY.ID]: id
         }
-      }),
+      });
+      return code;
+    },
     dependency: (file: string) =>
-      code({
+      made<DependencyCode>({
         route: ROUTE.DEPENDENCY,
         query: {
           [QUERY.URL]: file

@@ -35,7 +35,7 @@ function setup({
       function tick() { globalThis.timerHandoverLog.push("v${version}"); }
       __vite_ssr_exportName__("tick", () => tick);
       ${version === 1 || isSetupAgain ? `${isInterval ? `setInterval(tick, ${INTERVAL_MILLISECONDS});` : `setTimeout(tick, ${DUE_MILLISECONDS});`}` : ""}`,
-    fetchDependency: async () => "",
+    fetchDependency: () => Promise.reject(new Error("no dependencies here")),
     api: live.api,
     preamble: "",
     fetch: globalThis.fetch,

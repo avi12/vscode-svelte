@@ -15,9 +15,10 @@ export interface Asked {
   body: string;
 }
 
-async function code(make: () => Promise<string>) {
+/** What `make` gives, or why there is none, which the host throws where it asked. */
+async function made<Answer extends object>(make: () => Promise<Answer>) {
   try {
-    return { code: await make() };
+    return await make();
   } catch (error) {
     return { error: describe(error) };
   }
@@ -56,7 +57,7 @@ export function answerRoutes({
         events.applied();
         return {};
       case ROUTE.MODULE:
-        return code(() => serving.module(query.get(QUERY.ID) ?? ""));
+        return made(async () => ({ code: await serving.module(query.get(QUERY.ID) ?? "") }));
       case ROUTE.PLAN:
         return { text: companions.plan() };
       case ROUTE.LIST:
@@ -64,9 +65,9 @@ export function answerRoutes({
       case ROUTE.TOUCH:
         return companions.touch(body);
       case ROUTE.RUNTIME:
-        return code(serving.runtime);
+        return made(async () => ({ code: await serving.runtime() }));
       case ROUTE.DEPENDENCY:
-        return code(() => serving.dependency(query.get(QUERY.URL) ?? ""));
+        return made(() => serving.dependency(query.get(QUERY.URL) ?? ""));
       default:
         return undefined;
     }

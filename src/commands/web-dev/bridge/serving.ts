@@ -7,6 +7,7 @@ import { bundleDependency, bundleRuntime } from "#commands/web-dev/bundles.ts";
 import { startHot } from "#commands/web-dev/hot.ts";
 import type { Hot } from "#commands/web-dev/hot.ts";
 import type * as runner from "#runtime/native/options.ts";
+import type { DependencyCode } from "#runtime/web/protocol.ts";
 import type { importHostVite } from "#shared/vite/own-vite.ts";
 
 import type { EventQueue } from "./events.ts";
@@ -26,7 +27,7 @@ export function createServing({
 }) {
   let options = first;
   let hot: Hot | undefined;
-  const dependencies = new Map<string, Promise<string>>();
+  const dependencies = new Map<string, Promise<DependencyCode>>();
   let runtime: Promise<string> | undefined;
 
   async function serveAnew() {

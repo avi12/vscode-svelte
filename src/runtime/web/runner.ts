@@ -8,6 +8,7 @@ import { membersOf } from "#runtime/shared/zod/shapes.ts";
 
 import { builtinModule } from "./builtin-modules.ts";
 import { AWAIT_HOOKS } from "./protocol.ts";
+import type { DependencyCode } from "./protocol.ts";
 import { pauseScopes, resumeScopes } from "./shims/suspensions.ts";
 
 /** The server's mark of a dependency, followed by its file URL. */
@@ -17,8 +18,54 @@ const VSCODE_SPECIFIER = "vscode";
 const TIMERS = "vscodeHotTimers";
 /** A module id of the server: an absolute path, with or without a drive. */
 const PROJECT_ID = /^(?:[A-Za-z]:)?\//u;
-
+/** What Vite's `moduleRunnerTransform` has a module call: the parameters of the function its code becomes. */
+const HOOK = {
+  IMPORT: "__vite_ssr_import__",
+  DYNAMIC_IMPORT: "__vite_ssr_dynamic_import__",
+  EXPORT_NAME: "__vite_ssr_exportName__",
+  EXPORT_ALL: "__vite_ssr_exportAll__",
+  META: "__vite_ssr_import_meta__"
+} as const;
 const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
+
+type Exports = Record<string, unknown>;
+
+/** The namespace object of a module, which its code fills. */
+function createExports() {
+  const exports: Exports = Object.create(null);
+  Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
+  return exports;
+}
+
+/** What code that went through `moduleRunnerTransform` fills `exports` with. */
+function exportHooks(exports: Exports) {
+  /** Defines a getter on the module's exports. */
+  function exportName(...[name, read]: [name: string, read: () => unknown]) {
+    Object.defineProperty(exports, name, {
+      enumerable: true,
+      configurable: true,
+      get: read
+    });
+  }
+
+  function exportAll(source: object) {
+    for (const name of Object.keys(source)) {
+      if (name !== "default" && !(name in exports)) {
+        exportName(name, () => membersOf(source)[name]);
+      }
+    }
+  }
+  return {
+    [HOOK.EXPORT_NAME]: exportName,
+    [HOOK.EXPORT_ALL]: exportAll
+  };
+}
+
+/** Runs `code`, a function's body, with the values that `scope` names. */
+function runCode({ code, scope, name }: { code: string; scope: Record<string, unknown>; name: string }) {
+  const run = new AsyncFunction(...Object.keys(scope), `${code}\n//# sourceURL=${name}`);
+  return run(...Object.values(scope));
+}
 
 /** One version of one module; the swapper reads it as {@link import("../host/module-graph.ts").HostModule}. */
 interface WebModule {
@@ -33,7 +80,7 @@ interface WebModule {
   /** Whether an edit replaced it */
   isStale: boolean;
   /** What it exports, filled as it runs */
-  exports: Record<string, unknown>;
+  exports: Exports;
   /** Its evaluation */
   running: Promise<unknown> | undefined;
   /** What it runs, which stands for the source a web worker cannot read */
@@ -42,8 +89,8 @@ interface WebModule {
 interface WebRunnerParts {
   /** The code of a module, transformed to a function's body */
   fetchModule: (id: string) => Promise<string>;
-  /** The CommonJS bundle of a dependency */
-  fetchDependency: (url: string) => Promise<string>;
+  /** The bundle of a dependency */
+  fetchDependency: (url: string) => Promise<DependencyCode>;
   /** What an import of `vscode` answers */
   api: object;
   /** Runs before each module, on its first line */
@@ -55,7 +102,8 @@ interface WebRunnerParts {
 }
 
 /** Runs the extension's modules in the web worker and swaps the ones that changed. */
-export function createWebRunner({ fetchModule, fetchDependency, api, preamble, fetch, handles }: WebRunnerParts) {
+export function createWebRunner(parts: WebRunnerParts) {
+  const { fetchModule, fetchDependency, api, preamble, fetch, handles } = parts;
   const modules: Map<string, WebModule> = new Map();
   /** Kept apart from the modules, so a new version knows who imports it. */
   const importers: Map<string, Set<string>> = new Map();
@@ -103,34 +151,52 @@ export function createWebRunner({ fetchModule, fetchDependency, api, preamble, f
     return known;
   }
 
+  /** What the web extension host itself answers an import with. */
+  function provided(specifier: string) {
+    return specifier === VSCODE_SPECIFIER ? api : builtinModule(specifier);
+  }
+
   async function evaluateDependency(url: string) {
-    const code = await fetchDependency(url);
-    const made: { exports: Record<string, unknown> } = {
-      exports: {}
-    };
-    new Function("module", "exports", "require", `${code}\n//# sourceURL=${url}`)(
-      made,
-      made.exports,
-      (name: string) => {
-        if (name === VSCODE_SPECIFIER) {
-          return api;
-        }
-
-        const builtin = builtinModule(name);
-        if (builtin) {
-          return builtin;
-        }
-
+    const { code, isCommonJs } = await fetchDependency(url);
+    const exports = createExports();
+    function required(name: string) {
+      const answer = provided(name);
+      if (!answer) {
         throw new Error(`${url} requires ${name}, which a web worker does not have`);
       }
-    );
-    const { exports } = made;
+
+      return answer;
+    }
+
+    async function imported(name: string) {
+      return required(name);
+    }
+    await runCode({
+      code,
+      name: url,
+      scope: {
+        [HOOK.IMPORT]: imported,
+        [HOOK.DYNAMIC_IMPORT]: imported,
+        ...exportHooks(exports),
+        [HOOK.META]: {
+          url
+        },
+        require: required
+      }
+    });
+
+    if (!isCommonJs) {
+      return exports;
+    }
+
     // As an ESM import of CommonJS answers: what it exports is also the default
-    return "default" in exports
-      ? exports
+    const { default: made } = exports;
+    const assigned = Object(made);
+    return "default" in assigned
+      ? assigned
       : {
-          ...exports,
-          default: exports
+          ...assigned,
+          default: made
         };
   }
 
@@ -142,18 +208,14 @@ export function createWebRunner({ fetchModule, fetchDependency, api, preamble, f
   }
 
   /** What an import of `specifier` by `importer` answers. */
-  function resolve({ specifier, importer, chain }: { specifier: string; importer: string; chain: Set<string> }) {
-    if (specifier === VSCODE_SPECIFIER) {
-      return api;
-    }
-
+  async function resolve({ specifier, importer, chain }: { specifier: string; importer: string; chain: Set<string> }) {
     if (specifier.startsWith(EXTERNAL_PREFIX)) {
       return dependency(specifier.slice(EXTERNAL_PREFIX.length));
     }
 
-    const builtin = builtinModule(specifier);
-    if (builtin) {
-      return builtin;
+    const answer = provided(specifier);
+    if (answer) {
+      return answer;
     }
 
     if (!PROJECT_ID.test(specifier)) {
@@ -177,60 +239,34 @@ export function createWebRunner({ fetchModule, fetchDependency, api, preamble, f
     const within = new Set(chain).add(id);
 
     function imported(specifier: string) {
-      return Promise.resolve(
-        resolve({
-          specifier,
-          importer: id,
-          chain: within
-        })
-      );
-    }
-    /** Defines a getter on the module's exports. */
-    function exportName(...[name, read]: [name: string, read: () => unknown]) {
-      Object.defineProperty(exports, name, {
-        enumerable: true,
-        configurable: true,
-        get: read
+      return resolve({
+        specifier,
+        importer: id,
+        chain: within
       });
     }
-
-    function exportAll(source: object) {
-      for (const name of Object.keys(source)) {
-        if (name !== "default" && !(name in exports)) {
-          exportName(name, () => membersOf(source)[name]);
-        }
+    const timers = handles
+      ? timersPreamble({
+          code,
+          timers: TIMERS
+        })
+      : "";
+    await runCode({
+      code: `"use strict";${preamble}${timers}${code}`,
+      name: id,
+      scope: {
+        [HOOK.IMPORT]: imported,
+        [HOOK.DYNAMIC_IMPORT]: imported,
+        ...exportHooks(exports),
+        [HOOK.META]: {
+          url: `file:///${id.replace(/^\//u, "")}`
+        },
+        fetch,
+        [AWAIT_HOOKS.PAUSE]: pauseScopes,
+        [AWAIT_HOOKS.RESUME]: resumeScopes,
+        [TIMERS]: timersOf(module)
       }
-    }
-    const run = new AsyncFunction(
-      "__vite_ssr_import__",
-      "__vite_ssr_dynamic_import__",
-      "__vite_ssr_exportName__",
-      "__vite_ssr_exportAll__",
-      "__vite_ssr_import_meta__",
-      "fetch",
-      AWAIT_HOOKS.PAUSE,
-      AWAIT_HOOKS.RESUME,
-      TIMERS,
-      `"use strict";${preamble}${
-        handles
-          ? timersPreamble({
-              code,
-              timers: TIMERS
-            })
-          : ""
-      }${code}\n//# sourceURL=${id}`
-    );
-    await run(
-      imported,
-      imported,
-      exportName,
-      exportAll,
-      { url: `file:///${id.replace(/^\//u, "")}` },
-      fetch,
-      pauseScopes,
-      resumeScopes,
-      timersOf(module)
-    );
+    });
     evaluated.add(module);
     release(ran.get(id));
     ran.set(id, module);
@@ -250,7 +286,7 @@ export function createWebRunner({ fetchModule, fetchDependency, api, preamble, f
       stackName: id,
       importers: importersOf(id),
       isStale: false,
-      exports: Object.create(null),
+      exports: createExports(),
       running: undefined
     };
     modules.set(id, module);

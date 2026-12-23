@@ -75,6 +75,12 @@ export interface BridgeEvent {
 }
 /** The bridge's answer to a request for a module's code. */
 export type CodeAnswer = { code: string } | { error: string };
+/** A dependency with what it depends on, as the body of a function. */
+export interface DependencyCode {
+  code: string;
+  /** Whether it is CommonJS: its default export is then what it assigned to `module.exports` */
+  isCommonJs: boolean;
+}
 
 /**
  * What the bridge puts around each `await` of a host module, `resume(pause(), await value)`, so the scope of the code
