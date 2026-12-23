@@ -139,10 +139,12 @@
     "release:stage-binaries": "cargo run --quiet --manifest-path tooling/Cargo.toml -p vscode-dev -- release stage-binaries"
   },
   "dependencies": {
+    "@petamoriken/float16": "^3.9.3",
     "@vscode/test-electron": "^3.1.0",
     "@vscode/vsce": "^4.1.1",
     "es-module-lexer": "^3.0.5",
     "ovsx": "^1.5.0",
+    "temporal-polyfill": "^1.0.9",
     "vite": "^8.4.2",
     "zod": "^4.6.7"
   },
