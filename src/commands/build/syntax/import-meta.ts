@@ -136,10 +136,10 @@ const resolver = {
 };
 const RESOLVER_IMPORT = `import { resolverFrom as ${RESOLVER_NAME} } from ${JSON.stringify(RESOLVER_ID)};\n`;
 
-/** The file a module is, without the query that asks for another form of it. */
+/** The file a module is, without the query that asks for another form of it; none for one that a plugin made up. */
 function fileOf(id: string) {
   const [file = ""] = id.split("?");
-  return path.normalize(file);
+  return path.isAbsolute(file) ? path.normalize(file) : undefined;
 }
 
 /** A name for a file among the bundle's own: the same in every build, so the next one overwrites it. */
@@ -173,7 +173,8 @@ export function importMetaInNode({ vite, root, format }: NodeBundle) {
       order: "post",
       filter: HAS_IMPORT_META,
       handler(_code, id, { ast, magicString }) {
-        if (ast === undefined || magicString === undefined) {
+        const own = fileOf(id);
+        if (own === undefined || ast === undefined || magicString === undefined) {
           return undefined;
         }
 
@@ -182,7 +183,7 @@ export function importMetaInNode({ vite, root, format }: NodeBundle) {
           program: ast
         });
         for (const { start, end, value } of addresses) {
-          const file = fileURLToPath(new URL(value, pathToFileURL(fileOf(id))));
+          const file = fileURLToPath(new URL(value, pathToFileURL(own)));
           const isFile = statSync(file, { throwIfNoEntry: false })?.isFile() === true;
           if (isFile) {
             const fileName = assetName({
@@ -239,15 +240,18 @@ export function importMetaInScript({ vite, root, url }: ScriptBundle) {
     name: "vscode-svelte:import-meta-in-script",
     config: () => ({
       define: {
-        "import.meta.url": url
+        "import.meta.url": url,
+        // Said here, or the bundler warns of each dependency that asks
+        ...Object.fromEntries([...FILE_PROPERTIES].map(property => [`import.meta.${property}`, "undefined"]))
       }
     }),
     transform: {
       order: "post",
       filter: HAS_IMPORT_META,
       handler(_code, id, { ast }) {
-        const isDependency = fileOf(id).split(path.sep).includes(MODULES_FOLDER);
-        if (ast === undefined || isDependency) {
+        const file = fileOf(id);
+        const isOwn = file !== undefined && !file.split(path.sep).includes(MODULES_FOLDER);
+        if (ast === undefined || !isOwn) {
           return;
         }
 
@@ -257,7 +261,7 @@ export function importMetaInScript({ vite, root, url }: ScriptBundle) {
         });
         const used = uses.find(({ property }) => FILE_PROPERTIES.has(property));
         if (used !== undefined) {
-          const from = path.relative(root, fileOf(id)).replaceAll("\\", "/");
+          const from = path.relative(root, file).replaceAll("\\", "/");
           this.error(
             `${from} reads import.meta.${used.property}, which only Node has: this bundle runs in a browser. Import ` +
               'the file itself, as text with { type: "text" } or by new URL("./file", import.meta.url), or let the ' +
@@ -279,8 +283,7 @@ export function importMetaOfSources(vite: Vite) {
       filter: HAS_IMPORT_META,
       handler(_code, id, { ast, magicString }) {
         const file = fileOf(id);
-        const isFile = ast !== undefined && magicString !== undefined && path.isAbsolute(file);
-        if (!isFile) {
+        if (file === undefined || ast === undefined || magicString === undefined) {
           return undefined;
         }
 

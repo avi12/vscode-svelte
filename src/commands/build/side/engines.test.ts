@@ -65,6 +65,8 @@ test("a web worker and a preview resolve an asset by import.meta.url, and refuse
   const script = [
     POLYFILLED,
     'log.push(own, import.meta.url, new URL("../data/note.txt", import.meta.url).protocol);',
+    // Vite adds a module of its own for this, which asks for `import.meta.resolve`
+    'void import("../lib/polyfill.ts");',
     ""
   ].join("\n");
   const root = extensionFixture({
