@@ -24,6 +24,22 @@ test("a small file a page loads ships, as the page's policy refuses a data: URL"
   }
 });
 
+test("a project's own import for its effect stays, whatever its sideEffects says", async context => {
+  const { read } = await builtPages({
+    context,
+    files: {
+      [MAIN]: 'import "@/polyfill.ts";\nimport { used } from "./parts.ts";\nconsole.log(used);\n',
+      "polyfill.ts": 'globalThis.polyfilled = "own";\n',
+      "entrypoints/panel/parts.ts": 'export { used } from "./used.ts";\nexport { unused } from "./unused.ts";\n',
+      "entrypoints/panel/used.ts": 'export const used = "used";\n',
+      "entrypoints/panel/unused.ts": 'globalThis.shaken = 1;\nexport const unused = "unused";\n'
+    }
+  });
+  const script = read("panel.js");
+  assert.match(script, /polyfilled/u);
+  assert.doesNotMatch(script, /shaken/u);
+});
+
 test("the pages' own Vite config wins over what the framework sets", async context => {
   const { names, read } = await builtPages({
     context,

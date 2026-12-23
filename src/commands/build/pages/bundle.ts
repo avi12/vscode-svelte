@@ -8,6 +8,7 @@ import { pagesConfigFile } from "#shared/config.ts";
 import type { ConfiguredExtension } from "#shared/config.ts";
 import { oldestEnginesOf } from "#shared/engines/oldest-engines.ts";
 import { PAGE_ENTRY, PAGES_OUT_FOLDER } from "#shared/protocol.ts";
+import { ownEffects } from "#shared/vite/own-effects.ts";
 import { importOwnVite } from "#shared/vite/own-vite.ts";
 import { pagesViteOptions } from "#shared/vite/pages-vite.ts";
 
@@ -60,7 +61,16 @@ export async function buildPages({ root, config, entrypoints: { folder: pagesFol
           }
         }
       },
-      plugins: [pageDefaults(oldestEnginesOf(root)), modifiedUrls(), minifier.plugin, pageStylesPlugin(pages)]
+      worker: {
+        plugins: () => [ownEffects(root)]
+      },
+      plugins: [
+        pageDefaults(oldestEnginesOf(root)),
+        ownEffects(root),
+        modifiedUrls(),
+        minifier.plugin,
+        pageStylesPlugin(pages)
+      ]
     });
   } catch (error) {
     throw minifier.explain(error);
