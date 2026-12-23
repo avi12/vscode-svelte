@@ -10,7 +10,7 @@ import { oldestEnginesOf } from "#shared/engines/oldest-engines.ts";
 import { PAGE_ENTRY, PAGES_OUT_FOLDER } from "#shared/protocol.ts";
 import { importAttributes } from "#shared/vite/import-attributes.ts";
 import { ownEffects } from "#shared/vite/own-effects.ts";
-import { importOwnVite } from "#shared/vite/own-vite.ts";
+import { importHostVite, importOwnVite } from "#shared/vite/own-vite.ts";
 import { pagesViteOptions } from "#shared/vite/pages-vite.ts";
 import { acceptLatestSyntax } from "#shared/vite/svelte-syntax.ts";
 
@@ -40,6 +40,8 @@ export async function buildPages({ root, config, entrypoints: { folder: pagesFol
   acceptLatestSyntax();
   const vite = await importOwnVite(root);
   const minifier = minifierErrors(root);
+  // The extension's Vite may be older than the one that has the visitor of a syntax tree
+  const hostVite = await importHostVite();
   try {
     await vite.build({
       ...pagesViteOptions({
@@ -69,7 +71,7 @@ export async function buildPages({ root, config, entrypoints: { folder: pagesFol
         }
       },
       worker: {
-        plugins: () => [importAttributes({ isPage: false }), ownEffects(root), pageWorkers({ vite })]
+        plugins: () => [importAttributes({ isPage: false }), ownEffects(root), pageWorkers({ vite: hostVite })]
       },
       plugins: [
         pagesRoot({
@@ -79,7 +81,7 @@ export async function buildPages({ root, config, entrypoints: { folder: pagesFol
         pageDefaults(oldestEnginesOf(root)),
         importAttributes(),
         ownEffects(root),
-        pageWorkers({ vite }),
+        pageWorkers({ vite: hostVite }),
         modifiedUrls(),
         remoteStyles(),
         minifier.plugin,
