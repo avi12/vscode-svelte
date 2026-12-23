@@ -30,6 +30,7 @@ async function run({ name, query = "", content }: { name: string; query?: string
   const loaded: Record<string, unknown> = await import(`data:text/javascript,${encodeURIComponent(code)}`);
   return {
     file,
+    loaded,
     value: loaded["default"]
   };
 }
@@ -51,6 +52,19 @@ test("?inline holds the file", async () => {
     content: "<svg/>"
   });
   assert.equal(value, `data:image/svg+xml;base64,${Buffer.from("<svg/>").toString("base64")}`);
+});
+
+test("JSON is what JSON.parse reads: a byte order mark goes, a __proto__ key is data", async () => {
+  const text = '{ "__proto__": { "polluted": true }, "zero": -0, "text": "a\u2028b" }';
+  const { value, loaded } = await run({
+    name: "data.json",
+    content: `\uFEFF${text}`
+  });
+  assert.deepEqual(value, JSON.parse(text));
+  assert.ok(Object.hasOwn(Object(value), "__proto__"));
+  assert.equal(Object(value).polluted, undefined);
+  assert.ok(Object.is(loaded["zero"], -0));
+  assert.equal(loaded["text"], "a\u2028b");
 });
 
 test("?init instantiates a WebAssembly module", async () => {

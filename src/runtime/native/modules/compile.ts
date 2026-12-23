@@ -8,6 +8,7 @@ import type * as viteTypes from "vite";
 
 import { importFromFolder } from "#runtime/host/import-from-folder.ts";
 
+const BYTE_ORDER_MARK = /^\uFEFF/u;
 const IDENTIFIER = /^[A-Za-z_$][\w$]*$/u;
 const JSON_EXTENSION = ".json";
 const STYLE_EXTENSION = ".css";
@@ -45,16 +46,20 @@ function defaultExport(value: unknown) {
   return `export default ${JSON.stringify(value)};`;
 }
 
-/** The JSON value as the default export, and a named export per key that can be one. */
+/**
+ * The JSON value as the default export, and a named export per key that can be one. The module parses the text again,
+ * as in an object literal a `__proto__` key would set the prototype, and `-0` would lose its sign.
+ */
 function jsonModule(source: string) {
-  const value: unknown = JSON.parse(source);
+  const text = source.replace(BYTE_ORDER_MARK, "");
+  const value: unknown = JSON.parse(text);
   const keys = typeof value === "object" && value !== null && !Array.isArray(value) ? Object.keys(value) : [];
   const named = keys.flatMap((key, index) =>
     key !== "default" && IDENTIFIER.test(key)
       ? [`const named${index} = data[${JSON.stringify(key)}];`, `export { named${index} as ${JSON.stringify(key)} };`]
       : []
   );
-  return [`const data = ${JSON.stringify(value)};`, "export default data;", ...named].join("\n");
+  return [`const data = JSON.parse(${JSON.stringify(text)});`, "export default data;", ...named].join("\n");
 }
 
 /** `?init`: a function that instantiates the module, whose bytes it holds, as a web worker has no file system. */
