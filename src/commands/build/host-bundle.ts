@@ -22,6 +22,7 @@ import { ModuleFormat, nodeFormatOf } from "./format.ts";
 import { HOST_ENTRY_ID, hostEntryPlugin } from "./host-entry.ts";
 import { minifyByDefault } from "./minify.ts";
 import { nodeBuiltinsPlugin } from "./node-builtins.ts";
+import { importMetaInNode, importMetaInScript } from "./syntax/import-meta.ts";
 import { targetByDefault } from "./syntax/target.ts";
 
 /** The module the extension host provides, which stays external. */
@@ -152,9 +153,22 @@ async function bundleHost({ vite, root, config, entrypoints, shipment, target, f
             externalsPlugin({
               listed: shipment.listed,
               collect: shipment.collectorFor(path.dirname(file))
+            }),
+            importMetaInNode({
+              vite,
+              root,
+              format
             })
           ]
-        : [nodeBuiltinsPlugin(root)])
+        : [
+            nodeBuiltinsPlugin(root),
+            importMetaInScript({
+              vite,
+              root,
+              // VS Code gives the bundle no URL; `dev --web` gives a module one of this form
+              url: JSON.stringify(`file:///${path.relative(root, file).replaceAll("\\", "/")}`)
+            })
+          ])
     ],
     // A worker has no `process`: a dependency's check of the environment is settled while building
     ...(isNode
