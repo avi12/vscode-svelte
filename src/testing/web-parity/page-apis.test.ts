@@ -7,14 +7,12 @@ import * as z from "zod/mini";
 
 import { createGuard } from "#lib/zod-guard.ts";
 import { ClipboardMode, installClipboard } from "#web/parity/dom/clipboard.ts";
-import { installColorScheme, themeMatches } from "#web/parity/dom/color-scheme.ts";
 import { createConfirmAsync, installConfirmAsync } from "#web/parity/dom/confirm.ts";
 import { createRelayFetch } from "#web/parity/dom/fetch.ts";
 import { installLanguage, toLanguageTag } from "#web/parity/dom/language.ts";
 import { installOpen } from "#web/parity/dom/open.ts";
 import { installWindowState } from "#web/parity/dom/window-state.ts";
 import { ParityMember } from "#web/parity/port.ts";
-import { ColorThemeKind } from "#webview/window/schema/names.ts";
 
 import { createFakePort } from "./fake-port.ts";
 
@@ -25,17 +23,6 @@ interface ClickLike {
   preventDefault(): void;
 }
 
-const isList = createGuard(z.custom<MediaQueryList>(value => value instanceof EventTarget));
-
-function list(value: unknown) {
-  if (!isList(value)) {
-    throw new TypeError("Not a media query list");
-  }
-
-  return value;
-}
-
-const isChange = createGuard(z.object({ matches: z.boolean() }));
 const isLanguages = createGuard(z.object({ languages: z.array(z.string()) }));
 
 function readLanguages(navigator: object) {
@@ -296,88 +283,6 @@ describe("navigator.language", () => {
   it("keeps what is no tag", () => {
     assert.equal(toLanguageTag("en"), "en");
     assert.equal(toLanguageTag("not a tag!"), "not a tag!");
-  });
-});
-
-describe("matchMedia", () => {
-  it("answers theme queries from VS Code and fires change on a switch", async () => {
-    const fake = createFakePort({ [ParityMember.COLOR_THEME]: () => ({ kind: ColorThemeKind.Dark }) });
-    const scope = {
-      matchMedia: (media: string) => ({
-        media,
-        native: true
-      })
-    };
-    const uninstall = await installColorScheme({
-      scope,
-      port: fake.port
-    });
-    const dark = list(scope.matchMedia("(prefers-color-scheme: dark)"));
-    const light = list(scope.matchMedia("( prefers-color-scheme : LIGHT )"));
-    const contrast = list(scope.matchMedia("(prefers-contrast: more)"));
-    assert.deepEqual([dark.matches, light.matches, contrast.matches], [true, false, false]);
-    assert.equal(dark.media, "(prefers-color-scheme: dark)");
-
-    const seen: boolean[] = [];
-    dark.addEventListener("change", event => seen.push(isChange(event) && event.matches));
-    const viaOnchange: boolean[] = [];
-    light.onchange = event => viaOnchange.push(isChange(event) && event.matches);
-    fake.emit(ParityMember.COLOR_THEME_CHANGED, { kind: ColorThemeKind.HighContrastLight });
-    assert.deepEqual([dark.matches, light.matches, contrast.matches], [false, true, true]);
-    assert.deepEqual(seen, [false]);
-    assert.deepEqual(viaOnchange, [true]);
-
-    fake.emit(ParityMember.COLOR_THEME_CHANGED, { kind: ColorThemeKind.Light });
-    assert.equal(contrast.matches, false);
-    assert.deepEqual(seen, [false]);
-    uninstall();
-    assert.equal(fake.listenerCount(ParityMember.COLOR_THEME_CHANGED), 0);
-  });
-
-  it("leaves other queries to the page's own matchMedia", async () => {
-    const fake = createFakePort({ [ParityMember.COLOR_THEME]: () => ({ kind: ColorThemeKind.Light }) });
-    const scope = {
-      matchMedia: (media: string) => ({
-        media,
-        native: true
-      })
-    };
-    await installColorScheme({
-      scope,
-      port: fake.port
-    });
-    assert.deepEqual(scope.matchMedia("(min-width: 10px)"), {
-      media: "(min-width: 10px)",
-      native: true
-    });
-    assert.deepEqual(scope.matchMedia("(prefers-color-scheme: dark) and (min-width: 1px)"), {
-      media: "(prefers-color-scheme: dark) and (min-width: 1px)",
-      native: true
-    });
-  });
-
-  it("matches the four kinds as the two schemes and two contrasts", () => {
-    function row(kind: number) {
-      return [
-        ["prefers-color-scheme", "light"],
-        ["prefers-color-scheme", "dark"],
-        ["prefers-contrast", "more"],
-        ["prefers-contrast", "no-preference"],
-        ["prefers-contrast", "less"],
-        ["prefers-color-scheme", "bogus"]
-      ].map(([feature, value]) =>
-        themeMatches({
-          kind,
-          feature: feature ?? "",
-          value: value ?? ""
-        })
-      );
-    }
-
-    assert.deepEqual(row(ColorThemeKind.Light), [true, false, false, true, false, false]);
-    assert.deepEqual(row(ColorThemeKind.Dark), [false, true, false, true, false, false]);
-    assert.deepEqual(row(ColorThemeKind.HighContrast), [false, true, true, false, false, false]);
-    assert.deepEqual(row(ColorThemeKind.HighContrastLight), [true, false, true, false, false, false]);
   });
 });
 

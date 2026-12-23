@@ -14,6 +14,7 @@ import type { ParityScope } from "#web/parity/parity.ts";
 import { ParityMember } from "#web/parity/port.ts";
 import { ColorThemeKind } from "#webview/window/schema/names.ts";
 
+import { createFakeMedia } from "./fake-media.ts";
 import { createFakeFs, createFakePort } from "./fake-port.ts";
 
 const encoder = new TextEncoder();
@@ -251,7 +252,7 @@ describe("installParity", () => {
         addEventListener: (_type, listener) => listeners.add(listener),
         removeEventListener: (_type, listener) => listeners.delete(listener)
       },
-      matchMedia: () => "native",
+      matchMedia: createFakeMedia({ width: 100 }).matchMedia,
       dispatchEvent: () => true
     };
     return {
