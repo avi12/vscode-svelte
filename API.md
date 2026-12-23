@@ -72,6 +72,19 @@ relay talk over pipes only and listen on no port.
 - VS Code's `vscode:uninstall` hook runs a plain Node script: write `entrypoints/<name>.server.ts` and set
   `"scripts": { "vscode:uninstall": "node ./out/servers/<name>.cjs" }`
 
+### What `build` sets for the pages
+
+The pages' own Vite config (`vite.pages`) wins over each of these:
+
+- `build.target` and `build.cssTarget`: the Chromium of the oldest VS Code that `engines.vscode` allows
+- `build.cssMinify: false`: a page loads its CSS from the disk, and Vite's minifier drops, reorders or refuses valid CSS
+  (`light-dark()`, `:dir()`, `transition-behavior`, a relative `@scope`). An error of a minifier you turn on names the
+  stylesheet
+- `build.assetsInlineLimit: 0`: every file ships, as the page's policy refuses to `fetch` a `data:` URL
+- `worker.format: "es"`: a worker is a module, see [Graphics](#graphics-vscode-sveltepage)
+
+`import "./polyfill.ts"` of a file of your own stays in the bundle even with `"sideEffects": false` in `package.json`.
+
 ### Dependencies that need their own files
 
 `build` (and so `test` and `publish`) bundles every dependency of the host, server and worker bundles, except one that
@@ -832,14 +845,20 @@ real VS Code). What a scene keeps across a hot swap:
 | `keepCanvas(key)`                        | A kept `<canvas>`, so its context (2D, WebGL, WebGPU) outlives remounts                                 |
 | `placeCanvas(canvas)`                    | Attachment that puts the canvas into an element and takes it out on cleanup                             |
 | `renderLoop({ key, frame })`             | One `requestAnimationFrame` loop per key; a swap replaces `frame`. Returns stop, for `$effect`          |
-| `startWorker(url)`                       | A module worker started through a `blob:` URL (a webview starts no worker of another origin)            |
+| `startWorker(url)`                       | A worker of `new URL("./x.worker.ts", import.meta.url)`, started from a `blob:` URL that imports it     |
 
 Types: `Keeping<T>` (what `keep` takes), `Looping` (what `renderLoop` takes)
 
 - Keep a WebGPU `GPUDevice` the same way: `keep({ key, create: () => adapter.requestDevice(), dispose: d => d.then(x => x.destroy()) })`
 - A worker given an `OffscreenCanvas` must be kept: a canvas transfers its control once
-- A worker is a plain `.js` module beside the page (`new URL("./x.worker.js", import.meta.url)`); the dev server does
-  not compile it or follow its imports, and an edit of it takes effect when the worker is made again (`release`)
+- A webview refuses a worker of another origin than its page's, which its files are. These start from a `blob:` URL
+  instead, in `dev` and after `build`: `startWorker(url)`, `new Worker(url)` and `new SharedWorker(url)`, where `url` is
+  written out as `new URL("./x.worker.ts", import.meta.url)`, and `import Scene from "./x.worker.ts?worker"` (or
+  `?sharedworker`; `&inline` changes nothing). `?worker&url` gives a URL for `startWorker`
+- Such a worker is bundled as a module, whatever `type` says: TypeScript, imports of source files and packages, imports
+  by attribute (`text`, `json`), top-level `await` and `import.meta.url` work in it, `importScripts` does not. A plugin it
+  needs goes in `worker.plugins` of the pages' Vite config. An edit of it swaps the module that starts it; a worker in
+  `keep` goes on until `release`
 - Shaders: `import source from "./a.frag?raw"`; textures, models and `.wasm`: `?url`. The page policy allows
   `'wasm-unsafe-eval'`, `blob:` workers and `blob:` images
 - npm graphics libraries (three and the like) are ordinary page dependencies, served by the dev server and
@@ -1567,7 +1586,8 @@ never reloads an open page. Vite only builds, and runs the pages' plugins for `v
 
 - Of a pages' Vite config, `resolve.alias` (strings), `define`, `dedupe`, `tsconfigPaths`, `plugins`, `css`,
   `assetsInclude`, `worker` and `build` are honoured, and any other key is refused naming it. Svelte plugin options are
-  not read: put them in `svelte.config.js`
+  not read: put them in `svelte.config.js` (`.ts`, `.mjs`, `.mts`) beside `package.json`, which `build` reads too. One in
+  `entrypoints/` stops the build, and a `configFile` given to `svelte()` is relative to the extension folder
 - `vscode-web` compiles Svelte, TypeScript, TSX, JSON, CSS, CSS modules, Sass and MDX, and serves installed packages
   file by file (`CommonJS` ones bundled, their named imports kept), so an edit inside one swaps in. Every other file
   goes through the config in a Node process of its own: its plugins' `resolveId`, `load` and `transform`, then Vite's
