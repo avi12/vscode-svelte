@@ -126,6 +126,7 @@
     "lint:all": "bun run --parallel --no-exit-on-error lint lint:size fallow",
     "fallow": "fallow audit",
     "gen:mirror": "node scripts/mirror/gen.ts",
+    "gen:engines": "node scripts/engines/gen.ts",
     "gen:vendor": "node scripts/vendor/pade.ts",
     "gen:vendor:check": "node scripts/vendor/pade.ts --check",
     "gen:mirror:check": "node scripts/mirror/gen.ts --check",

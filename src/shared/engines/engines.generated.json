@@ -1,0 +1,16 @@
+[
+  { "vscode": "1.100.0", "chromium": 132, "node": "20.19", "remoteV8": 113 },
+  { "vscode": "1.101.0", "chromium": 134, "node": "22.15", "remoteV8": 124 },
+  { "vscode": "1.103.0", "chromium": 138, "node": "22.17", "remoteV8": 124 },
+  { "vscode": "1.104.0", "chromium": 138, "node": "22.18", "remoteV8": 124 },
+  { "vscode": "1.105.0", "chromium": 138, "node": "22.19", "remoteV8": 124 },
+  { "vscode": "1.106.0", "chromium": 138, "node": "22.20", "remoteV8": 124 },
+  { "vscode": "1.107.0", "chromium": 142, "node": "22.21", "remoteV8": 124 },
+  { "vscode": "1.110.0", "chromium": 142, "node": "22.22", "remoteV8": 124 },
+  { "vscode": "1.123.0", "chromium": 148, "node": "24.15", "remoteV8": 136 },
+  { "vscode": "1.128.0", "chromium": 148, "node": "24.17", "remoteV8": 136 },
+  { "vscode": "1.129.0", "chromium": 148, "node": "24.18", "remoteV8": 136 },
+  { "vscode": "1.139.0", "chromium": 150, "node": "24.20", "remoteV8": 136 },
+  { "vscode": "1.140.0", "chromium": 150, "node": "24.21", "remoteV8": 136 },
+  { "vscode": "1.144.0", "chromium": 150, "node": "24.22", "remoteV8": 136 }
+]
