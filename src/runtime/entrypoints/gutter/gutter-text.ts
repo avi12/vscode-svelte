@@ -6,17 +6,17 @@ import type { TextDocument } from "vscode";
 import type { GutterTextLine } from "#entrypoint/gutter/gutter-text.ts";
 import type { Register } from "#runtime/entrypoints/registrations.ts";
 
+import { isCssColor } from "./css-color.ts";
 import type { GutterLines } from "./surface.ts";
 import { gutterSurface } from "./surface.ts";
 import { trackDocuments } from "./tracker.ts";
 
 const DEFAULT_COLOR = "editorLineNumber.foreground";
 const COLUMN_GAP = "0 1ch 0 0";
-const CSS_COLOR = /^(?:#|rgb|hsl|hwb|lab|lch|oklab|oklch|color\()/iu;
 
 /** A CSS colour as it is, else the id of a theme colour. */
 export function colorOf({ vscode, color }: { vscode: typeof vscodeTypes; color: string }) {
-  return CSS_COLOR.test(color) ? color : new vscode.ThemeColor(color);
+  return isCssColor(color) ? color : new vscode.ThemeColor(color);
 }
 
 /** The width of the column in characters: the one given, else the longest text. */

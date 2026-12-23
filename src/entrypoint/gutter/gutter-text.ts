@@ -12,7 +12,10 @@ export interface GutterTextLine {
   /** The line, from zero. */
   line: number;
   text: string;
-  /** A CSS colour or a theme colour id such as `editorLineNumber.foreground`; the line numbers' colour when not given. */
+  /**
+   * Any CSS colour (`red`, `#f00`, `color-mix(in oklab, red, blue)`, `var(--vscode-charts-red)`), or a theme colour id
+   * such as `editorLineNumber.foreground`; the line numbers' colour when not given.
+   */
   color?: string;
   /** The same, for the background. */
   background?: string;
