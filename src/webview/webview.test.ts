@@ -85,6 +85,25 @@ test("the page shell is identical for equal inputs, so a host swap keeps the pag
   assert.doesNotMatch(devPageHtml(PAGE), /nonce/);
 });
 
+test("the color scheme of both page kinds follows the theme, from the body and under every rule of the page", context => {
+  const { uri } = extensionFolder({
+    context,
+    files: ["counter.js", "counter.css"]
+  });
+  const built = pageHtml({
+    webview: new FakeWebview(),
+    extensionUri: uri,
+    page: PAGE.page
+  });
+  for (const html of [devPageHtml(PAGE), built]) {
+    assert.match(html, /@layer [\w-]+\{body\{color-scheme:light\}body:is\(\.vscode-dark,[^{]+\{color-scheme:dark\}\}/u);
+    // On the root it would paint the page opaque over the view's background
+    assert.doesNotMatch(html, /(?::root|html)[^{>]*\{color-scheme/u);
+    // The first layer of a page is its lowest
+    assert.ok(!html.includes("<link") || html.indexOf("<style>") < html.indexOf("<link"));
+  }
+});
+
 test("the policy and the script of a development page name one origin, whichever the port", () => {
   for (const origin of ["http://localhost:5391", "http://localhost:5392"]) {
     const html = devPageHtml({

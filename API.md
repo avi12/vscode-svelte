@@ -697,6 +697,10 @@ Also: `preview` (HTML until the page calls `removePreview`), `pageHtml`, `pageOp
 `devPageHtml`, `devPagesOrigin`, and `createWindowBridge({ webview, allow })` for a shell of your own.
 `showPageInset` of `vscode-svelte/inset` returns `undefined` unless VS Code allows the `editorInsets` proposal
 
+The `color-scheme` of a page follows VS Code's theme, so `light-dark()`, the system colors and the browser's own controls
+do. It is set on the `body`, in the page's lowest layer: any rule of yours wins. Leave the root alone, since a dark
+`:root` paints the page over VS Code's background
+
 A page gets a strict Content Security Policy and the built pages as its local files. `csp` (`PageCsp`: `connect?`,
 `img?`, `font?`, `media?`, `frame?`, one source in each entry) adds sources, and `options` (`PageOptions`: VS Code's
 `WebviewOptions` without `enableScripts`) adds to the webview's own; further `localResourceRoots` join the pages'. Under

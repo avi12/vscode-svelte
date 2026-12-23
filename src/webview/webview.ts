@@ -6,6 +6,7 @@ import { DECLARED_SOURCES_META, PAGE_ENTRY, PAGES_OUT_FOLDER, PUBLIC_BASE_META }
 import { PREVIEW_ATTRIBUTE } from "#shared/vite/preview.ts";
 import { publicHref } from "#shared/vite/public-url.ts";
 
+import { COLOR_SCHEME_STYLE } from "./shell/color-scheme.ts";
 import { developmentSources, policyText } from "./shell/csp.ts";
 import type { PageCsp } from "./shell/csp.ts";
 import { insetMeta } from "./shell/inset-shell.ts";
@@ -124,7 +125,7 @@ interface Shell {
 /**
  * The webview shell of `page`: served by the development server while the extension runs under the development
  * loader ({@link devPageHtml}), otherwise from the pages `vscode-svelte build` wrote, under a strict policy with a
- * fresh script nonce.
+ * fresh script nonce. Either way the body's `color-scheme` follows VS Code's theme, so `light-dark()` does.
  */
 export function pageHtml({ webview, extensionUri, page, preview, csp, inset }: Page) {
   const origin = devPagesOrigin();
@@ -297,6 +298,7 @@ function shellHtml({ policy, head, preview, body }: Shell) {
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="${policy}">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+${COLOR_SCHEME_STYLE}
 ${lines(head)}</head>
 <body>
 <div id="app"></div>
