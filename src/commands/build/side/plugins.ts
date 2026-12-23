@@ -4,6 +4,8 @@ import path from "node:path";
 
 import type { Plugin } from "vite";
 
+import { importedFileOf } from "#shared/vite/import-attributes.ts";
+
 /** The module the extension host provides, which no other process or webview has. */
 const VSCODE_MODULE = "vscode";
 const HASH_LENGTH = 16;
@@ -27,7 +29,7 @@ export function recordPlugin({ record, folder }: { record: BuildRecord; folder: 
     enforce: "post",
     buildEnd() {
       for (const id of this.getModuleIds()) {
-        const [file = ""] = id.split("?");
+        const [file = ""] = importedFileOf(id).split("?");
         if (path.isAbsolute(file)) {
           record.inputs.add(path.normalize(file));
         }

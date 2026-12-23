@@ -184,7 +184,7 @@ test('type "css" is a CSSStyleSheet whose relative urls resolve, in a page alone
 test("an unknown type and a file of another kind stop the build and name the module", async () => {
   await assert.rejects(
     run({ source: 'import x from "../note.txt" with { type: "nonsense" };\nexport { x };\n' }),
-    /entries\/entry-\d+\.ts imports "\.\.\/note\.txt" with \{ type: "nonsense" \}.*"text", "json", "css"/su
+    /entries\/entry-\d+\.ts imports "\.\.\/note\.txt" with \{ type: "nonsense" \}.*"text" or "json" or "css"/su
   );
   await assert.rejects(
     run({ source: 'import x from "../script.js" with { type: "json" };\nexport { x };\n' }),

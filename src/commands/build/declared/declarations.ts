@@ -16,6 +16,7 @@ import { entrypointsOf } from "#shared/entrypoints.ts";
 import { MANIFEST_FILE, readManifest } from "#shared/manifest/manifest.ts";
 import { writeDeclarations } from "#shared/manifest/write.ts";
 import { sideEntrypointsOf, SideKind } from "#shared/side-entries.ts";
+import { importAttributes, importedFileOf } from "#shared/vite/import-attributes.ts";
 import { importHostVite } from "#shared/vite/own-vite.ts";
 
 import { declarationsOf } from "./entries.ts";
@@ -96,6 +97,7 @@ async function loadDefinitions({ root, config }: ConfiguredExtension) {
     plugins: [
       // A dependency that needs its own files loads from where it is installed
       standInPlugin(),
+      importAttributes({ isPage: false }),
       externalsPlugin({
         listed: config.shippedDependencies,
         format
@@ -112,7 +114,7 @@ async function loadDefinitions({ root, config }: ConfiguredExtension) {
         // The whole graph: a module that only re-exports is in no chunk
         buildEnd() {
           for (const id of this.getModuleIds()) {
-            ids.add(id);
+            ids.add(importedFileOf(id));
           }
         }
       }

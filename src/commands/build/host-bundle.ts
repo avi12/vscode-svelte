@@ -11,6 +11,7 @@ import { hostConfigFile } from "#shared/config.ts";
 import type { ConfiguredExtension } from "#shared/config.ts";
 import type { entrypointsOf } from "#shared/entrypoints.ts";
 import { browserSchema, mainSchema, readManifest, webEntryFiles } from "#shared/manifest/manifest.ts";
+import { importAttributes } from "#shared/vite/import-attributes.ts";
 import type { Vite } from "#shared/vite/own-vite.ts";
 
 import { externalsPlugin } from "./externals/plugin.ts";
@@ -127,6 +128,7 @@ async function bundleHost({ vite, root, config, entrypoints, shipment, target, f
     },
     plugins: [
       minifyByDefault(),
+      importAttributes({ isPage: false }),
       hostEntryPlugin({
         entrypoints: entrypoints.hosts.filter(entrypoint =>
           runsOn({

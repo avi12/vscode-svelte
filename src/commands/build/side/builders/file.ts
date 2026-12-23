@@ -13,6 +13,8 @@ import { rootAliases } from "#runtime/host/root-alias.ts";
 import { hostConfigFile, pagesConfigFile } from "#shared/config.ts";
 import type { ConfiguredExtension } from "#shared/config.ts";
 import type { SideEntry } from "#shared/side-entries.ts";
+import { SideKind } from "#shared/side-entries.ts";
+import { importAttributes } from "#shared/vite/import-attributes.ts";
 import { importHostVite, importOwnVite } from "#shared/vite/own-vite.ts";
 
 /** What one run of {@link bundleSideEntries} works on. */
@@ -44,6 +46,9 @@ interface FileBuild extends EntryBuild {
   /** Whether the default export is the module itself. */
   isModuleDefault?: boolean;
 }
+
+/** The kinds whose script runs in a webview, which has stylesheets. */
+const PAGE_KINDS: ReadonlySet<SideEntry["kind"]> = new Set([SideKind.RENDERER, SideKind.PREVIEW]);
 
 /** The file as an `import` of a generated module names it. */
 export function specifierOf(file: string) {
@@ -103,6 +108,7 @@ export async function buildFile({
         }),
     plugins: [
       noVscodePlugin(entry.file),
+      importAttributes({ isPage: PAGE_KINDS.has(entry.kind) }),
       ...(isDev ? [] : [minifyByDefault()]),
       ...plugins,
       recordPlugin({

@@ -66,6 +66,11 @@ function typedImportOf(id: string) {
     : undefined;
 }
 
+/** The file behind a module that {@link importAttributes} made, or the id of any other module as it is. */
+export function importedFileOf(id: string) {
+  return typedImportOf(id)?.file ?? id;
+}
+
 /** What {@link importAttributes} is told of the bundle. */
 interface Destination {
   /** Whether the bundle runs in a page, which has a `CSSStyleSheet`; an extension host and a worker have none. */
@@ -118,11 +123,10 @@ export function importAttributes({ isPage = true }: Destination = {}) {
       }
 
       if (!isImportType(type)) {
+        const known = Object.values(ImportType).filter(name => name !== ImportType.CSS || isPage);
         return this.error(
           `${named(importer)} imports "${source}" with { type: ${JSON.stringify(type)} }, which is no type of import: ` +
-            `use ${Object.values(ImportType)
-              .map(known => JSON.stringify(known))
-              .join(", ")}, or leave the attribute out`
+            `use ${known.map(name => JSON.stringify(name)).join(" or ")}, or leave the attribute out`
         );
       }
 

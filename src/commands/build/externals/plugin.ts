@@ -64,7 +64,9 @@ export function externalsPlugin({ listed, collect, format }: Externals) {
     enforce: "pre",
     async resolveId(source, importer, options) {
       const isCandidate = BARE_SPECIFIER.test(source) && !isBuiltin(source) && source !== "vscode";
-      if (!isCandidate) {
+      // What is imported as text or JSON is data, which the bundle holds: a `require` of the file would run it
+      const isData = options.attributes["type"] !== undefined;
+      if (!isCandidate || isData) {
         return undefined;
       }
 
