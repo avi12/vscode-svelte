@@ -3,7 +3,7 @@
 import { isInStyle } from "#runtime/shared/css-values/context.generated.ts";
 
 /** A declaration and where its value is, in the text of the file. */
-export interface Declaration {
+interface Declaration {
   /** In lower case, except for a custom property, whose name has its case. */
   property: string;
   /** The value, with a space for each character of a comment. */

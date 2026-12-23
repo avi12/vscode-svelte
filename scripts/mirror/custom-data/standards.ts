@@ -26,7 +26,7 @@ const STANDARD_LABEL = "Specification";
 const MDN_GLOBAL_ATTRIBUTES = "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes";
 
 /** The page a name is explained on. */
-export interface Reference {
+interface Reference {
   name: string;
   url: string;
 }

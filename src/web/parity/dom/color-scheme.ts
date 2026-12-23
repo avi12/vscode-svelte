@@ -62,7 +62,7 @@ export function underTheme({ query, kind }: { query: string; kind: number }) {
 }
 
 /** What `installColorScheme` reads of the browser's own answer. */
-export interface NativeQuery {
+interface NativeQuery {
   readonly matches: boolean;
   addEventListener(type: "change", listener: () => void): void;
   removeEventListener(type: "change", listener: () => void): void;
