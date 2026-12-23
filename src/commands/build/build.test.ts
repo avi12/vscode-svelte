@@ -147,7 +147,7 @@ test("build bundles the host into CommonJS and each page into its own script and
   assert.match(read("settings.css"), /\.shared\b/);
   assert.doesNotMatch(read("settings.css"), /\.counter\b/);
   assert.match(read("plain.js"), /bye from utils/);
-  assert.match(read("counter.css"), /url\(\.\/logo\.svg\)/);
+  assert.match(read("counter.css"), /url\("\.\/logo\.svg"\)/);
   assert.equal(read("logo.svg"), "<svg/>\n");
   assert.equal(read("data/words.json"), "[]\n");
   for (const absent of ["plain.css", "parts.js", "broken.js", "stale.js"]) {
