@@ -85,12 +85,18 @@ Snippets, grammars, themes, icon themes, product icon themes, walkthroughs, keyb
 `"main": "./out/extension.mjs"` makes `build` write the Node extension host's bundle as an ES module; a `.cjs` `main`
 stays CommonJS. VS Code loads ES modules from 1.100, so set `engines.vscode` to `^1.100.0` or later
 
-- Top-level `await` works in `dev` and in `build`. Under a `.cjs` `main`, `build` refuses it, and so does `dev`'s reading
-  of declarations
+- Top-level `await` works in `dev` and in `build`, under a `.cjs` `main` too, and in servers, workers, renderers and
+  Markdown preview scripts. Only a TypeScript server plugin refuses it, since tsserver takes a plugin at once
 - `import * as vscode from "vscode"` and `import vscode from "vscode"` work, in dependencies too
 - `dev` runs the host modules as ES modules whatever `main` is, so changing between `.cjs` and `.mjs` of the same name
   needs no window reload
-- The web extension host runs no ES modules: `browser` stays a CommonJS bundle, where top-level `await` fails the build
+- The web extension host runs no ES modules: `browser` stays a CommonJS bundle, where top-level `await` works as well
+- `import note from "./note.txt" with { type: "text" }` gives a file's text and `with { type: "json" }` its value,
+  whatever the file is called; in a page, `with { type: "css" }` gives a `CSSStyleSheet`
+- `new URL("./file", import.meta.url)` finds the file after `build`, which puts it beside a Node bundle and inside a web
+  one. The web bundle has no `import.meta.dirname`, `filename` or `resolve`: `build` stops and names the module
+- Every bundle runs in strict mode, as ES modules do. A CommonJS dependency that needs sloppy mode still runs in an
+  extension host; in a Markdown preview script, which may not compile code, `build` warns of it
 
 ### Web extensions, remote and proposed APIs
 
