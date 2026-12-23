@@ -2,36 +2,25 @@ import { cpSync, existsSync, rmSync, statSync } from "node:fs";
 import path from "node:path";
 
 import { i18nProblems, syncManifestTranslations } from "#i18n/catalog.ts";
-import { pagesConfigFile } from "#shared/config.ts";
 import type { ConfiguredExtension } from "#shared/config.ts";
 import { entrypointsOf } from "#shared/entrypoints.ts";
 import { checkManifest, Severity } from "#shared/manifest/contributions.ts";
-import { PAGE_ENTRY, PAGES_OUT_FOLDER, PUBLIC_FOLDER } from "#shared/protocol.ts";
+import { PAGES_OUT_FOLDER, PUBLIC_FOLDER } from "#shared/protocol.ts";
 import { sideEntrypointsOf, SideKind } from "#shared/side-entries.ts";
 import type { SideEntry } from "#shared/side-entries.ts";
-import { importHostVite, importOwnVite } from "#shared/vite/own-vite.ts";
-import type { Vite } from "#shared/vite/own-vite.ts";
-import { pagesViteOptions } from "#shared/vite/pages-vite.ts";
+import { importHostVite } from "#shared/vite/own-vite.ts";
 
 import { syncDeclarations } from "./declared/declarations.ts";
 import { missingTargetsWarning } from "./externals/missing-targets.ts";
 import { createShipment } from "./externals/shipment.ts";
 import type { Shipment, Shipped } from "./externals/shipment.ts";
-import { ModuleFormat } from "./format.ts";
 import { buildHost, HostTarget } from "./host-bundle.ts";
-import type { BuiltHost, Entrypoints } from "./host-bundle.ts";
-import { writeUninstallScript } from "./uninstall-script.ts";
-import { pageStylesPlugin } from "./page-styles.ts";
+import type { BuiltHost } from "./host-bundle.ts";
+import { buildPages } from "./pages/bundle.ts";
+import type { BuiltPages } from "./pages/bundle.ts";
 import { bundleSideEntries } from "./side/bundle.ts";
+import { writeUninstallScript } from "./uninstall-script.ts";
 import { webPlatformWarnings } from "./web-warnings.ts";
-
-/** The pages {@link buildExtension} wrote. */
-interface BuiltPages {
-  /** The output folder, absolute. */
-  folder: string;
-  /** Each page's folder name, which names its `<page>.js` and `<page>.css`. */
-  pages: string[];
-}
 
 /** What {@link buildExtension} wrote. */
 interface BuildResult {
@@ -130,7 +119,6 @@ export async function buildExtension({ root, config }: ConfiguredExtension) {
     shipped,
     warnings,
     pages: await buildPages({
-      vite: await importOwnVite(root),
       root,
       config,
       entrypoints
@@ -209,47 +197,4 @@ function copyPublicFiles(root: string) {
     force: true
   });
   cpSync(source, folder, { recursive: true });
-}
-
-/** What {@link buildPages} works on. */
-interface PagesBuild extends ConfiguredExtension {
-  /** The extension's own Vite. */
-  vite: Vite;
-  entrypoints: Entrypoints;
-}
-
-async function buildPages({ vite, root, config, entrypoints: { folder: pagesRoot, pages } }: PagesBuild) {
-  const folder = path.join(root, PAGES_OUT_FOLDER);
-  await vite.build({
-    ...pagesViteOptions({
-      root,
-      config
-    }),
-    configFile: pagesConfigFile({
-      root,
-      config
-    }),
-    root: pagesRoot,
-    logLevel: "warn",
-    // A webview loads the pages' files relative to the page's script, never from a site root
-    base: "./",
-    build: {
-      outDir: folder,
-      emptyOutDir: true,
-      // One folder, so a page's gathered stylesheet keeps each relative `url()` of its parts
-      assetsDir: "",
-      rollupOptions: {
-        input: Object.fromEntries(pages.map(page => [page, path.join(pagesRoot, page, PAGE_ENTRY)])),
-        output: {
-          format: ModuleFormat.ES,
-          entryFileNames: "[name].js"
-        }
-      }
-    },
-    plugins: [pageStylesPlugin(pages)]
-  });
-  return {
-    folder,
-    pages
-  } satisfies BuiltPages;
 }

@@ -1,0 +1,62 @@
+// Builds the webview pages into the pages' output folder, on the extension's own Vite
+import path from "node:path";
+
+import { ModuleFormat } from "#commands/build/format.ts";
+import type { Entrypoints } from "#commands/build/host-bundle.ts";
+import { pageStylesPlugin } from "#commands/build/page-styles.ts";
+import { pagesConfigFile } from "#shared/config.ts";
+import type { ConfiguredExtension } from "#shared/config.ts";
+import { PAGE_ENTRY, PAGES_OUT_FOLDER } from "#shared/protocol.ts";
+import { importOwnVite } from "#shared/vite/own-vite.ts";
+import { pagesViteOptions } from "#shared/vite/pages-vite.ts";
+
+/** The pages {@link buildPages} wrote. */
+export interface BuiltPages {
+  /** The output folder, absolute. */
+  folder: string;
+  /** Each page's folder name, which names its `<page>.js` and `<page>.css`. */
+  pages: string[];
+}
+
+/** What {@link buildPages} works on. */
+interface PagesBuild extends ConfiguredExtension {
+  entrypoints: Entrypoints;
+}
+
+/** Builds each page into its `<page>.js` and `<page>.css`. */
+export async function buildPages({ root, config, entrypoints: { folder: pagesFolder, pages } }: PagesBuild) {
+  const folder = path.join(root, PAGES_OUT_FOLDER);
+  const vite = await importOwnVite(root);
+  await vite.build({
+    ...pagesViteOptions({
+      root,
+      config
+    }),
+    configFile: pagesConfigFile({
+      root,
+      config
+    }),
+    root: pagesFolder,
+    logLevel: "warn",
+    // A webview loads the pages' files relative to the page's script, never from a site root
+    base: "./",
+    build: {
+      outDir: folder,
+      emptyOutDir: true,
+      // One folder, so a page's gathered stylesheet keeps each relative `url()` of its parts
+      assetsDir: "",
+      rollupOptions: {
+        input: Object.fromEntries(pages.map(page => [page, path.join(pagesFolder, page, PAGE_ENTRY)])),
+        output: {
+          format: ModuleFormat.ES,
+          entryFileNames: "[name].js"
+        }
+      }
+    },
+    plugins: [pageStylesPlugin(pages)]
+  });
+  return {
+    folder,
+    pages
+  } satisfies BuiltPages;
+}
