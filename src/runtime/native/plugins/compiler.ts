@@ -7,6 +7,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 
 import type * as esModuleLexerTypes from "es-module-lexer";
+import type { Alias } from "vite";
 
 import { importFromFolder } from "#runtime/host/import-from-folder.ts";
 import { compileModule } from "#runtime/native/modules/compile.ts";
@@ -14,10 +15,12 @@ import { mapLimit } from "#runtime/shared/map-limit.ts";
 import { loadZod } from "#runtime/shared/zod/load.ts";
 
 import {
+  CSS_PLUGIN,
   Environment,
   isPluginList,
   openContainer,
   pluginNames,
+  servedByPages,
   VITE_PLUGINS,
   viteConfigOf
 } from "./compile-parts/container.ts";
@@ -37,7 +40,8 @@ const SCRIPT = /\.m?[jt]s$/u;
 
 /**
  * Compiles modules with the plugins of the config: the host modules', or with `isPages` the pages', whose stylesheets
- * also go through Vite's preprocessors and PostCSS. `viteFolder` is where Vite is installed, if not `packageFolder`.
+ * also go through Vite's CSS plugin. `viteFolder` is where Vite is installed, if not `packageFolder`, and `aliases` are
+ * the pages' beside their config's.
  */
 export async function createPluginCompiler({
   root,
@@ -48,13 +52,15 @@ export async function createPluginCompiler({
   watch = () => {},
   isPages = false,
   viteFolder = packageFolder,
-  sourceRoot = root
+  sourceRoot = root,
+  aliases = []
 }: SidecarParts & {
   send?: (payload: HotPayload) => void;
   watch?: (file: string) => void;
   isPages?: boolean;
   viteFolder?: string;
   sourceRoot?: string;
+  aliases?: readonly Alias[];
 }) {
   loadZod(packageFolder);
   const vite: Vite = await importFromFolder({
@@ -84,12 +90,16 @@ export async function createPluginCompiler({
     isPages,
     root
   });
+  const framework = isPages ? [servedByPages(aliases)] : [];
   const environmentName = isPages ? Environment.PAGES : Environment.HOST;
   const own = await pluginNames(written.plugins);
   const withPlugins = await openContainer({
     vite,
-    config,
-    names: new Set([...VITE_PLUGINS, ...own]),
+    config: {
+      ...config,
+      plugins: [written.plugins, ...framework]
+    },
+    names: new Set([...VITE_PLUGINS, ...(isPages ? [CSS_PLUGIN] : []), ...own]),
     name: environmentName
   });
   // What an import leads to without the plugins, which tells the imports they answer
@@ -97,7 +107,7 @@ export async function createPluginCompiler({
     vite,
     config: {
       ...config,
-      plugins: []
+      plugins: framework
     },
     names: new Set(VITE_PLUGINS),
     name: environmentName
@@ -123,10 +133,8 @@ export async function createPluginCompiler({
 
   const pages = isPages
     ? createPageModules({
-        vite,
-        config: withPlugins.resolved,
+        viteRoot: withPlugins.resolved.root,
         container,
-        configFile,
         sourceRoot,
         record: file => recording.getStore()?.add(slashed(file))
       })
@@ -184,15 +192,18 @@ export async function createPluginCompiler({
   }
 
   /**
-   * A module made here rather than by the plugins' `transform`: the pages' worker or stylesheet, or a query no plugin
-   * loads, such as `?inline`; `undefined` for any other.
+   * A module made here rather than by the plugins' `transform` alone: the pages' stylesheet, or a query no plugin loads,
+   * such as `?inline`; `undefined` for any other.
    */
   async function ownModule({
+    servedAs,
     moduleId,
     source,
     given,
     isStubbed
   }: {
+    /** The module as the server names it: a stub's file, or the module itself. */
+    servedAs: string;
     moduleId: string;
     source: string;
     given: string | undefined;
@@ -202,10 +213,10 @@ export async function createPluginCompiler({
     const isOnDisk = given === undefined && isFile(asked);
     // A stub holds the id of its module, not the file's text
     const isUnread = isStubbed && isOnDisk;
-    const made = await pages?.module({
+    const made = await pages?.stylesheet({
       id: moduleId,
-      text: isUnread ? await readFile(asked, "utf8") : (given ?? source),
-      isGiven: given !== undefined
+      servedAs,
+      text: isUnread ? await readFile(asked, "utf8") : (given ?? source)
     });
     if (made !== undefined) {
       return made;
@@ -239,6 +250,7 @@ export async function createPluginCompiler({
       isStubbed
     });
     const own = await ownModule({
+      servedAs: id,
       moduleId,
       source,
       given: given?.code,

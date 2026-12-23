@@ -1,12 +1,12 @@
-// What the plugins' compiler makes for the pages alone: stylesheets through preprocessors and PostCSS, a `?worker`
-// bundled, and a virtual stylesheet made of every source
+// What the plugins' compiler makes for the pages alone: stylesheets, which Vite's CSS plugin compiles as it does in a
+// build, and a virtual stylesheet made of every source
 
-import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 
-import type * as viteTypes from "vite";
-import type { DevEnvironment, ResolvedConfig } from "vite";
+import type { DevEnvironment } from "vite";
+
+import { sheetOfServer, textModule } from "./page-parts/served-files.ts";
 
 /** The stylesheets Vite's preprocessors and PostCSS compile. */
 export const STYLESHEET = /\.(?:css|less|sass|scss|styl|stylus|pcss|postcss|sss)$/u;
@@ -40,17 +40,14 @@ export function isStylesheet(id: string) {
 
 /** Builds the modules that webview pages load. */
 export function createPageModules({
-  vite,
-  config,
+  viteRoot,
   container,
-  configFile,
   sourceRoot,
   record
 }: {
-  vite: typeof viteTypes;
-  config: ResolvedConfig;
+  viteRoot: string;
+  /** Holds Vite's CSS plugin beside the config's. */
   container: DevEnvironment["pluginContainer"];
-  configFile: string | undefined;
   /** The folder whose sources a virtual stylesheet is made of. */
   sourceRoot: string;
   /** Takes a file the module at hand is made from. */
@@ -69,86 +66,33 @@ export function createPageModules({
     }
   }
 
-  /** The worker bundled to one script, started from a `blob:` URL as the server's origin is not the page's. */
-  async function worker({ file, parameters }: { file: string; parameters: URLSearchParams }) {
-    const built = await vite.build({
-      root: config.root,
-      configFile: configFile ?? false,
-      mode: "development",
-      logLevel: "silent",
-      define: {
-        "process.env.NODE_ENV": JSON.stringify("development")
-      },
-      build: {
-        write: false,
-        minify: false,
-        sourcemap: "inline",
-        lib: {
-          entry: file,
-          formats: ["iife"],
-          name: "worker"
-        }
-      }
-    });
-    const [result] = [built].flat();
-    const chunk = result && "output" in result ? result.output[0] : undefined;
-    if (!chunk) {
-      throw new Error(`${file} bundled to nothing`);
-    }
-
-    for (const input of chunk.moduleIds.filter((id: string) => existsSync(id))) {
-      record(input);
-    }
-
-    const url = `const url = URL.createObjectURL(new Blob([${JSON.stringify(chunk.code)}], { type: "text/javascript" }));`;
-    const kind = parameters.has("sharedworker") ? "SharedWorker" : "Worker";
-    const made = parameters.has("url")
-      ? "export default url;"
-      : `export default function (options) { return new ${kind}(url, { name: options?.name }); }`;
-    return `${url}\n${made}`;
-  }
-
-  /** A stylesheet's code: the plugins first, then preprocessors and PostCSS. `null` for one all leave as it is. */
-  async function stylesheet({ id, text, isGiven }: { id: string; text: string; isGiven: boolean }) {
+  /**
+   * A stylesheet's code, or with `?inline` the module of its text; `undefined` for any other module. `servedAs` is the
+   * module as the server names it, which may be a stub's file.
+   */
+  async function stylesheet({ id, servedAs, text }: { id: string; servedAs: string; text: string }) {
     const [file = "", query = ""] = id.split("?");
+    const isInline = new URLSearchParams(query).has("inline");
+    const isStyled = STYLESHEET.test(file) && (query === "" || isInline);
+    if (!isStyled) {
+      return undefined;
+    }
+
     const { code } = await container.transform(text, id);
-    const made = await vite.preprocessCSS(code, file, config);
-    for (const dependency of made.deps ?? []) {
-      record(dependency);
-    }
-
-    if (new URLSearchParams(query).has("inline")) {
-      return `export default ${JSON.stringify(made.code)};`;
-    }
-
-    const isUntouched = !isGiven && made.code === text && !made.deps?.size;
-    return isUntouched ? null : made.code;
-  }
-
-  /** What only the pages are given: a worker or a stylesheet; `undefined` for any other module. */
-  async function module({ id, text, isGiven }: { id: string; text: string; isGiven: boolean }) {
-    const [file = "", query = ""] = id.split("?");
-    const parameters = new URLSearchParams(query);
-    const isWorker = parameters.has("worker") || parameters.has("sharedworker");
-    if (isWorker) {
-      return worker({
-        file,
-        parameters
-      });
-    }
-
-    const isStyled = STYLESHEET.test(file) && (query === "" || parameters.has("inline"));
-    return isStyled
-      ? stylesheet({
-          id,
-          text,
-          isGiven
-        })
-      : undefined;
+    const sheet = {
+      css: code,
+      root: viteRoot
+    };
+    return isInline
+      ? textModule(sheet)
+      : sheetOfServer({
+          ...sheet,
+          servedAs
+        });
   }
 
   return {
-    module,
+    stylesheet,
     scanSources
   };
 }

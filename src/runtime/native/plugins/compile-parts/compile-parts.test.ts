@@ -54,7 +54,7 @@ test("rewrites static and dynamic specifiers by position, from the end", () => {
   );
 });
 
-test("the pages' config scopes no CSS modules and bundles nothing; the host's is kept as written", () => {
+test("the pages' config scopes no CSS modules and has no public files; the host's is kept as written", () => {
   const host = viteConfigOf({
     written: {
       root: "r"
@@ -73,10 +73,7 @@ test("the pages' config scopes no CSS modules and bundles nothing; the host's is
   });
   assert.equal(pages.root, "/base");
   assert.equal(pages.css?.modules, false);
-  assert.deepEqual(pages.optimizeDeps, {
-    noDiscovery: true,
-    include: []
-  });
+  assert.equal(pages.publicDir, false);
 });
 
 test("reads files from disk: whether a path is a file, its digest, and a stub that holds an id", async context => {
