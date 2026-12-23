@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
+import { resolveObjectURL } from "node:buffer";
 import { test } from "node:test";
 import type { TestContext } from "node:test";
 
-import { keep, release, renderLoop } from "./keep.ts";
+import { keep, release, renderLoop, workerUrl } from "./keep.ts";
 
 /** The globals, where the page's window defines its animation frames. */
 const GLOBALS: Record<string, unknown> = globalThis;
@@ -92,4 +93,17 @@ test("a render loop runs once per frame and takes a swapped frame without a seco
 
   stop();
   assert.equal(frames.pending(), 0);
+});
+
+test("a worker of another origin starts from a blob: URL that imports it, one for each module", async context => {
+  GLOBALS["location"] = { href: "vscode-webview://a-page/index.html" };
+  context.after(() => {
+    delete GLOBALS["location"];
+  });
+  const file = "https://resource.example/out/pages/scene.js";
+  const url = workerUrl(file);
+  assert.match(url, /^blob:/u);
+  assert.equal(await resolveObjectURL(url)?.text(), `import "${file}";\n`);
+  assert.equal(workerUrl(new URL(file)), url);
+  assert.notEqual(workerUrl("https://resource.example/out/pages/other.js"), url);
 });
