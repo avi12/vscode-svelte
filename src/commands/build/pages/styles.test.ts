@@ -66,3 +66,30 @@ test("an error of the CSS minifier names the stylesheet and the option", async c
     }
   );
 });
+
+test("the file of a url() with modifiers ships, from an imported stylesheet and a public one too", async context => {
+  const { names, read } = await builtPages({
+    context,
+    files: {
+      "public/logo.svg": "<svg/>",
+      [MAIN]: 'import "./panel.css";\n',
+      "entrypoints/panel/panel.css": [
+        '@import "./parts/part.css";',
+        '.a { background: url("./own.svg" cross-origin(anonymous)) }',
+        '.b { background: url("/logo.svg" referrer-policy(no-referrer)) }',
+        '.c { background: url("https://example.com/remote.svg" cross-origin(anonymous)) }'
+      ].join("\n"),
+      "entrypoints/panel/own.svg": "<svg id='own'/>",
+      "entrypoints/panel/parts/part.css": ".d { background: url('./part.svg#icon' cross-origin(anonymous)) }\n",
+      "entrypoints/panel/parts/part.svg": "<svg id='part'/>"
+    }
+  });
+  const built = read("panel.css");
+  const [own = "", part = ""] = ["own-", "part-"].map(start => names.find(name => name.startsWith(start)));
+  assert.equal(read(own), "<svg id='own'/>");
+  assert.equal(read(part), "<svg id='part'/>");
+  assert.ok(built.includes(`url("./${own}" cross-origin(anonymous))`), built);
+  assert.ok(built.includes(`url('./${part}#icon' cross-origin(anonymous))`), built);
+  assert.ok(built.includes('url("./logo.svg" referrer-policy(no-referrer))'), built);
+  assert.ok(built.includes('url("https://example.com/remote.svg" cross-origin(anonymous))'), built);
+});

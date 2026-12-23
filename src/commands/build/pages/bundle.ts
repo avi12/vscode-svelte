@@ -12,6 +12,7 @@ import { importOwnVite } from "#shared/vite/own-vite.ts";
 import { pagesViteOptions } from "#shared/vite/pages-vite.ts";
 
 import { minifierErrors } from "./css-minifier.ts";
+import { modifiedUrls } from "./css-urls.ts";
 import { pageDefaults } from "./defaults.ts";
 
 /** The pages {@link buildPages} wrote. */
@@ -59,7 +60,7 @@ export async function buildPages({ root, config, entrypoints: { folder: pagesFol
           }
         }
       },
-      plugins: [pageDefaults(oldestEnginesOf(root)), minifier.plugin, pageStylesPlugin(pages)]
+      plugins: [pageDefaults(oldestEnginesOf(root)), modifiedUrls(), minifier.plugin, pageStylesPlugin(pages)]
     });
   } catch (error) {
     throw minifier.explain(error);
