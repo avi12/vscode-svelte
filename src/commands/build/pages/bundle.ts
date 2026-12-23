@@ -18,6 +18,7 @@ import { minifierErrors } from "./css-minifier.ts";
 import { modifiedUrls } from "./css-urls.ts";
 import { pageDefaults } from "./defaults.ts";
 import { pagesRoot } from "./svelte-config.ts";
+import { pageWorkers } from "./workers.ts";
 
 /** The pages {@link buildPages} wrote. */
 export interface BuiltPages {
@@ -67,7 +68,7 @@ export async function buildPages({ root, config, entrypoints: { folder: pagesFol
         }
       },
       worker: {
-        plugins: () => [importAttributes({ isPage: false }), ownEffects(root)]
+        plugins: () => [importAttributes({ isPage: false }), ownEffects(root), pageWorkers({ vite })]
       },
       plugins: [
         pagesRoot({
@@ -77,6 +78,7 @@ export async function buildPages({ root, config, entrypoints: { folder: pagesFol
         pageDefaults(oldestEnginesOf(root)),
         importAttributes(),
         ownEffects(root),
+        pageWorkers({ vite }),
         modifiedUrls(),
         minifier.plugin,
         pageStylesPlugin(pages)

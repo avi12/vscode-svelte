@@ -1,0 +1,145 @@
+// Finds the workers a module starts by `new URL("./x.ts", import.meta.url)`, and has each start from the URL of the
+// file its worker is bundled into
+import type { ESTree } from "vite";
+
+import type { Vite } from "#shared/vite/own-vite.ts";
+
+/** An address that names no source file as it is: a full URL, a public file, or one asked something of. */
+const NO_SOURCE = /^(?:[a-z][a-z\d+.-]*:|\/|.*[?#])/iu;
+const STARTER = "startWorker";
+const CONSTRUCTORS = ["Worker", "SharedWorker"];
+/** Starts the names this adds to a module, which its author would not take. */
+const PREFIX = "__vscodeSvelteWorker";
+/** The name under which the code expects `workerUrl` of the page's runtime. */
+export const WORKER_URL_NAME = `${PREFIX}Url`;
+
+/** A replacement of `code.slice(start, end)`. */
+interface Edit {
+  start: number;
+  end: number;
+  text: string;
+}
+
+/** Whether `node` is `import.meta.url`. */
+function isModuleUrl(node: ESTree.Argument | undefined) {
+  return (
+    node?.type === "MemberExpression" &&
+    node.object.type === "MetaProperty" &&
+    node.property.type === "Identifier" &&
+    node.property.name === "url"
+  );
+}
+
+/** The literal of `new URL("<literal>", import.meta.url)`, if that is what `node` is and it names a source file. */
+function sourceIn(node: ESTree.Argument | undefined) {
+  const isUrl = node?.type === "NewExpression" && node.callee.type === "Identifier" && node.callee.name === "URL";
+  if (!isUrl) {
+    return undefined;
+  }
+
+  const [address, base] = node.arguments;
+  const isLiteral = address?.type === "Literal" && typeof address.value === "string";
+  if (!isLiteral) {
+    return undefined;
+  }
+
+  const isSource = isModuleUrl(base) && !NO_SOURCE.test(address.value);
+  return isSource ? address.value : undefined;
+}
+
+/** The names under which a module imports `startWorker`. */
+function startersOf({ body }: ESTree.Program) {
+  return body
+    .filter(statement => statement.type === "ImportDeclaration")
+    .flatMap(({ specifiers }) => specifiers)
+    .filter(
+      specifier =>
+        specifier.type === "ImportSpecifier" &&
+        specifier.imported.type === "Identifier" &&
+        specifier.imported.name === STARTER
+    )
+    .map(({ local }) => local.name);
+}
+
+function applied({ code, edits }: { code: string; edits: readonly Edit[] }) {
+  return edits
+    .toSorted((first, second) => second.start - first.start)
+    .reduce((text, { start, end, text: replacement }) => text.slice(0, start) + replacement + text.slice(end), code);
+}
+
+/** What {@link withWorkerUrls} works on. */
+interface StartingModule {
+  vite: Vite;
+  code: string;
+  program: ESTree.Program;
+}
+
+/**
+ * The code with each such URL replaced by a name, which the caller imports the URL of the worker's file under, and
+ * those names by the address of the worker. A constructor gets `workerUrl` of it, as `startWorker` calls that itself,
+ * and the type `module`.
+ */
+export function withWorkerUrls({ vite, code, program }: StartingModule) {
+  const starters = startersOf(program);
+  const edits: Edit[] = [];
+  const names = new Map<string, string>();
+  function nameOf(source: string) {
+    const name = names.get(source) ?? `${PREFIX}${names.size}`;
+    names.set(source, name);
+    return name;
+  }
+
+  function visitCall({ callee, arguments: [url] }: ESTree.CallExpression) {
+    const isStarter = callee.type === "Identifier" && starters.includes(callee.name);
+    const source = isStarter ? sourceIn(url) : undefined;
+    if (url && source !== undefined) {
+      edits.push({
+        start: url.start,
+        end: url.end,
+        text: nameOf(source)
+      });
+    }
+  }
+
+  function visitNew({ callee, arguments: [url, options] }: ESTree.NewExpression) {
+    const isWorker = callee.type === "Identifier" && CONSTRUCTORS.includes(callee.name);
+    const source = isWorker ? sourceIn(url) : undefined;
+    const isRewritten = source !== undefined && options?.type !== "SpreadElement";
+    if (!url || !isRewritten) {
+      return;
+    }
+
+    edits.push({
+      start: url.start,
+      end: url.end,
+      text: `${WORKER_URL_NAME}(${nameOf(source)})${options ? "" : ', { type: "module" }'}`
+    });
+
+    if (options) {
+      edits.push(
+        {
+          start: options.start,
+          end: options.start,
+          text: "{ ...("
+        },
+        {
+          start: options.end,
+          end: options.end,
+          text: '), type: "module" }'
+        }
+      );
+    }
+  }
+
+  new vite.Visitor({
+    CallExpression: visitCall,
+    NewExpression: visitNew
+  }).visit(program);
+  return {
+    code: applied({
+      code,
+      edits
+    }),
+    names
+  };
+}
