@@ -7,15 +7,23 @@ import type { InlineConfig, PluginOption } from "vite";
 import type { Shipment } from "#commands/build/externals/shipment.ts";
 import { ModuleFormat } from "#commands/build/format.ts";
 import { minifyByDefault } from "#commands/build/minify.ts";
+import { pageDefaults } from "#commands/build/pages/defaults.ts";
 import { noVscodePlugin, recordPlugin } from "#commands/build/side/plugins.ts";
 import type { BuildRecord } from "#commands/build/side/plugins.ts";
+import { importMetaInNode, importMetaInScript } from "#commands/build/syntax/import-meta.ts";
+import { targetByDefault } from "#commands/build/syntax/target.ts";
 import { rootAliases } from "#runtime/host/root-alias.ts";
 import { hostConfigFile, pagesConfigFile } from "#shared/config.ts";
 import type { ConfiguredExtension } from "#shared/config.ts";
+import { oldestEnginesOf } from "#shared/engines/oldest-engines.ts";
+import { targetsFor } from "#shared/engines/targets.ts";
 import type { SideEntry } from "#shared/side-entries.ts";
 import { SideKind } from "#shared/side-entries.ts";
 import { importAttributes } from "#shared/vite/import-attributes.ts";
+import { ownEffects } from "#shared/vite/own-effects.ts";
 import { importHostVite, importOwnVite } from "#shared/vite/own-vite.ts";
+import type { Vite } from "#shared/vite/own-vite.ts";
+import { acceptLatestSyntax } from "#shared/vite/svelte-syntax.ts";
 
 /** What one run of {@link bundleSideEntries} works on. */
 export interface SideBuild extends ConfiguredExtension {
@@ -36,6 +44,13 @@ export interface EntryBuild extends SideBuild {
   signals: string[];
 }
 
+/** Where a script runs that a webview or a web worker loads, by the kind of its entry: how it knows its own URL. */
+const SCRIPT_URL = {
+  /** `document.currentScript` is there only while the script first runs. */
+  PAGE: "document.baseURI",
+  WORKER: "globalThis.location.href"
+} as const;
+
 /** One Vite build of one file. */
 interface FileBuild extends EntryBuild {
   input: string;
@@ -55,19 +70,43 @@ export function specifierOf(file: string) {
   return JSON.stringify(file.replaceAll("\\", "/"));
 }
 
+/**
+ * What the oldest engines of the extension need of the file: a renderer or a preview is built as a page is, the rest
+ * for the extension host it belongs to.
+ */
+function enginePlugins({ vite, root, entry, format }: FileBuild & { vite: Vite }) {
+  const engines = oldestEnginesOf(root);
+  const targets = targetsFor(engines);
+  const isPage = PAGE_KINDS.has(entry.kind);
+  if (format === ModuleFormat.CJS) {
+    return [
+      targetByDefault(targets.node),
+      importMetaInNode({
+        vite,
+        root,
+        format
+      })
+    ];
+  }
+
+  return [
+    isPage ? pageDefaults(engines) : targetByDefault(targets.web),
+    // An ES module has its own `import.meta`
+    ...(format === ModuleFormat.IIFE
+      ? [
+          importMetaInScript({
+            vite,
+            root,
+            url: isPage ? SCRIPT_URL.PAGE : SCRIPT_URL.WORKER
+          })
+        ]
+      : [])
+  ];
+}
+
 /** Runs Vite for one output file. */
-export async function buildFile({
-  root,
-  config,
-  isDev,
-  entry,
-  record,
-  input,
-  fileName,
-  format,
-  plugins,
-  isModuleDefault
-}: FileBuild) {
+export async function buildFile(build: FileBuild) {
+  const { root, config, isDev, entry, record, input, fileName, format, plugins, isModuleDefault } = build;
   const isNode = format === ModuleFormat.CJS;
   const folder = path.posix.dirname(entry.output);
   const pagesConfig = pagesConfigFile({
@@ -76,6 +115,10 @@ export async function buildFile({
   });
   // A webview's script compiles as the pages do, with their plugins; Node's as the host modules
   const isPageLike = !isNode && pagesConfig !== false;
+  if (isPageLike) {
+    acceptLatestSyntax();
+  }
+
   const vite = isPageLike ? await importOwnVite(root) : await importHostVite();
   const options = {
     root,
@@ -109,6 +152,11 @@ export async function buildFile({
     plugins: [
       noVscodePlugin(entry.file),
       importAttributes({ isPage: PAGE_KINDS.has(entry.kind) }),
+      ownEffects(root),
+      ...enginePlugins({
+        ...build,
+        vite
+      }),
       ...(isDev ? [] : [minifyByDefault()]),
       ...plugins,
       recordPlugin({
