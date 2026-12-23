@@ -26,6 +26,7 @@ import { nodeBuiltinsPlugin } from "./node-builtins.ts";
 import { importMetaInNode, importMetaInScript } from "./syntax/import-meta.ts";
 import { sloppyDependencies } from "./syntax/sloppy-mode.ts";
 import { targetByDefault } from "./syntax/target.ts";
+import { buildAwaiting } from "./syntax/top-level-await.ts";
 
 /** The module the extension host provides, which stays external. */
 const VSCODE_MODULE = "vscode";
@@ -118,106 +119,114 @@ async function bundleHost({ vite, root, config, entrypoints, shipment, target, f
   // The web extension host runs only CommonJS
   const format = isNode ? nodeFormatOf(file) : ModuleFormat.CJS;
   const targets = targetsFor(oldestEnginesOf(root));
-  await vite.build({
+  await buildAwaiting({
+    vite,
     root,
-    configFile: hostConfigFile({
+    format,
+    input: HOST_ENTRY_ID,
+    // VS Code calls `activate` as soon as it has the bundle, whose entry imports each entrypoint by `import()`
+    hasExports: true,
+    optionsFor: output => ({
       root,
-      config
-    }),
-    logLevel: "warn",
-    // `@/` and the aliases from tsconfig `paths` resolve as in development, where the loader sets the same
-    resolve: {
-      alias: rootAliases({
+      configFile: hostConfigFile({
         root,
-        isEnabled: config.rootAlias
+        config
       }),
-      tsconfigPaths: true
-    },
-    plugins: [
-      minifyByDefault(),
-      targetByDefault(isNode ? targets.node : targets.web),
-      importAttributes({ isPage: false }),
-      ownEffects(root),
-      sloppyDependencies({ vite }),
-      hostEntryPlugin({
-        entrypoints: entrypoints.hosts.filter(entrypoint =>
-          runsOn({
-            entrypoint,
-            host: target
-          })
-        ),
-        implicitDocs: {
-          cssKeywords: config.cssKeywords,
-          htmlAttributes: config.htmlAttributes
-        }
-      }),
-      // A web worker can load no file of a dependency, so its bundle keeps all of them inside
-      ...(isNode
-        ? [
-            externalsPlugin({
-              listed: shipment.listed,
-              collect: shipment.collectorFor(path.dirname(file))
-            }),
-            importMetaInNode({
-              vite,
-              root,
-              format
+      logLevel: "warn",
+      // `@/` and the aliases from tsconfig `paths` resolve as in development, where the loader sets the same
+      resolve: {
+        alias: rootAliases({
+          root,
+          isEnabled: config.rootAlias
+        }),
+        tsconfigPaths: true
+      },
+      plugins: [
+        minifyByDefault(),
+        targetByDefault(isNode ? targets.node : targets.web),
+        importAttributes({ isPage: false }),
+        ownEffects(root),
+        sloppyDependencies({ vite }),
+        hostEntryPlugin({
+          entrypoints: entrypoints.hosts.filter(entrypoint =>
+            runsOn({
+              entrypoint,
+              host: target
             })
-          ]
-        : [
-            nodeBuiltinsPlugin(root),
-            importMetaInScript({
-              vite,
-              root,
-              // VS Code gives the bundle no URL; `dev --web` gives a module one of this form
-              url: JSON.stringify(`file:///${path.relative(root, file).replaceAll("\\", "/")}`)
-            })
-          ])
-    ],
-    // A worker has no `process`: a dependency's check of the environment is settled while building
-    ...(isNode
-      ? {}
-      : {
-          define: {
-            "process.env.NODE_ENV": JSON.stringify("production")
+          ),
+          implicitDocs: {
+            cssKeywords: config.cssKeywords,
+            htmlAttributes: config.htmlAttributes
           }
         }),
-    // `vsce package --no-dependencies` ships no node_modules of the extension folder, so every dependency is bundled
-    // but those the plugin above ships beside the bundle; Node's builtins stay external in a server build
-    ssr: {
-      noExternal: true
-    },
-    build: {
-      // A web bundle is a client build, which resolves for the browser
+        // A web worker can load no file of a dependency, so its bundle keeps all of them inside
+        ...(isNode
+          ? [
+              externalsPlugin({
+                listed: shipment.listed,
+                collect: shipment.collectorFor(path.dirname(file))
+              }),
+              importMetaInNode({
+                vite,
+                root,
+                format
+              })
+            ]
+          : [
+              nodeBuiltinsPlugin(root),
+              importMetaInScript({
+                vite,
+                root,
+                // VS Code gives the bundle no URL; `dev --web` gives a module one of this form
+                url: JSON.stringify(`file:///${path.relative(root, file).replaceAll("\\", "/")}`)
+              })
+            ])
+      ],
+      // A worker has no `process`: a dependency's check of the environment is settled while building
       ...(isNode
-        ? { ssr: true }
+        ? {}
         : {
-            // As a library, `import()` stays itself: an application's gets Vite's preload helper, which reads
-            // `import.meta` and `window`
-            lib: {
-              entry: HOST_ENTRY_ID,
-              formats: [ModuleFormat.CJS]
+            define: {
+              "process.env.NODE_ENV": JSON.stringify("production")
             }
           }),
-      outDir: path.dirname(file),
-      // The folder of the entry may hold anything; the bundle overwrites only its own files
-      emptyOutDir: false,
-      copyPublicDir: false,
-      // Vite 8 also reads it, as the alias of `rolldownOptions`
-      rollupOptions: {
-        input: HOST_ENTRY_ID,
-        // A client build drops the entry's exports unless told otherwise; the web extension host calls `activate`
-        preserveEntrySignatures: "strict",
-        external: [VSCODE_MODULE],
-        output: {
-          format,
-          // As the sources are, which are ES modules
-          strict: true,
-          entryFileNames: path.basename(file),
-          // One file: each entrypoint's dynamic import still evaluates it only when called
-          codeSplitting: false
+      // `vsce package --no-dependencies` ships no node_modules of the extension folder, so every dependency is bundled
+      // but those the plugin above ships beside the bundle; Node's builtins stay external in a server build
+      ssr: {
+        noExternal: true
+      },
+      build: {
+        // A web bundle is a client build, which resolves for the browser
+        ...(isNode
+          ? { ssr: true }
+          : {
+              // As a library, `import()` stays itself: an application's gets Vite's preload helper, which reads
+              // `import.meta` and `window`
+              lib: {
+                entry: output.input,
+                formats: [output.format]
+              }
+            }),
+        outDir: path.dirname(file),
+        // The folder of the entry may hold anything; the bundle overwrites only its own files
+        emptyOutDir: false,
+        copyPublicDir: false,
+        // Vite 8 also reads it, as the alias of `rolldownOptions`
+        rollupOptions: {
+          input: output.input,
+          // A client build drops the entry's exports unless told otherwise; the web extension host calls `activate`
+          preserveEntrySignatures: "strict",
+          external: [VSCODE_MODULE],
+          output: {
+            format: output.format,
+            // As the sources are, which are ES modules
+            strict: true,
+            entryFileNames: path.basename(file),
+            // One file: each entrypoint's dynamic import still evaluates it only when called
+            codeSplitting: false
+          }
         }
       }
-    }
+    })
   });
 }

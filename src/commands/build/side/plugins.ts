@@ -9,6 +9,8 @@ import { importedFileOf } from "#shared/vite/import-attributes.ts";
 /** The module the extension host provides, which no other process or webview has. */
 const VSCODE_MODULE = "vscode";
 const HASH_LENGTH = 16;
+/** What Vite wraps each `import()` of a page in: it loads the chunk's stylesheets first, and needs a `window`. */
+const PRELOAD_HELPER = "\0vite/preload-helper.js";
 
 /** Names a version of a file by its contents. */
 export function hashOf(content: string) {
@@ -40,6 +42,15 @@ export function recordPlugin({ record, folder }: { record: BuildRecord; folder: 
         record.outputs.add(`${folder}/${file}`);
       }
     }
+  } satisfies Plugin;
+}
+
+/** Leaves each `import()` as it is: a bundle of one file has nothing to load before a part of it. */
+export function noPreloadPlugin() {
+  return {
+    name: "vscode-svelte:no-preload",
+    enforce: "pre",
+    load: id => (id === PRELOAD_HELPER ? "export const __vitePreload = load => load();\n" : undefined)
   } satisfies Plugin;
 }
 

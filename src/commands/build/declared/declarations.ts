@@ -11,6 +11,7 @@ import { nodeFormatOf } from "#commands/build/format.ts";
 import { importMetaOfSources } from "#commands/build/syntax/import-meta.ts";
 import { sloppyDependencies } from "#commands/build/syntax/sloppy-mode.ts";
 import { targetByDefault } from "#commands/build/syntax/target.ts";
+import { buildAwaiting } from "#commands/build/syntax/top-level-await.ts";
 import { TYPESCRIPT_PLUGIN_KIND } from "#entrypoint/kinds.ts";
 import { rootAliases } from "#runtime/host/root-alias.ts";
 import { hostConfigFile } from "#shared/config.ts";
@@ -80,71 +81,80 @@ async function loadDefinitions({ root, config }: ConfiguredExtension) {
 
   const loaders = modules.map(({ file }) => `() => import(${JSON.stringify(file.replaceAll("\\", "/"))})`);
   const vite = await importHostVite();
-  // As the host bundle is: a top-level `await` loads in an ES module and fails in CommonJS, here as there
+  // As the host bundle is, so a dependency that is left out of either loads the same way
   const { main } = readManifest({
     folder: root,
     schema: z.looseObject({ main: z.optional(z.string()) })
   });
   const format = nodeFormatOf(main);
-  const built = await vite.build({
+  const built = await buildAwaiting({
+    vite,
     root,
-    configFile: hostConfigFile({
+    format,
+    input: ENTRY_ID,
+    hasExports: true,
+    optionsFor: output => ({
       root,
-      config
-    }),
-    logLevel: "silent",
-    resolve: {
-      alias: rootAliases({
+      configFile: hostConfigFile({
         root,
-        isEnabled: config.rootAlias
+        config
       }),
-      tsconfigPaths: true
-    },
-    plugins: [
-      // A dependency that needs its own files loads from where it is installed
-      standInPlugin(),
-      targetByDefault(targetsFor(oldestEnginesOf(root)).node),
-      importAttributes({ isPage: false }),
-      ownEffects(root),
-      sloppyDependencies({ vite }),
-      importMetaOfSources(vite),
-      externalsPlugin({
-        listed: config.shippedDependencies,
-        format
-      }),
-      {
-        name: "vscode-svelte:declarations",
-        resolveId: id => (id === ENTRY_ID ? RESOLVED_ID : undefined),
-        load: id => (id === RESOLVED_ID ? `export const entrypoints = [${loaders.join(", ")}];` : undefined),
-        configResolved({ configFileDependencies }) {
-          for (const file of configFileDependencies) {
-            ids.add(file);
+      logLevel: "silent",
+      resolve: {
+        alias: rootAliases({
+          root,
+          isEnabled: config.rootAlias
+        }),
+        tsconfigPaths: true
+      },
+      plugins: [
+        // A dependency that needs its own files loads from where it is installed
+        standInPlugin(),
+        targetByDefault(targetsFor(oldestEnginesOf(root)).node),
+        importAttributes({ isPage: false }),
+        ownEffects(root),
+        sloppyDependencies({ vite }),
+        importMetaOfSources(vite),
+        externalsPlugin({
+          listed: config.shippedDependencies,
+          format
+        }),
+        {
+          name: "vscode-svelte:declarations",
+          resolveId: id => (id === ENTRY_ID ? RESOLVED_ID : undefined),
+          load: id => (id === RESOLVED_ID ? `export const entrypoints = [${loaders.join(", ")}];` : undefined),
+          configResolved({ configFileDependencies }) {
+            for (const file of configFileDependencies) {
+              ids.add(file);
+            }
+          },
+          // The whole graph: a module that only re-exports is in no chunk
+          buildEnd() {
+            for (const id of this.getModuleIds()) {
+              ids.add(importedFileOf(id));
+            }
           }
-        },
-        // The whole graph: a module that only re-exports is in no chunk
-        buildEnd() {
-          for (const id of this.getModuleIds()) {
-            ids.add(importedFileOf(id));
+        }
+      ],
+      ssr: {
+        noExternal: true
+      },
+      build: {
+        ssr: true,
+        write: false,
+        copyPublicDir: false,
+        rollupOptions: {
+          input: output.input,
+          // The second pass over a module that awaits something starts from a bundle, whose exports it must keep
+          preserveEntrySignatures: "strict",
+          output: {
+            format: output.format,
+            strict: true,
+            codeSplitting: false
           }
         }
       }
-    ],
-    ssr: {
-      noExternal: true
-    },
-    build: {
-      ssr: true,
-      write: false,
-      copyPublicDir: false,
-      rollupOptions: {
-        input: ENTRY_ID,
-        output: {
-          format,
-          strict: true,
-          codeSplitting: false
-        }
-      }
-    }
+    })
   });
   const [{ output }] = z
     .tuple([z.looseObject({ output: z.tuple([z.looseObject({ code: z.string() })], z.unknown()) })])

@@ -8,11 +8,12 @@ import type { Shipment } from "#commands/build/externals/shipment.ts";
 import { ModuleFormat } from "#commands/build/format.ts";
 import { minifyByDefault } from "#commands/build/minify.ts";
 import { pageDefaults } from "#commands/build/pages/defaults.ts";
-import { noVscodePlugin, recordPlugin } from "#commands/build/side/plugins.ts";
+import { noPreloadPlugin, noVscodePlugin, recordPlugin } from "#commands/build/side/plugins.ts";
 import type { BuildRecord } from "#commands/build/side/plugins.ts";
 import { importMetaInNode, importMetaInScript } from "#commands/build/syntax/import-meta.ts";
 import { sloppyDependencies } from "#commands/build/syntax/sloppy-mode.ts";
 import { targetByDefault } from "#commands/build/syntax/target.ts";
+import { buildAwaiting, isAwaitRefusal } from "#commands/build/syntax/top-level-await.ts";
 import { rootAliases } from "#runtime/host/root-alias.ts";
 import { hostConfigFile, pagesConfigFile } from "#shared/config.ts";
 import type { ConfiguredExtension } from "#shared/config.ts";
@@ -121,80 +122,112 @@ export async function buildFile(build: FileBuild) {
   }
 
   const vite = isPageLike ? await importOwnVite(root) : await importHostVite();
-  const options = {
-    root,
-    configFile: isNode
-      ? hostConfigFile({
+  function optionsFor(output: { format: ModuleFormat; input: string }) {
+    return {
+      root,
+      configFile: isNode
+        ? hostConfigFile({
+            root,
+            config
+          })
+        : pagesConfig,
+      logLevel: "warn",
+      publicDir: false,
+      resolve: {
+        alias: rootAliases({
           root,
-          config
-        })
-      : pagesConfig,
-    logLevel: "warn",
-    publicDir: false,
-    resolve: {
-      alias: rootAliases({
-        root,
-        isEnabled: config.rootAlias
-      }),
-      tsconfigPaths: true,
-      dedupe: ["svelte"]
-    },
-    ...(isNode
-      ? {
-          ssr: {
-            noExternal: true
-          }
-        }
-      : {
-          define: {
-            "process.env.NODE_ENV": JSON.stringify(isDev ? "development" : "production")
-          }
+          isEnabled: config.rootAlias
         }),
-    plugins: [
-      noVscodePlugin(entry.file),
-      importAttributes({ isPage: PAGE_KINDS.has(entry.kind) }),
-      ownEffects(root),
-      sloppyDependencies({
-        vite,
-        canCompile: !PAGE_KINDS.has(entry.kind)
-      }),
-      ...enginePlugins({
-        ...build,
-        vite
-      }),
-      ...(isDev ? [] : [minifyByDefault()]),
-      ...plugins,
-      recordPlugin({
-        record,
-        folder
-      })
-    ],
-    build: {
-      ssr: isNode,
-      outDir: path.join(root, folder),
-      emptyOutDir: false,
-      copyPublicDir: false,
-      ...(isDev ? { minify: false } : {}),
-      cssCodeSplit: false,
-      // A webview's script has no base to resolve a file from, so each asset is part of it
-      assetsInlineLimit: Number.MAX_SAFE_INTEGER,
-      rollupOptions: {
-        input,
-        preserveEntrySignatures: format === ModuleFormat.IIFE ? false : "strict",
-        output: {
-          format,
-          // As the sources are, which are ES modules
-          strict: true,
-          // tsserver calls the module itself, `module.exports = factory`
-          ...(isModuleDefault ? { exports: "default" as const } : {}),
-          entryFileNames: fileName,
-          assetFileNames: `${entry.name}[extname]`,
-          codeSplitting: false
+        tsconfigPaths: true,
+        dedupe: ["svelte"]
+      },
+      ...(isNode
+        ? {
+            ssr: {
+              noExternal: true
+            }
+          }
+        : {
+            define: {
+              "process.env.NODE_ENV": JSON.stringify(isDev ? "development" : "production")
+            }
+          }),
+      plugins: [
+        noVscodePlugin(entry.file),
+        noPreloadPlugin(),
+        importAttributes({ isPage: PAGE_KINDS.has(entry.kind) }),
+        ownEffects(root),
+        sloppyDependencies({
+          vite,
+          canCompile: !PAGE_KINDS.has(entry.kind)
+        }),
+        ...enginePlugins({
+          ...build,
+          vite
+        }),
+        ...(isDev ? [] : [minifyByDefault()]),
+        ...plugins,
+        recordPlugin({
+          record,
+          folder
+        })
+      ],
+      build: {
+        ssr: isNode,
+        outDir: path.join(root, folder),
+        emptyOutDir: false,
+        copyPublicDir: false,
+        ...(isDev ? { minify: false } : {}),
+        cssCodeSplit: false,
+        // A webview's script has no base to resolve a file from, so each asset is part of it
+        assetsInlineLimit: Number.MAX_SAFE_INTEGER,
+        rollupOptions: {
+          input: output.input,
+          preserveEntrySignatures: format === ModuleFormat.IIFE ? false : "strict",
+          output: {
+            format: output.format,
+            // As the sources are, which are ES modules
+            strict: true,
+            // tsserver calls the module itself, `module.exports = factory`
+            ...(isModuleDefault ? { exports: "default" as const } : {}),
+            entryFileNames: fileName,
+            assetFileNames: `${entry.name}[extname]`,
+            codeSplitting: false
+          }
         }
       }
+    } satisfies InlineConfig;
+  }
+
+  if (isModuleDefault) {
+    try {
+      await vite.build(
+        optionsFor({
+          format,
+          input
+        })
+      );
+    } catch (error) {
+      throw isAwaitRefusal(error)
+        ? new Error(
+            `${entry.file}: tsserver takes a plugin as soon as it is loaded, so no module of it can \`await\` at its ` +
+              "top level: start that work in `create` instead",
+            { cause: error }
+          )
+        : error;
     }
-  } satisfies InlineConfig;
-  await vite.build(options);
+    return;
+  }
+
+  await buildAwaiting({
+    vite,
+    root,
+    format,
+    input,
+    optionsFor,
+    // A process or a page runs the script and asks for nothing of it
+    hasExports: false
+  });
 }
 
 /** Written after the bundle it names, and listed apart, so it is installed after it too. */

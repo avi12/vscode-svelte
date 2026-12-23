@@ -109,31 +109,28 @@ function buildWith({ context, main, files = {} }: Build) {
   };
 }
 
-test("build writes an ES module for an .mjs main, whose top-level awaits and vscode imports work", context => {
-  const { root, built } = buildWith({
-    context,
-    main: "dist/extension.mjs"
+for (const [main, vscodeImport] of [
+  ["dist/extension.mjs", /from\s*"vscode"/u],
+  ["dist/extension.cjs", /require\("vscode"\)/u]
+] as const) {
+  test(`build writes ${main}, whose top-level awaits and vscode imports work`, context => {
+    const { root, built } = buildWith({
+      context,
+      main
+    });
+    assert.equal(built.status, 0, built.stderr);
+    assert.doesNotMatch(`${built.stdout}${built.stderr}`, /Build failed|keeps its declarations/u);
+    const bundle = path.join(root, main);
+    assert.match(readFileSync(bundle, "utf8"), vscodeImport);
+    const ran = spawnSync(process.execPath, ["--input-type=module", "--eval", RUN, pathToFileURL(bundle).href], {
+      encoding: "utf8"
+    });
+    assert.deepEqual(JSON.parse(ran.stdout || JSON.stringify(ran.stderr)), {
+      fast: ["shared", "live"],
+      slow: ["shared", "beside", "live", "live", true]
+    });
   });
-  assert.equal(built.status, 0, built.stderr);
-  const bundle = path.join(root, "dist/extension.mjs");
-  assert.match(readFileSync(bundle, "utf8"), /from\s*"vscode"/u);
-  const ran = spawnSync(process.execPath, ["--input-type=module", "--eval", RUN, pathToFileURL(bundle).href], {
-    encoding: "utf8"
-  });
-  assert.deepEqual(JSON.parse(ran.stdout || JSON.stringify(ran.stderr)), {
-    fast: ["shared", "live"],
-    slow: ["shared", "beside", "live", "live", true]
-  });
-});
-
-test("build refuses a top-level await in a CommonJS main", context => {
-  const { built } = buildWith({
-    context,
-    main: "dist/extension.cjs"
-  });
-  assert.notEqual(built.status, 0);
-  assert.match(built.stderr, /await/u);
-});
+}
 
 test("build reads the declarations of a CommonJS main that imports a dependency shipped beside it", context => {
   const { built } = buildWith({
