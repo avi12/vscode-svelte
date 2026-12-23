@@ -94,9 +94,10 @@ test("the file of a url() with modifiers ships, from an imported stylesheet and 
   assert.ok(built.includes('url("https://example.com/remote.svg" cross-origin(anonymous))'), built);
 });
 
-test("a remote stylesheet that one part of a page imports comes before the rules of every part", async context => {
+test("a remote stylesheet comes before the rules of every part of a page, and the build says it never loads", async context => {
   const remote = '@import url("https://example.com/fonts.css?family=A;B");';
   const shared = "entrypoints/shared.ts";
+  const warned = context.mock.method(console, "warn", () => {});
   const { read } = await builtPages({
     context,
     files: {
@@ -110,4 +111,9 @@ test("a remote stylesheet that one part of a page imports comes before the rules
   const built = read("panel.css");
   assert.ok(built.startsWith(remote), built);
   assert.match(built, /\.shared\b[^]*\.own\b/u);
+  const [warning] = warned.mock.calls.map(({ arguments: [text] }) => String(text));
+  assert.match(
+    warning ?? "",
+    /panel\.css imports https:\/\/example\.com\/fonts\.css\?family=A;B, which a webview never/u
+  );
 });

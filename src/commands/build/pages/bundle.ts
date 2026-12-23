@@ -17,6 +17,7 @@ import { acceptLatestSyntax } from "#shared/vite/svelte-syntax.ts";
 import { minifierErrors } from "./css-minifier.ts";
 import { modifiedUrls } from "./css-urls.ts";
 import { pageDefaults } from "./defaults.ts";
+import { remoteStyles } from "./remote-styles.ts";
 import { pagesRoot } from "./svelte-config.ts";
 import { pageWorkers } from "./workers.ts";
 
@@ -80,6 +81,7 @@ export async function buildPages({ root, config, entrypoints: { folder: pagesFol
         ownEffects(root),
         pageWorkers({ vite }),
         modifiedUrls(),
+        remoteStyles(),
         minifier.plugin,
         pageStylesPlugin(pages)
       ]
