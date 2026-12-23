@@ -147,9 +147,11 @@
   },
   "devDependencies": {
     "@ast-grep/cli": "^0.51.3",
+    "@mdn/browser-compat-data": "8.1.14",
     "@types/chrome": "0.3.10",
     "@types/node": "^24.19.4",
     "@types/vscode": "~1.105.0",
+    "@webref/css": "8.8.4",
     "eslint": "^10.17.0",
     "eslint-plugin-svelte": "3.24.1",
     "fallow": "3.58.0",
@@ -165,7 +167,9 @@
     "svelte-check": "^4.8.0",
     "svelte-eslint-parser": "1.13.0",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.76.0"
+    "typescript-eslint": "^8.76.0",
+    "vscode-data-newest": "npm:@vscode/web-custom-data@0.6.4",
+    "vscode-data-oldest": "npm:@vscode/web-custom-data@0.6.0"
   },
   "peerDependencies": {
     "@types/chrome": "0.3.10",
