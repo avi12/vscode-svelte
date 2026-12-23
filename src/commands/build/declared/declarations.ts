@@ -21,6 +21,7 @@ import { MANIFEST_FILE, readManifest } from "#shared/manifest/manifest.ts";
 import { writeDeclarations } from "#shared/manifest/write.ts";
 import { sideEntrypointsOf, SideKind } from "#shared/side-entries.ts";
 import { importAttributes, importedFileOf } from "#shared/vite/import-attributes.ts";
+import { ownEffects } from "#shared/vite/own-effects.ts";
 import { importHostVite } from "#shared/vite/own-vite.ts";
 
 import { declarationsOf } from "./entries.ts";
@@ -103,6 +104,7 @@ async function loadDefinitions({ root, config }: ConfiguredExtension) {
       standInPlugin(),
       targetByDefault(targetsFor(oldestEnginesOf(root)).node),
       importAttributes({ isPage: false }),
+      ownEffects(root),
       importMetaOfSources(vite),
       externalsPlugin({
         listed: config.shippedDependencies,
