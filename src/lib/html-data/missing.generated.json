@@ -1,0 +1,1121 @@
+{
+  "version": 1.1,
+  "tags": [
+    {
+      "name": "a",
+      "description": {
+        "kind": "markdown",
+        "value": "If the a element has an href attribute, then it represents a hyperlink (a hypertext anchor) labeled by its contents."
+      },
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/a"
+        }
+      ],
+      "attributes": [
+        {
+          "name": "attributionsourceid",
+          "description": "Numbers the campaign of the link for Safari's private click measurement.",
+          "references": [
+            {
+              "name": "Specification",
+              "url": "https://privacycg.github.io/private-click-measurement/#dom-htmlanchorelement-attributionsourceid"
+            }
+          ]
+        },
+        {
+          "name": "hreftranslate",
+          "description": "The language the browser is asked to translate the linked page to.",
+          "references": [
+            {
+              "name": "MDN Reference",
+              "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/a"
+            }
+          ]
+        },
+        {
+          "name": "interestfor",
+          "description": "The id of the element told when the user shows interest in this one, by hover, focus or long press.",
+          "references": [
+            {
+              "name": "MDN Reference",
+              "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/a"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "area",
+      "description": {
+        "kind": "markdown",
+        "value": "The area element represents either a hyperlink with some text and a corresponding area on an image map, or a dead area on an image map."
+      },
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/area"
+        }
+      ],
+      "attributes": [
+        {
+          "name": "interestfor",
+          "description": "The id of the element told when the user shows interest in this one, by hover, focus or long press.",
+          "references": [
+            {
+              "name": "MDN Reference",
+              "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/area"
+            }
+          ]
+        },
+        {
+          "name": "referrerpolicy",
+          "description": "Sets how much of this page's address the request for the linked page tells.",
+          "references": [
+            {
+              "name": "Specification",
+              "url": "https://html.spec.whatwg.org/multipage/links.html#attr-hyperlink-referrerpolicy"
+            }
+          ],
+          "values": [
+            {
+              "name": "no-referrer"
+            },
+            {
+              "name": "no-referrer-when-downgrade"
+            },
+            {
+              "name": "same-origin"
+            },
+            {
+              "name": "origin"
+            },
+            {
+              "name": "strict-origin"
+            },
+            {
+              "name": "origin-when-cross-origin"
+            },
+            {
+              "name": "strict-origin-when-cross-origin"
+            },
+            {
+              "name": "unsafe-url"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "audio",
+      "description": {
+        "kind": "markdown",
+        "value": "An audio element represents a sound or audio stream."
+      },
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/audio"
+        }
+      ],
+      "attributes": [
+        {
+          "name": "controlslist",
+          "description": "Names the controls the browser leaves out of the ones it shows.",
+          "references": [
+            {
+              "name": "Specification",
+              "url": "https://wicg.github.io/controls-list/#solution-outline"
+            }
+          ],
+          "values": [
+            {
+              "name": "nodownload"
+            },
+            {
+              "name": "nofullscreen"
+            },
+            {
+              "name": "noremoteplayback"
+            }
+          ]
+        },
+        {
+          "name": "disableremoteplayback",
+          "description": "Asks the browser not to offer playing on another device, such as a television.",
+          "references": [
+            {
+              "name": "Specification",
+              "url": "https://w3c.github.io/remote-playback/#the-disableremoteplayback-attribute"
+            }
+          ],
+          "valueSet": "v"
+        },
+        {
+          "name": "loading",
+          "description": "Sets whether to load at once, or only when it comes near the part of the page in view.",
+          "references": [
+            {
+              "name": "Specification",
+              "url": "https://html.spec.whatwg.org/multipage/media.html#attr-media-loading"
+            }
+          ],
+          "values": [
+            {
+              "name": "lazy"
+            },
+            {
+              "name": "eager"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "button",
+      "description": {
+        "kind": "markdown",
+        "value": "The button element represents a button labeled by its contents."
+      },
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/button"
+        }
+      ],
+      "attributes": [
+        {
+          "name": "command",
+          "description": "What the button does to the element commandfor names; a command of your own starts with two hyphens.",
+          "references": [
+            {
+              "name": "Specification",
+              "url": "https://html.spec.whatwg.org/multipage/form-elements.html#attr-button-command"
+            }
+          ],
+          "values": [
+            {
+              "name": "show-modal"
+            },
+            {
+              "name": "close"
+            },
+            {
+              "name": "request-close"
+            },
+            {
+              "name": "show-popover"
+            },
+            {
+              "name": "hide-popover"
+            },
+            {
+              "name": "toggle-popover"
+            }
+          ]
+        },
+        {
+          "name": "commandfor",
+          "description": "The id of the dialog, popover or other element the button's command goes to.",
+          "references": [
+            {
+              "name": "Specification",
+              "url": "https://html.spec.whatwg.org/multipage/form-elements.html#attr-button-commandfor"
+            }
+          ]
+        },
+        {
+          "name": "interestfor",
+          "description": "The id of the element told when the user shows interest in this one, by hover, focus or long press.",
+          "references": [
+            {
+              "name": "MDN Reference",
+              "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/button"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "camera",
+      "description": "A button of the browser that asks for the camera and shows its picture in the page.",
+      "references": [
+        {
+          "name": "Specification",
+          "url": "https://w3c.github.io/mediacapture-extensions/#the-camera-html-element"
+        }
+      ],
+      "attributes": []
+    },
+    {
+      "name": "details",
+      "description": {
+        "kind": "markdown",
+        "value": "The details element represents a disclosure widget from which the user can obtain additional information or controls."
+      },
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/details"
+        }
+      ],
+      "attributes": [
+        {
+          "name": "name",
+          "description": {
+            "kind": "markdown",
+            "value": "This attribute enables multiple `<details>` elements to be connected, with only one open at a time. This allows developers to easily create UI features such as accordions without scripting.\n\nThe `name` attribute specifies a group name - give multiple `<details>` elements the same `name` value to group them. Only one of the grouped `<details>` elements can be open at a time - opening one will cause another to close. If multiple grouped `<details>` elements are given the `open` attribute, only the first one in the source order will be rendered open.\n\n**Note**: `<details>` elements don't have to be adjacent to one another in the source to be part of the same group."
+          },
+          "browsers": [
+            "C120",
+            "CA120",
+            "E120",
+            "FF130",
+            "FFA130",
+            "S17.2",
+            "SM17.2"
+          ],
+          "status": {
+            "baseline": "low",
+            "baseline_low_date": "2024-09-03"
+          },
+          "references": [
+            {
+              "name": "Specification",
+              "url": "https://html.spec.whatwg.org/multipage/interactive-elements.html#attr-details-name"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "dialog",
+      "description": {
+        "kind": "markdown",
+        "value": "The dialog element represents a part of an application that a user interacts with to perform a task, for example a dialog box, inspector, or window."
+      },
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/dialog"
+        }
+      ],
+      "attributes": [
+        {
+          "name": "closedby",
+          "description": "Sets what closes the dialog besides code: a click outside or Esc (any), Esc alone (closerequest), or nothing.",
+          "references": [
+            {
+              "name": "Specification",
+              "url": "https://html.spec.whatwg.org/multipage/interactive-elements.html#attr-dialog-closedby"
+            }
+          ],
+          "values": [
+            {
+              "name": "any"
+            },
+            {
+              "name": "closerequest"
+            },
+            {
+              "name": "none"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "form",
+      "description": {
+        "kind": "markdown",
+        "value": "The form element represents a collection of form-associated elements, some of which can represent editable values that can be submitted to a server for processing."
+      },
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/form"
+        }
+      ],
+      "attributes": [
+        {
+          "name": "rel",
+          "description": "What the page the form opens is to this one, such as noopener or noreferrer.",
+          "references": [
+            {
+              "name": "MDN Reference",
+              "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Attributes/rel"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "geolocation",
+      "description": "A button of the browser that asks for the user's location and gives it to the page.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/geolocation"
+        }
+      ],
+      "attributes": [
+        {
+          "name": "autolocate",
+          "description": "Locates the user as soon as the element shows, if permission was given before.",
+          "references": [
+            {
+              "name": "Specification",
+              "url": "https://wicg.github.io/PEPC/geolocation-element.html#element-attrdef-geolocation-autolocate"
+            }
+          ],
+          "valueSet": "v"
+        },
+        {
+          "name": "watch",
+          "description": "Gives the location each time it changes, not only once.",
+          "references": [
+            {
+              "name": "Specification",
+              "url": "https://wicg.github.io/PEPC/geolocation-element.html#element-attrdef-geolocation-watch"
+            }
+          ],
+          "valueSet": "v"
+        }
+      ]
+    },
+    {
+      "name": "iframe",
+      "description": {
+        "kind": "markdown",
+        "value": "The iframe element represents a nested browsing context."
+      },
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/iframe"
+        }
+      ],
+      "attributes": [
+        {
+          "name": "credentialless",
+          "description": "Loads the frame without cookies or stored data, so a page with a strict embedder policy can show it.",
+          "references": [
+            {
+              "name": "MDN Reference",
+              "url": "https://developer.mozilla.org/docs/Web/HTTP/Guides/IFrame_credentialless"
+            }
+          ],
+          "valueSet": "v"
+        },
+        {
+          "name": "loading",
+          "description": "Sets whether to load at once, or only when it comes near the part of the page in view.",
+          "references": [
+            {
+              "name": "Specification",
+              "url": "https://html.spec.whatwg.org/multipage/iframe-embed-object.html#attr-iframe-loading"
+            }
+          ],
+          "values": [
+            {
+              "name": "lazy"
+            },
+            {
+              "name": "eager"
+            }
+          ]
+        },
+        {
+          "name": "privatetoken",
+          "description": "The private state token operation, as JSON, that the frame's request carries out.",
+          "references": [
+            {
+              "name": "Specification",
+              "url": "https://wicg.github.io/trust-token-api/#iframe-private-token"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "img",
+      "description": {
+        "kind": "markdown",
+        "value": "An img element represents an image."
+      },
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/img"
+        }
+      ],
+      "attributes": [
+        {
+          "name": "controls",
+          "description": "Lets the browser show controls over the image, such as one for viewing it full screen.",
+          "references": [
+            {
+              "name": "Specification",
+              "url": "https://html.spec.whatwg.org/multipage/embedded-content.html#attr-img-controls"
+            }
+          ],
+          "valueSet": "v"
+        }
+      ]
+    },
+    {
+      "name": "input",
+      "description": {
+        "kind": "markdown",
+        "value": "The input element represents a typed data field, usually with a form control to allow the user to edit the data."
+      },
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/input"
+        }
+      ],
+      "attributes": [
+        {
+          "name": "alpha",
+          "description": "Lets the user choose how transparent the color is.",
+          "references": [
+            {
+              "name": "Specification",
+              "url": "https://html.spec.whatwg.org/multipage/input.html#attr-input-alpha"
+            }
+          ],
+          "valueSet": "v"
+        },
+        {
+          "name": "colorspace",
+          "description": "Sets the color space of the color the user picks.",
+          "references": [
+            {
+              "name": "MDN Reference",
+              "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/input/color"
+            }
+          ],
+          "values": [
+            {
+              "name": "limited-srgb"
+            },
+            {
+              "name": "display-p3"
+            }
+          ]
+        },
+        {
+          "name": "webkitdirectory",
+          "description": "Lets the user choose a folder, all of whose files are given.",
+          "references": [
+            {
+              "name": "Specification",
+              "url": "https://wicg.github.io/entries-api/#dom-htmlinputelement-webkitdirectory"
+            }
+          ],
+          "valueSet": "v"
+        }
+      ]
+    },
+    {
+      "name": "install",
+      "description": "A button of the browser that installs a web app.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/install"
+        }
+      ],
+      "attributes": [
+        {
+          "name": "manifest",
+          "description": "The address of the web app manifest to install; the page's own when not given.",
+          "references": [
+            {
+              "name": "Specification",
+              "url": "https://wicg.github.io/install-element/#dfn-manifest-0"
+            }
+          ]
+        },
+        {
+          "name": "manifestid",
+          "description": "The id the manifest has to have, so no other app is installed.",
+          "references": [
+            {
+              "name": "Specification",
+              "url": "https://wicg.github.io/install-element/#dfn-manifestid"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "link",
+      "description": {
+        "kind": "markdown",
+        "value": "The link element allows authors to link their document to other resources."
+      },
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/link"
+        }
+      ],
+      "attributes": [
+        {
+          "name": "blocking",
+          "description": "Holds back what it names until this resource is loaded; render keeps the page from painting before that.",
+          "references": [
+            {
+              "name": "Specification",
+              "url": "https://html.spec.whatwg.org/multipage/semantics.html#attr-link-blocking"
+            }
+          ],
+          "values": [
+            {
+              "name": "render"
+            }
+          ]
+        },
+        {
+          "name": "disabled",
+          "description": "Keeps the stylesheet from being loaded and applied until the attribute is removed.",
+          "references": [
+            {
+              "name": "Specification",
+              "url": "https://html.spec.whatwg.org/multipage/semantics.html#attr-link-disabled"
+            }
+          ],
+          "valueSet": "v"
+        },
+        {
+          "name": "fetchpriority",
+          "description": "Tells the browser how important the resource is next to others of its kind.",
+          "references": [
+            {
+              "name": "MDN Reference",
+              "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Attributes/fetchpriority"
+            }
+          ],
+          "values": [
+            {
+              "name": "high"
+            },
+            {
+              "name": "low"
+            },
+            {
+              "name": "auto"
+            }
+          ]
+        },
+        {
+          "name": "imagesizes",
+          "description": "The width the preloaded image shows at, for each media condition, as sizes on an image.",
+          "references": [
+            {
+              "name": "Specification",
+              "url": "https://html.spec.whatwg.org/multipage/semantics.html#attr-link-imagesizes"
+            }
+          ]
+        },
+        {
+          "name": "imagesrcset",
+          "description": "The images to choose the preloaded one from, as srcset on an image.",
+          "references": [
+            {
+              "name": "Specification",
+              "url": "https://html.spec.whatwg.org/multipage/semantics.html#attr-link-imagesrcset"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "microphone",
+      "description": "A button of the browser that asks for the microphone and gives its sound to the page.",
+      "references": [
+        {
+          "name": "Specification",
+          "url": "https://w3c.github.io/mediacapture-extensions/#the-microphone-html-element"
+        }
+      ],
+      "attributes": []
+    },
+    {
+      "name": "model",
+      "description": "Shows a 3D model, which the user can turn when stagemode allows it.",
+      "references": [
+        {
+          "name": "Specification",
+          "url": "https://immersive-web.github.io/model-element/#elementdef-model"
+        }
+      ],
+      "attributes": [
+        {
+          "name": "autoplay",
+          "description": "Starts the model's animation by itself.",
+          "references": [
+            {
+              "name": "Specification",
+              "url": "https://immersive-web.github.io/model-element/#autoplay-attribute"
+            }
+          ],
+          "valueSet": "v"
+        },
+        {
+          "name": "height",
+          "description": "The height the model shows at, in pixels.",
+          "references": [
+            {
+              "name": "Specification",
+              "url": "https://immersive-web.github.io/model-element/#height-attribute"
+            }
+          ]
+        },
+        {
+          "name": "loop",
+          "description": "Starts the model's animation again at its end.",
+          "references": [
+            {
+              "name": "Specification",
+              "url": "https://immersive-web.github.io/model-element/#loop-attribute"
+            }
+          ],
+          "valueSet": "v"
+        },
+        {
+          "name": "src",
+          "description": "The address of the 3D model.",
+          "references": [
+            {
+              "name": "Specification",
+              "url": "https://immersive-web.github.io/model-element/#src-attribute"
+            }
+          ]
+        },
+        {
+          "name": "stagemode",
+          "description": "Sets how the user may move the model.",
+          "references": [
+            {
+              "name": "Specification",
+              "url": "https://immersive-web.github.io/model-element/#stagemode-attribute"
+            }
+          ],
+          "values": [
+            {
+              "name": "none"
+            },
+            {
+              "name": "orbit"
+            }
+          ]
+        },
+        {
+          "name": "width",
+          "description": "The width the model shows at, in pixels.",
+          "references": [
+            {
+              "name": "Specification",
+              "url": "https://immersive-web.github.io/model-element/#width-attribute"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "script",
+      "description": {
+        "kind": "markdown",
+        "value": "The script element allows authors to include dynamic script and data blocks in their documents. The element does not represent content for the user."
+      },
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/script"
+        }
+      ],
+      "attributes": [
+        {
+          "name": "blocking",
+          "description": "Holds back what it names until this resource is loaded; render keeps the page from painting before that.",
+          "references": [
+            {
+              "name": "Specification",
+              "url": "https://html.spec.whatwg.org/multipage/scripting.html#attr-script-blocking"
+            }
+          ],
+          "values": [
+            {
+              "name": "render"
+            }
+          ]
+        },
+        {
+          "name": "fetchpriority",
+          "description": "Tells the browser how important the resource is next to others of its kind.",
+          "references": [
+            {
+              "name": "MDN Reference",
+              "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Attributes/fetchpriority"
+            }
+          ],
+          "values": [
+            {
+              "name": "high"
+            },
+            {
+              "name": "low"
+            },
+            {
+              "name": "auto"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "source",
+      "description": {
+        "kind": "markdown",
+        "value": "The source element allows authors to specify multiple alternative media resources for media elements. It does not represent anything on its own."
+      },
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/source"
+        }
+      ],
+      "attributes": [
+        {
+          "name": "height",
+          "description": "The height of the image in pixels, which gives its aspect ratio before it loads.",
+          "references": [
+            {
+              "name": "Specification",
+              "url": "https://html.spec.whatwg.org/multipage/embedded-content-other.html#attr-dim-height"
+            }
+          ]
+        },
+        {
+          "name": "width",
+          "description": "The width of the image in pixels, which gives its aspect ratio before it loads.",
+          "references": [
+            {
+              "name": "Specification",
+              "url": "https://html.spec.whatwg.org/multipage/embedded-content-other.html#attr-dim-width"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "style",
+      "description": {
+        "kind": "markdown",
+        "value": "The style element allows authors to embed style information in their documents. The style element is one of several inputs to the styling processing model. The element does not represent content for the user."
+      },
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/style"
+        }
+      ],
+      "attributes": [
+        {
+          "name": "blocking",
+          "description": "Holds back what it names until this resource is loaded; render keeps the page from painting before that.",
+          "references": [
+            {
+              "name": "Specification",
+              "url": "https://html.spec.whatwg.org/multipage/semantics.html#attr-style-blocking"
+            }
+          ],
+          "values": [
+            {
+              "name": "render"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "template",
+      "description": {
+        "kind": "markdown",
+        "value": "The template element is used to declare fragments of HTML that can be cloned and inserted in the document by script."
+      },
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/template"
+        }
+      ],
+      "attributes": [
+        {
+          "name": "for",
+          "description": "The name of the marker in the page where the template's content goes as the page streams in.",
+          "references": [
+            {
+              "name": "MDN Reference",
+              "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/template#for"
+            }
+          ]
+        },
+        {
+          "name": "shadowrootclonable",
+          "description": "Lets cloneNode copy the shadow root with its host.",
+          "references": [
+            {
+              "name": "MDN Reference",
+              "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/template#shadowrootclonable"
+            }
+          ],
+          "valueSet": "v"
+        },
+        {
+          "name": "shadowrootcustomelementregistry",
+          "description": "Leaves the shadow root without a registry of custom elements, so code can give it its own.",
+          "references": [
+            {
+              "name": "MDN Reference",
+              "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/template#shadowrootcustomelementregistry"
+            }
+          ],
+          "valueSet": "v"
+        },
+        {
+          "name": "shadowrootdelegatesfocus",
+          "description": "Gives the focus to the first element that takes it when the shadow root's host is focused.",
+          "references": [
+            {
+              "name": "MDN Reference",
+              "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/template#shadowrootdelegatesfocus"
+            }
+          ],
+          "valueSet": "v"
+        },
+        {
+          "name": "shadowrootmode",
+          "description": "Makes the template the shadow root of its parent: open to scripts of the page, or closed.",
+          "references": [
+            {
+              "name": "MDN Reference",
+              "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/template#shadowrootmode"
+            }
+          ],
+          "values": [
+            {
+              "name": "open"
+            },
+            {
+              "name": "closed"
+            }
+          ]
+        },
+        {
+          "name": "shadowrootserializable",
+          "description": "Lets getHTML write the shadow root out.",
+          "references": [
+            {
+              "name": "MDN Reference",
+              "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/template#shadowrootserializable"
+            }
+          ],
+          "valueSet": "v"
+        },
+        {
+          "name": "shadowrootslotassignment",
+          "description": "Sets whether elements find their slot by name, or scripts assign them.",
+          "references": [
+            {
+              "name": "Specification",
+              "url": "https://html.spec.whatwg.org/multipage/scripting.html#attr-template-shadowrootslotassignment"
+            }
+          ],
+          "values": [
+            {
+              "name": "named"
+            },
+            {
+              "name": "manual"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "usermedia",
+      "description": "A button of the browser that asks for the camera and the microphone together.",
+      "references": [
+        {
+          "name": "Specification",
+          "url": "https://w3c.github.io/mediacapture-extensions/#the-usermedia-html-element"
+        }
+      ],
+      "attributes": []
+    },
+    {
+      "name": "video",
+      "description": {
+        "kind": "markdown",
+        "value": "A video element is used for playing videos or movies, and audio files with captions."
+      },
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/video"
+        }
+      ],
+      "attributes": [
+        {
+          "name": "controlslist",
+          "description": "Names the controls the browser leaves out of the ones it shows.",
+          "references": [
+            {
+              "name": "Specification",
+              "url": "https://wicg.github.io/controls-list/#solution-outline"
+            }
+          ],
+          "values": [
+            {
+              "name": "nodownload"
+            },
+            {
+              "name": "nofullscreen"
+            },
+            {
+              "name": "noremoteplayback"
+            }
+          ]
+        },
+        {
+          "name": "disablepictureinpicture",
+          "description": "Asks the browser not to offer picture in picture for the video.",
+          "references": [
+            {
+              "name": "Specification",
+              "url": "https://w3c.github.io/picture-in-picture/#dom-htmlvideoelement-disablepictureinpicture"
+            }
+          ],
+          "valueSet": "v"
+        },
+        {
+          "name": "disableremoteplayback",
+          "description": "Asks the browser not to offer playing on another device, such as a television.",
+          "references": [
+            {
+              "name": "Specification",
+              "url": "https://w3c.github.io/remote-playback/#the-disableremoteplayback-attribute"
+            }
+          ],
+          "valueSet": "v"
+        },
+        {
+          "name": "loading",
+          "description": "Sets whether to load at once, or only when it comes near the part of the page in view.",
+          "references": [
+            {
+              "name": "Specification",
+              "url": "https://html.spec.whatwg.org/multipage/media.html#attr-media-loading"
+            }
+          ],
+          "values": [
+            {
+              "name": "lazy"
+            },
+            {
+              "name": "eager"
+            }
+          ]
+        },
+        {
+          "name": "playsinline",
+          "description": "Plays the video in its place in the page, not full screen at once.",
+          "references": [
+            {
+              "name": "Specification",
+              "url": "https://html.spec.whatwg.org/multipage/media.html#attr-video-playsinline"
+            }
+          ],
+          "valueSet": "v"
+        }
+      ]
+    }
+  ],
+  "globalAttributes": [
+    {
+      "name": "elementtiming",
+      "description": "Reports when the element is painted to PerformanceObserver, under the name given.",
+      "references": [
+        {
+          "name": "Specification",
+          "url": "https://w3c.github.io/element-timing/#dom-element-elementtiming"
+        }
+      ]
+    },
+    {
+      "name": "focusgroup",
+      "description": "Lets the arrow keys move the focus between the elements inside, as in the widget it names.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes"
+        }
+      ]
+    },
+    {
+      "name": "focusgroupstart",
+      "description": "Makes the element the first one the Tab key reaches in its focus group.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes"
+        }
+      ],
+      "valueSet": "v"
+    },
+    {
+      "name": "headingoffset",
+      "description": "Adds a number from 0 to 8 to the level of each heading inside.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/headingoffset"
+        }
+      ]
+    },
+    {
+      "name": "headingreset",
+      "description": "Keeps the heading offsets of the elements around this one from the headings inside.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/headingreset"
+        }
+      ],
+      "valueSet": "v"
+    },
+    {
+      "name": "writingsuggestions",
+      "description": "Sets whether the browser suggests how to go on while the user types.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/writingsuggestions"
+        }
+      ],
+      "values": [
+        {
+          "name": "true"
+        },
+        {
+          "name": "false"
+        }
+      ]
+    }
+  ]
+}

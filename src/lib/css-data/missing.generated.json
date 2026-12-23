@@ -2,346 +2,2903 @@
   "version": 1.1,
   "properties": [
     {
-      "name": "timeline-trigger-exit-range-end",
+      "syntax": "[ none | [ <dashed-ident> <animation-action>+ ]+ ]#",
+      "name": "animation-trigger",
+      "relevance": 50,
+      "browsers": [
+        "E146",
+        "C146",
+        "CA146",
+        "O130"
+      ],
+      "baseline": {
+        "status": "false"
+      },
+      "description": "Specifies the event or condition that triggers the start of an animation.",
       "references": [
         {
           "name": "MDN Reference",
-          "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-exit-range-end"
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/animation-trigger"
+        }
+      ],
+      "values": [
+        {
+          "name": "none",
+          "description": "The associated animation is not a triggered animation."
+        },
+        {
+          "name": "play",
+          "description": "Plays the animation when the trigger fires."
+        },
+        {
+          "name": "play-once",
+          "description": "Sets animation-trigger to play-once. animation-trigger: specifies the event or condition that triggers the start of an animation."
+        },
+        {
+          "name": "play-forwards",
+          "description": "Sets animation-trigger to play-forwards. animation-trigger: specifies the event or condition that triggers the start of an animation."
+        },
+        {
+          "name": "play-backwards",
+          "description": "Sets animation-trigger to play-backwards. animation-trigger: specifies the event or condition that triggers the start of an animation."
+        },
+        {
+          "name": "pause",
+          "description": "Pauses the animation when the trigger fires."
+        },
+        {
+          "name": "reset",
+          "description": "Resets the animation when the trigger fires."
+        },
+        {
+          "name": "replay",
+          "description": "Plays the animation again from the start when the trigger fires."
+        }
+      ]
+    },
+    {
+      "syntax": "auto | first | last",
+      "name": "baseline-source",
+      "relevance": 50,
+      "browsers": [
+        "E111",
+        "FF115",
+        "FFA115",
+        "C111",
+        "CA111",
+        "O97"
+      ],
+      "baseline": {
+        "status": "false"
+      },
+      "description": "Determines the baseline used for text alignment and vertical positioning.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/baseline-source"
         }
       ],
       "values": [
         {
           "name": "auto",
-          "description": "Sets timeline-trigger-exit-range-end to auto; the other keywords are normal, cover, contain, entry.",
-          "references": [
-            {
-              "name": "MDN Reference",
-              "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-exit-range-end"
-            }
-          ]
+          "browsers": [
+            "E111",
+            "FF115",
+            "FFA115",
+            "C111",
+            "CA111",
+            "O97"
+          ],
+          "baseline": {
+            "status": "false"
+          },
+          "description": "Specifies last baseline alignment for inline-block, first baseline alignment for everything else."
         },
         {
-          "name": "normal",
-          "description": "Represents the end of the timeline.",
-          "references": [
-            {
-              "name": "MDN Reference",
-              "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-exit-range-end"
-            }
-          ]
+          "name": "first",
+          "browsers": [
+            "E111",
+            "FF115",
+            "FFA115",
+            "C111",
+            "CA111",
+            "O97"
+          ],
+          "baseline": {
+            "status": "false"
+          },
+          "description": "Specifies first baseline alignment."
         },
         {
-          "name": "cover",
-          "description": "Sets timeline-trigger-exit-range-end to cover; the other keywords are auto, normal, contain, entry.",
-          "references": [
-            {
-              "name": "MDN Reference",
-              "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-exit-range-end"
-            }
-          ]
-        },
-        {
-          "name": "contain",
-          "description": "Sets timeline-trigger-exit-range-end to contain; the other keywords are auto, normal, cover, entry.",
-          "references": [
-            {
-              "name": "MDN Reference",
-              "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-exit-range-end"
-            }
-          ]
-        },
-        {
-          "name": "entry",
-          "description": "Sets timeline-trigger-exit-range-end to entry; the other keywords are auto, normal, cover, contain.",
-          "references": [
-            {
-              "name": "MDN Reference",
-              "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-exit-range-end"
-            }
-          ]
-        },
-        {
-          "name": "exit",
-          "description": "Sets timeline-trigger-exit-range-end to exit; the other keywords are auto, normal, cover, contain.",
-          "references": [
-            {
-              "name": "MDN Reference",
-              "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-exit-range-end"
-            }
-          ]
-        },
-        {
-          "name": "entry-crossing",
-          "description": "Sets timeline-trigger-exit-range-end to entry-crossing; the other keywords are auto, normal, cover, contain.",
-          "references": [
-            {
-              "name": "MDN Reference",
-              "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-exit-range-end"
-            }
-          ]
-        },
-        {
-          "name": "exit-crossing",
-          "description": "Sets timeline-trigger-exit-range-end to exit-crossing; the other keywords are auto, normal, cover, contain.",
-          "references": [
-            {
-              "name": "MDN Reference",
-              "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-exit-range-end"
-            }
-          ]
+          "name": "last",
+          "browsers": [
+            "E111",
+            "FF115",
+            "FFA115",
+            "C111",
+            "CA111",
+            "O97"
+          ],
+          "baseline": {
+            "status": "false"
+          },
+          "description": "Specifies last baseline alignment."
         }
       ]
     },
     {
-      "name": "timeline-trigger-exit-range-start",
+      "syntax": "none | [ <basic-shape> <geometry-box>?]{1,2}",
+      "name": "border-shape",
+      "relevance": 50,
+      "browsers": [
+        "E147",
+        "C147",
+        "CA147",
+        "O131"
+      ],
+      "baseline": {
+        "status": "false"
+      },
+      "description": "The border-shape CSS property defines the shape of an element's border using one or two <basic-shape> values.",
       "references": [
         {
           "name": "MDN Reference",
-          "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-exit-range-start"
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/border-shape"
+        }
+      ]
+    },
+    {
+      "syntax": "auto | manual",
+      "name": "caret-animation",
+      "relevance": 50,
+      "browsers": [
+        "E140",
+        "C140",
+        "CA140",
+        "O124"
+      ],
+      "baseline": {
+        "status": "false"
+      },
+      "description": "Controls whether the text input caret (text cursor) animates.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/caret-animation"
         }
       ],
       "values": [
         {
           "name": "auto",
-          "description": "Sets timeline-trigger-exit-range-start to auto; the other keywords are normal, cover, contain, entry.",
-          "references": [
-            {
-              "name": "MDN Reference",
-              "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-exit-range-start"
-            }
-          ]
+          "browsers": [
+            "E140",
+            "C140",
+            "CA140",
+            "O124"
+          ],
+          "baseline": {
+            "status": "false"
+          },
+          "description": "The caret blinks on and off."
         },
         {
-          "name": "normal",
-          "description": "Represents the start of the timeline.",
-          "references": [
-            {
-              "name": "MDN Reference",
-              "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-exit-range-start"
-            }
-          ]
-        },
-        {
-          "name": "cover",
-          "description": "Sets timeline-trigger-exit-range-start to cover; the other keywords are auto, normal, contain, entry.",
-          "references": [
-            {
-              "name": "MDN Reference",
-              "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-exit-range-start"
-            }
-          ]
-        },
-        {
-          "name": "contain",
-          "description": "Sets timeline-trigger-exit-range-start to contain; the other keywords are auto, normal, cover, entry.",
-          "references": [
-            {
-              "name": "MDN Reference",
-              "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-exit-range-start"
-            }
-          ]
-        },
-        {
-          "name": "entry",
-          "description": "Sets timeline-trigger-exit-range-start to entry; the other keywords are auto, normal, cover, contain.",
-          "references": [
-            {
-              "name": "MDN Reference",
-              "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-exit-range-start"
-            }
-          ]
-        },
-        {
-          "name": "exit",
-          "description": "Sets timeline-trigger-exit-range-start to exit; the other keywords are auto, normal, cover, contain.",
-          "references": [
-            {
-              "name": "MDN Reference",
-              "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-exit-range-start"
-            }
-          ]
-        },
-        {
-          "name": "entry-crossing",
-          "description": "Sets timeline-trigger-exit-range-start to entry-crossing; the other keywords are auto, normal, cover, contain.",
-          "references": [
-            {
-              "name": "MDN Reference",
-              "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-exit-range-start"
-            }
-          ]
-        },
-        {
-          "name": "exit-crossing",
-          "description": "Sets timeline-trigger-exit-range-start to exit-crossing; the other keywords are auto, normal, cover, contain.",
-          "references": [
-            {
-              "name": "MDN Reference",
-              "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-exit-range-start"
-            }
-          ]
+          "name": "manual",
+          "browsers": [
+            "E140",
+            "C140",
+            "CA140",
+            "O124"
+          ],
+          "baseline": {
+            "status": "false"
+          },
+          "description": "The caret does not blink on and off."
         }
       ]
     },
     {
-      "name": "timeline-trigger-range-end",
+      "syntax": "auto | sRGB | linearRGB | <color-interpolation-method>",
+      "name": "color-interpolation",
+      "description": "Sets the color space SVG gradients, animations and blending mix colors in.",
       "references": [
         {
           "name": "MDN Reference",
-          "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-range-end"
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/color-interpolation"
+        }
+      ]
+    },
+    {
+      "syntax": "auto | <length [0,∞]>",
+      "name": "column-height",
+      "relevance": 50,
+      "browsers": [
+        "E145",
+        "C145",
+        "CA145",
+        "O129"
+      ],
+      "baseline": {
+        "status": "false"
+      },
+      "description": "Specifies the height constraint for CSS columns in multi-column layouts.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/column-height"
+        }
+      ],
+      "values": [
+        {
+          "name": "auto",
+          "description": "Sets column-height to auto. column-height: specifies the height constraint for CSS columns in multi-column layouts."
+        }
+      ]
+    },
+    {
+      "syntax": "none | normal | intersection",
+      "name": "column-rule-break",
+      "description": "Sets whether the lines between columns run on where gaps cross, or start and end at each crossing.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/column-rule-break"
+        }
+      ]
+    },
+    {
+      "syntax": "<'column-rule-inset-cap'> [ / <'column-rule-inset-junction'> ]?",
+      "name": "column-rule-inset",
+      "description": "Shortens the lines between columns at their ends, or lengthens them with a negative value.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/column-rule-inset"
+        }
+      ]
+    },
+    {
+      "syntax": "<inset-value> <inset-value>?",
+      "name": "column-rule-inset-cap",
+      "description": "Shortens the lines between columns at the ends that meet no other line, such as the container's edge.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/column-rule-inset-cap"
+        }
+      ]
+    },
+    {
+      "syntax": "<inset-value>",
+      "name": "column-rule-inset-cap-end",
+      "description": "Shortens the lines between columns at an end that meets no other line, such as the container's edge.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/column-rule-inset-cap-end"
+        }
+      ]
+    },
+    {
+      "syntax": "<inset-value>",
+      "name": "column-rule-inset-cap-start",
+      "description": "Shortens the lines between columns at a start that meets no other line, such as the container's edge.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/column-rule-inset-cap-start"
+        }
+      ]
+    },
+    {
+      "syntax": "<inset-value>",
+      "name": "column-rule-inset-end",
+      "description": "Shortens the lines between columns at their end, or lengthens them with a negative value.",
+      "references": [
+        {
+          "name": "Specification",
+          "url": "https://drafts.csswg.org/css-gaps-1/#propdef-column-rule-inset-end"
+        }
+      ]
+    },
+    {
+      "syntax": "<inset-value> <inset-value>?",
+      "name": "column-rule-inset-junction",
+      "description": "Shortens the lines between columns at the ends that meet a crossing line.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/column-rule-inset-junction"
+        }
+      ]
+    },
+    {
+      "syntax": "<inset-value>",
+      "name": "column-rule-inset-junction-end",
+      "description": "Shortens the lines between columns at an end that meets a crossing line.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/column-rule-inset-junction-end"
+        }
+      ]
+    },
+    {
+      "syntax": "<inset-value>",
+      "name": "column-rule-inset-junction-start",
+      "description": "Shortens the lines between columns at a start that meets a crossing line.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/column-rule-inset-junction-start"
+        }
+      ]
+    },
+    {
+      "syntax": "<inset-value>",
+      "name": "column-rule-inset-start",
+      "description": "Shortens the lines between columns at their start, or lengthens them with a negative value.",
+      "references": [
+        {
+          "name": "Specification",
+          "url": "https://drafts.csswg.org/css-gaps-1/#propdef-column-rule-inset-start"
+        }
+      ]
+    },
+    {
+      "syntax": "all | around | between | normal",
+      "name": "column-rule-visibility-items",
+      "description": "Sets whether the lines between columns are drawn beside empty areas: always, or only next to items.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/column-rule-visibility-items"
+        }
+      ]
+    },
+    {
+      "syntax": "auto | nowrap | wrap",
+      "name": "column-wrap",
+      "relevance": 50,
+      "browsers": [
+        "E145",
+        "C145",
+        "CA145",
+        "O129"
+      ],
+      "baseline": {
+        "status": "false"
+      },
+      "description": "Determines whether content wraps between columns in multi-column layouts.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/column-wrap"
+        }
+      ],
+      "values": [
+        {
+          "name": "auto",
+          "browsers": [
+            "E145",
+            "C145",
+            "CA145",
+            "O129"
+          ],
+          "baseline": {
+            "status": "false"
+          },
+          "description": "Sets column-wrap to auto. column-wrap: determines whether content wraps between columns in multi-column layouts."
+        },
+        {
+          "name": "nowrap",
+          "browsers": [
+            "E145",
+            "C145",
+            "CA145",
+            "O129"
+          ],
+          "baseline": {
+            "status": "false"
+          },
+          "description": "Columns overflow in the inline direction."
+        },
+        {
+          "name": "wrap",
+          "browsers": [
+            "E145",
+            "C145",
+            "CA145",
+            "O129"
+          ],
+          "baseline": {
+            "status": "false"
+          },
+          "description": "Overflow columns are placed in a new row in the block direction."
+        }
+      ]
+    },
+    {
+      "syntax": "<'corner-shape'> || <'border-radius'>",
+      "name": "corner",
+      "description": "Sets the shape and the radius of all four corners in one declaration.",
+      "references": [
+        {
+          "name": "Specification",
+          "url": "https://drafts.csswg.org/css-borders/#propdef-corner"
+        }
+      ]
+    },
+    {
+      "syntax": "<'corner-top-shape'> || <'border-top-radius'>",
+      "name": "corner-block-end",
+      "description": "Sets the shape and the radius of both corners at the end of the block direction in one declaration.",
+      "references": [
+        {
+          "name": "Specification",
+          "url": "https://drafts.csswg.org/css-borders/#propdef-corner-block-end"
+        }
+      ]
+    },
+    {
+      "syntax": "<corner-shape-value>{1,2}",
+      "name": "corner-block-end-shape",
+      "relevance": 50,
+      "browsers": [
+        "E139",
+        "C139",
+        "CA139",
+        "O123"
+      ],
+      "baseline": {
+        "status": "false"
+      },
+      "description": "Specifies the shape of corners at the block-end direction within their border-radius area.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/corner-block-end-shape"
+        }
+      ],
+      "values": [
+        {
+          "name": "round",
+          "description": "Rounded: the corner is a circular arc."
+        },
+        {
+          "name": "scoop",
+          "description": "Scooped: the corner is cut inward with a concave arc."
+        },
+        {
+          "name": "bevel",
+          "description": "Bevelled: the corner is cut off by a straight diagonal line."
+        },
+        {
+          "name": "notch",
+          "description": "Notched: the corner is cut inward with a square step."
+        },
+        {
+          "name": "square",
+          "description": "Square: the corner stays a right angle."
+        },
+        {
+          "name": "squircle",
+          "description": "Squircle: a smooth curve between a rounded and a square corner."
+        }
+      ]
+    },
+    {
+      "syntax": "<'corner-top-shape'> || <'border-top-radius'>",
+      "name": "corner-block-start",
+      "description": "Sets the shape and the radius of both corners at the start of the block direction in one declaration.",
+      "references": [
+        {
+          "name": "Specification",
+          "url": "https://drafts.csswg.org/css-borders/#propdef-corner-block-start"
+        }
+      ]
+    },
+    {
+      "syntax": "<corner-shape-value>{1,2}",
+      "name": "corner-block-start-shape",
+      "relevance": 50,
+      "browsers": [
+        "E139",
+        "C139",
+        "CA139",
+        "O123"
+      ],
+      "baseline": {
+        "status": "false"
+      },
+      "description": "Specifies the shape of corners at the block-start direction within their border-radius area.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/corner-block-start-shape"
+        }
+      ],
+      "values": [
+        {
+          "name": "round",
+          "description": "Rounded: the corner is a circular arc."
+        },
+        {
+          "name": "scoop",
+          "description": "Scooped: the corner is cut inward with a concave arc."
+        },
+        {
+          "name": "bevel",
+          "description": "Bevelled: the corner is cut off by a straight diagonal line."
+        },
+        {
+          "name": "notch",
+          "description": "Notched: the corner is cut inward with a square step."
+        },
+        {
+          "name": "square",
+          "description": "Square: the corner stays a right angle."
+        },
+        {
+          "name": "squircle",
+          "description": "Squircle: a smooth curve between a rounded and a square corner."
+        }
+      ]
+    },
+    {
+      "syntax": "<'corner-top-shape'> || <'border-top-radius'>",
+      "name": "corner-bottom",
+      "description": "Sets the shape and the radius of both bottom corners in one declaration.",
+      "references": [
+        {
+          "name": "Specification",
+          "url": "https://drafts.csswg.org/css-borders/#propdef-corner-bottom"
+        }
+      ]
+    },
+    {
+      "syntax": "<'corner-top-left-shape'> || <'border-top-left-radius'>",
+      "name": "corner-bottom-left",
+      "description": "Sets the shape and the radius of the bottom left corner in one declaration.",
+      "references": [
+        {
+          "name": "Specification",
+          "url": "https://drafts.csswg.org/css-borders/#propdef-corner-bottom-left"
+        }
+      ]
+    },
+    {
+      "syntax": "<corner-shape-value>",
+      "name": "corner-bottom-left-shape",
+      "relevance": 50,
+      "browsers": [
+        "E139",
+        "C139",
+        "CA139",
+        "O123"
+      ],
+      "baseline": {
+        "status": "false"
+      },
+      "description": "Specifies the shape of a box's bottom-left corner, within its border-radius area.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/corner-bottom-left-shape"
+        }
+      ],
+      "values": [
+        {
+          "name": "round",
+          "description": "Rounded: the corner is a circular arc."
+        },
+        {
+          "name": "scoop",
+          "description": "Scooped: the corner is cut inward with a concave arc."
+        },
+        {
+          "name": "bevel",
+          "description": "Bevelled: the corner is cut off by a straight diagonal line."
+        },
+        {
+          "name": "notch",
+          "description": "Notched: the corner is cut inward with a square step."
+        },
+        {
+          "name": "square",
+          "description": "Square: the corner stays a right angle."
+        },
+        {
+          "name": "squircle",
+          "description": "Squircle: a smooth curve between a rounded and a square corner."
+        }
+      ]
+    },
+    {
+      "syntax": "<'corner-top-left-shape'> || <'border-top-left-radius'>",
+      "name": "corner-bottom-right",
+      "description": "Sets the shape and the radius of the bottom right corner in one declaration.",
+      "references": [
+        {
+          "name": "Specification",
+          "url": "https://drafts.csswg.org/css-borders/#propdef-corner-bottom-right"
+        }
+      ]
+    },
+    {
+      "syntax": "<corner-shape-value>",
+      "name": "corner-bottom-right-shape",
+      "relevance": 50,
+      "browsers": [
+        "E139",
+        "C139",
+        "CA139",
+        "O123"
+      ],
+      "baseline": {
+        "status": "false"
+      },
+      "description": "Specifies the shape of a box's bottom-right corner, within its border-radius area.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/corner-bottom-right-shape"
+        }
+      ],
+      "values": [
+        {
+          "name": "round",
+          "description": "Rounded: the corner is a circular arc."
+        },
+        {
+          "name": "scoop",
+          "description": "Scooped: the corner is cut inward with a concave arc."
+        },
+        {
+          "name": "bevel",
+          "description": "Bevelled: the corner is cut off by a straight diagonal line."
+        },
+        {
+          "name": "notch",
+          "description": "Notched: the corner is cut inward with a square step."
+        },
+        {
+          "name": "square",
+          "description": "Square: the corner stays a right angle."
+        },
+        {
+          "name": "squircle",
+          "description": "Squircle: a smooth curve between a rounded and a square corner."
+        }
+      ]
+    },
+    {
+      "syntax": "<corner-shape-value>{1,2}",
+      "name": "corner-bottom-shape",
+      "relevance": 50,
+      "browsers": [
+        "E139",
+        "C139",
+        "CA139",
+        "O123"
+      ],
+      "baseline": {
+        "status": "false"
+      },
+      "description": "Specifies the shape of both corners on a box's bottom edge, within their border-radius area.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/corner-bottom-shape"
+        }
+      ],
+      "values": [
+        {
+          "name": "round",
+          "description": "Rounded: the corner is a circular arc."
+        },
+        {
+          "name": "scoop",
+          "description": "Scooped: the corner is cut inward with a concave arc."
+        },
+        {
+          "name": "bevel",
+          "description": "Bevelled: the corner is cut off by a straight diagonal line."
+        },
+        {
+          "name": "notch",
+          "description": "Notched: the corner is cut inward with a square step."
+        },
+        {
+          "name": "square",
+          "description": "Square: the corner stays a right angle."
+        },
+        {
+          "name": "squircle",
+          "description": "Squircle: a smooth curve between a rounded and a square corner."
+        }
+      ]
+    },
+    {
+      "syntax": "<'corner-top-left-shape'> || <'border-top-left-radius'>",
+      "name": "corner-end-end",
+      "description": "Sets the shape and the radius of the corner at the end of the block and of the inline direction in one declaration.",
+      "references": [
+        {
+          "name": "Specification",
+          "url": "https://drafts.csswg.org/css-borders/#propdef-corner-end-end"
+        }
+      ]
+    },
+    {
+      "syntax": "<corner-shape-value>",
+      "name": "corner-end-end-shape",
+      "relevance": 50,
+      "browsers": [
+        "E139",
+        "C139",
+        "CA139",
+        "O123"
+      ],
+      "baseline": {
+        "status": "false"
+      },
+      "description": "Specifies the shape of a box's block-end and inline-end corner, within its border-radius area.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/corner-end-end-shape"
+        }
+      ],
+      "values": [
+        {
+          "name": "round",
+          "description": "Rounded: the corner is a circular arc."
+        },
+        {
+          "name": "scoop",
+          "description": "Scooped: the corner is cut inward with a concave arc."
+        },
+        {
+          "name": "bevel",
+          "description": "Bevelled: the corner is cut off by a straight diagonal line."
+        },
+        {
+          "name": "notch",
+          "description": "Notched: the corner is cut inward with a square step."
+        },
+        {
+          "name": "square",
+          "description": "Square: the corner stays a right angle."
+        },
+        {
+          "name": "squircle",
+          "description": "Squircle: a smooth curve between a rounded and a square corner."
+        }
+      ]
+    },
+    {
+      "syntax": "<'corner-top-left-shape'> || <'border-top-left-radius'>",
+      "name": "corner-end-start",
+      "description": "Sets the shape and the radius of the corner at the end of the block and the start of the inline direction in one declaration.",
+      "references": [
+        {
+          "name": "Specification",
+          "url": "https://drafts.csswg.org/css-borders/#propdef-corner-end-start"
+        }
+      ]
+    },
+    {
+      "syntax": "<corner-shape-value>",
+      "name": "corner-end-start-shape",
+      "relevance": 50,
+      "browsers": [
+        "E139",
+        "C139",
+        "CA139",
+        "O123"
+      ],
+      "baseline": {
+        "status": "false"
+      },
+      "description": "Specifies the shape of a box's block-end and inline-start corner, within its border-radius area.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/corner-end-start-shape"
+        }
+      ],
+      "values": [
+        {
+          "name": "round",
+          "description": "Rounded: the corner is a circular arc."
+        },
+        {
+          "name": "scoop",
+          "description": "Scooped: the corner is cut inward with a concave arc."
+        },
+        {
+          "name": "bevel",
+          "description": "Bevelled: the corner is cut off by a straight diagonal line."
+        },
+        {
+          "name": "notch",
+          "description": "Notched: the corner is cut inward with a square step."
+        },
+        {
+          "name": "square",
+          "description": "Square: the corner stays a right angle."
+        },
+        {
+          "name": "squircle",
+          "description": "Squircle: a smooth curve between a rounded and a square corner."
+        }
+      ]
+    },
+    {
+      "syntax": "<'corner-top-shape'> || <'border-top-radius'>",
+      "name": "corner-inline-end",
+      "description": "Sets the shape and the radius of both corners at the end of the inline direction in one declaration.",
+      "references": [
+        {
+          "name": "Specification",
+          "url": "https://drafts.csswg.org/css-borders/#propdef-corner-inline-end"
+        }
+      ]
+    },
+    {
+      "syntax": "<corner-shape-value>{1,2}",
+      "name": "corner-inline-end-shape",
+      "relevance": 50,
+      "browsers": [
+        "E139",
+        "C139",
+        "CA139",
+        "O123"
+      ],
+      "baseline": {
+        "status": "false"
+      },
+      "description": "Specifies the shape of both corners on a box's inline-end edge, within their border-radius area.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/corner-inline-end-shape"
+        }
+      ],
+      "values": [
+        {
+          "name": "round",
+          "description": "Rounded: the corner is a circular arc."
+        },
+        {
+          "name": "scoop",
+          "description": "Scooped: the corner is cut inward with a concave arc."
+        },
+        {
+          "name": "bevel",
+          "description": "Bevelled: the corner is cut off by a straight diagonal line."
+        },
+        {
+          "name": "notch",
+          "description": "Notched: the corner is cut inward with a square step."
+        },
+        {
+          "name": "square",
+          "description": "Square: the corner stays a right angle."
+        },
+        {
+          "name": "squircle",
+          "description": "Squircle: a smooth curve between a rounded and a square corner."
+        }
+      ]
+    },
+    {
+      "syntax": "<'corner-top-shape'> || <'border-top-radius'>",
+      "name": "corner-inline-start",
+      "description": "Sets the shape and the radius of both corners at the start of the inline direction in one declaration.",
+      "references": [
+        {
+          "name": "Specification",
+          "url": "https://drafts.csswg.org/css-borders/#propdef-corner-inline-start"
+        }
+      ]
+    },
+    {
+      "syntax": "<corner-shape-value>{1,2}",
+      "name": "corner-inline-start-shape",
+      "relevance": 50,
+      "browsers": [
+        "E139",
+        "C139",
+        "CA139",
+        "O123"
+      ],
+      "baseline": {
+        "status": "false"
+      },
+      "description": "Specifies the shape of both corners on a box's inline-start edge, within their border-radius area.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/corner-inline-start-shape"
+        }
+      ],
+      "values": [
+        {
+          "name": "round",
+          "description": "Rounded: the corner is a circular arc."
+        },
+        {
+          "name": "scoop",
+          "description": "Scooped: the corner is cut inward with a concave arc."
+        },
+        {
+          "name": "bevel",
+          "description": "Bevelled: the corner is cut off by a straight diagonal line."
+        },
+        {
+          "name": "notch",
+          "description": "Notched: the corner is cut inward with a square step."
+        },
+        {
+          "name": "square",
+          "description": "Square: the corner stays a right angle."
+        },
+        {
+          "name": "squircle",
+          "description": "Squircle: a smooth curve between a rounded and a square corner."
+        }
+      ]
+    },
+    {
+      "syntax": "<'corner-top-shape'> || <'border-top-radius'>",
+      "name": "corner-left",
+      "description": "Sets the shape and the radius of both left corners in one declaration.",
+      "references": [
+        {
+          "name": "Specification",
+          "url": "https://drafts.csswg.org/css-borders/#propdef-corner-left"
+        }
+      ]
+    },
+    {
+      "syntax": "<corner-shape-value>{1,2}",
+      "name": "corner-left-shape",
+      "relevance": 50,
+      "browsers": [
+        "E139",
+        "C139",
+        "CA139",
+        "O123"
+      ],
+      "baseline": {
+        "status": "false"
+      },
+      "description": "Specifies the shape of both corners on a box's left-hand edge, within their border-radius area.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/corner-left-shape"
+        }
+      ],
+      "values": [
+        {
+          "name": "round",
+          "description": "Rounded: the corner is a circular arc."
+        },
+        {
+          "name": "scoop",
+          "description": "Scooped: the corner is cut inward with a concave arc."
+        },
+        {
+          "name": "bevel",
+          "description": "Bevelled: the corner is cut off by a straight diagonal line."
+        },
+        {
+          "name": "notch",
+          "description": "Notched: the corner is cut inward with a square step."
+        },
+        {
+          "name": "square",
+          "description": "Square: the corner stays a right angle."
+        },
+        {
+          "name": "squircle",
+          "description": "Squircle: a smooth curve between a rounded and a square corner."
+        }
+      ]
+    },
+    {
+      "syntax": "<'corner-top-shape'> || <'border-top-radius'>",
+      "name": "corner-right",
+      "description": "Sets the shape and the radius of both right corners in one declaration.",
+      "references": [
+        {
+          "name": "Specification",
+          "url": "https://drafts.csswg.org/css-borders/#propdef-corner-right"
+        }
+      ]
+    },
+    {
+      "syntax": "<corner-shape-value>{1,2}",
+      "name": "corner-right-shape",
+      "relevance": 50,
+      "browsers": [
+        "E139",
+        "C139",
+        "CA139",
+        "O123"
+      ],
+      "baseline": {
+        "status": "false"
+      },
+      "description": "Specifies the shape of both corners on a box's right-hand edge, within their border-radius area.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/corner-right-shape"
+        }
+      ],
+      "values": [
+        {
+          "name": "round",
+          "description": "Rounded: the corner is a circular arc."
+        },
+        {
+          "name": "scoop",
+          "description": "Scooped: the corner is cut inward with a concave arc."
+        },
+        {
+          "name": "bevel",
+          "description": "Bevelled: the corner is cut off by a straight diagonal line."
+        },
+        {
+          "name": "notch",
+          "description": "Notched: the corner is cut inward with a square step."
+        },
+        {
+          "name": "square",
+          "description": "Square: the corner stays a right angle."
+        },
+        {
+          "name": "squircle",
+          "description": "Squircle: a smooth curve between a rounded and a square corner."
+        }
+      ]
+    },
+    {
+      "syntax": "<corner-shape-value>{1,4}",
+      "name": "corner-shape",
+      "relevance": 50,
+      "browsers": [
+        "E139",
+        "C139",
+        "CA139",
+        "O123"
+      ],
+      "baseline": {
+        "status": "false"
+      },
+      "description": "Modifies the shape of rounded corners created by the border-radius property and its associated longhands.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/corner-shape"
+        }
+      ],
+      "values": [
+        {
+          "name": "round",
+          "description": "Rounded: the corner is a circular arc."
+        },
+        {
+          "name": "scoop",
+          "description": "Scooped: the corner is cut inward with a concave arc."
+        },
+        {
+          "name": "bevel",
+          "description": "Bevelled: the corner is cut off by a straight diagonal line."
+        },
+        {
+          "name": "notch",
+          "description": "Notched: the corner is cut inward with a square step."
+        },
+        {
+          "name": "square",
+          "description": "Square: the corner stays a right angle."
+        },
+        {
+          "name": "squircle",
+          "description": "Squircle: a smooth curve between a rounded and a square corner."
+        }
+      ]
+    },
+    {
+      "syntax": "<'corner-top-left-shape'> || <'border-top-left-radius'>",
+      "name": "corner-start-end",
+      "description": "Sets the shape and the radius of the corner at the start of the block and the end of the inline direction in one declaration.",
+      "references": [
+        {
+          "name": "Specification",
+          "url": "https://drafts.csswg.org/css-borders/#propdef-corner-start-end"
+        }
+      ]
+    },
+    {
+      "syntax": "<corner-shape-value>",
+      "name": "corner-start-end-shape",
+      "relevance": 50,
+      "browsers": [
+        "E139",
+        "C139",
+        "CA139",
+        "O123"
+      ],
+      "baseline": {
+        "status": "false"
+      },
+      "description": "Specifies the shape of a box's block-start and inline-end corner, within its border-radius area.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/corner-start-end-shape"
+        }
+      ],
+      "values": [
+        {
+          "name": "round",
+          "description": "Rounded: the corner is a circular arc."
+        },
+        {
+          "name": "scoop",
+          "description": "Scooped: the corner is cut inward with a concave arc."
+        },
+        {
+          "name": "bevel",
+          "description": "Bevelled: the corner is cut off by a straight diagonal line."
+        },
+        {
+          "name": "notch",
+          "description": "Notched: the corner is cut inward with a square step."
+        },
+        {
+          "name": "square",
+          "description": "Square: the corner stays a right angle."
+        },
+        {
+          "name": "squircle",
+          "description": "Squircle: a smooth curve between a rounded and a square corner."
+        }
+      ]
+    },
+    {
+      "syntax": "<'corner-top-left-shape'> || <'border-top-left-radius'>",
+      "name": "corner-start-start",
+      "description": "Sets the shape and the radius of the corner at the start of the block and of the inline direction in one declaration.",
+      "references": [
+        {
+          "name": "Specification",
+          "url": "https://drafts.csswg.org/css-borders/#propdef-corner-start-start"
+        }
+      ]
+    },
+    {
+      "syntax": "<corner-shape-value>",
+      "name": "corner-start-start-shape",
+      "relevance": 50,
+      "browsers": [
+        "E139",
+        "C139",
+        "CA139",
+        "O123"
+      ],
+      "baseline": {
+        "status": "false"
+      },
+      "description": "Specifies the shape of a box's block-start and inline-start corner, within its border-radius area.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/corner-start-start-shape"
+        }
+      ],
+      "values": [
+        {
+          "name": "round",
+          "description": "Rounded: the corner is a circular arc."
+        },
+        {
+          "name": "scoop",
+          "description": "Scooped: the corner is cut inward with a concave arc."
+        },
+        {
+          "name": "bevel",
+          "description": "Bevelled: the corner is cut off by a straight diagonal line."
+        },
+        {
+          "name": "notch",
+          "description": "Notched: the corner is cut inward with a square step."
+        },
+        {
+          "name": "square",
+          "description": "Square: the corner stays a right angle."
+        },
+        {
+          "name": "squircle",
+          "description": "Squircle: a smooth curve between a rounded and a square corner."
+        }
+      ]
+    },
+    {
+      "syntax": "<'corner-top-shape'> || <'border-top-radius'>",
+      "name": "corner-top",
+      "description": "Sets the shape and the radius of both top corners in one declaration.",
+      "references": [
+        {
+          "name": "Specification",
+          "url": "https://drafts.csswg.org/css-borders/#propdef-corner-top"
+        }
+      ]
+    },
+    {
+      "syntax": "<'corner-top-left-shape'> || <'border-top-left-radius'>",
+      "name": "corner-top-left",
+      "description": "Sets the shape and the radius of the top left corner in one declaration.",
+      "references": [
+        {
+          "name": "Specification",
+          "url": "https://drafts.csswg.org/css-borders/#propdef-corner-top-left"
+        }
+      ]
+    },
+    {
+      "syntax": "<corner-shape-value>",
+      "name": "corner-top-left-shape",
+      "relevance": 50,
+      "browsers": [
+        "E139",
+        "C139",
+        "CA139",
+        "O123"
+      ],
+      "baseline": {
+        "status": "false"
+      },
+      "description": "Specifies the shape of a box's top-left corner, within its border-radius area.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/corner-top-left-shape"
+        }
+      ],
+      "values": [
+        {
+          "name": "round",
+          "description": "Rounded: the corner is a circular arc."
+        },
+        {
+          "name": "scoop",
+          "description": "Scooped: the corner is cut inward with a concave arc."
+        },
+        {
+          "name": "bevel",
+          "description": "Bevelled: the corner is cut off by a straight diagonal line."
+        },
+        {
+          "name": "notch",
+          "description": "Notched: the corner is cut inward with a square step."
+        },
+        {
+          "name": "square",
+          "description": "Square: the corner stays a right angle."
+        },
+        {
+          "name": "squircle",
+          "description": "Squircle: a smooth curve between a rounded and a square corner."
+        }
+      ]
+    },
+    {
+      "syntax": "<'corner-top-left-shape'> || <'border-top-left-radius'>",
+      "name": "corner-top-right",
+      "description": "Sets the shape and the radius of the top right corner in one declaration.",
+      "references": [
+        {
+          "name": "Specification",
+          "url": "https://drafts.csswg.org/css-borders/#propdef-corner-top-right"
+        }
+      ]
+    },
+    {
+      "syntax": "<corner-shape-value>",
+      "name": "corner-top-right-shape",
+      "relevance": 50,
+      "browsers": [
+        "E139",
+        "C139",
+        "CA139",
+        "O123"
+      ],
+      "baseline": {
+        "status": "false"
+      },
+      "description": "Specifies the shape of a box's top-right corner, within its border-radius area.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/corner-top-right-shape"
+        }
+      ],
+      "values": [
+        {
+          "name": "round",
+          "description": "Rounded: the corner is a circular arc."
+        },
+        {
+          "name": "scoop",
+          "description": "Scooped: the corner is cut inward with a concave arc."
+        },
+        {
+          "name": "bevel",
+          "description": "Bevelled: the corner is cut off by a straight diagonal line."
+        },
+        {
+          "name": "notch",
+          "description": "Notched: the corner is cut inward with a square step."
+        },
+        {
+          "name": "square",
+          "description": "Square: the corner stays a right angle."
+        },
+        {
+          "name": "squircle",
+          "description": "Squircle: a smooth curve between a rounded and a square corner."
+        }
+      ]
+    },
+    {
+      "syntax": "<corner-shape-value>{1,2}",
+      "name": "corner-top-shape",
+      "relevance": 50,
+      "browsers": [
+        "E139",
+        "C139",
+        "CA139",
+        "O123"
+      ],
+      "baseline": {
+        "status": "false"
+      },
+      "description": "Specifies the shape of both corners on a box's top edge, within their border-radius area.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/corner-top-shape"
+        }
+      ],
+      "values": [
+        {
+          "name": "round",
+          "description": "Rounded: the corner is a circular arc."
+        },
+        {
+          "name": "scoop",
+          "description": "Scooped: the corner is cut inward with a concave arc."
+        },
+        {
+          "name": "bevel",
+          "description": "Bevelled: the corner is cut off by a straight diagonal line."
+        },
+        {
+          "name": "notch",
+          "description": "Notched: the corner is cut inward with a square step."
+        },
+        {
+          "name": "square",
+          "description": "Square: the corner stays a right angle."
+        },
+        {
+          "name": "squircle",
+          "description": "Squircle: a smooth curve between a rounded and a square corner."
+        }
+      ]
+    },
+    {
+      "syntax": "standard | no-limit | constrained | <dynamic-range-limit-mix()>",
+      "name": "dynamic-range-limit",
+      "relevance": 50,
+      "browsers": [
+        "E136",
+        "S26",
+        "SM26",
+        "C136",
+        "CA136",
+        "O121"
+      ],
+      "baseline": {
+        "status": "false"
+      },
+      "description": "Specifies the maximum luminance allowed for High Dynamic Range (HDR) content.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/dynamic-range-limit"
+        }
+      ],
+      "values": [
+        {
+          "name": "standard",
+          "description": "Specifies the maximum luminance as High Dynamic Range (HDR) reference white, which is the CSS color white."
+        },
+        {
+          "name": "no-limit",
+          "description": "Specifies the maximum luminance as much greater than that of HDR reference white."
+        },
+        {
+          "name": "constrained",
+          "description": "Specifies the maximum luminance as somewhat greater than that of HDR reference white, such that a mix of Standard Dynamic Range (SDR) and HDR content can be comfortably viewed together."
+        }
+      ]
+    },
+    {
+      "syntax": "normal | <length-percentage [0,∞]> | infinite",
+      "name": "fit-tolerance",
+      "description": "Sets how close in length two tracks count as equal, so grid lanes fill them in order.",
+      "references": [
+        {
+          "name": "Specification",
+          "url": "https://drafts.csswg.org/css-grid-3/#propdef-fit-tolerance"
+        }
+      ]
+    },
+    {
+      "syntax": "<integer [1,∞]>",
+      "name": "flex-line-count",
+      "relevance": 50,
+      "description": "The flex-line-count CSS property sets the minimum number of lines over which flex items are balanced when flex-wrap or flex-flow includes the balance keyword.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/flex-line-count"
+        }
+      ]
+    },
+    {
+      "syntax": "normal | <percentage [0,∞]> | ultra-condensed | extra-condensed | condensed | semi-condensed | semi-expanded | expanded | extra-expanded | ultra-expanded",
+      "name": "font-width",
+      "status": "experimental",
+      "relevance": 50,
+      "browsers": [
+        "S18.4"
+      ],
+      "baseline": {
+        "status": "false"
+      },
+      "description": "Controls the width variant of font selection, such as condensed or expanded.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/font-width"
         }
       ],
       "values": [
         {
           "name": "normal",
-          "description": "Represents the end of the timeline.",
-          "references": [
-            {
-              "name": "MDN Reference",
-              "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-range-end"
-            }
-          ]
+          "description": "Specifies a normally condensed font face."
         },
         {
-          "name": "cover",
-          "description": "Sets timeline-trigger-range-end to cover; the other keywords are normal, contain, entry, exit.",
-          "references": [
-            {
-              "name": "MDN Reference",
-              "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-range-end"
-            }
-          ]
+          "name": "ultra-condensed",
+          "description": "Specifies a more condensed font face than normal, with ultra-condensed being the most condensed."
         },
         {
-          "name": "contain",
-          "description": "Sets timeline-trigger-range-end to contain; the other keywords are normal, cover, entry, exit.",
-          "references": [
-            {
-              "name": "MDN Reference",
-              "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-range-end"
-            }
-          ]
+          "name": "extra-condensed",
+          "description": "Specifies a more condensed font face than normal, with ultra-condensed being the most condensed."
         },
         {
-          "name": "entry",
-          "description": "Sets timeline-trigger-range-end to entry; the other keywords are normal, cover, contain, exit.",
-          "references": [
-            {
-              "name": "MDN Reference",
-              "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-range-end"
-            }
-          ]
+          "name": "condensed",
+          "description": "Specifies a more condensed font face than normal, with ultra-condensed being the most condensed."
         },
         {
-          "name": "exit",
-          "description": "Sets timeline-trigger-range-end to exit; the other keywords are normal, cover, contain, entry.",
-          "references": [
-            {
-              "name": "MDN Reference",
-              "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-range-end"
-            }
-          ]
+          "name": "semi-condensed",
+          "description": "Specifies a more condensed font face than normal, with ultra-condensed being the most condensed."
         },
         {
-          "name": "entry-crossing",
-          "description": "Sets timeline-trigger-range-end to entry-crossing; the other keywords are normal, cover, contain, entry.",
-          "references": [
-            {
-              "name": "MDN Reference",
-              "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-range-end"
-            }
-          ]
+          "name": "semi-expanded",
+          "description": "Specifies a more expanded font face than normal, with ultra-expanded being the most expanded."
         },
         {
-          "name": "exit-crossing",
-          "description": "Sets timeline-trigger-range-end to exit-crossing; the other keywords are normal, cover, contain, entry.",
-          "references": [
-            {
-              "name": "MDN Reference",
-              "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-range-end"
-            }
-          ]
+          "name": "expanded",
+          "description": "Specifies a more expanded font face than normal, with ultra-expanded being the most expanded."
+        },
+        {
+          "name": "extra-expanded",
+          "description": "Specifies a more expanded font face than normal, with ultra-expanded being the most expanded."
+        },
+        {
+          "name": "ultra-expanded",
+          "description": "Specifies a more expanded font face than normal, with ultra-expanded being the most expanded."
         }
       ]
     },
     {
-      "name": "timeline-trigger-range-start",
+      "syntax": "auto | content-width | content-height | content-block-size | content-inline-size",
+      "name": "frame-sizing",
+      "relevance": 50,
+      "description": "The frame-sizing CSS property allows an <iframe> element to match the horizontal or vertical layout size of its embedded document, provided that document opts in to sharing its size.",
       "references": [
         {
           "name": "MDN Reference",
-          "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-range-start"
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/frame-sizing"
+        }
+      ],
+      "values": [
+        {
+          "name": "auto",
+          "description": "Sets frame-sizing to auto. This property allows an <iframe> element to match the horizontal or vertical layout size of its embedded document, provided that document opts in to sharing its size."
+        },
+        {
+          "name": "content-width",
+          "description": "Sets frame-sizing to content-width. This property allows an <iframe> element to match the horizontal or vertical layout size of its embedded document, provided that document opts in to sharing its size."
+        },
+        {
+          "name": "content-height",
+          "description": "Sets frame-sizing to content-height. This property allows an <iframe> element to match the horizontal or vertical layout size of its embedded document, provided that document opts in to sharing its size."
+        },
+        {
+          "name": "content-block-size",
+          "description": "Sets frame-sizing to content-block-size. This property allows an <iframe> element to match the horizontal or vertical layout size of its embedded document, provided that document opts in to sharing its size."
+        },
+        {
+          "name": "content-inline-size",
+          "description": "Sets frame-sizing to content-inline-size. This property allows an <iframe> element to match the horizontal or vertical layout size of its embedded document, provided that document opts in to sharing its size."
+        }
+      ]
+    },
+    {
+      "syntax": "no-limit | <integer [0,∞]>",
+      "name": "hyphenate-limit-lines",
+      "description": "Sets how many lines in a row may end in a hyphen.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/hyphenate-limit-lines"
+        }
+      ]
+    },
+    {
+      "syntax": "auto | inert",
+      "name": "interactivity",
+      "relevance": 50,
+      "browsers": [
+        "E135",
+        "C135",
+        "CA135",
+        "O120"
+      ],
+      "baseline": {
+        "status": "false"
+      },
+      "description": "Specifies whether an element and its descendant nodes are set to be inert.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/interactivity"
+        }
+      ],
+      "values": [
+        {
+          "name": "auto",
+          "browsers": [
+            "E135",
+            "C135",
+            "CA135",
+            "O120"
+          ],
+          "baseline": {
+            "status": "false"
+          },
+          "description": "Selected elements are in their default state in terms of inertness."
+        },
+        {
+          "name": "inert",
+          "browsers": [
+            "E135",
+            "C135",
+            "CA135",
+            "O120"
+          ],
+          "baseline": {
+            "status": "false"
+          },
+          "description": "Selected elements and their descendants are inert."
+        }
+      ]
+    },
+    {
+      "syntax": "<'interest-delay-start'>{1,2}",
+      "name": "interest-delay",
+      "relevance": 50,
+      "browsers": [
+        "E142",
+        "C142",
+        "CA142",
+        "O126"
+      ],
+      "baseline": {
+        "status": "false"
+      },
+      "description": "Specifies a delay before an element becomes the target of user interest signals.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/interest-delay"
+        }
+      ]
+    },
+    {
+      "syntax": "normal | <time>",
+      "name": "interest-delay-end",
+      "relevance": 50,
+      "browsers": [
+        "E142",
+        "C142",
+        "CA142",
+        "O126"
+      ],
+      "baseline": {
+        "status": "false"
+      },
+      "description": "Specifies the end time of a delay period for user interest signals.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/interest-delay-end"
         }
       ],
       "values": [
         {
           "name": "normal",
-          "description": "Represents the start of the timeline.",
-          "references": [
-            {
-              "name": "MDN Reference",
-              "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-range-start"
-            }
-          ]
+          "description": "Sets the delay to the browser's default delay."
+        }
+      ]
+    },
+    {
+      "syntax": "normal | <time>",
+      "name": "interest-delay-start",
+      "relevance": 50,
+      "browsers": [
+        "E142",
+        "C142",
+        "CA142",
+        "O126"
+      ],
+      "baseline": {
+        "status": "false"
+      },
+      "description": "Specifies the start time of a delay period for user interest signals.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/interest-delay-start"
+        }
+      ],
+      "values": [
+        {
+          "name": "normal",
+          "description": "Sets the delay to the browser's default delay."
+        }
+      ]
+    },
+    {
+      "syntax": "none | <param()>#",
+      "name": "link-parameters",
+      "status": "experimental",
+      "relevance": 50,
+      "description": "The link-parameters CSS property passes values to external resources, such as SVG images, for use by the env() CSS function.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/link-parameters"
+        }
+      ]
+    },
+    {
+      "syntax": "none | clamp | add",
+      "name": "page-margin-safety",
+      "atRule": "@page",
+      "relevance": 50,
+      "description": "Sets whether page margins keep the content inside the area a printer can print.",
+      "references": [
+        {
+          "name": "Specification",
+          "url": "https://drafts.csswg.org/css-page-3/#descdef-page-page-margin-safety"
+        }
+      ],
+      "values": [
+        {
+          "name": "none",
+          "description": "Sets page-margin-safety to none; the other keywords are clamp, add."
         },
         {
-          "name": "cover",
-          "description": "Sets timeline-trigger-range-start to cover; the other keywords are normal, contain, entry, exit.",
-          "references": [
-            {
-              "name": "MDN Reference",
-              "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-range-start"
-            }
-          ]
+          "name": "clamp",
+          "description": "Sets page-margin-safety to clamp; the other keywords are none, add."
         },
         {
-          "name": "contain",
-          "description": "Sets timeline-trigger-range-start to contain; the other keywords are normal, cover, entry, exit.",
-          "references": [
-            {
-              "name": "MDN Reference",
-              "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-range-start"
-            }
-          ]
+          "name": "add",
+          "description": "Sets page-margin-safety to add; the other keywords are none, clamp."
+        }
+      ]
+    },
+    {
+      "syntax": "none | <length> [0,∞]",
+      "name": "path-length",
+      "relevance": 50,
+      "description": "The path-length CSS property specifies an author-defined total path length for SVG shapes. Path calculations, including text placement and stroke operations, are scaled relative to this length.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/path-length"
+        }
+      ]
+    },
+    {
+      "syntax": "normal | source-order | flex-visual | flex-flow | grid-rows | grid-columns | grid-order",
+      "name": "reading-flow",
+      "relevance": 50,
+      "browsers": [
+        "E137",
+        "C137",
+        "CA137",
+        "O121"
+      ],
+      "baseline": {
+        "status": "false"
+      },
+      "description": "Enables modifying the reading order of child elements of a block, flex, or grid layout.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/reading-flow"
+        }
+      ],
+      "values": [
+        {
+          "name": "normal",
+          "browsers": [
+            "E137",
+            "C137",
+            "CA137",
+            "O121"
+          ],
+          "baseline": {
+            "status": "false"
+          },
+          "description": "Sets reading-flow to normal. reading-flow: enables modifying the reading order of child elements of a block, flex, or grid layout."
         },
         {
-          "name": "entry",
-          "description": "Sets timeline-trigger-range-start to entry; the other keywords are normal, cover, contain, exit.",
-          "references": [
-            {
-              "name": "MDN Reference",
-              "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-range-start"
-            }
-          ]
+          "name": "source-order",
+          "browsers": [
+            "E137",
+            "C137",
+            "CA137",
+            "O121"
+          ],
+          "baseline": {
+            "status": "false"
+          },
+          "description": "Affects grid, flex, and block containers."
         },
         {
-          "name": "exit",
-          "description": "Sets timeline-trigger-range-start to exit; the other keywords are normal, cover, contain, entry.",
-          "references": [
-            {
-              "name": "MDN Reference",
-              "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-range-start"
-            }
-          ]
+          "name": "flex-visual",
+          "browsers": [
+            "E137",
+            "C137",
+            "CA137",
+            "O121"
+          ],
+          "baseline": {
+            "status": "false"
+          },
+          "description": "Only affects flex containers."
         },
         {
-          "name": "entry-crossing",
-          "description": "Sets timeline-trigger-range-start to entry-crossing; the other keywords are normal, cover, contain, entry.",
-          "references": [
-            {
-              "name": "MDN Reference",
-              "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-range-start"
-            }
-          ]
+          "name": "flex-flow",
+          "browsers": [
+            "E137",
+            "C137",
+            "CA137",
+            "O121"
+          ],
+          "baseline": {
+            "status": "false"
+          },
+          "description": "Only affects flex containers."
         },
         {
-          "name": "exit-crossing",
-          "description": "Sets timeline-trigger-range-start to exit-crossing; the other keywords are normal, cover, contain, entry.",
-          "references": [
-            {
-              "name": "MDN Reference",
-              "url": "https://developer.mozilla.org/docs/Web/CSS/timeline-trigger-range-start"
-            }
-          ]
+          "name": "grid-rows",
+          "browsers": [
+            "E137",
+            "C137",
+            "CA137",
+            "O121"
+          ],
+          "baseline": {
+            "status": "false"
+          },
+          "description": "Only affects grid containers."
+        },
+        {
+          "name": "grid-columns",
+          "browsers": [
+            "E137",
+            "C137",
+            "CA137",
+            "O121"
+          ],
+          "baseline": {
+            "status": "false"
+          },
+          "description": "Only affects grid containers."
+        },
+        {
+          "name": "grid-order",
+          "browsers": [
+            "E137",
+            "C137",
+            "CA137",
+            "O121"
+          ],
+          "baseline": {
+            "status": "false"
+          },
+          "description": "Only affects grid containers. if the order property is applied to any of the container's children, the reading order follows the modified item order."
+        }
+      ]
+    },
+    {
+      "syntax": "<integer>",
+      "name": "reading-order",
+      "relevance": 50,
+      "browsers": [
+        "E137",
+        "C137",
+        "CA137",
+        "O121"
+      ],
+      "baseline": {
+        "status": "false"
+      },
+      "description": "Enables changing the order in which a child of a reading flow container is read relative to its element siblings.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/reading-order"
+        }
+      ]
+    },
+    {
+      "syntax": "<gap-rule-list> | <gap-auto-rule-list>",
+      "name": "row-rule",
+      "description": "Draws the lines between rows: their width, style and color.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/row-rule"
+        }
+      ]
+    },
+    {
+      "syntax": "none | normal | intersection",
+      "name": "row-rule-break",
+      "description": "Sets whether the lines between rows run on where gaps cross, or start and end at each crossing.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/row-rule-break"
+        }
+      ]
+    },
+    {
+      "syntax": "<line-color-list> | <auto-line-color-list>",
+      "name": "row-rule-color",
+      "description": "Sets the color of the lines between rows; a list gives each line its own.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/row-rule-color"
+        }
+      ]
+    },
+    {
+      "syntax": "<'column-rule-inset-cap'> [ / <'column-rule-inset-junction'> ]?",
+      "name": "row-rule-inset",
+      "description": "Shortens the lines between rows at their ends, or lengthens them with a negative value.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/row-rule-inset"
+        }
+      ]
+    },
+    {
+      "syntax": "<inset-value> <inset-value>?",
+      "name": "row-rule-inset-cap",
+      "description": "Shortens the lines between rows at the ends that meet no other line, such as the container's edge.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/row-rule-inset-cap"
+        }
+      ]
+    },
+    {
+      "syntax": "<inset-value>",
+      "name": "row-rule-inset-cap-end",
+      "description": "Shortens the lines between rows at an end that meets no other line, such as the container's edge.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/row-rule-inset-cap-end"
+        }
+      ]
+    },
+    {
+      "syntax": "<inset-value>",
+      "name": "row-rule-inset-cap-start",
+      "description": "Shortens the lines between rows at a start that meets no other line, such as the container's edge.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/row-rule-inset-cap-start"
+        }
+      ]
+    },
+    {
+      "syntax": "<inset-value>",
+      "name": "row-rule-inset-end",
+      "description": "Shortens the lines between rows at their end, or lengthens them with a negative value.",
+      "references": [
+        {
+          "name": "Specification",
+          "url": "https://drafts.csswg.org/css-gaps-1/#propdef-row-rule-inset-end"
+        }
+      ]
+    },
+    {
+      "syntax": "<inset-value> <inset-value>?",
+      "name": "row-rule-inset-junction",
+      "description": "Shortens the lines between rows at the ends that meet a crossing line.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/row-rule-inset-junction"
+        }
+      ]
+    },
+    {
+      "syntax": "<inset-value>",
+      "name": "row-rule-inset-junction-end",
+      "description": "Shortens the lines between rows at an end that meets a crossing line.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/row-rule-inset-junction-end"
+        }
+      ]
+    },
+    {
+      "syntax": "<inset-value>",
+      "name": "row-rule-inset-junction-start",
+      "description": "Shortens the lines between rows at a start that meets a crossing line.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/row-rule-inset-junction-start"
+        }
+      ]
+    },
+    {
+      "syntax": "<inset-value>",
+      "name": "row-rule-inset-start",
+      "description": "Shortens the lines between rows at their start, or lengthens them with a negative value.",
+      "references": [
+        {
+          "name": "Specification",
+          "url": "https://drafts.csswg.org/css-gaps-1/#propdef-row-rule-inset-start"
+        }
+      ]
+    },
+    {
+      "syntax": "<line-style-list> | <auto-line-style-list>",
+      "name": "row-rule-style",
+      "description": "Sets the style of the lines between rows, such as solid or dashed; a list gives each line its own.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/row-rule-style"
+        }
+      ]
+    },
+    {
+      "syntax": "all | around | between | normal",
+      "name": "row-rule-visibility-items",
+      "description": "Sets whether the lines between rows are drawn beside empty areas: always, or only next to items.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/row-rule-visibility-items"
+        }
+      ]
+    },
+    {
+      "syntax": "<line-width-list> | <auto-line-width-list>",
+      "name": "row-rule-width",
+      "description": "Sets the width of the lines between rows; a list gives each line its own.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/row-rule-width"
+        }
+      ]
+    },
+    {
+      "syntax": "<'column-rule'>",
+      "name": "rule",
+      "description": "Draws the lines between columns and between rows: their width, style and color.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/rule"
+        }
+      ]
+    },
+    {
+      "syntax": "<'column-rule-break'>",
+      "name": "rule-break",
+      "description": "Sets whether the lines between columns and between rows run on where gaps cross, or start and end at each crossing.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/rule-break"
+        }
+      ]
+    },
+    {
+      "syntax": "<'column-rule-color'>",
+      "name": "rule-color",
+      "description": "Sets the color of the lines between columns and between rows; a list gives each line its own.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/rule-color"
+        }
+      ]
+    },
+    {
+      "syntax": "<'column-rule-inset'>",
+      "name": "rule-inset",
+      "description": "Shortens the lines between columns and between rows at their ends, or lengthens them with a negative value.",
+      "references": [
+        {
+          "name": "Specification",
+          "url": "https://drafts.csswg.org/css-gaps-1/#propdef-rule-inset"
+        }
+      ]
+    },
+    {
+      "syntax": "<'column-rule-inset-cap'>",
+      "name": "rule-inset-cap",
+      "description": "Shortens the lines between columns and between rows at the ends that meet no other line, such as the container's edge.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/rule-inset-cap"
+        }
+      ]
+    },
+    {
+      "syntax": "<'column-rule-inset-end'>",
+      "name": "rule-inset-end",
+      "description": "Shortens the lines between columns and between rows at their end, or lengthens them with a negative value.",
+      "references": [
+        {
+          "name": "Specification",
+          "url": "https://drafts.csswg.org/css-gaps-1/#propdef-rule-inset-end"
+        }
+      ]
+    },
+    {
+      "syntax": "<'column-rule-inset-junction'>",
+      "name": "rule-inset-junction",
+      "description": "Shortens the lines between columns and between rows at the ends that meet a crossing line.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/rule-inset-junction"
+        }
+      ]
+    },
+    {
+      "syntax": "<'column-rule-inset-start'>",
+      "name": "rule-inset-start",
+      "description": "Shortens the lines between columns and between rows at their start, or lengthens them with a negative value.",
+      "references": [
+        {
+          "name": "Specification",
+          "url": "https://drafts.csswg.org/css-gaps-1/#propdef-rule-inset-start"
+        }
+      ]
+    },
+    {
+      "syntax": "row-over-column | column-over-row",
+      "name": "rule-overlap",
+      "description": "Sets which lines are drawn on top where the lines between rows and columns cross.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/rule-overlap"
+        }
+      ]
+    },
+    {
+      "syntax": "<'column-rule-style'>",
+      "name": "rule-style",
+      "description": "Sets the style of the lines between columns and between rows, such as solid or dashed; a list gives each line its own.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/rule-style"
+        }
+      ]
+    },
+    {
+      "syntax": "<'column-rule-visibility-items'>",
+      "name": "rule-visibility-items",
+      "description": "Sets whether the lines between columns and between rows are drawn beside empty areas: always, or only next to items.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/rule-visibility-items"
+        }
+      ]
+    },
+    {
+      "syntax": "<'column-rule-width'>",
+      "name": "rule-width",
+      "description": "Sets the width of the lines between columns and between rows; a list gives each line its own.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/rule-width"
+        }
+      ]
+    },
+    {
+      "syntax": "auto | none",
+      "name": "scroll-axis-lock",
+      "relevance": 50,
+      "description": "Sets whether a scroll that starts along one axis stays on it, or moves freely along both.",
+      "references": [
+        {
+          "name": "Specification",
+          "url": "https://drafts.csswg.org/css-overflow-5/#scroll-axis-lock"
+        }
+      ],
+      "values": [
+        {
+          "name": "auto",
+          "description": "Sets scroll-axis-lock to auto; the other keywords are none."
+        },
+        {
+          "name": "none",
+          "description": "Sets scroll-axis-lock to none; the other keywords are auto."
+        }
+      ]
+    },
+    {
+      "syntax": "none | before | after",
+      "name": "scroll-marker-group",
+      "relevance": 50,
+      "browsers": [
+        "E135",
+        "C135",
+        "CA135",
+        "O120"
+      ],
+      "baseline": {
+        "status": "false"
+      },
+      "description": "Controls whether a scroll container element has a ::scroll-marker-group pseudo-element generated.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/scroll-marker-group"
+        }
+      ],
+      "values": [
+        {
+          "name": "none",
+          "browsers": [
+            "E135",
+            "C135",
+            "CA135",
+            "O120"
+          ],
+          "baseline": {
+            "status": "false"
+          },
+          "description": "No ::scroll-marker-group pseudo-element will be generated on the element."
+        },
+        {
+          "name": "before",
+          "browsers": [
+            "E135",
+            "C135",
+            "CA135",
+            "O120"
+          ],
+          "baseline": {
+            "status": "false"
+          },
+          "description": "A ::scroll-marker-group pseudo-element is generated as a sibling of the scroll container's child DOM elements, immediately preceding them, and any generated ::scroll-button() pseudo-elements."
+        },
+        {
+          "name": "after",
+          "browsers": [
+            "E135",
+            "C135",
+            "CA135",
+            "O120"
+          ],
+          "baseline": {
+            "status": "false"
+          },
+          "description": "A ::scroll-marker-group pseudo-element is generated as a sibling of the scroll container's child DOM elements, immediately preceding them, and any generated ::scroll-button() pseudo-elements."
+        }
+      ]
+    },
+    {
+      "syntax": "none | auto",
+      "name": "scroll-target-group",
+      "relevance": 50,
+      "browsers": [
+        "E140",
+        "C140",
+        "CA140",
+        "O124"
+      ],
+      "baseline": {
+        "status": "false"
+      },
+      "description": "Specifies whether an element is a scroll marker group container.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/scroll-target-group"
+        }
+      ],
+      "values": [
+        {
+          "name": "none",
+          "browsers": [
+            "E140",
+            "C140",
+            "CA140",
+            "O124"
+          ],
+          "baseline": {
+            "status": "false"
+          },
+          "description": "The element is not a scroll marker group container."
+        },
+        {
+          "name": "auto",
+          "browsers": [
+            "E140",
+            "C140",
+            "CA140",
+            "O124"
+          ],
+          "baseline": {
+            "status": "false"
+          },
+          "description": "The element is a scroll marker group container."
+        }
+      ]
+    },
+    {
+      "syntax": "auto | never | always",
+      "name": "speak",
+      "description": "Sets whether speech output reads the text of the element.",
+      "references": [
+        {
+          "name": "Specification",
+          "url": "https://drafts.csswg.org/css-speech-1/#speaking-props-speak"
+        }
+      ]
+    },
+    {
+      "syntax": "<color>",
+      "name": "stroke-color",
+      "status": "experimental",
+      "relevance": 50,
+      "browsers": [
+        "S11.1",
+        "SM11.3"
+      ],
+      "baseline": {
+        "status": "false"
+      },
+      "description": "Specifies the color of the stroke (outline) for SVG elements or text.",
+      "references": [
+        {
+          "name": "Specification",
+          "url": "https://drafts.csswg.org/fill-stroke-3/#stroke-color"
+        }
+      ]
+    },
+    {
+      "syntax": "normal | <autospace> | auto",
+      "name": "text-autospace",
+      "relevance": 50,
+      "browsers": [
+        "E140",
+        "FF145",
+        "FFA145",
+        "S18.4",
+        "SM18.4",
+        "C140",
+        "CA140",
+        "O124"
+      ],
+      "baseline": {
+        "status": "low",
+        "baseline_low_date": "2025-11-11"
+      },
+      "description": "Specifies the space applied between Chinese/Japanese/Korean (CJK) and non-CJK characters.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/text-autospace"
+        }
+      ],
+      "values": [
+        {
+          "name": "normal",
+          "description": "Creates the default behavior to automatically apply spacing between CJK and non-CJK characters and around punctuation."
+        },
+        {
+          "name": "auto",
+          "description": "Lets the browser choose typographically appropriate spacing."
+        }
+      ]
+    },
+    {
+      "syntax": "<length-percentage>{1,2} | auto",
+      "name": "text-decoration-inset",
+      "relevance": 50,
+      "browsers": [
+        "FF146",
+        "FFA146"
+      ],
+      "baseline": {
+        "status": "false"
+      },
+      "description": "Controls the inset distance of text decorations from the text baseline.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/text-decoration-inset"
+        }
+      ],
+      "values": [
+        {
+          "name": "auto",
+          "description": "The browser chooses a start and end inset amount to ensure that, if two decorated text boxes appear side-by-side, the appearance of a gap is created between their text decorations so they do not appear to have a single…"
+        }
+      ]
+    },
+    {
+      "syntax": "[ none | grow | shrink ] [consistent | per-line | per-line-all]? <percentage>?",
+      "name": "text-fit",
+      "relevance": 50,
+      "description": "The text-fit CSS property scales text and other inline content to fit the inline size of its containing box, optionally constrained by minimum or maximum scaling factors.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/text-fit"
+        }
+      ]
+    },
+    {
+      "syntax": "none | [ <'timeline-trigger-name'> <'timeline-trigger-source'> <'timeline-trigger-activation-range'> [ '/' <'timeline-trigger-active-range'> ]? ]#",
+      "name": "timeline-trigger",
+      "relevance": 50,
+      "browsers": [
+        "E146",
+        "C146",
+        "CA146",
+        "O130"
+      ],
+      "baseline": {
+        "status": "false"
+      },
+      "description": "Specifies the condition that triggers the start of a scroll-driven animation.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/timeline-trigger"
+        }
+      ],
+      "values": [
+        {
+          "name": "none",
+          "description": "Specifies that the element does not create a trigger, resetting all four longhand properties to their default values."
+        }
+      ]
+    },
+    {
+      "syntax": "[ <'timeline-trigger-activation-range-start'> <'timeline-trigger-activation-range-end'>? ]#",
+      "name": "timeline-trigger-activation-range",
+      "relevance": 50,
+      "browsers": [
+        "E146",
+        "C146",
+        "CA146",
+        "O130"
+      ],
+      "baseline": {
+        "status": "false"
+      },
+      "description": "The timeline-trigger-activation-range CSS property is a shorthand for setting the start and end of a scroll-triggered animation trigger's activation range.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/timeline-trigger-activation-range"
+        }
+      ]
+    },
+    {
+      "syntax": "[ normal | <length-percentage> | <timeline-range-name> <length-percentage>? ]#",
+      "name": "timeline-trigger-activation-range-end",
+      "relevance": 50,
+      "browsers": [
+        "E146",
+        "C146",
+        "CA146",
+        "O130"
+      ],
+      "baseline": {
+        "status": "false"
+      },
+      "description": "The timeline-trigger-activation-range-end CSS property sets the end of a scroll-triggered animation trigger's activation range.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/timeline-trigger-activation-range-end"
+        }
+      ]
+    },
+    {
+      "syntax": "[ normal | <length-percentage> | <timeline-range-name> <length-percentage>? ]#",
+      "name": "timeline-trigger-activation-range-start",
+      "relevance": 50,
+      "browsers": [
+        "E146",
+        "C146",
+        "CA146",
+        "O130"
+      ],
+      "baseline": {
+        "status": "false"
+      },
+      "description": "The timeline-trigger-activation-range-start CSS property sets the start of a scroll-triggered animation trigger's activation range.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/timeline-trigger-activation-range-start"
+        }
+      ]
+    },
+    {
+      "syntax": "[ <'timeline-trigger-active-range-start'> <'timeline-trigger-active-range-end'>? ]#",
+      "name": "timeline-trigger-active-range",
+      "relevance": 50,
+      "browsers": [
+        "E146",
+        "C146",
+        "CA146",
+        "O130"
+      ],
+      "baseline": {
+        "status": "false"
+      },
+      "description": "The timeline-trigger-active-range CSS property is a shorthand for setting the start and end of a scroll-triggered animation trigger's active range.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/timeline-trigger-active-range"
+        }
+      ]
+    },
+    {
+      "syntax": "[ auto | normal | <length-percentage> | <timeline-range-name> <length-percentage>? ]#",
+      "name": "timeline-trigger-active-range-end",
+      "relevance": 50,
+      "browsers": [
+        "E146",
+        "C146",
+        "CA146",
+        "O130"
+      ],
+      "baseline": {
+        "status": "false"
+      },
+      "description": "The timeline-trigger-active-range-end CSS property sets the end of a scroll-triggered animation trigger's active range.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/timeline-trigger-active-range-end"
+        }
+      ]
+    },
+    {
+      "syntax": "[ auto | normal | <length-percentage> | <timeline-range-name> <length-percentage>? ]#",
+      "name": "timeline-trigger-active-range-start",
+      "relevance": 50,
+      "browsers": [
+        "E146",
+        "C146",
+        "CA146",
+        "O130"
+      ],
+      "baseline": {
+        "status": "false"
+      },
+      "description": "The timeline-trigger-active-range-start CSS property sets the start of a scroll-triggered animation trigger's active range.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/timeline-trigger-active-range-start"
+        }
+      ]
+    },
+    {
+      "syntax": "none | <dashed-ident>#",
+      "name": "timeline-trigger-name",
+      "relevance": 50,
+      "browsers": [
+        "E146",
+        "C146",
+        "CA146",
+        "O130"
+      ],
+      "baseline": {
+        "status": "false"
+      },
+      "description": "Names a scroll-driven animation trigger for reference and reuse.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/timeline-trigger-name"
+        }
+      ],
+      "values": [
+        {
+          "name": "none",
+          "description": "Specifies that the element does not define any scroll-triggered animation triggers."
+        }
+      ]
+    },
+    {
+      "syntax": "<single-animation-timeline>#",
+      "name": "timeline-trigger-source",
+      "relevance": 50,
+      "browsers": [
+        "E146",
+        "C146",
+        "CA146",
+        "O130"
+      ],
+      "baseline": {
+        "status": "false"
+      },
+      "description": "Specifies the source element whose scroll position drives a scroll-driven animation.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/timeline-trigger-source"
+        }
+      ],
+      "values": [
+        {
+          "name": "auto",
+          "description": "The element's trigger source is the document's default time-based DocumentTimeline."
+        },
+        {
+          "name": "none",
+          "description": "The element's trigger does not have a source: it is not associated with any timeline and the animation does not happen."
+        }
+      ]
+    },
+    {
+      "syntax": "none | all | <dashed-ident>#",
+      "name": "trigger-scope",
+      "relevance": 50,
+      "browsers": [
+        "E146",
+        "C146",
+        "CA146",
+        "O130"
+      ],
+      "baseline": {
+        "status": "false"
+      },
+      "description": "Defines the scope within which a trigger event is applicable.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/trigger-scope"
+        }
+      ],
+      "values": [
+        {
+          "name": "none",
+          "description": "Specifies that no trigger scoping is set."
+        },
+        {
+          "name": "all",
+          "description": "Sets the scope so that any timeline-trigger-name values set in the subtree can only be associated with animated elements in the same subtree."
+        }
+      ]
+    },
+    {
+      "syntax": "normal | contain | nearest | <custom-ident>",
+      "name": "view-transition-group",
+      "description": "Sets which view transition group the element's own group is nested in.",
+      "references": [
+        {
+          "name": "Specification",
+          "url": "https://drafts.csswg.org/css-view-transitions-2/#view-transition-group-prop"
+        }
+      ]
+    },
+    {
+      "syntax": "none | all",
+      "name": "view-transition-scope",
+      "relevance": 50,
+      "browsers": [
+        "E147",
+        "C147",
+        "CA147",
+        "O131"
+      ],
+      "baseline": {
+        "status": "false"
+      },
+      "description": "The view-transition-scope CSS property limits discovery of elements with view-transition-name values to a specific element subtree when creating view transition snapshots.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/view-transition-scope"
+        }
+      ],
+      "values": [
+        {
+          "name": "none",
+          "browsers": [
+            "E147",
+            "C147",
+            "CA147",
+            "O131"
+          ],
+          "baseline": {
+            "status": "false"
+          },
+          "description": "Sets view-transition-scope to none. This property limits discovery of elements with view-transition-name values to a specific element subtree when creating view transition snapshots."
+        },
+        {
+          "name": "all",
+          "browsers": [
+            "E147",
+            "C147",
+            "CA147",
+            "O131"
+          ],
+          "baseline": {
+            "status": "false"
+          },
+          "description": "Sets view-transition-scope to all. This property limits discovery of elements with view-transition-name values to a specific element subtree when creating view transition snapshots."
+        }
+      ]
+    },
+    {
+      "syntax": "none | discard-before || discard-after || discard-inner",
+      "name": "white-space-trim",
+      "description": "Removes the white space at the start or the end of a box, and just before or after it.",
+      "references": [
+        {
+          "name": "Specification",
+          "url": "https://drafts.csswg.org/css-text-4/#propdef-white-space-trim"
+        }
+      ]
+    },
+    {
+      "syntax": "none | move",
+      "name": "window-drag",
+      "relevance": 50,
+      "description": "Sets whether dragging the element moves the window, as a title bar does.",
+      "references": [
+        {
+          "name": "Specification",
+          "url": "https://drafts.csswg.org/css-ui-4/#propdef-window-drag"
+        }
+      ],
+      "values": [
+        {
+          "name": "none",
+          "description": "Sets window-drag to none; the other keywords are move."
+        },
+        {
+          "name": "move",
+          "description": "Sets window-drag to move; the other keywords are none."
+        }
+      ]
+    },
+    {
+      "syntax": "auto | avoid",
+      "name": "wrap-inside",
+      "description": "Sets whether lines may break inside an inline box, or only when nothing else fits.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/wrap-inside"
+        }
+      ]
+    }
+  ],
+  "atDirectives": [
+    {
+      "name": "@function",
+      "description": "Defines a custom CSS function: its parameters, and the result a value that calls it gets.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/At-rules/@function"
+        }
+      ]
+    }
+  ],
+  "pseudoClasses": [
+    {
+      "name": ":heading",
+      "description": "Matches every heading, whatever its level.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Selectors/:heading"
+        }
+      ]
+    },
+    {
+      "name": ":heading()",
+      "description": "Matches the headings of the levels listed.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Selectors/:heading"
+        }
+      ]
+    },
+    {
+      "name": ":interest-source",
+      "description": "Matches an element with interestfor while the user shows interest in it.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Selectors/:interest-source"
+        }
+      ]
+    },
+    {
+      "name": ":interest-target",
+      "description": "Matches the element that interestfor names while the user shows interest in its source.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Selectors/:interest-target"
+        }
+      ]
+    },
+    {
+      "name": ":navigation-source",
+      "description": "Matches the link, button or form that started the navigation under way.",
+      "references": [
+        {
+          "name": "Specification",
+          "url": "https://drafts.csswg.org/css-navigation-1/#navigation-source-pseudo-class"
+        }
+      ]
+    },
+    {
+      "name": ":target-after",
+      "description": "Matches the scroll markers after the active one in their group.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Selectors/:target-after"
+        }
+      ]
+    },
+    {
+      "name": ":target-before",
+      "description": "Matches the scroll markers before the active one in their group.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Selectors/:target-before"
+        }
+      ]
+    }
+  ],
+  "pseudoElements": [
+    {
+      "name": "::column",
+      "description": "The box of each column of a multi-column container.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Selectors/::column"
+        }
+      ]
+    },
+    {
+      "name": "::field-content",
+      "description": "The part of a text field that holds the text the user edits.",
+      "references": [
+        {
+          "name": "Specification",
+          "url": "https://drafts.csswg.org/css-forms-1/#selectordef-field-content"
+        }
+      ]
+    },
+    {
+      "name": "::interest-button",
+      "description": "The button the browser adds to an interest source, for showing interest by pressing it.",
+      "references": [
+        {
+          "name": "Specification",
+          "url": "https://drafts.csswg.org/css-pseudo-4/#selectordef-interest-button"
+        }
+      ]
+    },
+    {
+      "name": "::scroll-button()",
+      "description": "A button that scrolls its scroll container in the direction given, or * for each one.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Selectors/::scroll-button"
+        }
+      ]
+    },
+    {
+      "name": "::search-text",
+      "description": "The matches of the browser's find in page.",
+      "references": [
+        {
+          "name": "MDN Reference",
+          "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Selectors/::search-text"
+        }
+      ]
+    },
+    {
+      "name": "::view-transition-group-children()",
+      "description": "The box that holds the view transition groups nested in the group of the name given.",
+      "references": [
+        {
+          "name": "Specification",
+          "url": "https://drafts.csswg.org/css-view-transitions-2/#selectordef-view-transition-group-children"
         }
       ]
     }

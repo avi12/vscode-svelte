@@ -35,6 +35,7 @@
     "src/runtime/shared/css-custom-properties/*.generated.ts",
     "src/vendor/**",
     "src/lib/css-data/*.generated.json",
+    "src/lib/html-data/*.generated.json",
     "tooling/contract/manifest/*/expected.package.json",
     "scripts/api/proposed/**"
   ]
