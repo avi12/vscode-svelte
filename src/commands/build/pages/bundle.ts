@@ -8,13 +8,16 @@ import { pagesConfigFile } from "#shared/config.ts";
 import type { ConfiguredExtension } from "#shared/config.ts";
 import { oldestEnginesOf } from "#shared/engines/oldest-engines.ts";
 import { PAGE_ENTRY, PAGES_OUT_FOLDER } from "#shared/protocol.ts";
+import { importAttributes } from "#shared/vite/import-attributes.ts";
 import { ownEffects } from "#shared/vite/own-effects.ts";
 import { importOwnVite } from "#shared/vite/own-vite.ts";
 import { pagesViteOptions } from "#shared/vite/pages-vite.ts";
+import { acceptLatestSyntax } from "#shared/vite/svelte-syntax.ts";
 
 import { minifierErrors } from "./css-minifier.ts";
 import { modifiedUrls } from "./css-urls.ts";
 import { pageDefaults } from "./defaults.ts";
+import { pagesRoot } from "./svelte-config.ts";
 
 /** The pages {@link buildPages} wrote. */
 export interface BuiltPages {
@@ -32,6 +35,7 @@ interface PagesBuild extends ConfiguredExtension {
 /** Builds each page into its `<page>.js` and `<page>.css`. */
 export async function buildPages({ root, config, entrypoints: { folder: pagesFolder, pages } }: PagesBuild) {
   const folder = path.join(root, PAGES_OUT_FOLDER);
+  acceptLatestSyntax();
   const vite = await importOwnVite(root);
   const minifier = minifierErrors(root);
   try {
@@ -44,7 +48,8 @@ export async function buildPages({ root, config, entrypoints: { folder: pagesFol
         root,
         config
       }),
-      root: pagesFolder,
+      // The Svelte plugin looks for its config here; `pagesRoot` then makes it the pages' folder
+      root,
       logLevel: "warn",
       // A webview loads the pages' files relative to the page's script, never from a site root
       base: "./",
@@ -62,10 +67,15 @@ export async function buildPages({ root, config, entrypoints: { folder: pagesFol
         }
       },
       worker: {
-        plugins: () => [ownEffects(root)]
+        plugins: () => [importAttributes({ isPage: false }), ownEffects(root)]
       },
       plugins: [
+        pagesRoot({
+          root,
+          pagesFolder
+        }),
         pageDefaults(oldestEnginesOf(root)),
+        importAttributes(),
         ownEffects(root),
         modifiedUrls(),
         minifier.plugin,
