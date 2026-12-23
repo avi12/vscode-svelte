@@ -8,7 +8,7 @@ import { membersOf } from "#runtime/shared/zod/shapes.ts";
 
 import { builtinModule } from "./builtin-modules.ts";
 import { AWAIT_HOOKS } from "./protocol.ts";
-import { pauseScopes, resumeScopes } from "./shims/async-hooks.ts";
+import { pauseScopes, resumeScopes } from "./shims/suspensions.ts";
 
 /** The server's mark of a dependency, followed by its file URL. */
 const EXTERNAL_PREFIX = "external:";
