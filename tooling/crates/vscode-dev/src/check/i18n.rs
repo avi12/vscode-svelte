@@ -22,7 +22,9 @@ mod tests;
 const LOCALES_FOLDER: &str = "_locales";
 const MESSAGES_FILE: &str = "messages.json";
 const DEFAULT_LOCALE_KEY: &str = "default_locale";
-const SOURCE_EXTENSIONS: [&str; 5] = ["ts", "js", "svelte", "cjs", "mjs"];
+const SOURCE_EXTENSIONS: [&str; 9] = [
+    "ts", "js", "svelte", "cjs", "mjs", "cts", "mts", "tsx", "jsx",
+];
 /// Folders whose sources are not the extension's own, besides those whose name starts with a dot.
 const SKIPPED_FOLDERS: [&str; 3] = [NODE_MODULES, "dist", LOCALES_FOLDER];
 

@@ -16,6 +16,31 @@ fn finds_keys_as_the_manifest_and_the_sources_name_them() {
     assert_eq!(Locale::from("PT-br".to_owned()).to_string(), "pt_BR");
 }
 
+#[test]
+fn finds_the_key_of_every_way_to_call() {
+    let ways = [
+        "i18n.getMessage?.(\"a\")",
+        "i18n[\"getMessage\"](\"a\")",
+        "i18n['getMessage']?.('a')",
+        "i18n?.getMessage (\"a\", [1])",
+        "getMessage(/* The title */ \"a\")",
+        "getMessage(\n  // The title\n  \"a\"\n)",
+    ];
+    for way in ways {
+        assert_eq!(message_keys(way), ["a"], "{way}");
+    }
+    let none = [
+        "const { getMessage } = i18n;",
+        "getMessage",
+        "getMessage(// \"a\"",
+        "getMessages(\"a\")",
+        "map(getMessage)(\"a\")",
+    ];
+    for text in none {
+        assert_eq!(message_keys(text), Vec::<String>::new(), "{text}");
+    }
+}
+
 fn write(file: &Path, text: &str) -> std::io::Result<()> {
     if let Some(parent) = file.parent() {
         fs::create_dir_all(parent)?;
@@ -41,6 +66,7 @@ fn reports_each_way_catalogs_can_be_wrong() -> Result<(), Box<dyn std::error::Er
         r#"{ "name": { "message": "n" }, "c": { "message": "c" }, "d": { "message": "d" } }"#,
     )?;
     write(&path("entrypoints/main.ts"), "getMessage(\"c\")")?;
+    write(&path("utils/word.mts"), "getMessage(\"name\")")?;
     write(&path("dist/main.js"), "getMessage(\"b\")")?;
     let found: Vec<String> = report(root.path())?
         .problems

@@ -4,8 +4,12 @@ use serde_json::Value;
 
 const CHROME_OPENING: &str = "__MSG_";
 const CHROME_CLOSING: &str = "__";
-const CALL: &str = "getMessage(";
+const FUNCTION: &str = "getMessage";
+const OPTIONAL: &str = "?.";
 const QUOTES: [char; 3] = ['"', '\'', '`'];
+const LINE_COMMENT: &str = "//";
+const BLOCK_COMMENT: &str = "/*";
+const BLOCK_COMMENT_END: &str = "*/";
 
 fn is_key_character(character: char) -> bool {
     character.is_ascii_alphanumeric() || character == '_' || character == '@'
@@ -63,13 +67,44 @@ pub(super) fn manifest_references<'a>(values: impl Iterator<Item = &'a Value>) -
     keys
 }
 
+/// `text` after the white space and the comments it starts with.
+fn skip_trivia(text: &str) -> &str {
+    let mut rest = text.trim_start();
+    loop {
+        let after = if let Some(comment) = rest.strip_prefix(LINE_COMMENT) {
+            comment.split_once('\n').map(|(_, after)| after)
+        } else if let Some(comment) = rest.strip_prefix(BLOCK_COMMENT) {
+            comment
+                .split_once(BLOCK_COMMENT_END)
+                .map(|(_, after)| after)
+        } else {
+            return rest;
+        };
+        rest = after.unwrap_or_default().trim_start();
+    }
+}
+
+/// The arguments of the call that `after` makes of the function whose name is right before it: `(`,
+/// `?.(`, or either behind the `"]` of a computed name.
+fn arguments(after: &str) -> Option<&str> {
+    let named = after
+        .strip_prefix(QUOTES)
+        .and_then(|rest| skip_trivia(rest).strip_prefix(']'))
+        .unwrap_or(after);
+    let called = skip_trivia(named);
+    let called = called
+        .strip_prefix(OPTIONAL)
+        .map_or(called, |rest| skip_trivia(rest));
+    called.strip_prefix('(').map(skip_trivia)
+}
+
 /// The keys `source` asks `getMessage` for by string literal.
 pub(super) fn message_keys(source: &str) -> Vec<String> {
     source
-        .split(CALL)
+        .split(FUNCTION)
         .skip(1)
         .filter_map(|after| {
-            let quoted = after.trim_start().strip_prefix(QUOTES)?;
+            let quoted = arguments(after)?.strip_prefix(QUOTES)?;
             let (key, rest) = split_key(quoted);
             let is_literal = !key.is_empty() && rest.starts_with(QUOTES);
             is_literal.then(|| key.to_owned())
