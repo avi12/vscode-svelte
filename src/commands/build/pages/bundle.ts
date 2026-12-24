@@ -4,9 +4,12 @@ import path from "node:path";
 import { ModuleFormat } from "#commands/build/format.ts";
 import type { Entrypoints } from "#commands/build/host-bundle.ts";
 import { pageStylesPlugin } from "#commands/build/page-styles.ts";
+import { pagePolyfills, scriptPolyfills, workerGlobals } from "#commands/build/polyfills/plugin.ts";
+import { Runtime } from "#commands/build/polyfills/polyfills.ts";
+import type { Polyfills } from "#commands/build/polyfills/polyfills.ts";
+import { Realm } from "#es/catalog.ts";
 import { pagesConfigFile } from "#shared/config.ts";
 import type { ConfiguredExtension } from "#shared/config.ts";
-import { oldestEnginesOf } from "#shared/engines/oldest-engines.ts";
 import { PAGE_ENTRY, PAGES_OUT_FOLDER } from "#shared/protocol.ts";
 import { importAttributes } from "#shared/vite/import-attributes.ts";
 import { ownEffects } from "#shared/vite/own-effects.ts";
@@ -32,16 +35,24 @@ export interface BuiltPages {
 /** What {@link buildPages} works on. */
 interface PagesBuild extends ConfiguredExtension {
   entrypoints: Entrypoints;
+  polyfills: Polyfills;
 }
 
 /** Builds each page into its `<page>.js` and `<page>.css`. */
-export async function buildPages({ root, config, entrypoints: { folder: pagesFolder, pages } }: PagesBuild) {
+export async function buildPages({ root, config, entrypoints, polyfills }: PagesBuild) {
+  const { folder: pagesFolder, pages } = entrypoints;
   const folder = path.join(root, PAGES_OUT_FOLDER);
   acceptLatestSyntax();
   const vite = await importOwnVite(root);
   const minifier = minifierErrors(root);
   // The extension's Vite may be older than the one that has the visitor of a syntax tree
   const hostVite = await importHostVite();
+  // By import, `Temporal` too: a worker that waits for a module misses what the page posts to it until then
+  const workerPolyfills = {
+    polyfills,
+    runtime: Runtime.PAGE,
+    realm: Realm.HOST
+  };
   try {
     await vite.build({
       ...pagesViteOptions({
@@ -71,19 +82,30 @@ export async function buildPages({ root, config, entrypoints: { folder: pagesFol
         }
       },
       worker: {
-        plugins: () => [importAttributes({ isPage: false }), ownEffects(root), pageWorkers({ vite: hostVite })]
+        plugins: () => [
+          importAttributes({ isPage: false }),
+          ownEffects(root),
+          pageWorkers({ vite: hostVite }),
+          scriptPolyfills(workerPolyfills)
+        ]
       },
       plugins: [
         pagesRoot({
           root,
           pagesFolder
         }),
-        pageDefaults(oldestEnginesOf(root)),
+        pageDefaults(polyfills.engines),
         importAttributes(),
         ownEffects(root),
         pageWorkers({ vite: hostVite }),
         modifiedUrls(),
         remoteStyles(),
+        workerGlobals(workerPolyfills),
+        pagePolyfills({
+          polyfills,
+          runtime: Runtime.PAGE,
+          realm: Realm.PAGE
+        }),
         minifier.plugin,
         pageStylesPlugin(pages)
       ]

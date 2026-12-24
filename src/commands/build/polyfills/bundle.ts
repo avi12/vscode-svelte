@@ -55,6 +55,8 @@ export async function bundlePolyfills({ entries, format, target }: Bundled) {
       rolldownOptions: {
         input,
         output: {
+          // Vite leaves the spaces and comments of a library that is an ES module
+          minify: true,
           strict: true
         }
       }

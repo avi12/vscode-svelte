@@ -8,6 +8,9 @@ import type { Shipment } from "#commands/build/externals/shipment.ts";
 import { ModuleFormat } from "#commands/build/format.ts";
 import { minifyByDefault } from "#commands/build/minify.ts";
 import { pageDefaults } from "#commands/build/pages/defaults.ts";
+import { scriptPolyfills } from "#commands/build/polyfills/plugin.ts";
+import { createPolyfills, Runtime } from "#commands/build/polyfills/polyfills.ts";
+import type { Polyfills } from "#commands/build/polyfills/polyfills.ts";
 import { noPreloadPlugin, noVscodePlugin, recordPlugin } from "#commands/build/side/plugins.ts";
 import type { BuildRecord } from "#commands/build/side/plugins.ts";
 import { importMetaInNode, importMetaInScript } from "#commands/build/syntax/import-meta.ts";
@@ -15,6 +18,7 @@ import { regexpLiterals } from "#commands/build/syntax/regexp-literals.ts";
 import { sloppyDependencies } from "#commands/build/syntax/sloppy-mode.ts";
 import { targetByDefault } from "#commands/build/syntax/target.ts";
 import { buildAwaiting, isAwaitRefusal } from "#commands/build/syntax/top-level-await.ts";
+import { Realm } from "#es/catalog.ts";
 import { rootAliases } from "#runtime/host/root-alias.ts";
 import { hostConfigFile, pagesConfigFile } from "#shared/config.ts";
 import type { ConfiguredExtension } from "#shared/config.ts";
@@ -37,6 +41,8 @@ export interface SideBuild extends ConfiguredExtension {
   isWeb?: boolean;
   /** For `build`: where the dependencies that need their own files go; `dev` requires them where they are. */
   shipment?: Shipment;
+  /** For `build`: what it says of the polyfills afterwards; `dev` adds them without a word. */
+  polyfills?: Polyfills;
 }
 
 /** One entry's build. */
@@ -111,9 +117,19 @@ function enginePlugins({ vite, root, entry, format }: FileBuild & { vite: Vite }
   ];
 }
 
+/** What runs the file. A webview's scripts share its globals with the scripts of other extensions. */
+function runtimeOf({ entry, format }: FileBuild) {
+  if (format === ModuleFormat.CJS) {
+    return Runtime.NODE;
+  }
+
+  return PAGE_KINDS.has(entry.kind) ? Runtime.PAGE : Runtime.WEB;
+}
+
 /** Runs Vite for one output file. */
 export async function buildFile(build: FileBuild) {
   const { root, config, isDev, entry, record, input, fileName, format, plugins, isModuleDefault } = build;
+  const { polyfills = createPolyfills(build) } = build;
   const isNode = format === ModuleFormat.CJS;
   const folder = path.posix.dirname(entry.output);
   const pagesConfig = pagesConfigFile({
@@ -169,6 +185,11 @@ export async function buildFile(build: FileBuild) {
         ...enginePlugins({
           ...build,
           vite
+        }),
+        scriptPolyfills({
+          polyfills,
+          runtime: runtimeOf(build),
+          realm: Realm.HOST
         }),
         ...(isDev ? [] : [minifyByDefault()]),
         ...plugins,

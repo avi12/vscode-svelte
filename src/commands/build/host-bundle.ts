@@ -4,12 +4,12 @@ import path from "node:path";
 
 import * as z from "zod";
 
+import { Realm } from "#es/catalog.ts";
 import { HostTarget, runsOn } from "#runtime/entrypoints/discover.ts";
 import type { Target } from "#runtime/entrypoints/discover.ts";
 import { rootAliases } from "#runtime/host/root-alias.ts";
 import { hostConfigFile } from "#shared/config.ts";
 import type { ConfiguredExtension } from "#shared/config.ts";
-import { oldestEnginesOf } from "#shared/engines/oldest-engines.ts";
 import { targetsFor } from "#shared/engines/targets.ts";
 import type { entrypointsOf } from "#shared/entrypoints.ts";
 import { browserSchema, mainSchema, readManifest, webEntryFiles } from "#shared/manifest/manifest.ts";
@@ -23,6 +23,9 @@ import { ModuleFormat, nodeFormatOf } from "./format.ts";
 import { HOST_ENTRY_ID, hostEntryPlugin } from "./host-entry.ts";
 import { minifyByDefault } from "./minify.ts";
 import { nodeBuiltinsPlugin } from "./node-builtins.ts";
+import { scriptPolyfills } from "./polyfills/plugin.ts";
+import { Runtime } from "./polyfills/polyfills.ts";
+import type { Polyfills } from "./polyfills/polyfills.ts";
 import { importMetaInNode, importMetaInScript } from "./syntax/import-meta.ts";
 import { regexpLiterals } from "./syntax/regexp-literals.ts";
 import { sloppyDependencies } from "./syntax/sloppy-mode.ts";
@@ -64,6 +67,7 @@ interface HostBuild extends ConfiguredExtension {
   vite: Vite;
   entrypoints: Entrypoints;
   shipment: Shipment;
+  polyfills: Polyfills;
 }
 
 /** The entrypoints on disk. */
@@ -72,7 +76,8 @@ export type Entrypoints = ReturnType<typeof entrypointsOf>;
 export { HostTarget };
 
 /** Bundles the host entrypoints for each extension host the manifest names an entry of. */
-export async function buildHost({ vite, root, config, entrypoints, shipment }: HostBuild) {
+export async function buildHost(build: HostBuild) {
+  const { root } = build;
   const { main, browser } = readManifest({
     folder: root,
     schema: hostManifestSchema
@@ -87,11 +92,7 @@ export async function buildHost({ vite, root, config, entrypoints, shipment }: H
       // Read before building, which refuses an entry the host cannot run
       const copies = target === HostTarget.WEB ? webEntryFiles(root).slice(1) : [];
       await bundleHost({
-        vite,
-        root,
-        config,
-        entrypoints,
-        shipment,
+        ...build,
         target,
         file
       });
@@ -115,11 +116,11 @@ interface HostBundle extends HostBuild {
   file: string;
 }
 
-async function bundleHost({ vite, root, config, entrypoints, shipment, target, file }: HostBundle) {
+async function bundleHost({ vite, root, config, entrypoints, shipment, polyfills, target, file }: HostBundle) {
   const isNode = target === HostTarget.NODE;
   // The web extension host runs only CommonJS
   const format = isNode ? nodeFormatOf(file) : ModuleFormat.CJS;
-  const targets = targetsFor(oldestEnginesOf(root));
+  const targets = targetsFor(polyfills.engines);
   await buildAwaiting({
     vite,
     root,
@@ -148,6 +149,11 @@ async function bundleHost({ vite, root, config, entrypoints, shipment, target, f
         importAttributes({ isPage: false }),
         ownEffects(root),
         sloppyDependencies({ vite }),
+        scriptPolyfills({
+          polyfills,
+          runtime: isNode ? Runtime.NODE : Runtime.WEB,
+          realm: Realm.HOST
+        }),
         hostEntryPlugin({
           entrypoints: entrypoints.hosts.filter(entrypoint =>
             runsOn({

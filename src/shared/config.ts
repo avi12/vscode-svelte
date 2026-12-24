@@ -42,6 +42,11 @@ export const devConfigSchema = z
      * without a `defineSymbolDocs`; an entrypoint that documents HTML symbols brings them too, and nothing is shown twice.
      */
     htmlAttributes: z.boolean().default(true),
+    /**
+     * Whether a build adds the JavaScript that its code uses and the oldest VS Code of `engines.vscode` lacks, such as
+     * `Temporal` or `Iterator.zip`. With `false` it adds none, and warns of each use instead.
+     */
+    polyfills: z.boolean().default(true),
     /** The development server. */
     dev: z
       .strictObject({

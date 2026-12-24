@@ -5,6 +5,7 @@ import type { TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { buildPages } from "#commands/build/pages/bundle.ts";
+import { createPolyfills } from "#commands/build/polyfills/polyfills.ts";
 import { loadConfig } from "#commands/load-config.ts";
 import { entrypointsOf } from "#shared/entrypoints.ts";
 
@@ -42,10 +43,14 @@ export async function builtPages({ context, files }: PagesFixture) {
     symlinkSync(realpathSync.native(fileURLToPath(new URL(folder, REPOSITORY))), link, "junction");
   }
 
-  const { folder } = await buildPages({
+  const extension = {
     root,
-    config: await loadConfig(root),
-    entrypoints: entrypointsOf(root)
+    config: await loadConfig(root)
+  };
+  const { folder } = await buildPages({
+    ...extension,
+    entrypoints: entrypointsOf(root),
+    polyfills: createPolyfills(extension)
   });
   return {
     /** The output folder, absolute. */

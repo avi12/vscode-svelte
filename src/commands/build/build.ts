@@ -18,6 +18,9 @@ import { buildHost, HostTarget } from "./host-bundle.ts";
 import type { BuiltHost } from "./host-bundle.ts";
 import { buildPages } from "./pages/bundle.ts";
 import type { BuiltPages } from "./pages/bundle.ts";
+import { createPolyfills } from "./polyfills/polyfills.ts";
+import type { Polyfills } from "./polyfills/polyfills.ts";
+import { addedLine, missingWarnings } from "./polyfills/report.ts";
 import { bundleSideEntries } from "./side/bundle.ts";
 import { writeUninstallScript } from "./uninstall-script.ts";
 import { webPlatformWarnings } from "./web-warnings.ts";
@@ -77,6 +80,10 @@ export async function buildExtension({ root, config }: ConfiguredExtension) {
     root,
     listed: config.shippedDependencies
   });
+  const polyfills = createPolyfills({
+    root,
+    config
+  });
   // An extension of side entries alone, such as a renderer, has no `main` to write
   const host = hasCode
     ? await buildHost({
@@ -84,14 +91,16 @@ export async function buildExtension({ root, config }: ConfiguredExtension) {
         root,
         config,
         entrypoints,
-        shipment
+        shipment,
+        polyfills
       })
     : { bundles: [] };
   const side = await buildSide({
     root,
     config,
     entries: sideEntries,
-    shipment
+    shipment,
+    polyfills
   });
   const shipped = await shipment.write();
   writeUninstallScript(root);
@@ -103,27 +112,30 @@ export async function buildExtension({ root, config }: ConfiguredExtension) {
     })
   );
 
-  if (entrypoints.pages.length === 0) {
-    copyPublicFiles(root);
-    return {
-      host,
-      side,
-      shipped,
-      warnings
-    } satisfies BuildResult;
-  }
-
-  return {
+  const built: BuildResult = {
     host,
     side,
     shipped,
-    warnings,
-    pages: await buildPages({
+    warnings
+  };
+  if (entrypoints.pages.length === 0) {
+    copyPublicFiles(root);
+  } else {
+    built.pages = await buildPages({
       root,
       config,
-      entrypoints
-    })
-  } satisfies BuildResult;
+      entrypoints,
+      polyfills
+    });
+  }
+
+  warnings.push(...missingWarnings(polyfills));
+  const added = addedLine(polyfills);
+  if (added !== undefined) {
+    console.log(added);
+  }
+
+  return built;
 }
 
 /** The native files come from `node_modules` as installed, which is for this machine's platform alone. */
@@ -141,10 +153,11 @@ function platformWarnings(shipped: readonly Shipped[]) {
 interface SideBundles extends ConfiguredExtension {
   entries: readonly SideEntry[];
   shipment: Shipment;
+  polyfills: Polyfills;
 }
 
 /** Bundles the side entries into their folders, emptied first of what an earlier build or `dev` left. */
-async function buildSide({ root, config, entries, shipment }: SideBundles) {
+async function buildSide({ root, config, entries, shipment, polyfills }: SideBundles) {
   // A plugin's folder is in `node_modules`, where its builder checks what it may replace
   const owned = entries.filter(({ kind }) => kind !== SideKind.TYPESCRIPT_PLUGIN);
   for (const folder of new Set(owned.map(({ output }) => path.dirname(output)))) {
@@ -158,7 +171,8 @@ async function buildSide({ root, config, entries, shipment }: SideBundles) {
     config,
     entries,
     isDev: false,
-    shipment
+    shipment,
+    polyfills
   });
   return entries.map(({ kind, output }) => {
     const file = path.join(root, output);

@@ -1,0 +1,66 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { createContext, runInContext } from "node:vm";
+
+import { builtPages } from "#testing/build/built-pages.ts";
+
+const SMALL = 'import"./vscode-svelte-polyfills.js";';
+const AWAITED = 'import"./vscode-svelte-temporal.js";';
+
+test("the pages load what they use and the window lacks, each chunk by itself", async context => {
+  const { names, read } = await builtPages({
+    context,
+    files: {
+      "utils/shared.ts":
+        'export const total = (...parts: number[]) => Math.sumPrecise(parts);\nconsole.log("shared");\n',
+      "entrypoints/clock/main.ts": [
+        'import { total } from "../../utils/shared.ts";',
+        "document.title = Temporal.Now.plainDateISO().toString() + total(1);",
+        ""
+      ].join("\n"),
+      "entrypoints/sum/main.ts":
+        'import { total } from "../../utils/shared.ts";\ndocument.title = String(total(0.1, 0.2));\n',
+      "entrypoints/plain/main.ts": 'document.title = ["a"].join();\n'
+    }
+  });
+  const shared = names.find(name => name.startsWith("shared-")) ?? "";
+  assert.ok(read(shared).startsWith(SMALL));
+  assert.ok(read("clock.js").startsWith(AWAITED));
+  assert.doesNotMatch(read("sum.js") + read("plain.js"), /vscode-svelte-/u);
+
+  // The large one is a file of its own, which only an engine without `Temporal` asks for
+  const [file] = /\.\/[\w-]+\.js/u.exec(read("vscode-svelte-temporal.js")) ?? [];
+  assert.match(read("vscode-svelte-temporal.js"), /"?`?Temporal"?`?\s*in globalThis\|\|/u);
+  assert.match(read(file ?? ""), /PlainDate/u);
+
+  const page = createContext({});
+  runInContext(`delete Math.sumPrecise;${read("vscode-svelte-polyfills.js")}`, page);
+  assert.equal(runInContext("Math.sumPrecise([1e20, 0.1, -1e20])", page), 0.1);
+});
+
+test("a page's worker brings them inside, so it misses no message while it would wait", async context => {
+  const { names, read } = await builtPages({
+    context,
+    files: {
+      "entrypoints/clock/main.ts":
+        'new Worker(new URL("./job.ts", import.meta.url), { type: "module" }).postMessage("go");\n',
+      "entrypoints/clock/job.ts": "onmessage = () => postMessage([Temporal.Now.instant(), Math.sumPrecise([1])]);\n"
+    }
+  });
+  const worker = read(names.find(name => name.startsWith("job-")) ?? "");
+  assert.match(worker, /^\(\(\)=>\{/u);
+  assert.match(worker, /PlainDate/u);
+  assert.doesNotMatch(worker, /\bawait\b|\bimport\b/u);
+  assert.ok(names.every(name => !name.startsWith("vscode-svelte-")));
+});
+
+test("pages that need nothing get no file more", async context => {
+  const { names, read } = await builtPages({
+    context,
+    files: {
+      "entrypoints/plain/main.ts": 'document.title = ["a"].join();\n'
+    }
+  });
+  assert.deepEqual(names, ["plain.js"]);
+  assert.match(read("plain.js"), /^document\.title=/u);
+});

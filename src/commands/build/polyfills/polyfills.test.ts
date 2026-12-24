@@ -1,0 +1,213 @@
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { SourceMap } from "node:module";
+import path from "node:path";
+import { test } from "node:test";
+import type { TestContext } from "node:test";
+
+import { POLYFILLS } from "#es/polyfills.ts";
+import { activateInNode, activateInWeb, buildFixture, extensionFixture } from "#testing/build/built-extension.ts";
+import { EVERY_ANSWER, EVERY_API } from "#testing/es/every-api.ts";
+import { removeNatives } from "#testing/es/natives.ts";
+
+const NODE_BUNDLE = "dist/extension.cjs";
+/** `activate` answers with `use`, an expression. */
+function entrypoint({ use, before = "" }: { use: string; before?: string }) {
+  return `${before}\nexport default {\n  kind: "extension",\n  activate() {\n    return ${use};\n  }\n};\n`;
+}
+
+/** What {@link build} makes an extension of. */
+interface Built {
+  context: TestContext;
+  files: Readonly<Record<string, string>>;
+  manifest?: Readonly<Record<string, unknown>>;
+  config?: object;
+}
+
+/** Builds the extension; what it returns has what the build said and wrote. */
+async function build({ context, files, manifest = {}, config = {} }: Built) {
+  const root = extensionFixture({
+    context,
+    files,
+    manifest: {
+      browser: undefined,
+      ...manifest
+    }
+  });
+  const printed: string[] = [];
+  const log = context.mock.method(console, "log", (text: unknown) => printed.push(String(text)));
+  const { warnings } = await buildFixture({
+    root,
+    config
+  });
+  log.mock.restore();
+  return {
+    root,
+    printed: printed.join("\n"),
+    warnings,
+    read: (file: string) => readFileSync(path.join(root, file), "utf8")
+  };
+}
+
+test("a host's code uses every API of the catalog, and no global is made of what is large", async context => {
+  const { root, printed, warnings } = await build({
+    context,
+    manifest: {
+      browser: "dist/web/extension.cjs",
+      capabilities: {
+        virtualWorkspaces: true
+      }
+    },
+    files: {
+      "utils/every-api.js": EVERY_API,
+      "entrypoints/main.ts": entrypoint({
+        before: 'import { result } from "../utils/every-api.js";',
+        use: "result"
+      })
+    }
+  });
+  assert.deepEqual(warnings, []);
+  assert.equal(printed.split("\n").length, 1);
+  assert.match(printed, /Temporal, [^()]+ \(VS Code before 1\.123\.0, every remote window so far\)/u);
+  assert.match(printed, /Promise\.try, [^()]+ \(remote windows before 1\.123\.0, vscode\.dev outside Chromium\)/u);
+  assert.match(printed, /Iterator\.zip, [^()]+ \(every VS Code so far\)/u);
+
+  // What the language itself needs cannot be taken out
+  const names = POLYFILLS.filter(({ isAsync = false }) => !isAsync).flatMap(polyfill => polyfill.names);
+  removeNatives([...names.filter(name => !name.includes("Symbol")), "Temporal", "Float16Array"]);
+  assert.deepEqual(await activateInNode({ root }), {
+    value: EVERY_ANSWER,
+    errors: []
+  });
+  assert.deepEqual([typeof globalThis.Temporal, typeof globalThis.Float16Array], ["undefined", "undefined"]);
+  assert.deepEqual(await activateInWeb(root), {
+    value: EVERY_ANSWER,
+    errors: []
+  });
+});
+
+test("a bundle that needs nothing is what it is without polyfills, to the byte", async context => {
+  const files = {
+    "entrypoints/main.ts": entrypoint({ use: '["a", "b"].includes("a")' })
+  };
+  const [added, none] = [
+    await build({
+      context,
+      files
+    }),
+    await build({
+      context,
+      files,
+      config: {
+        polyfills: false
+      }
+    })
+  ];
+  assert.equal(added.read(NODE_BUNDLE), none.read(NODE_BUNDLE));
+  assert.deepEqual([added.printed, none.printed, added.warnings, none.warnings], ["", "", [], []]);
+});
+
+test("an extension that never runs in a remote window gets only what the desktop lacks", async context => {
+  const { printed } = await build({
+    context,
+    manifest: {
+      extensionKind: ["ui"]
+    },
+    files: {
+      "entrypoints/main.ts": entrypoint({ use: "[Promise.try(() => 1), Math.sumPrecise([1, 2])]" })
+    }
+  });
+  assert.equal(printed, "Polyfills added for what lacks them: Math.sumPrecise (VS Code before 1.123.0)");
+});
+
+test("a module that awaits at its top level has them too, and so has a server", async context => {
+  const { root, printed, read } = await build({
+    context,
+    files: {
+      "utils/late.ts": 'export const late = await Promise.resolve([...Iterator.zip([[1], ["a"]])][0]);\n',
+      "entrypoints/main.ts": entrypoint({
+        before: 'import { late } from "../utils/late.ts";',
+        use: "late"
+      }),
+      "entrypoints/lint.server.ts": 'console.log(RegExp.escape("a.b"));\n'
+    }
+  });
+  assert.deepEqual(await activateInNode({ root }), {
+    value: [1, "a"],
+    errors: []
+  });
+  assert.match(
+    printed,
+    /Iterator\.zip.* \(every VS Code so far\); RegExp\.escape \(remote windows before 1\.123\.0\)/u
+  );
+  assert.match(read("out/servers/lint.cjs"), /Object\.hasOwn/u);
+});
+
+test("without polyfills each use is a warning that names the file and the first version that has it", async context => {
+  const { printed, warnings, read } = await build({
+    context,
+    config: {
+      polyfills: false
+    },
+    files: {
+      "entrypoints/main.ts": entrypoint({
+        before: 'import { escaped } from "../utils/escaped.ts";',
+        use: "[escaped, Temporal.Now, Iterator.zip([])]"
+      }),
+      "utils/escaped.ts": 'export const escaped = RegExp.escape("a");\n'
+    }
+  });
+  assert.equal(printed, "");
+  assert.doesNotMatch(read(NODE_BUNDLE), /PlainDate/u);
+  assert.deepEqual(warnings.toSorted(), [
+    "entrypoints/main.ts: `Iterator.zip` is missing in every VS Code so far, and `polyfills` is `false`",
+    "entrypoints/main.ts: `Temporal` is missing in VS Code before 1.123.0 and every remote window so far, and `polyfills` is `false`",
+    "utils/escaped.ts: `RegExp.escape` is missing in remote windows before 1.123.0, and `polyfills` is `false`: raise `engines.vscode` to ^1.123.0, or do without it"
+  ]);
+});
+
+test("what no polyfill can bring is a warning, and what the polyfills themselves ask for is none", async context => {
+  const { warnings } = await build({
+    context,
+    files: {
+      "entrypoints/main.ts": entrypoint({
+        use: '[new Intl.DurationFormat("en"), Temporal.Now.instant(), new Intl.Locale("en").getWeekInfo()]'
+      })
+    }
+  });
+  assert.deepEqual(warnings, [
+    "entrypoints/main.ts: `Intl.DurationFormat` is missing in remote windows before 1.123.0, and no polyfill can bring it: raise `engines.vscode` to ^1.123.0, or do without it",
+    "entrypoints/main.ts: `Intl.Locale.prototype.getWeekInfo` is missing in remote windows before 1.123.0, and no polyfill can bring it: raise `engines.vscode` to ^1.123.0, or do without it"
+  ]);
+});
+
+for (const sourcemap of ["true", '"inline"', '"hidden"']) {
+  test(`a source map of the kind ${sourcemap} still names the lines of the sources`, async context => {
+    const { root, read } = await build({
+      context,
+      config: {
+        vite: {
+          host: "vite.host.ts"
+        }
+      },
+      files: {
+        "vite.host.ts": `export default { build: { sourcemap: ${sourcemap} } };\n`,
+        "entrypoints/main.ts": entrypoint({ use: '[RegExp.escape("needle")]' })
+      }
+    });
+    const code = read(NODE_BUNDLE);
+    const inline = /base64,(?<map>\S+)\s*$/u.exec(code)?.groups?.["map"];
+    assert.equal(existsSync(path.join(root, `${NODE_BUNDLE}.map`)), inline === undefined);
+    const map = JSON.parse(
+      inline === undefined ? read(`${NODE_BUNDLE}.map`) : Buffer.from(inline, "base64").toString()
+    );
+    const lines = code.split("\n");
+    const line = lines.findIndex(text => text.includes("needle"));
+    const entry = new SourceMap(map).findEntry(line, lines[line]?.indexOf("needle") ?? 0);
+    assert.ok("originalSource" in entry);
+    assert.match(entry.originalSource, /entrypoints\/main\.ts$/u);
+    // As `entrypoint` writes it
+    const useLine = 4;
+    assert.equal(entry.originalLine, useLine);
+  });
+}

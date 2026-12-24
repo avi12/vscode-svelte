@@ -50,7 +50,8 @@ export default defineConfig({
 
 Keys, all optional: `dev.server.port` (5173, up to 65535), `vite.pages`, `vite.host`, `rootAlias` (`true`),
 `shippedDependencies` (`[]`), `remote` (off), `lazyActivation` (`false`: `dev` activates by the extension's events, as
-the published one does, rather than in every window); an unknown key is an error. The export is the named `config`
+the published one does, rather than in every window), `polyfills` (`true`: a build adds the JavaScript that an older VS
+Code lacks, see [The latest JavaScript](#the-latest-javascript-vscode-sveltees)); an unknown key is an error. The export is the named `config`
 
 ### Remote access to the dev servers
 
@@ -1165,8 +1166,20 @@ In the page the standard APIs are the browser's own (`navigator.mediaDevices.get
 ## The latest JavaScript (`vscode-svelte/es`)
 
 VS Code runs an extension on the V8 it was built with, and a remote window's on that of a plain Node, which is older:
-VS Code 1.105 has the V8 of Chrome 138, its remote server that of Chrome 124. `import "vscode-svelte/es";`, before
-any other import of an entrypoint or a page, adds what such an engine lacks of these, and replaces nothing that it has:
+VS Code 1.105 has the V8 of Chrome 138, its remote server that of Chrome 124. Write the newest JavaScript all the same:
+
+- `build` looks at each finished bundle (hosts, pages and their workers, servers, renderers, previews) and adds what its
+  code uses and the oldest engine of `engines.vscode` lacks. A bundle that needs nothing stays as it was. One line says
+  what was added and which VS Code needs it: `Polyfills added for what lacks them: RegExp.escape (remote windows before
+  1.123.0)`. The web extension host's bundle gets it for Firefox and Safari too, where vscode.dev may be open.
+- `dev` has it there before any module of the extension runs, in the Node host, the web host and the pages.
+- What needs the engine's own language data cannot be added: `Intl.DurationFormat` and the `get…` methods of
+  `Intl.Locale`. A build warns of a use of these, with the file and the first VS Code version that has them.
+
+`polyfills: false` in `vscode-svelte.config.ts` has `build` add nothing; each use is a warning of that kind instead.
+Under `dev` the hosts and pages have the polyfills either way, and a page's worker has none: only a build adds them there.
+
+What an engine has is never replaced. This is what is added:
 
 | Where                 | What is added                                                                                                                  |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
@@ -1178,9 +1191,16 @@ any other import of an entrypoint or a page, adds what such an engine lacks of t
 | `RegExp`, `Promise`   | `escape`; `try`                                                                                                                |
 | `Error`, `Atomics`    | `isError`; `pause`                                                                                                             |
 | Disposal of resources | `Symbol.dispose`, `Symbol.asyncDispose` and iterators under them; `DisposableStack`, `AsyncDisposableStack`, `SuppressedError` |
+| `Temporal`            | All of it, and `Date.prototype.toTemporalInstant`                                                                              |
+| `Float16Array`        | All of it                                                                                                                      |
 
-All of it is 18 KB, 7 KB compressed. `Temporal` and `Float16Array` are not in it, since both are large and a host shares
-its globals with every other extension.
+`Temporal` (70 KB) and `Float16Array` (11 KB) are large, and a host shares its globals with every other extension. So
+there, and in workers, renderers and previews, the code that names one of them gets it, and no global is made:
+`globalThis.Temporal` stays `undefined`. In a page `Temporal` is a global, in a file that only a window without it loads.
+
+A build sees names, so one that is put together at run time (`Math[name]`) is missed. `import "vscode-svelte/es";`, before
+any other import of an entrypoint or a page, adds all of the above but the large two, whatever the code uses: 18 KB, 7 KB
+compressed.
 
 Its types tell TypeScript 5.9, 6.0 and 7.1 what each of them does not declare yet: all of the above, `JSON.rawJSON`, for
 5.9 `Temporal`, and a text file imported as text (`import note from "./note.md" with { type: "text" }`: `*.txt`,
