@@ -69,6 +69,7 @@ vscode-scaffold = { path = "crates/vscode-scaffold", version = "=0.0.1" }
 vscode-parity = { path = "crates/vscode-parity", version = "=0.0.1" }
 vscode-report = { path = "crates/vscode-report", version = "=0.0.1" }
 vscode-sources = { path = "crates/vscode-sources", version = "=0.0.1" }
+vscode-support = { path = "crates/vscode-support", version = "=0.0.1" }
 web-hot = { path = "../../intellij-svelte/tooling/crates/web-hot", version = "=0.0.1" }
 
 [profile.release]

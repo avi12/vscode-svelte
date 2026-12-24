@@ -1,0 +1,338 @@
+{
+  "source": "https://github.com/tc39/proposals/blob/main/finished-proposals.md",
+  "read": "2026-12-23",
+  "finished": [
+    {
+      "name": "Import Text",
+      "edition": 2027
+    },
+    {
+      "name": "Dynamic Code Brand Checks",
+      "edition": 2027
+    },
+    {
+      "name": "iterator chunking",
+      "edition": 2027
+    },
+    {
+      "name": "Iterator Includes",
+      "edition": 2027
+    },
+    {
+      "name": "Iterator Join",
+      "edition": 2027
+    },
+    {
+      "name": "Explicit Resource Management",
+      "edition": 2027
+    },
+    {
+      "name": "Atomics.pause",
+      "edition": 2027
+    },
+    {
+      "name": "Joint Iteration",
+      "edition": 2027
+    },
+    {
+      "name": "Temporal",
+      "edition": 2027
+    },
+    {
+      "name": "Upsert",
+      "edition": 2026
+    },
+    {
+      "name": "JSON.parse source text access",
+      "edition": 2026
+    },
+    {
+      "name": "Iterator Sequencing",
+      "edition": 2026
+    },
+    {
+      "name": "Uint8Array to/from Base64",
+      "edition": 2026
+    },
+    {
+      "name": "Math.sumPrecise",
+      "edition": 2026
+    },
+    {
+      "name": "Error.isError",
+      "edition": 2026
+    },
+    {
+      "name": "Array.fromAsync",
+      "edition": 2026
+    },
+    {
+      "name": "RegExp.escape",
+      "edition": 2025
+    },
+    {
+      "name": "Redeclarable global eval-introduced vars",
+      "edition": 2025
+    },
+    {
+      "name": "Float16 on TypedArrays, DataView, Math.f16round",
+      "edition": 2025
+    },
+    {
+      "name": "Promise.try",
+      "edition": 2025
+    },
+    {
+      "name": "Sync Iterator helpers",
+      "edition": 2025
+    },
+    {
+      "name": "JSON Modules",
+      "edition": 2025
+    },
+    {
+      "name": "Import Attributes",
+      "edition": 2025
+    },
+    {
+      "name": "RegExp Modifiers",
+      "edition": 2025
+    },
+    {
+      "name": "New Set methods",
+      "edition": 2025
+    },
+    {
+      "name": "Duplicate named capture groups",
+      "edition": 2025
+    },
+    {
+      "name": "ArrayBuffer transfer",
+      "edition": 2024
+    },
+    {
+      "name": "Promise.withResolvers",
+      "edition": 2024
+    },
+    {
+      "name": "Array Grouping",
+      "edition": 2024
+    },
+    {
+      "name": "Resizable and growable ArrayBuffers",
+      "edition": 2024
+    },
+    {
+      "name": "RegExp v flag with set notation + properties of strings",
+      "edition": 2024
+    },
+    {
+      "name": "Atomics.waitAsync",
+      "edition": 2024
+    },
+    {
+      "name": "Well-Formed Unicode Strings",
+      "edition": 2024
+    },
+    {
+      "name": "Change Array by Copy",
+      "edition": 2023
+    },
+    {
+      "name": "Symbols as WeakMap keys",
+      "edition": 2023
+    },
+    {
+      "name": "Hashbang Grammar",
+      "edition": 2023
+    },
+    {
+      "name": "Array find from last",
+      "edition": 2023
+    },
+    {
+      "name": "Error Cause",
+      "edition": 2022
+    },
+    {
+      "name": "Class Static Block",
+      "edition": 2022
+    },
+    {
+      "name": "Accessible Object.prototype.hasOwnProperty",
+      "edition": 2022
+    },
+    {
+      "name": ".at()",
+      "edition": 2022
+    },
+    {
+      "name": "Ergonomic brand checks for Private Fields",
+      "edition": 2022
+    },
+    {
+      "name": "Top-level await",
+      "edition": 2022
+    },
+    {
+      "name": "RegExp Match Indices",
+      "edition": 2022
+    },
+    {
+      "name": "Class fields, Private methods, and Static class features",
+      "edition": 2022
+    },
+    {
+      "name": "Numeric separators",
+      "edition": 2021
+    },
+    {
+      "name": "Logical Assignment Operators",
+      "edition": 2021
+    },
+    {
+      "name": "WeakRefs",
+      "edition": 2021
+    },
+    {
+      "name": "Promise.any",
+      "edition": 2021
+    },
+    {
+      "name": "String.prototype.replaceAll",
+      "edition": 2021
+    },
+    {
+      "name": "import.meta",
+      "edition": 2020
+    },
+    {
+      "name": "Nullish coalescing Operator",
+      "edition": 2020
+    },
+    {
+      "name": "Optional Chaining",
+      "edition": 2020
+    },
+    {
+      "name": "for-in mechanics",
+      "edition": 2020
+    },
+    {
+      "name": "globalThis",
+      "edition": 2020
+    },
+    {
+      "name": "Promise.allSettled",
+      "edition": 2020
+    },
+    {
+      "name": "BigInt",
+      "edition": 2020
+    },
+    {
+      "name": "import()",
+      "edition": 2020
+    },
+    {
+      "name": "String.prototype.matchAll",
+      "edition": 2020
+    },
+    {
+      "name": "Array.prototype.{flat,flatMap}",
+      "edition": 2019
+    },
+    {
+      "name": "String.prototype.{trimStart,trimEnd}",
+      "edition": 2019
+    },
+    {
+      "name": "Well-formed JSON.stringify",
+      "edition": 2019
+    },
+    {
+      "name": "Object.fromEntries",
+      "edition": 2019
+    },
+    {
+      "name": "Function.prototype.toString revision",
+      "edition": 2019
+    },
+    {
+      "name": "Symbol.prototype.description",
+      "edition": 2019
+    },
+    {
+      "name": "JSON superset",
+      "edition": 2019
+    },
+    {
+      "name": "Optional catch binding",
+      "edition": 2019
+    },
+    {
+      "name": "Asynchronous Iteration",
+      "edition": 2018
+    },
+    {
+      "name": "Promise.prototype.finally",
+      "edition": 2018
+    },
+    {
+      "name": "RegExp Unicode Property Escapes",
+      "edition": 2018
+    },
+    {
+      "name": "RegExp Lookbehind Assertions",
+      "edition": 2018
+    },
+    {
+      "name": "Rest/Spread Properties",
+      "edition": 2018
+    },
+    {
+      "name": "RegExp named capture groups",
+      "edition": 2018
+    },
+    {
+      "name": "s (dotAll) flag for regular expressions",
+      "edition": 2018
+    },
+    {
+      "name": "Lifting template literal restriction",
+      "edition": 2018
+    },
+    {
+      "name": "Shared memory and atomics",
+      "edition": 2017
+    },
+    {
+      "name": "Async functions",
+      "edition": 2017
+    },
+    {
+      "name": "Trailing commas in function parameter lists and calls",
+      "edition": 2017
+    },
+    {
+      "name": "Object.getOwnPropertyDescriptors",
+      "edition": 2017
+    },
+    {
+      "name": "String padding",
+      "edition": 2017
+    },
+    {
+      "name": "Object.values/Object.entries",
+      "edition": 2017
+    },
+    {
+      "name": "Exponentiation operator",
+      "edition": 2016
+    },
+    {
+      "name": "Array.prototype.includes",
+      "edition": 2016
+    }
+  ]
+}

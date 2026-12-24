@@ -1,0 +1,244 @@
+[
+  {
+    "features": "text-modules",
+    "answer": "compiled",
+    "why": "`dev` and `build` put the text into the module, whatever the file is called",
+    "proof": [
+      "src/commands/build/syntax/import-attributes.test.ts",
+      "src/shared/vite/import-attributes.test.ts",
+      "src/testing/runtime/loading/modules/semantics.test.ts",
+      "src/typescript-hook.test.ts"
+    ]
+  },
+  {
+    "features": "explicit-resource-management",
+    "answer": "compiled",
+    "why": "`build` lowers `using` and `await using` in every bundle; `DisposableStack`, `SuppressedError` and the symbols are polyfilled. The top level of a component's own script refuses `using`",
+    "proof": [
+      "src/commands/build/syntax/target.test.ts",
+      "src/shared/vite/svelte-syntax.test.ts",
+      "src/es/disposal/disposal.test.ts"
+    ]
+  },
+  {
+    "features": "getorinsert",
+    "answer": "polyfilled",
+    "why": "Also `getOrInsertComputed`, of `Map` and `WeakMap`",
+    "proof": ["src/es/collections/upsert.test.ts", "src/es/polyfills.test.ts"]
+  },
+  {
+    "features": "iterator-chunking",
+    "answer": "polyfilled",
+    "why": "`chunks` and `windows`",
+    "proof": ["src/es/iterators/iterators.test.ts", "src/es/polyfills.test.ts"]
+  },
+  {
+    "features": "iterator-includes iterator-join iterator-concat",
+    "answer": "polyfilled",
+    "why": "A bundle gets it when its code can hold an iterator",
+    "proof": ["src/es/iterators/iterators.test.ts", "src/es/catalog.test.ts"]
+  },
+  {
+    "features": "iterator-zip-zipkeyed",
+    "answer": "polyfilled",
+    "why": "`Iterator.zip` and `Iterator.zipKeyed`",
+    "proof": ["src/es/iterators/iterators.test.ts", "src/es/polyfills.test.ts"]
+  },
+  {
+    "features": "math-sum-precise",
+    "answer": "polyfilled",
+    "why": "The sum is rounded once",
+    "proof": ["src/es/numbers/numbers.test.ts", "src/es/polyfills.test.ts"]
+  },
+  {
+    "features": "uint8array-base64-hex",
+    "answer": "polyfilled",
+    "why": "`toBase64`, `fromBase64`, `setFromBase64` and the same for hex",
+    "proof": ["src/es/binary/binary.test.ts", "src/es/polyfills.test.ts"]
+  },
+  {
+    "features": "temporal",
+    "answer": "polyfilled",
+    "why": "A host module that names `Temporal` gets it, and the globals of the host stay as they are. In a page it is a global",
+    "proof": ["src/es/catalog.test.ts", "src/testing/runtime/loading/modules/semantics.test.ts"]
+  },
+  {
+    "features": "float16array",
+    "answer": "polyfilled",
+    "why": "A host module that names `Float16Array` gets it. `Math.f16round` and the methods of `DataView` are added",
+    "proof": [
+      "src/es/numbers/numbers.test.ts",
+      "src/es/catalog.test.ts",
+      "src/testing/runtime/loading/modules/semantics.test.ts"
+    ]
+  },
+  {
+    "features": "atomics-pause",
+    "answer": "polyfilled",
+    "why": "It does nothing, as the specification allows",
+    "proof": ["src/es/polyfills.test.ts"]
+  },
+  {
+    "features": "is-error promise-try regexp-escape",
+    "answer": "polyfilled",
+    "why": "Added where it is missing",
+    "proof": ["src/es/functions/functions.test.ts", "src/es/polyfills.test.ts"]
+  },
+  {
+    "features": "regexp-modifiers duplicate-named-groups",
+    "answer": "asWritten",
+    "why": "In an older remote host only the use of such a pattern throws, not the whole extension, and `build` names the file",
+    "proof": ["src/commands/build/syntax/regexp-literals.test.ts"]
+  },
+  {
+    "features": "dynamic-code-brand-checks",
+    "answer": "inPart",
+    "why": "`eval` of a `TrustedScript` works in every page, `new Function` of trusted texts throws. Both matter only once you turn Trusted Types on"
+  },
+  {
+    "features": "intl-duration-format intl-locale-info",
+    "answer": "asWritten",
+    "why": "It is missing in an older remote host: test for it, or list only `ui` in `extensionKind`"
+  },
+  {
+    "features": "bigint-math",
+    "answer": "asWritten",
+    "why": "The methods are missing: write them as functions of your own"
+  },
+  {
+    "features": "import-defer",
+    "answer": "asWritten",
+    "why": "`build` warns and runs the module at once, as a plain import does"
+  },
+  {
+    "features": "retriable-module-loading",
+    "answer": "asWritten",
+    "why": "A page cannot load a module that failed once until it is loaded anew. A built host bundle holds its modules"
+  },
+  {
+    "features": "alpha background-clip-border-area border-shape caret-shape color-mix-variadic column-wrap contrast-color corner corner-shape counter-reset-reversed crisp-edges cross-fade custom-ellipses element filter-function fit-content-function flexbox-flex-wrap-balance flow-start-flow-end font-language-override font-synthesis-position font-width frame-sizing gap-decorations grid-lanes hanging-punctuation hyphenate-limit-lines ident-function light-dark-image line-clamp link-parameters margin-trim mask-border random-function random-item revert-rule ruby-overhang scroll-axis-lock scroll-snap-type-pair scroll-target-group scroll-triggered-animations shapes-polygon-round smooth speak-as symbols-function system-color-accentcolor text-decoration-inset text-decoration-skip-ink-all text-decoration-skip-spaces text-fit text-indent-each-line text-indent-hanging text-justify view-transitions-element-scoped white-space-trim window-drag wrap-inside",
+    "answer": "asWritten",
+    "why": "The declaration is skipped",
+    "proof": ["src/commands/build/pages/styles.test.ts"]
+  },
+  {
+    "features": "url-cross-origin url-integrity url-referrer-policy",
+    "answer": "asWritten",
+    "why": "The declaration is skipped. `build` ships the file all the same",
+    "proof": ["src/commands/build/pages/styles.test.ts"]
+  },
+  {
+    "features": "anchor-positioning",
+    "answer": "inPart",
+    "why": "It works, and a declaration with a newer part of it is skipped",
+    "proof": ["src/commands/build/pages/styles.test.ts"]
+  },
+  {
+    "features": "anchor-positioning-transforms",
+    "answer": "asWritten",
+    "why": "The place of the anchor before its transform counts",
+    "proof": ["src/commands/build/pages/styles.test.ts"]
+  },
+  {
+    "features": "text-autospace",
+    "answer": "asWritten",
+    "why": "The declaration is skipped. From 1.107 it is taken, but the initial value is `no-autospace`",
+    "proof": ["src/commands/build/pages/styles.test.ts"]
+  },
+  {
+    "features": "display-contents",
+    "answer": "inPart",
+    "why": "It works, but such an element takes no focus",
+    "proof": ["src/commands/build/pages/styles.test.ts"]
+  },
+  {
+    "features": "display-ruby",
+    "answer": "inPart",
+    "why": "`ruby` and `ruby-text` work, the other values are skipped",
+    "proof": ["src/commands/build/pages/styles.test.ts"]
+  },
+  {
+    "features": "font-variant-position",
+    "answer": "inPart",
+    "why": "It works with a font that has such glyphs, and no others are made up",
+    "proof": ["src/commands/build/pages/styles.test.ts"]
+  },
+  {
+    "features": "font-family-ui",
+    "answer": "asWritten",
+    "why": "The name is skipped, so the next family of the list applies",
+    "proof": ["src/commands/build/pages/styles.test.ts"]
+  },
+  {
+    "features": "overflow-clip-margin",
+    "answer": "inPart",
+    "why": "It works when both axes have `overflow: clip`",
+    "proof": ["src/commands/build/pages/styles.test.ts"]
+  },
+  {
+    "features": "overscroll-behavior",
+    "answer": "inPart",
+    "why": "It works, but not on an element that has nothing to scroll",
+    "proof": ["src/commands/build/pages/styles.test.ts"]
+  },
+  {
+    "features": "speak",
+    "answer": "inPart",
+    "why": "It is taken, but does not do what the standard says",
+    "proof": ["src/commands/build/pages/styles.test.ts"]
+  },
+  {
+    "features": "interest-invokers",
+    "answer": "asWritten",
+    "why": "The `interestfor` attribute does nothing, and its delays are skipped",
+    "proof": ["src/commands/build/pages/styles.test.ts"]
+  },
+  {
+    "features": "case-sensitive-attributes field-content has-slotted heading-selectors media-pseudos navigation-source",
+    "answer": "asWritten",
+    "why": "The whole rule is skipped, with every other selector of its list",
+    "proof": ["src/commands/build/pages/styles.test.ts"]
+  },
+  {
+    "features": "scroll-marker-targets",
+    "answer": "inPart",
+    "why": "`:target-current` works, a rule with `:target-before` or `:target-after` is skipped",
+    "proof": ["src/commands/build/pages/styles.test.ts"]
+  },
+  {
+    "features": "container-scroll-state-queries",
+    "answer": "inPart",
+    "why": "`stuck`, `snapped` and `scrollable` work, a query for `scrolled` is never true",
+    "proof": ["src/commands/build/pages/styles.test.ts"]
+  },
+  {
+    "features": "scope",
+    "answer": "inPart",
+    "why": "`@scope` works, but a `&` right inside it has the specificity of the scope's selector, not none",
+    "proof": ["src/commands/build/pages/styles.test.ts"]
+  },
+  {
+    "features": "function",
+    "answer": "asWritten",
+    "why": "The block and each declaration that calls the function are skipped",
+    "proof": ["src/commands/build/pages/styles.test.ts"]
+  },
+  {
+    "features": "custom-media-queries mixin",
+    "answer": "asWritten",
+    "why": "The block is skipped",
+    "proof": ["src/commands/build/pages/styles.test.ts"]
+  },
+  {
+    "features": "container-name-queries",
+    "answer": "asWritten",
+    "why": "The block is skipped. `@container name (width > 0)` says the same",
+    "proof": ["src/commands/build/pages/styles.test.ts"]
+  },
+  {
+    "features": "container-anchor-position-queries display-state inverted-colors prefers-reduced-data resizable style-query-range-syntax supports-at-rule supports-named-feature video-dynamic-range",
+    "answer": "asWritten",
+    "why": "The query is never true, with `not` neither",
+    "proof": ["src/commands/build/pages/styles.test.ts"]
+  }
+]

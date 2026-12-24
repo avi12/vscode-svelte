@@ -1,0 +1,22 @@
+[package]
+name = "vscode-support"
+description = "Which JavaScript and CSS each VS Code runs, and the table that says what the framework does for the older ones"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+indexmap.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+vscode-report.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+# avi12-lint:begin rust-config (generated from lint-config rust-config; edit avi12-rust.local.toml)
+[lints]
+workspace = true
+# avi12-lint:end

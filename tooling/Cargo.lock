@@ -4753,6 +4753,7 @@ dependencies = [
  "vscode-parity",
  "vscode-scaffold",
  "vscode-sources",
+ "vscode-support",
  "xxhash-rust",
 ]
 
@@ -4835,6 +4836,18 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+]
+
+[[package]]
+name = "vscode-support"
+version = "0.0.1"
+dependencies = [
+ "indexmap",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+ "vscode-report",
 ]
 
 [[package]]

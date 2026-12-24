@@ -29,6 +29,7 @@ vscode-build.workspace = true
 vscode-parity.workspace = true
 vscode-scaffold.workspace = true
 vscode-sources.workspace = true
+vscode-support.workspace = true
 vscode-hot = { path = "../vscode-hot", version = "=0.0.1" }
 
 [dev-dependencies]

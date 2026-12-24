@@ -10,10 +10,10 @@ use std::process::{ExitCode, Stdio};
 
 use vscode_parity::{Error, Mode, Result};
 
+use crate::reports::{finish, CHECK_FLAG};
 use crate::support::framework;
 
 const COMMAND: &str = "parity";
-const CHECK_FLAG: &str = "--check";
 const SNAPSHOT: &str = "snapshot";
 const EXPORTS_SCRIPT: &str = "scripts/parity/exports.ts";
 
@@ -76,20 +76,14 @@ pub(crate) fn command(arguments: &[OsString]) -> Option<ExitCode> {
         eprintln!("usage: vscode-dev parity [--check | snapshot <@types/chrome folder>]");
         return Some(ExitCode::FAILURE);
     };
-    Some(match execute(&asked) {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(error) => {
-            eprintln!("{error}");
-            ExitCode::FAILURE
-        }
-    })
+    Some(finish(execute(&asked)))
 }
 
 #[cfg(test)]
 mod tests {
     use std::ffi::OsString;
 
-    use crate::parity::{request, Request};
+    use crate::reports::parity::{request, Request};
     use vscode_parity::Mode;
 
     fn words(list: &[&str]) -> Vec<OsString> {
