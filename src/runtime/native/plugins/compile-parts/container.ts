@@ -7,6 +7,9 @@ import { FILE_ORIGIN } from "#runtime/native/plugins/page-parts/served-files.ts"
 import { lazyGuard } from "#runtime/shared/zod/guard.ts";
 import { membersOf } from "#runtime/shared/zod/shapes.ts";
 
+/** An error of a plugin's that names the file it is in, as the container has every one name it. */
+export const isPlacedError = lazyGuard(z => z.object({ id: z.string() }));
+
 /** A list of plugins as an environment holds it, which its type offers only to read. */
 export const isPluginList = lazyGuard(z => {
   const shape = z.array(z.looseObject({ name: z.string() }));

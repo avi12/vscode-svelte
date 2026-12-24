@@ -5,8 +5,10 @@ import { createHash } from "node:crypto";
 import { mkdirSync, realpathSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { stripVTControlCharacters } from "node:util";
 
 import { rootAliases } from "#runtime/host/root-alias.ts";
+import { splitQuery } from "#runtime/native/plugins/compile-parts/module-ids.ts";
 import { isStub } from "#runtime/native/plugins/compile-parts/stub-names.ts";
 import { createPluginCompiler } from "#runtime/native/plugins/compiler.ts";
 
@@ -92,6 +94,19 @@ function compilerFor(stamp: string) {
   return compiling;
 }
 
+/**
+ * The module of a worker or a stylesheet that was not made, which fails with the reason. The server forgets what a file
+ * without a module was made from, so it would not see the edit that mends an import of it.
+ */
+function failing({ reason, isStylesheet = false }: { reason: string; isStylesheet?: boolean | undefined }) {
+  return [
+    // As the sheet itself does, so the mended one replaces this one alone
+    ...(isStylesheet ? ["import.meta.hot.accept();"] : []),
+    `throw new Error(${JSON.stringify(stripVTControlCharacters(reason))});`,
+    "export default undefined;"
+  ].join("\n");
+}
+
 /** The module made of a file, and the other files it was made from; `undefined` for one the config leaves alone. */
 export async function compileWithVite({ id, source }: { id: string; source: string }) {
   const { root, folder, configFile, isRootAliased } = settings();
@@ -109,7 +124,7 @@ export async function compileWithVite({ id, source }: { id: string; source: stri
   });
   if (worker !== undefined) {
     return {
-      code: worker.code,
+      code: worker.error === undefined ? worker.code : failing({ reason: worker.error }),
       inputs: [...worker.inputs, ...configFiles]
     };
   }
@@ -119,7 +134,19 @@ export async function compileWithVite({ id, source }: { id: string; source: stri
     id,
     source
   });
+  const made = [...inputs, ...configFiles];
   if (error !== undefined) {
+    const isInline = splitQuery(id)[1].split("&").includes("inline");
+    if (isStylesheet || isInline) {
+      return {
+        code: failing({
+          reason: error,
+          isStylesheet
+        }),
+        inputs: made
+      };
+    }
+
     throw new Error(error);
   }
 
@@ -127,7 +154,6 @@ export async function compileWithVite({ id, source }: { id: string; source: stri
     return undefined;
   }
 
-  const made = [...inputs, ...configFiles];
   return isStylesheet
     ? {
         css: code,

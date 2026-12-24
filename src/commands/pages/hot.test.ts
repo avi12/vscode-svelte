@@ -310,10 +310,15 @@ test("serves what the Vite config and installed packages add, and swaps each edi
   const edits = [
     {
       file: "entrypoints/panel/parts/part.css",
+      content: ".part { margin: 1px",
+      module: "plain.css",
+      expected: /throw new Error\(".*Unclosed block/u
+    },
+    {
+      file: "entrypoints/panel/parts/part.css",
       content: ".part { margin: 2px }",
       module: "plain.css",
-      expected: /margin: 2px/u,
-      allowed: UPDATE
+      expected: /margin: 2px/u
     },
     {
       file: "entrypoints/panel/plain.css",
@@ -321,6 +326,12 @@ test("serves what the Vite config and installed packages add, and swaps each edi
       module: "plain.css",
       expected: /margin: 1px/u,
       allowed: UPDATE
+    },
+    {
+      file: "entrypoints/panel/pong.js",
+      content: "export const pong = ;",
+      module: "ping.js?worker",
+      expected: /throw new Error\(".*pong\.js:1:21/u
     },
     {
       file: "entrypoints/panel/pong.js",

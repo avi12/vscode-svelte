@@ -24,20 +24,29 @@ interface Range {
 /** What takes the files a worker is made of. */
 type FileRecorder = (file: string) => void;
 
-/** Has each module of a worker read its `import.meta.url` as the server's address of its file, and records the file. */
-function ownUrls({ vite, record }: { vite: Vite; record: FileRecorder }) {
+/** Records every file of a worker as it is read, so one that does not compile too. */
+function recordFiles(record: FileRecorder) {
+  return {
+    name: "vscode-svelte:worker-files",
+    enforce: "pre",
+    transform(_, id) {
+      const [file = ""] = splitQuery(importedFileOf(id));
+      if (existsSync(file)) {
+        record(slashed(file));
+      }
+    }
+  } satisfies Plugin;
+}
+
+/** Has each module of a worker read its `import.meta.url` as the server's address of its file. */
+function ownUrls(vite: Vite) {
   return {
     // After TypeScript's types are gone, and before Vite makes assets of `new URL(…, import.meta.url)`
     name: "vscode-svelte:worker-urls",
     transform(code, id) {
       const [file = ""] = splitQuery(importedFileOf(id));
-      if (!existsSync(file)) {
-        return undefined;
-      }
-
-      record(slashed(file));
-
-      if (!code.includes("import.meta")) {
+      const isOwnAddressed = code.includes("import.meta") && existsSync(file);
+      if (!isOwnAddressed) {
         return undefined;
       }
 
@@ -77,11 +86,11 @@ interface Asked {
 interface Bundling extends Pick<Asked, "folder" | "configFile" | "aliases"> {
   vite: Vite;
   file: string;
+  record: FileRecorder;
 }
 
-/** The worker as one script, and the files it is made of. */
-async function bundle({ vite, file, folder, configFile, aliases }: Bundling) {
-  const inputs = new Set<string>();
+/** The worker as one script. */
+async function bundle({ vite, file, folder, configFile, aliases, record }: Bundling) {
   const built = await vite.build({
     root: folder,
     configFile: configFile ?? false,
@@ -93,13 +102,7 @@ async function bundle({ vite, file, folder, configFile, aliases }: Bundling) {
     resolve: {
       alias: [...aliases]
     },
-    plugins: [
-      importAttributes({ isPage: false }),
-      ownUrls({
-        vite,
-        record: input => inputs.add(input)
-      })
-    ],
+    plugins: [recordFiles(record), importAttributes({ isPage: false }), ownUrls(vite)],
     build: {
       write: false,
       minify: false,
@@ -124,15 +127,12 @@ async function bundle({ vite, file, folder, configFile, aliases }: Bundling) {
     throw new Error(`${file} bundled to nothing`);
   }
 
-  return {
-    code: chunk.code,
-    inputs: [...inputs]
-  };
+  return chunk.code;
 }
 
 /**
- * The module of a `?worker` or `?sharedworker` import, and the files it was made from; `undefined` for any other
- * module.
+ * The module of a `?worker` or `?sharedworker` import, or why there is none, and the files it was made from;
+ * `undefined` for any other module.
  */
 export async function workerModule({ id, root, ...parts }: Asked) {
   const [file, query] = splitQuery(id);
@@ -143,11 +143,22 @@ export async function workerModule({ id, root, ...parts }: Asked) {
     return undefined;
   }
 
-  const { code, inputs } = await bundle({
-    ...parts,
-    vite: await importOwnVite(root),
-    file
-  });
+  const inputs = new Set<string>();
+  let code: string;
+  try {
+    code = await bundle({
+      ...parts,
+      vite: await importOwnVite(root),
+      file,
+      record: input => inputs.add(input)
+    });
+  } catch (error) {
+    return {
+      error: error instanceof Error ? error.message : String(error),
+      inputs: [...inputs]
+    };
+  }
+
   const kind = isShared ? "SharedWorker" : "Worker";
   const made = parameters.has("url")
     ? "export default url;"
@@ -160,6 +171,6 @@ export async function workerModule({ id, root, ...parts }: Asked) {
       'const url = URL.createObjectURL(new Blob(parts, { type: "text/javascript" }));',
       made
     ].join("\n"),
-    inputs
+    inputs: [...inputs]
   };
 }

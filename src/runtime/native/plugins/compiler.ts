@@ -17,6 +17,7 @@ import { loadZod } from "#runtime/shared/zod/load.ts";
 import {
   CSS_PLUGIN,
   Environment,
+  isPlacedError,
   isPluginList,
   openContainer,
   pluginNames,
@@ -290,8 +291,9 @@ export async function createPluginCompiler({
       error?: string;
     };
     let isHandled = false;
+    const moduleId = isStub(module.id) ? module.source : module.id;
     try {
-      isHandled = await announceChanges(isStub(module.id) ? module.source : module.id);
+      isHandled = await announceChanges(moduleId);
       made = {
         code: await recording.run(recorded, () => transform(module))
       };
@@ -300,11 +302,16 @@ export async function createPluginCompiler({
         code: null,
         error: error instanceof Error ? error.message : String(error)
       };
+      // A plugin such as PostCSS's says what it read once it is done, so for a module it could not finish these are the
+      // files of its last version, and the one the error is in
+      const known = [...(inputsOf.get(moduleId) ?? []), ...(isPlacedError(error) ? [error.id] : [])];
+      for (const file of known.filter(isFile)) {
+        recorded.add(slashed(file));
+      }
     }
 
     recorded.delete(module.id);
     const inputs = [...recorded];
-    const moduleId = isStub(module.id) ? module.source : module.id;
     inputsOf.set(moduleId, inputs);
     await mapLimit({
       items: inputs,
