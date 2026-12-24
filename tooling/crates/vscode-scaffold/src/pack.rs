@@ -14,11 +14,12 @@ use crate::{read, Error, Result};
 
 /// Scripts that run at install, which none may: the binaries are fetched the first time they are needed.
 const INSTALL_SCRIPTS: [&str; 3] = ["preinstall", "install", "postinstall"];
-const REQUIRED: [&str; 14] = [
+const REQUIRED: [&str; 15] = [
     "scripts/install-binaries.mjs",
     "src/launch.mjs",
     "src/typescript-hook.mjs",
     "src/register-typescript.mjs",
+    "src/svelte-syntax.mjs",
     "src/cli.ts",
     "src/runtime/loader.cjs",
     "src/runtime/native/plugins/sidecar.cjs",
@@ -249,8 +250,8 @@ fn problems(manifest: &Manifest, files: &[String], sources: &[String]) -> Vec<St
 }
 
 /// The files of the tarball of `folder`, with the build output it ships written for the look. The
-/// compiled runtime is removed after, whether or not the packing worked; the `.mjs` the `bin` names
-/// stay, since a checkout that other repositories link needs them to run the command line.
+/// compiled runtime is removed after, whether or not the packing worked; the `.mjs` files stay, since a
+/// checkout that other repositories link needs them to run the command line.
 fn tarball_files(folder: &Path, folder_variable: &str) -> Result<Vec<String>> {
     let packed = compile_runtime(folder, folder_variable, Compile::Write)
         .and_then(|()| bin_modules::write_all(folder))

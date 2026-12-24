@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
-import { createRequire } from "node:module";
+import { mkdir, mkdtemp, readFile, realpath, rm, symlink, unlink, writeFile } from "node:fs/promises";
+import { createRequire, stripTypeScriptTypes } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
@@ -13,6 +13,7 @@ import * as z from "zod/mini";
 import { acceptLatestSyntax } from "#shared/vite/svelte-syntax.ts";
 
 const MODULE_URL = new URL("svelte-syntax.ts", import.meta.url).href;
+const PACKAGE_FOLDER = fileURLToPath(new URL("../../..", import.meta.url));
 const errorSchema = z.object({
   name: z.string(),
   message: z.string(),
@@ -41,6 +42,18 @@ const compilers = [
   ["bundled", bundled],
   ["as ES modules", asModules]
 ] as const;
+
+/** A program of Node's, run to its end. */
+async function run({ parameters, folder = PACKAGE_FOLDER }: { parameters: string[]; folder?: string }) {
+  const { promise, resolve } = Promise.withResolvers<Output>();
+  execFile(process.execPath, parameters, { cwd: folder }, (...[, stdout, stderr]) =>
+    resolve({
+      stdout,
+      stderr
+    })
+  );
+  return promise;
+}
 
 /** A program run with the hook of a made-up Svelte, whose files are given by their path in the package. */
 async function runWithSvelte({
@@ -73,18 +86,7 @@ async function runWithSvelte({
       program
     ].join("\n")
   );
-  const { promise, resolve } = Promise.withResolvers<Output>();
-  execFile(
-    process.execPath,
-    [main],
-    { cwd: fileURLToPath(new URL("../../..", import.meta.url)) },
-    (...[, stdout, stderr]) =>
-      resolve({
-        stdout,
-        stderr
-      })
-  );
-  return promise;
+  return run({ parameters: [main] });
 }
 
 for (const [kind, { compile, compileModule }] of compilers) {
@@ -177,4 +179,110 @@ test("A Svelte of another shape is left as it is, with one warning", async () =>
   });
   assert.equal(stdout.trim(), "1");
   assert.equal(stderr.match(/does not know this Svelte/gu)?.length, 1, stderr);
+});
+
+test("A bundled compiler that was loaded before takes it as well, and another copy of the module changes nothing", async () => {
+  const main = path.join(scratch, "loaded.mjs");
+  await writeFile(
+    main,
+    [
+      'import { createRequire } from "node:module";',
+      `const require = createRequire(${JSON.stringify(MODULE_URL)});`,
+      'const compiler = require("svelte/compiler");',
+      `const { acceptLatestSyntax } = await import("${MODULE_URL}");`,
+      `const copy = await import("${MODULE_URL}?copy");`,
+      "acceptLatestSyntax({ wrapping: compile => (...given) => ({ ...compile(...given), isWrapped: true }) });",
+      "copy.acceptLatestSyntax();",
+      "const made = compiler.compile('<script>function f() { using x = g(); }</script>', { filename: 'A.svelte' });",
+      'console.log(made.isWrapped, /using x/u.test(made.js.code), require("svelte/compiler") === compiler);'
+    ].join("\n")
+  );
+  const { stdout, stderr } = await run({ parameters: [main] });
+  assert.equal(stdout.trim(), "true true true", stderr);
+});
+
+/** What the check says of each component of an extension that has this package installed as it is published. */
+async function checked({ viteConfig, components }: { viteConfig: string; components: Record<string, string> }) {
+  const folder = await realpath(await mkdtemp(path.join(scratch, "checked-")));
+  const installed = path.join(folder, "node_modules/vscode-svelte");
+  const files = {
+    "package.json": '{ "type": "module" }',
+    "tsconfig.json": JSON.stringify({
+      compilerOptions: {
+        module: "ESNext",
+        moduleResolution: "bundler",
+        lib: ["ESNext", "DOM", "DOM.Iterable"],
+        types: [],
+        skipLibCheck: true,
+        allowJs: true
+      },
+      include: ["*.svelte"]
+    }),
+    "vite.config.ts": viteConfig,
+    ...components,
+    "node_modules/vscode-svelte/package.json":
+      '{ "type": "module", "exports": { "./vite": "./svelte-syntax.mjs" } }',
+    "node_modules/vscode-svelte/svelte-syntax.mjs": stripTypeScriptTypes(
+      await readFile(fileURLToPath(MODULE_URL), "utf8")
+    )
+  };
+  await mkdir(installed, { recursive: true });
+  await mkdir(path.join(folder, "node_modules/@sveltejs"));
+  for (const [file, content] of Object.entries(files)) {
+    await writeFile(path.join(folder, file), content);
+  }
+
+  const packages = {
+    svelte: "node_modules/svelte",
+    vite: "node_modules/vite",
+    zod: "node_modules/zod",
+    // The repository has it for its examples alone
+    "@sveltejs/vite-plugin-svelte": "examples/counter-view/node_modules/@sveltejs/vite-plugin-svelte"
+  };
+  const links = Object.keys(packages).map(name => path.join(folder, "node_modules", name));
+  for (const [i, target] of Object.values(packages).entries()) {
+    await symlink(await realpath(path.join(PACKAGE_FOLDER, target)), links[i] ?? "", "junction");
+  }
+
+  try {
+    const { stdout } = await run({
+      parameters: [
+        path.join(PACKAGE_FOLDER, "node_modules/svelte-check/bin/svelte-check"),
+        "--tsconfig=tsconfig.json",
+        "--diagnostic-sources=js,svelte",
+        "--output=machine"
+      ],
+      folder
+    });
+    return Array.from(
+      stdout.matchAll(/ERROR "(?<file>[^"]+)" (?<place>\d+:\d+) "(?<message>[^\n]*)"/gu),
+      ([, file, place, message = ""]) => `${file} ${place} ${message.slice(0, message.indexOf(" is disposed"))}`
+    );
+  } finally {
+    // The links go first, so nothing is removed through one
+    await Promise.all(links.map(link => unlink(link)));
+  }
+}
+
+test("svelte-check takes and refuses the same, once the Vite config has the plugin", async () => {
+  const make = "const make = () => ({ n: 1, [Symbol.dispose]() {} });";
+  const markup = "<p>{(() => { using file = make(); return file.n; })()}</p>";
+  const inside = `${make}\nfunction open() { using file = make(); return file.n; }`;
+  const errors = await checked({
+    viteConfig: [
+      'import { svelte } from "@sveltejs/vite-plugin-svelte";',
+      'import { latestSyntax } from "vscode-svelte/vite";',
+      "export default { plugins: [svelte(), latestSyntax()] };"
+    ].join("\n"),
+    components: {
+      "Plain.svelte": `<script>\n${inside}\n</script>\n{open()}${markup}`,
+      "Typed.svelte": `<script lang="ts">\n${inside}\n</script>\n{open()}${markup}`,
+      "TopPlain.svelte": `<script>\n${make}\nusing file = make();\n</script>\n{file.n}`,
+      "TopTyped.svelte": `<script lang="ts">\n${make}\nusing file = make();\n</script>\n{file.n}`
+    }
+  });
+  assert.deepEqual(errors.toSorted(), [
+    "TopPlain.svelte 3:1 `using` at the top level of a component",
+    "TopTyped.svelte 3:1 `using` at the top level of a component"
+  ]);
 });

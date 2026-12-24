@@ -18,7 +18,8 @@
   copy; an exact pin both manifests share must match the sibling's, which `bun run check:pins` (part of `check`) verifies. After a change there: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`; after a change of the
   core, `cargo test` in its workspace too
 - Publishing: `src/launch.ts` (the bin, compiled to `.mjs` in the tarball) registers a hook that strips `.ts` types,
-  since Node refuses to under `node_modules`; `bun run pack` proves the tarball; there is ONE npm package: the Rust binaries are release assets
+  since Node refuses to under `node_modules`. `vscode-svelte/vite` alone is loaded without it (by `svelte-check` and the
+  editor), so it imports nothing else of `src/`, and `release bin-modules` ships it compiled; `bun run pack` proves the tarball; there is ONE npm package: the Rust binaries are release assets
   `vscode-svelte-<target>-<version>.tgz` (`src/shared/native/platforms.json` is the one list of targets) that
   `scripts/install-binaries.mjs` (plain Node; no install script: the runtime runs it lazily through
   `src/shared/native/package-binaries.ts`, and `vscode-svelte fetch` does) downloads, checks against `binaries.json` and unpacks to `bin/<target>/`;

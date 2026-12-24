@@ -1,7 +1,8 @@
-//! Writes the `.mjs` files the published command line starts from, whose types Node will not strip
-//! under `node_modules`. They are build output, which cleaning removes.
+//! Writes the `.mjs` files that Node loads from the published package by itself: those the command line
+//! starts from, and the export of a Vite config that `svelte-check` or an editor reads. Node strips no
+//! types under `node_modules`. They are build output, which cleaning removes.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use oxc_allocator::Allocator;
 use oxc_codegen::Codegen;
@@ -9,27 +10,60 @@ use oxc_parser::Parser;
 use oxc_semantic::SemanticBuilder;
 use oxc_span::SourceType;
 use oxc_transformer::{TransformOptions, Transformer, TypeScriptOptions};
+use serde_json::{json, Value};
 
-use crate::{read, write, Error, Result};
+use crate::{pretty_json, read, write, Error, Result};
 
-const SOURCE_FOLDER: &str = "src";
-const MODULES: [&str; 3] = ["launch", "register-typescript", "typescript-hook"];
-
-/// How a module is spelled: as written, and as published.
+/// One of them, by its paths from the package's folder.
 #[derive(Debug, Clone, Copy)]
-enum Spelling {
+struct BinModule {
+    /// Imports nothing of the package but another of these, as Node would load the rest itself too.
+    source: &'static str,
+    published: &'static str,
+}
+
+const MODULES: [BinModule; 4] = [
+    BinModule {
+        source: "./src/launch.ts",
+        published: "./src/launch.mjs",
+    },
+    BinModule {
+        source: "./src/register-typescript.ts",
+        published: "./src/register-typescript.mjs",
+    },
+    BinModule {
+        source: "./src/typescript-hook.ts",
+        published: "./src/typescript-hook.mjs",
+    },
+    BinModule {
+        source: "./src/shared/vite/svelte-syntax.ts",
+        published: "./src/svelte-syntax.mjs",
+    },
+];
+/// The conditions of an export: what TypeScript reads, and what Node loads.
+const TYPES: &str = "types";
+const DEFAULT: &str = "default";
+
+/// What an export of such a module names.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum Spelling {
+    /// Its source, as in a checkout.
     TypeScript,
+    /// The file written from it, as in the published package.
     Module,
 }
 
-fn module(folder: &Path, name: &str, spelling: Spelling) -> PathBuf {
-    let extension = match spelling {
-        Spelling::TypeScript => "ts",
-        Spelling::Module => "mjs",
-    };
-    folder
-        .join(SOURCE_FOLDER)
-        .join(format!("{name}.{extension}"))
+impl BinModule {
+    fn is_named_by(self, target: &Value) -> bool {
+        target.get(TYPES).unwrap_or(target) == self.source
+    }
+
+    fn target(self, spelling: Spelling) -> Value {
+        match spelling {
+            Spelling::TypeScript => self.source.into(),
+            Spelling::Module => json!({ TYPES: self.source, DEFAULT: self.published }),
+        }
+    }
 }
 
 /// The module without its types; every import stays as written.
@@ -60,17 +94,34 @@ fn strip_types(file: &Path, source: &str) -> Result<String> {
 }
 
 pub(crate) fn write_all(folder: &Path) -> Result<()> {
-    for name in MODULES {
-        let file = module(folder, name, Spelling::TypeScript);
+    for module in MODULES {
+        let file = folder.join(module.source);
         let code = strip_types(&file, &read(&file)?)?;
-        write(&module(folder, name, Spelling::Module), code)?;
+        write(&folder.join(module.published), code)?;
     }
     Ok(())
 }
 
+/// Has the manifest's exports of these modules name their sources or the written files.
+pub(crate) fn point_exports(manifest: &Path, spelling: Spelling) -> Result<()> {
+    let mut content: Value = serde_json::from_str(&read(manifest)?)
+        .map_err(|error| Error::Invalid(format!("{}: {error}", manifest.display())))?;
+    let targets = content
+        .get_mut("exports")
+        .and_then(Value::as_object_mut)
+        .into_iter()
+        .flat_map(|exports| exports.values_mut());
+    for target in targets {
+        if let Some(module) = MODULES.iter().find(|module| module.is_named_by(target)) {
+            *target = module.target(spelling);
+        }
+    }
+    write(manifest, pretty_json(&content)?)
+}
+
 pub(crate) fn remove_all(folder: &Path) -> Result<()> {
-    for name in MODULES {
-        let file = module(folder, name, Spelling::Module);
+    for module in MODULES {
+        let file = folder.join(module.published);
         match std::fs::remove_file(&file) {
             Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
                 return Err(Error::file("cannot remove", &file)(error));
@@ -85,7 +136,7 @@ pub(crate) fn remove_all(folder: &Path) -> Result<()> {
 mod tests {
     use std::path::Path;
 
-    use crate::release::bin_modules::strip_types;
+    use crate::release::bin_modules::{point_exports, strip_types, Spelling};
 
     #[test]
     fn keeps_the_code_and_drops_the_types() {
@@ -95,5 +146,26 @@ mod tests {
         assert!(code.contains("from \"b\""));
         assert!(!code.contains("from \"a\""));
         assert!(!code.contains(": A"));
+    }
+
+    #[test]
+    fn an_export_names_the_written_file_once_published_and_its_source_again() {
+        let source = "{\n  \"exports\": {\n    \"./a\": \"./src/a.ts\",\n    \"./b\": \"./src/shared/vite/svelte-syntax.ts\"\n  }\n}\n";
+        let folder = tempfile::tempdir().unwrap();
+        let manifest = folder.path().join("package.json");
+        std::fs::write(&manifest, source).unwrap();
+        point_exports(&manifest, Spelling::Module).unwrap();
+        let published: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&manifest).unwrap()).unwrap();
+        assert_eq!(published["exports"]["./a"], "./src/a.ts");
+        assert_eq!(
+            published["exports"]["./b"],
+            serde_json::json!({
+                "types": "./src/shared/vite/svelte-syntax.ts",
+                "default": "./src/svelte-syntax.mjs"
+            })
+        );
+        point_exports(&manifest, Spelling::TypeScript).unwrap();
+        assert_eq!(std::fs::read_to_string(&manifest).unwrap(), source);
     }
 }

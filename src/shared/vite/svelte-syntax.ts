@@ -1,12 +1,15 @@
 // Has the extension's Svelte take every finished JavaScript feature. Svelte (5.63 included) asks its parser, acorn, for
 // ES2025, in which `using` and `await using` are syntax errors; everything after the parser handles them. A module hook
 // raises that one number as Svelte loads, in the build that `@sveltejs/vite-plugin-svelte` compiles in and in both
-// threads that compile for `dev`.
+// threads that compile for `dev`. `svelte-check` and the editor's Svelte language server load the extension's Svelte in
+// a process of their own, where the one thing of the extension that runs is its Vite config: `latestSyntax()` there does
+// the same. This file is an export for that, so once published it is one JavaScript file (`vscode-dev release
+// bin-modules` writes it), which imports no other file of the package.
 //
 // One place stays closed: the top level of a component's instance script. What is opened there would be closed as soon
 // as the component is set up, not when it goes away (sveltejs/svelte#16192), so it is an error that says what to do.
 import { existsSync, readFileSync } from "node:fs";
-import { registerHooks } from "node:module";
+import { createRequire, registerHooks } from "node:module";
 
 import type { CompileResult } from "svelte/compiler";
 import * as z from "zod/mini";
@@ -50,7 +53,6 @@ const treeSchema = z.object({
 });
 
 const state = {
-  isAccepting: false,
   isWarned: false
 };
 
@@ -199,8 +201,25 @@ function changed(url: string) {
 }
 
 /**
- * Has every Svelte compiler this thread loads from now on accept `using` and `await using`. Call it before the
- * extension's `svelte/compiler` is loaded; another call changes nothing, as does a Svelte that accepts them itself.
+ * Has the CommonJS compilers that this thread loaded already do what one that it loads now does. Whoever has one calls
+ * its functions through what the module exports, so that object stays and gets them.
+ */
+function renewLoaded() {
+  const load = createRequire(import.meta.url);
+  for (const [file, loaded] of Object.entries(load.cache)) {
+    const isCompiler = loaded !== undefined && BUNDLE.test(file.replaceAll("\\", "/"));
+    if (isCompiler) {
+      delete load.cache[file];
+      Object.assign(loaded.exports, load(file));
+      load.cache[file] = loaded;
+    }
+  }
+}
+
+/**
+ * Has every Svelte compiler of this thread accept `using` and `await using`, except one that was loaded as ES modules
+ * before: call it before the extension's `svelte/compiler` is imported. Another call changes nothing, whichever copy of
+ * this module it is of, as does a Svelte that accepts them itself.
  *
  * @example
  *   acceptLatestSyntax();
@@ -212,11 +231,11 @@ export function acceptLatestSyntax({
   /** What a caller puts around Svelte's compiling functions besides. */
   wrapping?: (compile: Compile) => Compile;
 } = {}) {
-  if (state.isAccepting) {
+  const isAccepting = Symbol.for(CHECKED) in globalThis;
+  if (isAccepting) {
     return;
   }
 
-  state.isAccepting = true;
   Object.assign(globalThis, {
     [Symbol.for(CHECKED)]: (compile: Compile) => wrapping(checkedCompiler(compile))
   });
@@ -232,4 +251,21 @@ export function acceptLatestSyntax({
           };
     }
   });
+  renewLoaded();
+}
+
+/**
+ * A plugin for the pages' Vite config, by which `svelte-check` and the editor's Svelte language server take the
+ * JavaScript in components that `dev` and `build` take: `using` and `await using`, with the same error for one at the
+ * top level of a component.
+ *
+ * @example
+ *   export default defineConfig({ plugins: [svelte(), latestSyntax()] });
+ */
+export function latestSyntax() {
+  acceptLatestSyntax();
+  return {
+    // Its start says that it is none for `dev` to run on the pages
+    name: "vite-plugin-svelte-latest-syntax"
+  };
 }

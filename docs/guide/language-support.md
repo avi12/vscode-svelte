@@ -50,6 +50,19 @@ it goes away. Close it in an effect:
 </script>
 ```
 
+`svelte-check` and the Svelte extension of VS Code start your Svelte in a process of their own, which loads your
+`vite.config.ts` first. The second plugin here has them take and refuse the same; a project of `vscode-svelte init` has it:
+
+```ts
+import { svelte } from "@sveltejs/vite-plugin-svelte";
+import { defineConfig } from "vite";
+import { latestSyntax } from "vscode-svelte/vite";
+
+export default defineConfig({
+  plugins: [svelte(), latestSyntax()]
+});
+```
+
 ## Types
 
 A project of `vscode-svelte init` has these. In an older one:

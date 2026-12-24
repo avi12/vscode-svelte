@@ -1,5 +1,5 @@
-//! The steps of the release: the per-platform binaries, the one version, and the `.mjs` files the
-//! published command line starts from.
+//! The steps of the release: the per-platform binaries, the one version, and the `.mjs` files that
+//! Node loads from the published package by itself.
 
 use std::ffi::OsString;
 use std::path::Path;
@@ -8,6 +8,7 @@ use std::process::ExitCode;
 use serde_json::Value;
 
 use crate::distribution::Distribution;
+use crate::release::bin_modules::Spelling;
 use crate::{pretty_json, read, words, write, Error, Result};
 
 pub(crate) mod bin_modules;
@@ -37,8 +38,14 @@ pub(crate) fn command(folder: &Path, arguments: &[OsString]) -> Result<ExitCode>
             })?;
         }
         ["set-version", version] => set_version(folder, version)?,
-        ["bin-modules"] => bin_modules::write_all(folder)?,
-        ["bin-modules", CLEAN_FLAG] => bin_modules::remove_all(folder)?,
+        ["bin-modules"] => {
+            bin_modules::write_all(folder)?;
+            bin_modules::point_exports(&folder.join(MANIFEST), Spelling::Module)?;
+        }
+        ["bin-modules", CLEAN_FLAG] => {
+            bin_modules::point_exports(&folder.join(MANIFEST), Spelling::TypeScript)?;
+            bin_modules::remove_all(folder)?;
+        }
         _ => return Err(Error::Usage),
     }
     Ok(ExitCode::SUCCESS)
