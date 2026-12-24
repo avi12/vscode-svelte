@@ -67,10 +67,10 @@
     // The contract of a polyfill: whichever module it is, a bundle calls its `install`
     { "file": "src/es/**/*.ts", "exports": ["install"] },
     { "file": "src/shared/api/types.generated.ts", "exports": ["*"] },
-    { "file": "src/runtime/shared/css-drawings/*.generated.ts", "exports": ["*"] },
+    { "file": "src/runtime/shared/css-drawings/**/*.generated.ts", "exports": ["*"] },
     { "file": "src/runtime/shared/css-data/*.generated.ts", "exports": ["*"] },
     { "file": "src/runtime/shared/html-data/*.generated.ts", "exports": ["*"] },
-    { "file": "src/runtime/shared/css-values/*.generated.ts", "exports": ["*"] },
+    { "file": "src/runtime/shared/css-values/**/*.generated.ts", "exports": ["*"] },
     { "file": "src/runtime/shared/css-custom-properties/*.generated.ts", "exports": ["*"] },
     { "file": "src/web/chrome/downloads/*.generated.ts", "exports": ["*"] }
   ],

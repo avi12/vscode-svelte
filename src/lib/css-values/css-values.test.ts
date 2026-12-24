@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { functionsOf, splitTopLevel } from "#runtime/shared/css-values/args.generated.ts";
+import { functionsOf, splitTopLevel } from "#runtime/shared/css-values/syntax/split.generated.ts";
 
 import { cssValuePictures, valuePicture } from "./index.ts";
 
@@ -19,8 +19,8 @@ test("each kind of value draws a picture", () => {
     ["background-image", "radial-gradient(circle at 30% 40%, #fff, #000)", /<radialGradient/u],
     ["background-image", "conic-gradient(from 90deg, #f00, #00f)", /<path d="M/u],
     ["box-shadow", "0 4px 8px rgba(0,0,0,.4), inset 0 1px 2px red", /<feGaussianBlur/u],
-    ["transform", "rotate(20deg) scale(1.2)", /rotate\(20\) scale\(1.2 1.2\)/u],
-    ["filter", "blur(2px) sepia(50%)", /<feGaussianBlur stdDeviation="1"/u],
+    ["transform", "rotate(20deg) scale(1.2)", /matrix\(1\.1276 0\.4104 -0\.4104 1\.1276 0 0\)/u],
+    ["filter", "blur(2px) sepia(50%)", /<feGaussianBlur stdDeviation="2"/u],
     ["clip-path", "polygon(50% 0%, 100% 100%, 0% 100%)", /<polygon/u],
     ["transition", "all 1s cubic-bezier(0.4, 0, 0.2, 1)", /<path d="M20 34 C/u],
     ["transition-timing-function", "steps(3, end)", /<path d="M20 34 L20 34/u]
@@ -134,7 +134,7 @@ test("a custom property draws the gradient, the shadow or the easing it holds, a
     --edge: 1px solid red;
     --accent: red;
   }
-  @function --fade(--to) { result: linear-gradient(red, var(--to)); }`;
+  @function --fade(--to) { result: linear-gradient(red, blue); }`;
   assert.deepEqual(
     drawnIn({ text }).map(([property]) => property),
     ["--Glow1", "--lift", "--ease", "result"]
@@ -147,11 +147,15 @@ test("an if() draws its first branch that has a picture", () => {
     path: "a.css"
   });
   assert.equal(first?.property, "background");
-  assert.match(first?.svg ?? "", /red/u);
-  assert.doesNotMatch(first?.svg ?? "", /lime/u);
+  assert.match(first?.svg ?? "", /rgba\(255,0,0,1\)/u);
+  assert.doesNotMatch(first?.svg ?? "", /rgba\(0,255,0,1\)/u);
   const nested = "if(media(print): none; else: if(style(--x: 1): 0 1px 2px red; else: none))";
   assert.deepEqual(drawnIn({ text: `a { box-shadow: ${nested}; }` }), [["box-shadow", nested]]);
   assert.deepEqual(drawnIn({ text: "a { box-shadow: if(style(--x): none; else: none) }" }), []);
+  const lift = "if(style(--x): none; else: if(print: none; else: 0 1px 2px red))";
+  assert.deepEqual(drawnIn({ text: `a { --lift: ${lift}; --space: if(print: 4px; else: 4px 8px) }` }), [
+    ["--lift", lift]
+  ]);
 });
 
 test("nested rules, selectors and a parenthesis still to be closed leave the other declarations", () => {

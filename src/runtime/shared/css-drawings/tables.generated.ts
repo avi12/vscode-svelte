@@ -6,13 +6,17 @@ import {
   ITERATIONS,
   PLAY_STATES,
   TRANSITION_TARGETS
-} from "./animation.generated.ts";
-import { BACKGROUND_BLENDS, BLENDS } from "./blend.generated.ts";
-import { CURSORS } from "./cursors.generated.ts";
-import { DISPLAYS } from "./display.generated.ts";
-import { EASINGS } from "./easing.generated.ts";
-import { BACKGROUND_SIZES, OBJECT_FITS, POSITION_KEYWORDS } from "./fit.generated.ts";
-import { CLEARS, FLOATS } from "./float.generated.ts";
+} from "#runtime/shared/css-drawings/animation.generated.ts";
+import { BLENDS } from "#runtime/shared/css-drawings/blend.generated.ts";
+import { CORNER_SHAPES } from "#runtime/shared/css-drawings/boxes/corner-shape.generated.ts";
+import { FIELD_SIZINGS, TEXT_BOX_TRIMS } from "#runtime/shared/css-drawings/boxes/fields.generated.ts";
+import { FLEX_WRAPS } from "#runtime/shared/css-drawings/boxes/flex-wrap.generated.ts";
+import { POSITION_AREAS } from "#runtime/shared/css-drawings/boxes/position-area.generated.ts";
+import { CURSORS } from "#runtime/shared/css-drawings/cursors.generated.ts";
+import { DISPLAYS } from "#runtime/shared/css-drawings/display.generated.ts";
+import { EASINGS } from "#runtime/shared/css-drawings/easing.generated.ts";
+import { BACKGROUND_SIZES, OBJECT_FITS, POSITION_KEYWORDS } from "#runtime/shared/css-drawings/fit.generated.ts";
+import { CLEARS, FLOATS } from "#runtime/shared/css-drawings/float.generated.ts";
 import {
   ALIGNMENTS,
   FLEX_DIRECTIONS,
@@ -23,7 +27,7 @@ import {
   TEXT_ALIGNS,
   TEXT_OVERFLOWS,
   VISIBILITIES
-} from "./layout.generated.ts";
+} from "#runtime/shared/css-drawings/layout.generated.ts";
 import {
   BORDERS,
   DECORATION_LINES,
@@ -36,25 +40,27 @@ import {
   LIST_TYPES,
   OUTLINE_STYLES,
   OUTLINES
-} from "./lines.generated.ts";
-import type { Drawing } from "./svg.generated.ts";
+} from "#runtime/shared/css-drawings/lines.generated.ts";
+import type { Drawing } from "#runtime/shared/css-drawings/svg.generated.ts";
 import {
   FONT_SIZES,
   FONT_STRETCHES,
   FONT_STYLES,
   FONT_WEIGHTS,
   TEXT_TRANSFORMS
-} from "./text.generated.ts";
-import { drawingOf } from "./vendor.generated.ts";
+} from "#runtime/shared/css-drawings/text.generated.ts";
+import { drawingOf } from "#runtime/shared/css-drawings/vendor.generated.ts";
 import {
   HYPHENS,
   OVERFLOW_WRAPS,
   TEXT_WRAP_MODES,
   TEXT_WRAP_STYLES,
   TEXT_WRAPS,
+  WHITE_SPACE_COLLAPSES,
+  WHITE_SPACE_TRIMS,
   WHITE_SPACES,
   WORD_BREAKS
-} from "./wrap.generated.ts";
+} from "#runtime/shared/css-drawings/wrap.generated.ts";
 
 const SIDES = [
   "",
@@ -70,6 +76,30 @@ const SIDES = [
   "-inline-end"
 ] as const;
 
+/** The corners `corner-shape` is the shorthand of: one, two of a side, by place or by the direction text goes. */
+const CORNERS = [
+  "",
+  "-top",
+  "-right",
+  "-bottom",
+  "-left",
+  "-top-left",
+  "-top-right",
+  "-bottom-left",
+  "-bottom-right",
+  "-block-start",
+  "-block-end",
+  "-inline-start",
+  "-inline-end",
+  "-start-start",
+  "-start-end",
+  "-end-start",
+  "-end-end"
+] as const;
+
+/** The rules between columns, between rows, and both. */
+const RULES = ["column-rule", "row-rule", "rule"] as const;
+
 // `animation: none` names no animation; it is not the fill mode of the same word, which the later entry would otherwise give
 const ANIMATIONS = new Map<string, Drawing>([
   ...EASINGS,
@@ -80,7 +110,8 @@ const ANIMATIONS = new Map<string, Drawing>([
   ...TRANSITION_TARGETS.entries().filter(([keyword]) => keyword === "none")
 ]);
 const TRANSITIONS = new Map<string, Drawing>([...EASINGS, ...BEHAVIORS, ...TRANSITION_TARGETS]);
-const DECORATIONS = new Map<string, Drawing>([...DECORATION_LINES, ...DECORATION_STYLES]);
+const DECORATIONS = new Map<string, Drawing>([...DECORATION_LINES, ...DECORATION_STYLES, ...DECORATION_THICKNESSES]);
+const FLEX_FLOWS = new Map<string, Drawing>([...FLEX_DIRECTIONS, ...FLEX_WRAPS]);
 
 /** Each property whose keywords have a picture, with the picture of each keyword. */
 export const PROPERTY_PREVIEWS: ReadonlyMap<string, ReadonlyMap<string, Drawing>> = new Map([
@@ -93,6 +124,15 @@ export const PROPERTY_PREVIEWS: ReadonlyMap<string, ReadonlyMap<string, Drawing>
         [`border${side}-width`, LINE_WIDTHS]
       ] as const
   ),
+  ...RULES.flatMap(
+    rule =>
+      [
+        [rule, BORDERS],
+        [`${rule}-style`, LINE_STYLES],
+        [`${rule}-width`, LINE_WIDTHS]
+      ] as const
+  ),
+  ...CORNERS.map(corner => [`corner${corner}-shape`, CORNER_SHAPES] as const),
   ["outline", OUTLINES],
   ["outline-width", LINE_WIDTHS],
   ["text-decoration-thickness", DECORATION_THICKNESSES],
@@ -113,7 +153,7 @@ export const PROPERTY_PREVIEWS: ReadonlyMap<string, ReadonlyMap<string, Drawing>
   ["animation-play-state", PLAY_STATES],
   ["transition-behavior", BEHAVIORS],
   ["mix-blend-mode", BLENDS],
-  ["background-blend-mode", BACKGROUND_BLENDS],
+  ["background-blend-mode", BLENDS],
   ["object-fit", OBJECT_FITS],
   ["background-size", BACKGROUND_SIZES],
   ["object-position", POSITION_KEYWORDS],
@@ -121,6 +161,10 @@ export const PROPERTY_PREVIEWS: ReadonlyMap<string, ReadonlyMap<string, Drawing>
   ["float", FLOATS],
   ["clear", CLEARS],
   ["white-space", WHITE_SPACES],
+  ["white-space-collapse", WHITE_SPACE_COLLAPSES],
+  ["white-space-trim", WHITE_SPACE_TRIMS],
+  ["text-box-trim", TEXT_BOX_TRIMS],
+  ["field-sizing", FIELD_SIZINGS],
   ["word-break", WORD_BREAKS],
   ["overflow-wrap", OVERFLOW_WRAPS],
   ["hyphens", HYPHENS],
@@ -140,7 +184,10 @@ export const PROPERTY_PREVIEWS: ReadonlyMap<string, ReadonlyMap<string, Drawing>
   ["overflow-x", OVERFLOWS],
   ["overflow-y", OVERFLOWS],
   ["visibility", VISIBILITIES],
+  ["position-area", POSITION_AREAS],
   ["flex-direction", FLEX_DIRECTIONS],
+  ["flex-wrap", FLEX_WRAPS],
+  ["flex-flow", FLEX_FLOWS],
   ["justify-content", JUSTIFICATIONS],
   ["align-items", ALIGNMENTS],
   ["align-self", ALIGNMENTS],

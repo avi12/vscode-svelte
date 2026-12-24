@@ -1,5 +1,6 @@
+import { cssDeclarations } from "#runtime/shared/css-values/syntax/declarations.generated.ts";
+
 import { anyPicture } from "./any-picture.ts";
-import { declarationsOf } from "./declarations.ts";
 
 export { valuePicture } from "#runtime/shared/css-values/picture.generated.ts";
 
@@ -25,14 +26,14 @@ export interface CssValuePicture {
  * @returns One picture per value that has something to draw, in text order.
  */
 export function cssValuePictures({ text, path, scale }: { text: string; path: string; scale?: number | undefined }) {
-  const declarations = declarationsOf({
+  const declarations = cssDeclarations({
     text,
     path
   });
-  return declarations.flatMap(({ property, value, start, end }) => {
+  return declarations.flatMap(({ property, valueStart: start, valueEnd: end }) => {
     const svg = anyPicture({
       property,
-      value,
+      value: text.slice(start, end),
       scale
     });
     return svg === undefined

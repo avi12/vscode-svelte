@@ -128,7 +128,8 @@ export interface SymbolDocsRegistration extends FileTargets {
   enrichSvelte?: boolean;
   /**
    * Whether the documentation of CSS keywords from `vscode-svelte/css-data` (every property's page and values, the words
-   * every property takes, the named colours with a swatch) is part of the symbols, when the selector reaches CSS, SCSS,
+   * every property takes, the named colours with a swatch, and every function, at-rule, pseudo-class, pseudo-element and
+   * unit) is part of the symbols, when the selector reaches CSS, SCSS,
    * Less or Svelte; on when not given. Symbols listed here win over it of the same name.
    */
   cssKeywords?: boolean;

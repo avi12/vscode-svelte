@@ -7,11 +7,9 @@ import type { CssCustomProperty } from "#runtime/shared/css-custom-properties/cu
 import { cssVarDiagnostics } from "#runtime/shared/css-custom-properties/diagnostics.generated.ts";
 import { cssVarFit, VarFit } from "#runtime/shared/css-custom-properties/fit.generated.ts";
 import { customPropertyPicture } from "#runtime/shared/css-custom-properties/picture.generated.ts";
-import { varSite } from "#runtime/shared/css-custom-properties/references.generated.ts";
+import { varNameSite } from "#runtime/shared/css-custom-properties/references.generated.ts";
 import { svgDataUri } from "#runtime/shared/svg-data-uri.ts";
 
-/** The text before the cursor ends inside the name of a `var()`. */
-const OPEN_VAR = /\bvar\(\s*(?<typed>--[\w-]*)$/u;
 const FITS_FIRST = "0";
 const UNKNOWN_AFTER = "1";
 
@@ -62,17 +60,10 @@ export function registerVarCompletion({
     selector,
     {
       provideCompletionItems(document: TextDocument, position) {
-        const before = document.getText(new vscode.Range(new vscode.Position(position.line, 0), position));
-        const open = OPEN_VAR.exec(before);
-        if (open === null) {
-          return undefined;
-        }
-
-        const text = document.getText();
-        const site = varSite({
-          text,
+        const site = varNameSite({
+          text: document.getText(),
           path: document.fileName,
-          offset: document.offsetAt(position) - open[0].length
+          offset: document.offsetAt(position)
         });
         if (site === undefined) {
           return undefined;

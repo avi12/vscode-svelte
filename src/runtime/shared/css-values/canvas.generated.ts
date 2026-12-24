@@ -11,6 +11,13 @@ export interface Picture {
   body: string;
 }
 
+const PRECISION = 10_000;
+
+/** A number as a picture writes it, without the trace a sine leaves. */
+export function written(value: number) {
+  return Math.round(value * PRECISION) / PRECISION;
+}
+
 let counter = 0;
 
 /** A fresh element id, so two pictures in one popup never share a gradient or a filter. */

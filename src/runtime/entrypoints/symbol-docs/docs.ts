@@ -10,8 +10,8 @@ import type {
   SymbolValueDoc
 } from "#entrypoint/registrations/symbol-docs.ts";
 import { keywordPicture } from "#runtime/shared/css-drawings/keyword.ts";
-import { resolveDocLinks } from "#runtime/shared/doc-links/resolve.generated.ts";
-import type { DocSubject } from "#runtime/shared/doc-links/resolve.generated.ts";
+import { mdnAnchoredUrl, mdnPropertyUrl } from "#runtime/shared/doc-links/mdn-links.generated.ts";
+import { mdnLabel } from "#runtime/shared/doc-links/resolve.generated.ts";
 import { svgDataUri } from "#runtime/shared/svg-data-uri.ts";
 
 import { symbolAt, SymbolKind } from "./locate.generated.ts";
@@ -20,6 +20,13 @@ const DEFAULT_DOC_LINK_LABEL = "Documentation";
 const LINK_SEPARATOR = " | ";
 const SEPARATOR = "\n\n---\n\n";
 const FENCE = "```";
+
+/** What a value is made of besides its keywords. */
+const CSS_VALUE_PARTS: ReadonlySet<SymbolKind> = new Set([SymbolKind.CSS_FUNCTION, SymbolKind.CSS_UNIT]);
+
+function isPartOfValue({ kind, parent }: SymbolContext) {
+  return CSS_VALUE_PARTS.has(kind) && parent !== undefined;
+}
 
 function keyOf({ kind, parent, name }: SymbolQuery) {
   return `${kind}\u0000${parent ?? ""}\u0000${name}`;
@@ -73,44 +80,46 @@ function symbolDocBody(doc: SymbolDoc) {
   return parts.filter(part => part !== "").join("\n\n");
 }
 
-/** What a CSS doc is as a documentation subject, so its MDN page can be found; other kinds have none. */
-function cssSubject({ kind, name, parent }: SymbolDoc) {
+/**
+ * The MDN page of a CSS property or of one of its values; other kinds have none. It is found without
+ * `resolveDocLinks`, whose table of JavaScript's members would then be in every built extension.
+ */
+function cssPageOf({ kind, name, parent }: SymbolDoc) {
   if (kind === SymbolKind.CSS_PROPERTY) {
-    return {
-      domain: "css",
-      name
-    } satisfies DocSubject;
+    return mdnPropertyUrl(name);
   }
 
   const isValueOfProperty = kind === SymbolKind.CSS_VALUE && parent !== undefined;
   return isValueOfProperty
-    ? ({
-        domain: "css",
-        name,
-        parent
-      } satisfies DocSubject)
+    ? (mdnAnchoredUrl({
+        property: parent,
+        value: name
+      }) ?? mdnPropertyUrl(parent))
     : undefined;
 }
 
 /** The links of one doc: the MDN page of a standard CSS symbol first, then the doc's own page. */
 function linksOf(doc: SymbolDoc) {
   const { url, label = DEFAULT_DOC_LINK_LABEL } = doc;
-  const own =
-    url === undefined
+  const page = cssPageOf(doc);
+  return [
+    ...(page === undefined
+      ? []
+      : [
+          {
+            url: page,
+            label: mdnLabel(page)
+          }
+        ]),
+    ...(url === undefined
       ? []
       : [
           {
             url,
             label
           }
-        ];
-  const subject = cssSubject(doc);
-  return subject === undefined
-    ? own
-    : resolveDocLinks({
-        subject,
-        vendors: own
-      });
+        ])
+  ];
 }
 
 /** The links of the docs in one footer row, each URL once, as `[label](url) | [label](url)`. */
@@ -207,21 +216,35 @@ export function createSymbolDocs({
   }
 
   function parentOf(context: SymbolContext) {
-    const isValue = context.kind === SymbolKind.CSS_VALUE || context.kind === SymbolKind.MARKUP_ATTRIBUTE_VALUE;
+    const isInMarkup = context.kind === SymbolKind.MARKUP_ATTRIBUTE_VALUE;
+    const isValue = isPartOfValue(context) || context.kind === SymbolKind.CSS_VALUE || isInMarkup;
     return !isValue || context.parent === undefined
       ? undefined
       : find({
-          kind: context.kind === SymbolKind.CSS_VALUE ? SymbolKind.CSS_PROPERTY : SymbolKind.MARKUP_ATTRIBUTE,
+          kind: isInMarkup ? SymbolKind.MARKUP_ATTRIBUTE : SymbolKind.CSS_PROPERTY,
           name: context.parent,
           parent: context.owner
         });
   }
 
-  /** The doc of the symbol itself: for a value that is not listed, what its property or attribute says of it. */
-  function docFor(context: SymbolContext) {
-    const own = find(context);
+  /**
+   * The doc of the symbol itself: for a value that is not listed, what its property or attribute says of it. A function
+   * or a number with a unit is also a value of its property, under the text it is `written` with.
+   */
+  function docFor({ written, ...context }: SymbolContext & { written?: string }) {
+    const { name: contextName } = context;
+    const valueName = written ?? contextName;
+    const own =
+      find(context) ??
+      (isPartOfValue(context)
+        ? find({
+            ...context,
+            kind: SymbolKind.CSS_VALUE,
+            name: valueName
+          })
+        : undefined);
     const parent = parentOf(context);
-    const named = parent?.values?.find(({ name }) => name === context.name);
+    const named = parent?.values?.find(({ name }) => name === contextName || name === valueName);
     return (
       own ??
       (parent === undefined || named === undefined
@@ -235,8 +258,12 @@ export function createSymbolDocs({
   }
 
   /** The docs of a symbol, and for a value those of the property or attribute it is a value of. */
-  function chain(context: SymbolContext) {
-    return [docFor(context), parentOf(context)].filter(doc => doc !== undefined);
+  function chain({ context, written }: { context: SymbolContext; written: string }) {
+    const own = docFor({
+      ...context,
+      written
+    });
+    return [own, parentOf(context)].filter(doc => doc !== undefined);
   }
 
   return {
@@ -285,7 +312,13 @@ export function createSymbolDocs({
                 path
               }
             };
-      const docs = placed === null ? [] : chain(placed);
+      const docs =
+        placed === null
+          ? []
+          : chain({
+              context: placed,
+              written: text.slice(placed.start, placed.end)
+            });
       return context === null || docs.length === 0
         ? null
         : {

@@ -120,3 +120,102 @@ describe("listing the values of a property", () => {
     );
   });
 });
+
+describe("the functions and units of a value", () => {
+  const text = ".a { width: brand(1px); color: -x-paint(2cqi) }";
+  function markdownAt({ docs, word }: { docs: ReturnType<typeof createSymbolDocs>; word: string }) {
+    return (
+      docs.hover({
+        text,
+        path: "a.css",
+        offset: text.indexOf(word) + 1
+      })?.markdown ?? ""
+    );
+  }
+
+  it("are documented as what they are", () => {
+    const docs = createSymbolDocs({
+      symbols: [
+        {
+          kind: SymbolKind.CSS_FUNCTION,
+          name: "brand()",
+          description: "A brand size."
+        },
+        {
+          kind: SymbolKind.CSS_UNIT,
+          name: "cqi",
+          description: "A part of the container."
+        }
+      ]
+    });
+    assert.match(
+      markdownAt({
+        docs,
+        word: "brand"
+      }),
+      /A brand size\./u
+    );
+    assert.match(
+      markdownAt({
+        docs,
+        word: "2cqi"
+      }),
+      /A part of the container\./u
+    );
+  });
+
+  it("are also values of their property, under the text they are written with", () => {
+    const docs = createSymbolDocs({
+      symbols: [
+        {
+          kind: SymbolKind.CSS_VALUE,
+          name: "1px",
+          description: "A hair."
+        },
+        {
+          kind: SymbolKind.CSS_PROPERTY,
+          name: "color",
+          description: "The color.",
+          values: [
+            {
+              name: "-x-paint",
+              description: "A paint."
+            }
+          ]
+        }
+      ],
+      resolvers: [
+        ({ kind, name }) => {
+          const isBrand = kind === SymbolKind.CSS_VALUE && name === "brand";
+          return isBrand
+            ? {
+                kind,
+                name,
+                description: "From a resolver."
+              }
+            : undefined;
+        }
+      ]
+    });
+    assert.match(
+      markdownAt({
+        docs,
+        word: "brand"
+      }),
+      /From a resolver\./u
+    );
+    assert.match(
+      markdownAt({
+        docs,
+        word: "1px"
+      }),
+      /A hair\./u
+    );
+    const paint = markdownAt({
+      docs,
+      word: "-x-paint"
+    });
+    assert.match(paint, /A paint\./u);
+    assert.match(paint, /The color\./u);
+  });
+});

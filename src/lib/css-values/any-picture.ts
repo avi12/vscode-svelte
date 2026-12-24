@@ -1,8 +1,8 @@
-// The picture of a value the shared pictures do not read by themselves: one that `if()` chooses, and that of a custom
-// property or of an `@function`, whose name does not say what it holds
+// The picture of a value the shared pictures do not draw by themselves: that of a custom property or of an `@function`,
+// whose name does not say what it holds
 import { isCssColor } from "#runtime/entrypoints/gutter/css-color.ts";
-import { functionsOf, splitTopLevel } from "#runtime/shared/css-values/args.generated.ts";
 import { valuePicture } from "#runtime/shared/css-values/picture.generated.ts";
+import { functionsOf, splitTopLevel } from "#runtime/shared/css-values/syntax/split.generated.ts";
 
 /** A property and its value, and the scale of the drawing. */
 interface Drawn {
@@ -36,40 +36,35 @@ function isShadow(value: string) {
   });
 }
 
-/** The values the branches of an `if()` give; `none` has nothing to draw. */
-function branchesOf(args: string) {
-  const branches = splitTopLevel({
-    text: args,
-    separator: ";"
-  });
-  return branches
-    .map(branch => {
-      // `<condition>: <value>`; a condition has its own colons inside parentheses only
-      const [, ...value] = splitTopLevel({
-        text: branch,
-        separator: ":"
-      });
-      return value.join(":");
-    })
-    .filter(value => value !== "" && value !== "none");
-}
-
-/** The values a declaration may have: itself, or each branch of its `if()` in the place of it. */
-function choicesOf(value: string) {
-  const choices: string[] = [];
-  const open = [value];
-  while (open.length > 0) {
-    const next = open.shift() ?? "";
+/** Whether a value, or with one of the branches of its `if()` in the place of it, is a list of shadows. */
+function mayBeShadow(value: string) {
+  const pending = [value];
+  for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
     const choice = functionsOf(next).find(({ name }) => name === "if");
     if (choice === undefined) {
-      choices.push(next);
+      if (isShadow(next)) {
+        return true;
+      }
+
       continue;
     }
 
-    const { args, start, end } = choice;
-    open.unshift(...branchesOf(args).map(branch => `${next.slice(0, start)}${branch}${next.slice(end)}`));
+    const [before, after] = [next.slice(0, choice.start), next.slice(choice.end)];
+    const branches = splitTopLevel({
+      text: choice.args,
+      separator: ";"
+    }).map(branch => {
+      // `<condition>: <value>`; a condition has its own colons inside parentheses only
+      const [, ...chosen] = splitTopLevel({
+        text: branch,
+        separator: ":"
+      });
+      return `${before}${chosen.join(":")}${after}`;
+    });
+    pending.push(...branches);
   }
-  return choices;
+
+  return false;
 }
 
 /** The properties whose pictures a value may have: its own, or for a value of any kind those it reads as. */
@@ -79,25 +74,23 @@ function propertiesOf({ property, value }: Drawn) {
     return [property];
   }
 
-  return ["background-image", "transition-timing-function", ...(isShadow(value) ? ["box-shadow"] : [])];
+  return ["background-image", "transition-timing-function", ...(mayBeShadow(value) ? ["box-shadow"] : [])];
 }
 
 /** The picture of a declaration's value, or undefined when it has nothing to draw. */
 export function anyPicture({ property, value, scale }: Drawn) {
-  for (const choice of choicesOf(value)) {
-    const candidates = propertiesOf({
-      property,
-      value: choice
+  const candidates = propertiesOf({
+    property,
+    value
+  });
+  for (const candidate of candidates) {
+    const picture = valuePicture({
+      property: candidate,
+      value,
+      ...(scale === undefined ? {} : { scale })
     });
-    for (const candidate of candidates) {
-      const picture = valuePicture({
-        property: candidate,
-        value: choice,
-        ...(scale === undefined ? {} : { scale })
-      });
-      if (picture !== undefined) {
-        return picture;
-      }
+    if (picture !== undefined) {
+      return picture;
     }
   }
   return undefined;

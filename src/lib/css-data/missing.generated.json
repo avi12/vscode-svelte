@@ -32,15 +32,15 @@
         },
         {
           "name": "play-once",
-          "description": "Sets animation-trigger to play-once. animation-trigger: specifies the event or condition that triggers the start of an animation."
+          "description": "Plays the animation the first time the trigger fires, and never again."
         },
         {
           "name": "play-forwards",
-          "description": "Sets animation-trigger to play-forwards. animation-trigger: specifies the event or condition that triggers the start of an animation."
+          "description": "Plays the animation forwards when the trigger fires."
         },
         {
           "name": "play-backwards",
-          "description": "Sets animation-trigger to play-backwards. animation-trigger: specifies the event or condition that triggers the start of an animation."
+          "description": "Plays the animation backwards when the trigger fires."
         },
         {
           "name": "pause",
@@ -145,6 +145,44 @@
           "name": "MDN Reference",
           "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/border-shape"
         }
+      ],
+      "values": [
+        {
+          "name": "none",
+          "description": "Specifies that no border shape is defined."
+        },
+        {
+          "name": "fill-box",
+          "description": "Fits the shape of the border to the box around the shape of an SVG element, without its stroke."
+        },
+        {
+          "name": "stroke-box",
+          "description": "Fits the shape of the border to the box around the shape and the stroke of an SVG element."
+        },
+        {
+          "name": "view-box",
+          "description": "Fits the shape of the border to the view box of the nearest svg element."
+        },
+        {
+          "name": "margin-box",
+          "description": "Fits the shape of the border to the margin box, out to the outer edge of the margin."
+        },
+        {
+          "name": "content-box",
+          "description": "Fits the shape of the border to the content box, inside the padding."
+        },
+        {
+          "name": "padding-box",
+          "description": "Fits the shape of the border to the padding box, inside the border."
+        },
+        {
+          "name": "border-box",
+          "description": "Fits the shape of the border to the border box, out to the outer edge of the border."
+        },
+        {
+          "name": "shape",
+          "description": "A shape drawn by commands in CSS units, shape(from ...)."
+        }
       ]
     },
     {
@@ -205,6 +243,20 @@
           "name": "MDN Reference",
           "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/color-interpolation"
         }
+      ],
+      "values": [
+        {
+          "name": "auto",
+          "description": "Indicates that the user agent can choose either the sRGB or linearRGB spaces for color interpolation."
+        },
+        {
+          "name": "sRGB",
+          "description": "Indicates that color interpolation should occur in the sRGB color space."
+        },
+        {
+          "name": "linearRGB",
+          "description": "Indicates that color interpolation should occur in the linearized RGB color space as described in the sRGB specification."
+        }
       ]
     },
     {
@@ -230,7 +282,7 @@
       "values": [
         {
           "name": "auto",
-          "description": "Sets column-height to auto. column-height: specifies the height constraint for CSS columns in multi-column layouts."
+          "description": "The columns are as tall as the container and its content make them."
         }
       ]
     },
@@ -243,6 +295,20 @@
           "name": "MDN Reference",
           "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/column-rule-break"
         }
+      ],
+      "values": [
+        {
+          "name": "none",
+          "description": "There are no breaks in column rules when they intersect row gaps; rather, a continuous column rule is painted the whole height of the container, from edge to edge."
+        },
+        {
+          "name": "normal",
+          "description": "In grid and flex containers, behaves as none."
+        },
+        {
+          "name": "intersection",
+          "description": "Column rules always break when they intersect row gaps, with column rule segments starting and ending at container and gap edges."
+        }
       ]
     },
     {
@@ -253,6 +319,12 @@
         {
           "name": "MDN Reference",
           "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/column-rule-inset"
+        }
+      ],
+      "values": [
+        {
+          "name": "overlap-join",
+          "description": "Specifies that the junction segment should extend across the row-rule, resolving to half the row-gap value plus half the used row-rule-width value."
         }
       ]
     },
@@ -265,6 +337,12 @@
           "name": "MDN Reference",
           "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/column-rule-inset-cap"
         }
+      ],
+      "values": [
+        {
+          "name": "overlap-join",
+          "description": "Resolves to 0."
+        }
       ]
     },
     {
@@ -275,6 +353,12 @@
         {
           "name": "MDN Reference",
           "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/column-rule-inset-cap-end"
+        }
+      ],
+      "values": [
+        {
+          "name": "overlap-join",
+          "description": "Resolves to 0."
         }
       ]
     },
@@ -287,6 +371,12 @@
           "name": "MDN Reference",
           "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/column-rule-inset-cap-start"
         }
+      ],
+      "values": [
+        {
+          "name": "overlap-join",
+          "description": "Resolves to 0."
+        }
       ]
     },
     {
@@ -297,6 +387,12 @@
         {
           "name": "Specification",
           "url": "https://drafts.csswg.org/css-gaps-1/#propdef-column-rule-inset-end"
+        }
+      ],
+      "values": [
+        {
+          "name": "overlap-join",
+          "description": "Specifies that the junction segment should extend across the row-rule, resolving to half the row-gap value plus half the used row-rule-width value."
         }
       ]
     },
@@ -309,6 +405,12 @@
           "name": "MDN Reference",
           "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/column-rule-inset-junction"
         }
+      ],
+      "values": [
+        {
+          "name": "overlap-join",
+          "description": "Specifies that the junction segment should extend across the row-rule, resolving to half the row-gap value plus half the used row-rule-width value."
+        }
       ]
     },
     {
@@ -319,6 +421,12 @@
         {
           "name": "MDN Reference",
           "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/column-rule-inset-junction-end"
+        }
+      ],
+      "values": [
+        {
+          "name": "overlap-join",
+          "description": "Specifies that the junction segment should extend across the row-rule, resolving to half the row-gap value plus half the used row-rule-width value."
         }
       ]
     },
@@ -331,6 +439,12 @@
           "name": "MDN Reference",
           "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/column-rule-inset-junction-start"
         }
+      ],
+      "values": [
+        {
+          "name": "overlap-join",
+          "description": "Specifies that the junction segment should extend across the row-rule, resolving to half the row-gap value plus half the used row-rule-width value."
+        }
       ]
     },
     {
@@ -342,6 +456,12 @@
           "name": "Specification",
           "url": "https://drafts.csswg.org/css-gaps-1/#propdef-column-rule-inset-start"
         }
+      ],
+      "values": [
+        {
+          "name": "overlap-join",
+          "description": "Specifies that the junction segment should extend across the row-rule, resolving to half the row-gap value plus half the used row-rule-width value."
+        }
       ]
     },
     {
@@ -352,6 +472,24 @@
         {
           "name": "MDN Reference",
           "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/column-rule-visibility-items"
+        }
+      ],
+      "values": [
+        {
+          "name": "all",
+          "description": "The column rule should be painted in all gap segments, regardless of whether adjacent areas contain an item."
+        },
+        {
+          "name": "around",
+          "description": "The column rule should be painted in a gap segment if at least one of the two adjacent areas is occupied by an item."
+        },
+        {
+          "name": "between",
+          "description": "The column rule should be painted in a gap segment if both adjacent areas are occupied by items."
+        },
+        {
+          "name": "normal",
+          "description": "With grid containers, behaves the same as all."
         }
       ]
     },
@@ -387,7 +525,7 @@
           "baseline": {
             "status": "false"
           },
-          "description": "Sets column-wrap to auto. column-wrap: determines whether content wraps between columns in multi-column layouts."
+          "description": "Columns wrap to a new row when a column height is set, and overflow otherwise."
         },
         {
           "name": "nowrap",
@@ -426,6 +564,32 @@
           "name": "Specification",
           "url": "https://drafts.csswg.org/css-borders/#propdef-corner"
         }
+      ],
+      "values": [
+        {
+          "name": "bevel",
+          "description": "Bevelled: the corner is cut off by a straight diagonal line."
+        },
+        {
+          "name": "notch",
+          "description": "Notched: the corner is cut inward with a square step."
+        },
+        {
+          "name": "scoop",
+          "description": "Scooped: the corner is cut inward with a concave arc."
+        },
+        {
+          "name": "square",
+          "description": "Square: the corner stays a right angle."
+        },
+        {
+          "name": "squircle",
+          "description": "Squircle: a smooth curve between a rounded and a square corner."
+        },
+        {
+          "name": "round",
+          "description": "Rounded: the corner is a circular arc."
+        }
       ]
     },
     {
@@ -436,6 +600,32 @@
         {
           "name": "Specification",
           "url": "https://drafts.csswg.org/css-borders/#propdef-corner-block-end"
+        }
+      ],
+      "values": [
+        {
+          "name": "bevel",
+          "description": "Bevelled: the corner is cut off by a straight diagonal line."
+        },
+        {
+          "name": "notch",
+          "description": "Notched: the corner is cut inward with a square step."
+        },
+        {
+          "name": "scoop",
+          "description": "Scooped: the corner is cut inward with a concave arc."
+        },
+        {
+          "name": "square",
+          "description": "Square: the corner stays a right angle."
+        },
+        {
+          "name": "squircle",
+          "description": "Squircle: a smooth curve between a rounded and a square corner."
+        },
+        {
+          "name": "round",
+          "description": "Rounded: the corner is a circular arc."
         }
       ]
     },
@@ -495,6 +685,32 @@
           "name": "Specification",
           "url": "https://drafts.csswg.org/css-borders/#propdef-corner-block-start"
         }
+      ],
+      "values": [
+        {
+          "name": "bevel",
+          "description": "Bevelled: the corner is cut off by a straight diagonal line."
+        },
+        {
+          "name": "notch",
+          "description": "Notched: the corner is cut inward with a square step."
+        },
+        {
+          "name": "scoop",
+          "description": "Scooped: the corner is cut inward with a concave arc."
+        },
+        {
+          "name": "square",
+          "description": "Square: the corner stays a right angle."
+        },
+        {
+          "name": "squircle",
+          "description": "Squircle: a smooth curve between a rounded and a square corner."
+        },
+        {
+          "name": "round",
+          "description": "Rounded: the corner is a circular arc."
+        }
       ]
     },
     {
@@ -553,6 +769,32 @@
           "name": "Specification",
           "url": "https://drafts.csswg.org/css-borders/#propdef-corner-bottom"
         }
+      ],
+      "values": [
+        {
+          "name": "bevel",
+          "description": "Bevelled: the corner is cut off by a straight diagonal line."
+        },
+        {
+          "name": "notch",
+          "description": "Notched: the corner is cut inward with a square step."
+        },
+        {
+          "name": "scoop",
+          "description": "Scooped: the corner is cut inward with a concave arc."
+        },
+        {
+          "name": "square",
+          "description": "Square: the corner stays a right angle."
+        },
+        {
+          "name": "squircle",
+          "description": "Squircle: a smooth curve between a rounded and a square corner."
+        },
+        {
+          "name": "round",
+          "description": "Rounded: the corner is a circular arc."
+        }
       ]
     },
     {
@@ -563,6 +805,32 @@
         {
           "name": "Specification",
           "url": "https://drafts.csswg.org/css-borders/#propdef-corner-bottom-left"
+        }
+      ],
+      "values": [
+        {
+          "name": "bevel",
+          "description": "Bevelled: the corner is cut off by a straight diagonal line."
+        },
+        {
+          "name": "notch",
+          "description": "Notched: the corner is cut inward with a square step."
+        },
+        {
+          "name": "scoop",
+          "description": "Scooped: the corner is cut inward with a concave arc."
+        },
+        {
+          "name": "square",
+          "description": "Square: the corner stays a right angle."
+        },
+        {
+          "name": "squircle",
+          "description": "Squircle: a smooth curve between a rounded and a square corner."
+        },
+        {
+          "name": "round",
+          "description": "Rounded: the corner is a circular arc."
         }
       ]
     },
@@ -621,6 +889,32 @@
         {
           "name": "Specification",
           "url": "https://drafts.csswg.org/css-borders/#propdef-corner-bottom-right"
+        }
+      ],
+      "values": [
+        {
+          "name": "bevel",
+          "description": "Bevelled: the corner is cut off by a straight diagonal line."
+        },
+        {
+          "name": "notch",
+          "description": "Notched: the corner is cut inward with a square step."
+        },
+        {
+          "name": "scoop",
+          "description": "Scooped: the corner is cut inward with a concave arc."
+        },
+        {
+          "name": "square",
+          "description": "Square: the corner stays a right angle."
+        },
+        {
+          "name": "squircle",
+          "description": "Squircle: a smooth curve between a rounded and a square corner."
+        },
+        {
+          "name": "round",
+          "description": "Rounded: the corner is a circular arc."
         }
       ]
     },
@@ -727,6 +1021,32 @@
           "name": "Specification",
           "url": "https://drafts.csswg.org/css-borders/#propdef-corner-end-end"
         }
+      ],
+      "values": [
+        {
+          "name": "bevel",
+          "description": "Bevelled: the corner is cut off by a straight diagonal line."
+        },
+        {
+          "name": "notch",
+          "description": "Notched: the corner is cut inward with a square step."
+        },
+        {
+          "name": "scoop",
+          "description": "Scooped: the corner is cut inward with a concave arc."
+        },
+        {
+          "name": "square",
+          "description": "Square: the corner stays a right angle."
+        },
+        {
+          "name": "squircle",
+          "description": "Squircle: a smooth curve between a rounded and a square corner."
+        },
+        {
+          "name": "round",
+          "description": "Rounded: the corner is a circular arc."
+        }
       ]
     },
     {
@@ -784,6 +1104,32 @@
         {
           "name": "Specification",
           "url": "https://drafts.csswg.org/css-borders/#propdef-corner-end-start"
+        }
+      ],
+      "values": [
+        {
+          "name": "bevel",
+          "description": "Bevelled: the corner is cut off by a straight diagonal line."
+        },
+        {
+          "name": "notch",
+          "description": "Notched: the corner is cut inward with a square step."
+        },
+        {
+          "name": "scoop",
+          "description": "Scooped: the corner is cut inward with a concave arc."
+        },
+        {
+          "name": "square",
+          "description": "Square: the corner stays a right angle."
+        },
+        {
+          "name": "squircle",
+          "description": "Squircle: a smooth curve between a rounded and a square corner."
+        },
+        {
+          "name": "round",
+          "description": "Rounded: the corner is a circular arc."
         }
       ]
     },
@@ -843,6 +1189,32 @@
           "name": "Specification",
           "url": "https://drafts.csswg.org/css-borders/#propdef-corner-inline-end"
         }
+      ],
+      "values": [
+        {
+          "name": "bevel",
+          "description": "Bevelled: the corner is cut off by a straight diagonal line."
+        },
+        {
+          "name": "notch",
+          "description": "Notched: the corner is cut inward with a square step."
+        },
+        {
+          "name": "scoop",
+          "description": "Scooped: the corner is cut inward with a concave arc."
+        },
+        {
+          "name": "square",
+          "description": "Square: the corner stays a right angle."
+        },
+        {
+          "name": "squircle",
+          "description": "Squircle: a smooth curve between a rounded and a square corner."
+        },
+        {
+          "name": "round",
+          "description": "Rounded: the corner is a circular arc."
+        }
       ]
     },
     {
@@ -900,6 +1272,32 @@
         {
           "name": "Specification",
           "url": "https://drafts.csswg.org/css-borders/#propdef-corner-inline-start"
+        }
+      ],
+      "values": [
+        {
+          "name": "bevel",
+          "description": "Bevelled: the corner is cut off by a straight diagonal line."
+        },
+        {
+          "name": "notch",
+          "description": "Notched: the corner is cut inward with a square step."
+        },
+        {
+          "name": "scoop",
+          "description": "Scooped: the corner is cut inward with a concave arc."
+        },
+        {
+          "name": "square",
+          "description": "Square: the corner stays a right angle."
+        },
+        {
+          "name": "squircle",
+          "description": "Squircle: a smooth curve between a rounded and a square corner."
+        },
+        {
+          "name": "round",
+          "description": "Rounded: the corner is a circular arc."
         }
       ]
     },
@@ -959,6 +1357,32 @@
           "name": "Specification",
           "url": "https://drafts.csswg.org/css-borders/#propdef-corner-left"
         }
+      ],
+      "values": [
+        {
+          "name": "bevel",
+          "description": "Bevelled: the corner is cut off by a straight diagonal line."
+        },
+        {
+          "name": "notch",
+          "description": "Notched: the corner is cut inward with a square step."
+        },
+        {
+          "name": "scoop",
+          "description": "Scooped: the corner is cut inward with a concave arc."
+        },
+        {
+          "name": "square",
+          "description": "Square: the corner stays a right angle."
+        },
+        {
+          "name": "squircle",
+          "description": "Squircle: a smooth curve between a rounded and a square corner."
+        },
+        {
+          "name": "round",
+          "description": "Rounded: the corner is a circular arc."
+        }
       ]
     },
     {
@@ -1016,6 +1440,32 @@
         {
           "name": "Specification",
           "url": "https://drafts.csswg.org/css-borders/#propdef-corner-right"
+        }
+      ],
+      "values": [
+        {
+          "name": "bevel",
+          "description": "Bevelled: the corner is cut off by a straight diagonal line."
+        },
+        {
+          "name": "notch",
+          "description": "Notched: the corner is cut inward with a square step."
+        },
+        {
+          "name": "scoop",
+          "description": "Scooped: the corner is cut inward with a concave arc."
+        },
+        {
+          "name": "square",
+          "description": "Square: the corner stays a right angle."
+        },
+        {
+          "name": "squircle",
+          "description": "Squircle: a smooth curve between a rounded and a square corner."
+        },
+        {
+          "name": "round",
+          "description": "Rounded: the corner is a circular arc."
         }
       ]
     },
@@ -1122,6 +1572,32 @@
           "name": "Specification",
           "url": "https://drafts.csswg.org/css-borders/#propdef-corner-start-end"
         }
+      ],
+      "values": [
+        {
+          "name": "bevel",
+          "description": "Bevelled: the corner is cut off by a straight diagonal line."
+        },
+        {
+          "name": "notch",
+          "description": "Notched: the corner is cut inward with a square step."
+        },
+        {
+          "name": "scoop",
+          "description": "Scooped: the corner is cut inward with a concave arc."
+        },
+        {
+          "name": "square",
+          "description": "Square: the corner stays a right angle."
+        },
+        {
+          "name": "squircle",
+          "description": "Squircle: a smooth curve between a rounded and a square corner."
+        },
+        {
+          "name": "round",
+          "description": "Rounded: the corner is a circular arc."
+        }
       ]
     },
     {
@@ -1179,6 +1655,32 @@
         {
           "name": "Specification",
           "url": "https://drafts.csswg.org/css-borders/#propdef-corner-start-start"
+        }
+      ],
+      "values": [
+        {
+          "name": "bevel",
+          "description": "Bevelled: the corner is cut off by a straight diagonal line."
+        },
+        {
+          "name": "notch",
+          "description": "Notched: the corner is cut inward with a square step."
+        },
+        {
+          "name": "scoop",
+          "description": "Scooped: the corner is cut inward with a concave arc."
+        },
+        {
+          "name": "square",
+          "description": "Square: the corner stays a right angle."
+        },
+        {
+          "name": "squircle",
+          "description": "Squircle: a smooth curve between a rounded and a square corner."
+        },
+        {
+          "name": "round",
+          "description": "Rounded: the corner is a circular arc."
         }
       ]
     },
@@ -1238,6 +1740,32 @@
           "name": "Specification",
           "url": "https://drafts.csswg.org/css-borders/#propdef-corner-top"
         }
+      ],
+      "values": [
+        {
+          "name": "bevel",
+          "description": "Bevelled: the corner is cut off by a straight diagonal line."
+        },
+        {
+          "name": "notch",
+          "description": "Notched: the corner is cut inward with a square step."
+        },
+        {
+          "name": "scoop",
+          "description": "Scooped: the corner is cut inward with a concave arc."
+        },
+        {
+          "name": "square",
+          "description": "Square: the corner stays a right angle."
+        },
+        {
+          "name": "squircle",
+          "description": "Squircle: a smooth curve between a rounded and a square corner."
+        },
+        {
+          "name": "round",
+          "description": "Rounded: the corner is a circular arc."
+        }
       ]
     },
     {
@@ -1248,6 +1776,32 @@
         {
           "name": "Specification",
           "url": "https://drafts.csswg.org/css-borders/#propdef-corner-top-left"
+        }
+      ],
+      "values": [
+        {
+          "name": "bevel",
+          "description": "Bevelled: the corner is cut off by a straight diagonal line."
+        },
+        {
+          "name": "notch",
+          "description": "Notched: the corner is cut inward with a square step."
+        },
+        {
+          "name": "scoop",
+          "description": "Scooped: the corner is cut inward with a concave arc."
+        },
+        {
+          "name": "square",
+          "description": "Square: the corner stays a right angle."
+        },
+        {
+          "name": "squircle",
+          "description": "Squircle: a smooth curve between a rounded and a square corner."
+        },
+        {
+          "name": "round",
+          "description": "Rounded: the corner is a circular arc."
         }
       ]
     },
@@ -1306,6 +1860,32 @@
         {
           "name": "Specification",
           "url": "https://drafts.csswg.org/css-borders/#propdef-corner-top-right"
+        }
+      ],
+      "values": [
+        {
+          "name": "bevel",
+          "description": "Bevelled: the corner is cut off by a straight diagonal line."
+        },
+        {
+          "name": "notch",
+          "description": "Notched: the corner is cut inward with a square step."
+        },
+        {
+          "name": "scoop",
+          "description": "Scooped: the corner is cut inward with a concave arc."
+        },
+        {
+          "name": "square",
+          "description": "Square: the corner stays a right angle."
+        },
+        {
+          "name": "squircle",
+          "description": "Squircle: a smooth curve between a rounded and a square corner."
+        },
+        {
+          "name": "round",
+          "description": "Rounded: the corner is a circular arc."
         }
       ]
     },
@@ -1449,6 +2029,16 @@
           "name": "Specification",
           "url": "https://drafts.csswg.org/css-grid-3/#propdef-fit-tolerance"
         }
+      ],
+      "values": [
+        {
+          "name": "normal",
+          "description": "Tracks count as equal within 1em in grid lanes, and exactly in any other layout."
+        },
+        {
+          "name": "infinite",
+          "description": "Every track counts as equal, so the items fill them strictly in order."
+        }
       ]
     },
     {
@@ -1534,23 +2124,23 @@
       "values": [
         {
           "name": "auto",
-          "description": "Sets frame-sizing to auto. This property allows an <iframe> element to match the horizontal or vertical layout size of its embedded document, provided that document opts in to sharing its size."
+          "description": "The frame has the default size, whatever is in it."
         },
         {
           "name": "content-width",
-          "description": "Sets frame-sizing to content-width. This property allows an <iframe> element to match the horizontal or vertical layout size of its embedded document, provided that document opts in to sharing its size."
+          "description": "The <iframe> element's width is set to the layout width of its embedded document."
         },
         {
           "name": "content-height",
-          "description": "Sets frame-sizing to content-height. This property allows an <iframe> element to match the horizontal or vertical layout size of its embedded document, provided that document opts in to sharing its size."
+          "description": "The <iframe> element's height is set to the layout height of its embedded document."
         },
         {
           "name": "content-block-size",
-          "description": "Sets frame-sizing to content-block-size. This property allows an <iframe> element to match the horizontal or vertical layout size of its embedded document, provided that document opts in to sharing its size."
+          "description": "The <iframe> element's block-size is set to the layout size of its embedded document in the block direction."
         },
         {
           "name": "content-inline-size",
-          "description": "Sets frame-sizing to content-inline-size. This property allows an <iframe> element to match the horizontal or vertical layout size of its embedded document, provided that document opts in to sharing its size."
+          "description": "The <iframe> element's inline-size is set to the layout size of its embedded document in the inline direction."
         }
       ]
     },
@@ -1562,6 +2152,12 @@
         {
           "name": "MDN Reference",
           "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/hyphenate-limit-lines"
+        }
+      ],
+      "values": [
+        {
+          "name": "no-limit",
+          "description": "There is no limit on the number of consecutive hyphenated lines."
         }
       ]
     },
@@ -1633,6 +2229,12 @@
           "name": "MDN Reference",
           "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/interest-delay"
         }
+      ],
+      "values": [
+        {
+          "name": "normal",
+          "description": "Sets the delay to the browser's default delay."
+        }
       ]
     },
     {
@@ -1700,6 +2302,12 @@
           "name": "MDN Reference",
           "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/link-parameters"
         }
+      ],
+      "values": [
+        {
+          "name": "none",
+          "description": "No link parameters are specified."
+        }
       ]
     },
     {
@@ -1717,15 +2325,15 @@
       "values": [
         {
           "name": "none",
-          "description": "Sets page-margin-safety to none; the other keywords are clamp, add."
+          "description": "The page margins are used as written."
         },
         {
           "name": "clamp",
-          "description": "Sets page-margin-safety to clamp; the other keywords are none, add."
+          "description": "The page margins grow to at least what the printer cannot print on."
         },
         {
           "name": "add",
-          "description": "Sets page-margin-safety to add; the other keywords are none, clamp."
+          "description": "What the printer cannot print on is added to the page margins."
         }
       ]
     },
@@ -1738,6 +2346,12 @@
         {
           "name": "MDN Reference",
           "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/path-length"
+        }
+      ],
+      "values": [
+        {
+          "name": "none",
+          "description": "No author path length is specified and the user agent's own computed path length is used for all path-related calculations."
         }
       ]
     },
@@ -1773,7 +2387,7 @@
           "baseline": {
             "status": "false"
           },
-          "description": "Sets reading-flow to normal. reading-flow: enables modifying the reading order of child elements of a block, flex, or grid layout."
+          "description": "The Tab key and screen readers follow the order of the document."
         },
         {
           "name": "source-order",
@@ -1885,6 +2499,60 @@
           "name": "MDN Reference",
           "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/row-rule"
         }
+      ],
+      "values": [
+        {
+          "name": "thin",
+          "description": "A thin line, the browser's smallest step."
+        },
+        {
+          "name": "medium",
+          "description": "A medium line, the browser's middle step."
+        },
+        {
+          "name": "thick",
+          "description": "A thick line, the browser's largest step."
+        },
+        {
+          "name": "none",
+          "description": "No line is drawn between the columns or rows."
+        },
+        {
+          "name": "hidden",
+          "description": "No line is drawn, and in a table it wins over a neighbouring border."
+        },
+        {
+          "name": "dotted",
+          "description": "A series of round dots."
+        },
+        {
+          "name": "dashed",
+          "description": "A series of short dashes."
+        },
+        {
+          "name": "solid",
+          "description": "A single, solid line."
+        },
+        {
+          "name": "double",
+          "description": "Two solid lines with a gap between them."
+        },
+        {
+          "name": "groove",
+          "description": "A carved line that looks pressed into the page."
+        },
+        {
+          "name": "ridge",
+          "description": "A raised line that looks pulled out of the page."
+        },
+        {
+          "name": "inset",
+          "description": "The box looks embedded in the page."
+        },
+        {
+          "name": "outset",
+          "description": "The box looks raised out of the page."
+        }
       ]
     },
     {
@@ -1895,6 +2563,20 @@
         {
           "name": "MDN Reference",
           "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/row-rule-break"
+        }
+      ],
+      "values": [
+        {
+          "name": "none",
+          "description": "There are no breaks in row rules when they intersect column gaps; rather, a continuous row rule is painted the whole width of the container, from edge to edge."
+        },
+        {
+          "name": "normal",
+          "description": "In grid, flex containers, and multi-col layout, behaves as none."
+        },
+        {
+          "name": "intersection",
+          "description": "Row rules always break when they intersect column gaps, with row rule segments starting and ending at container and gap edges."
         }
       ]
     },
@@ -1918,6 +2600,12 @@
           "name": "MDN Reference",
           "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/row-rule-inset"
         }
+      ],
+      "values": [
+        {
+          "name": "overlap-join",
+          "description": "Specifies that the junction segment should extend across the column-rule, resolving to half the column-gap value plus half the used column-rule-width value."
+        }
       ]
     },
     {
@@ -1928,6 +2616,12 @@
         {
           "name": "MDN Reference",
           "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/row-rule-inset-cap"
+        }
+      ],
+      "values": [
+        {
+          "name": "overlap-join",
+          "description": "Resolves to 0."
         }
       ]
     },
@@ -1940,6 +2634,12 @@
           "name": "MDN Reference",
           "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/row-rule-inset-cap-end"
         }
+      ],
+      "values": [
+        {
+          "name": "overlap-join",
+          "description": "Resolves to 0."
+        }
       ]
     },
     {
@@ -1950,6 +2650,12 @@
         {
           "name": "MDN Reference",
           "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/row-rule-inset-cap-start"
+        }
+      ],
+      "values": [
+        {
+          "name": "overlap-join",
+          "description": "Resolves to 0."
         }
       ]
     },
@@ -1962,6 +2668,12 @@
           "name": "Specification",
           "url": "https://drafts.csswg.org/css-gaps-1/#propdef-row-rule-inset-end"
         }
+      ],
+      "values": [
+        {
+          "name": "overlap-join",
+          "description": "Specifies that the junction segment should extend across the column-rule, resolving to half the column-gap value plus half the used column-rule-width value."
+        }
       ]
     },
     {
@@ -1972,6 +2684,12 @@
         {
           "name": "MDN Reference",
           "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/row-rule-inset-junction"
+        }
+      ],
+      "values": [
+        {
+          "name": "overlap-join",
+          "description": "Specifies that the junction segment should extend across the column-rule, resolving to half the column-gap value plus half the used column-rule-width value."
         }
       ]
     },
@@ -1984,6 +2702,12 @@
           "name": "MDN Reference",
           "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/row-rule-inset-junction-end"
         }
+      ],
+      "values": [
+        {
+          "name": "overlap-join",
+          "description": "Specifies that the junction segment should extend across the column-rule, resolving to half the column-gap value plus half the used column-rule-width value."
+        }
       ]
     },
     {
@@ -1994,6 +2718,12 @@
         {
           "name": "MDN Reference",
           "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/row-rule-inset-junction-start"
+        }
+      ],
+      "values": [
+        {
+          "name": "overlap-join",
+          "description": "Specifies that the junction segment should extend across the column-rule, resolving to half the column-gap value plus half the used column-rule-width value."
         }
       ]
     },
@@ -2006,6 +2736,12 @@
           "name": "Specification",
           "url": "https://drafts.csswg.org/css-gaps-1/#propdef-row-rule-inset-start"
         }
+      ],
+      "values": [
+        {
+          "name": "overlap-join",
+          "description": "Specifies that the junction segment should extend across the column-rule, resolving to half the column-gap value plus half the used column-rule-width value."
+        }
       ]
     },
     {
@@ -2016,6 +2752,48 @@
         {
           "name": "MDN Reference",
           "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/row-rule-style"
+        }
+      ],
+      "values": [
+        {
+          "name": "none",
+          "description": "No line is drawn."
+        },
+        {
+          "name": "hidden",
+          "description": "No line is drawn, and in a table it wins over a neighbouring border."
+        },
+        {
+          "name": "dotted",
+          "description": "A series of round dots."
+        },
+        {
+          "name": "dashed",
+          "description": "A series of short dashes."
+        },
+        {
+          "name": "solid",
+          "description": "A single, solid line."
+        },
+        {
+          "name": "double",
+          "description": "Two solid lines with a gap between them."
+        },
+        {
+          "name": "groove",
+          "description": "A carved line that looks pressed into the page."
+        },
+        {
+          "name": "ridge",
+          "description": "A raised line that looks pulled out of the page."
+        },
+        {
+          "name": "inset",
+          "description": "The box looks embedded in the page."
+        },
+        {
+          "name": "outset",
+          "description": "The box looks raised out of the page."
         }
       ]
     },
@@ -2028,6 +2806,24 @@
           "name": "MDN Reference",
           "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/row-rule-visibility-items"
         }
+      ],
+      "values": [
+        {
+          "name": "all",
+          "description": "The row rule should be painted in all gap segments, regardless of whether adjacent areas contain an item."
+        },
+        {
+          "name": "around",
+          "description": "The row rule should be painted in a gap segment if at least one of the two adjacent areas is occupied by an item."
+        },
+        {
+          "name": "between",
+          "description": "The row rule should be painted in a gap segment if both adjacent areas are occupied by items."
+        },
+        {
+          "name": "normal",
+          "description": "Behaves the same as all."
+        }
       ]
     },
     {
@@ -2038,6 +2834,20 @@
         {
           "name": "MDN Reference",
           "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/row-rule-width"
+        }
+      ],
+      "values": [
+        {
+          "name": "thin",
+          "description": "A thin line, the browser's smallest step."
+        },
+        {
+          "name": "medium",
+          "description": "A medium line, the browser's middle step."
+        },
+        {
+          "name": "thick",
+          "description": "A thick line, the browser's largest step."
         }
       ]
     },
@@ -2050,6 +2860,60 @@
           "name": "MDN Reference",
           "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/rule"
         }
+      ],
+      "values": [
+        {
+          "name": "dashed",
+          "description": "A series of short dashes."
+        },
+        {
+          "name": "dotted",
+          "description": "A series of round dots."
+        },
+        {
+          "name": "double",
+          "description": "Two solid lines with a gap between them."
+        },
+        {
+          "name": "groove",
+          "description": "A carved line that looks pressed into the page."
+        },
+        {
+          "name": "hidden",
+          "description": "No line is drawn, and in a table it wins over a neighbouring border."
+        },
+        {
+          "name": "medium",
+          "description": "A medium line, the browser's middle step."
+        },
+        {
+          "name": "none",
+          "description": "No line is drawn between the columns or rows."
+        },
+        {
+          "name": "outset",
+          "description": "The box looks raised out of the page."
+        },
+        {
+          "name": "ridge",
+          "description": "A raised line that looks pulled out of the page."
+        },
+        {
+          "name": "solid",
+          "description": "A single, solid line."
+        },
+        {
+          "name": "thick",
+          "description": "A thick line, the browser's largest step."
+        },
+        {
+          "name": "thin",
+          "description": "A thin line, the browser's smallest step."
+        },
+        {
+          "name": "inset",
+          "description": "The box looks embedded in the page."
+        }
       ]
     },
     {
@@ -2060,6 +2924,20 @@
         {
           "name": "MDN Reference",
           "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/rule-break"
+        }
+      ],
+      "values": [
+        {
+          "name": "intersection",
+          "description": "Rules always break when they intersect a gap, with rule segments starting and ending at container and gap edges."
+        },
+        {
+          "name": "none",
+          "description": "There are no breaks where row and column rules intersect; rather, a single continuous decoration is painted from one end of each gap to the other."
+        },
+        {
+          "name": "normal",
+          "description": "In flex and grid containers, behaves as none."
         }
       ]
     },
@@ -2083,6 +2961,12 @@
           "name": "Specification",
           "url": "https://drafts.csswg.org/css-gaps-1/#propdef-rule-inset"
         }
+      ],
+      "values": [
+        {
+          "name": "overlap-join",
+          "description": "Lines that meet where gaps cross join neatly, each reaching the far side of the other."
+        }
       ]
     },
     {
@@ -2093,6 +2977,12 @@
         {
           "name": "MDN Reference",
           "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/rule-inset-cap"
+        }
+      ],
+      "values": [
+        {
+          "name": "overlap-join",
+          "description": "Resolves to 0."
         }
       ]
     },
@@ -2105,6 +2995,12 @@
           "name": "Specification",
           "url": "https://drafts.csswg.org/css-gaps-1/#propdef-rule-inset-end"
         }
+      ],
+      "values": [
+        {
+          "name": "overlap-join",
+          "description": "Lines that meet where gaps cross join neatly, each reaching the far side of the other."
+        }
       ]
     },
     {
@@ -2115,6 +3011,12 @@
         {
           "name": "MDN Reference",
           "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/rule-inset-junction"
+        }
+      ],
+      "values": [
+        {
+          "name": "overlap-join",
+          "description": "Specifies that the junction segment should extend across the row-rule, resolving to half the row-gap value plus half the used row-rule-width value."
         }
       ]
     },
@@ -2127,6 +3029,12 @@
           "name": "Specification",
           "url": "https://drafts.csswg.org/css-gaps-1/#propdef-rule-inset-start"
         }
+      ],
+      "values": [
+        {
+          "name": "overlap-join",
+          "description": "Lines that meet where gaps cross join neatly, each reaching the far side of the other."
+        }
       ]
     },
     {
@@ -2137,6 +3045,16 @@
         {
           "name": "MDN Reference",
           "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/rule-overlap"
+        }
+      ],
+      "values": [
+        {
+          "name": "row-over-column",
+          "description": "Specifies that row rules are painted over column rules."
+        },
+        {
+          "name": "column-over-row",
+          "description": "Specifies that column rules are painted over row rules."
         }
       ]
     },
@@ -2149,6 +3067,48 @@
           "name": "MDN Reference",
           "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/rule-style"
         }
+      ],
+      "values": [
+        {
+          "name": "dashed",
+          "description": "A series of short dashes."
+        },
+        {
+          "name": "dotted",
+          "description": "A series of round dots."
+        },
+        {
+          "name": "double",
+          "description": "Two solid lines with a gap between them."
+        },
+        {
+          "name": "groove",
+          "description": "A carved line that looks pressed into the page."
+        },
+        {
+          "name": "hidden",
+          "description": "No line is drawn, and in a table it wins over a neighbouring border."
+        },
+        {
+          "name": "none",
+          "description": "No line is drawn."
+        },
+        {
+          "name": "outset",
+          "description": "The box looks raised out of the page."
+        },
+        {
+          "name": "ridge",
+          "description": "A raised line that looks pulled out of the page."
+        },
+        {
+          "name": "solid",
+          "description": "A single, solid line."
+        },
+        {
+          "name": "inset",
+          "description": "The box looks embedded in the page."
+        }
       ]
     },
     {
@@ -2160,6 +3120,24 @@
           "name": "MDN Reference",
           "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/rule-visibility-items"
         }
+      ],
+      "values": [
+        {
+          "name": "all",
+          "description": "Rules should be painted in all gap segments, regardless of whether adjacent areas contain an item."
+        },
+        {
+          "name": "around",
+          "description": "A rule should be painted in a gap segment if at least one of the two adjacent areas is occupied by an item."
+        },
+        {
+          "name": "between",
+          "description": "A rule should be painted in a gap segment only if both adjacent areas are occupied by items."
+        },
+        {
+          "name": "normal",
+          "description": "With grid containers, behaves the same as all."
+        }
       ]
     },
     {
@@ -2170,6 +3148,20 @@
         {
           "name": "MDN Reference",
           "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/rule-width"
+        }
+      ],
+      "values": [
+        {
+          "name": "medium",
+          "description": "A medium line, the browser's middle step."
+        },
+        {
+          "name": "thick",
+          "description": "A thick line, the browser's largest step."
+        },
+        {
+          "name": "thin",
+          "description": "A thin line, the browser's smallest step."
         }
       ]
     },
@@ -2187,11 +3179,11 @@
       "values": [
         {
           "name": "auto",
-          "description": "Sets scroll-axis-lock to auto; the other keywords are none."
+          "description": "A scroll that starts along one axis stays on it."
         },
         {
           "name": "none",
-          "description": "Sets scroll-axis-lock to none; the other keywords are auto."
+          "description": "A scroll moves freely along both axes at once."
         }
       ]
     },
@@ -2254,6 +3246,14 @@
             "status": "false"
           },
           "description": "A ::scroll-marker-group pseudo-element is generated as a sibling of the scroll container's child DOM elements, immediately preceding them, and any generated ::scroll-button() pseudo-elements."
+        },
+        {
+          "name": "links",
+          "description": "The markers work as a list of links, each with its own tab stop."
+        },
+        {
+          "name": "tabs",
+          "description": "The markers work as tabs, one of which is chosen."
         }
       ]
     },
@@ -2370,6 +3370,22 @@
         {
           "name": "auto",
           "description": "Lets the browser choose typographically appropriate spacing."
+        },
+        {
+          "name": "no-autospace",
+          "description": "Disables automatic spacing between CJK and non-CJK characters."
+        },
+        {
+          "name": "ideograph-alpha",
+          "description": "Adds spacing only between ideographic characters (such as Katakana and Han) and non-ideographic letters (such as Latin)."
+        },
+        {
+          "name": "ideograph-numeric",
+          "description": "Adds spacing only between ideographic characters (such as Katakana and Han) and non-ideographic numbers (such as Latin)."
+        },
+        {
+          "name": "insert",
+          "description": "Adds the specified spacing only if there are no existing spaces between the ideographic and non-ideographic scripts."
         }
       ]
     },
@@ -2394,7 +3410,7 @@
       "values": [
         {
           "name": "auto",
-          "description": "The browser chooses a start and end inset amount to ensure that, if two decorated text boxes appear side-by-side, the appearance of a gap is created between their text decorations so they do not appear to have a single…"
+          "description": "The browser chooses a start and end inset amount to ensure that, if two decorated text boxes appear side-by-side, the appearance of a gap is created between their text decorations so they do not appear to have a single text decoration."
         }
       ]
     },
@@ -2407,6 +3423,32 @@
         {
           "name": "MDN Reference",
           "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/text-fit"
+        }
+      ],
+      "values": [
+        {
+          "name": "none",
+          "description": "The text keeps its font size."
+        },
+        {
+          "name": "grow",
+          "description": "The text node's rendered font size is scaled up until it exactly fits inside its containing box's inline dimension."
+        },
+        {
+          "name": "shrink",
+          "description": "The text node's rendered font size is scaled down until it exactly fits inside its containing box's inline dimension."
+        },
+        {
+          "name": "consistent",
+          "description": "All of the lines of the text node are scaled using the same scaling factor."
+        },
+        {
+          "name": "per-line",
+          "description": "All of the lines of the text node are scaled with their own scaling factor."
+        },
+        {
+          "name": "per-line-all",
+          "description": "All of the lines of the text node are scaled with their own scaling factor, including the last line and lines that end in a forced break."
         }
       ]
     },
@@ -2434,6 +3476,38 @@
         {
           "name": "none",
           "description": "Specifies that the element does not create a trigger, resetting all four longhand properties to their default values."
+        },
+        {
+          "name": "auto",
+          "description": "The trigger stays active in the same range that activates it."
+        },
+        {
+          "name": "normal",
+          "description": "The trigger works along the whole timeline."
+        },
+        {
+          "name": "cover",
+          "description": "The whole way the element is in view, from its first edge coming in to its last one leaving."
+        },
+        {
+          "name": "contain",
+          "description": "The part of the way where all of the element is in view, or where it fills the view."
+        },
+        {
+          "name": "entry",
+          "description": "The part of the way where the element comes into view."
+        },
+        {
+          "name": "exit",
+          "description": "The part of the way where the element leaves the view."
+        },
+        {
+          "name": "entry-crossing",
+          "description": "The part of the way where the element crosses the edge it comes in by."
+        },
+        {
+          "name": "exit-crossing",
+          "description": "The part of the way where the element crosses the edge it leaves by."
         }
       ]
     },
@@ -2456,6 +3530,36 @@
           "name": "MDN Reference",
           "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/timeline-trigger-activation-range"
         }
+      ],
+      "values": [
+        {
+          "name": "normal",
+          "description": "The trigger works along the whole timeline."
+        },
+        {
+          "name": "cover",
+          "description": "The whole way the element is in view, from its first edge coming in to its last one leaving."
+        },
+        {
+          "name": "contain",
+          "description": "The part of the way where all of the element is in view, or where it fills the view."
+        },
+        {
+          "name": "entry",
+          "description": "The part of the way where the element comes into view."
+        },
+        {
+          "name": "exit",
+          "description": "The part of the way where the element leaves the view."
+        },
+        {
+          "name": "entry-crossing",
+          "description": "The part of the way where the element crosses the edge it comes in by."
+        },
+        {
+          "name": "exit-crossing",
+          "description": "The part of the way where the element crosses the edge it leaves by."
+        }
       ]
     },
     {
@@ -2476,6 +3580,36 @@
         {
           "name": "MDN Reference",
           "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/timeline-trigger-activation-range-end"
+        }
+      ],
+      "values": [
+        {
+          "name": "normal",
+          "description": "The range ends where the timeline does."
+        },
+        {
+          "name": "cover",
+          "description": "The whole way the element is in view, from its first edge coming in to its last one leaving."
+        },
+        {
+          "name": "contain",
+          "description": "The part of the way where all of the element is in view, or where it fills the view."
+        },
+        {
+          "name": "entry",
+          "description": "The part of the way where the element comes into view."
+        },
+        {
+          "name": "exit",
+          "description": "The part of the way where the element leaves the view."
+        },
+        {
+          "name": "entry-crossing",
+          "description": "The part of the way where the element crosses the edge it comes in by."
+        },
+        {
+          "name": "exit-crossing",
+          "description": "The part of the way where the element crosses the edge it leaves by."
         }
       ]
     },
@@ -2498,6 +3632,36 @@
           "name": "MDN Reference",
           "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/timeline-trigger-activation-range-start"
         }
+      ],
+      "values": [
+        {
+          "name": "normal",
+          "description": "The range starts where the timeline does."
+        },
+        {
+          "name": "cover",
+          "description": "The whole way the element is in view, from its first edge coming in to its last one leaving."
+        },
+        {
+          "name": "contain",
+          "description": "The part of the way where all of the element is in view, or where it fills the view."
+        },
+        {
+          "name": "entry",
+          "description": "The part of the way where the element comes into view."
+        },
+        {
+          "name": "exit",
+          "description": "The part of the way where the element leaves the view."
+        },
+        {
+          "name": "entry-crossing",
+          "description": "The part of the way where the element crosses the edge it comes in by."
+        },
+        {
+          "name": "exit-crossing",
+          "description": "The part of the way where the element crosses the edge it leaves by."
+        }
       ]
     },
     {
@@ -2518,6 +3682,40 @@
         {
           "name": "MDN Reference",
           "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/timeline-trigger-active-range"
+        }
+      ],
+      "values": [
+        {
+          "name": "auto",
+          "description": "Specifies the value of the timeline-trigger-activation-range-end property."
+        },
+        {
+          "name": "normal",
+          "description": "Specifies the end, or 100%, of the normal range."
+        },
+        {
+          "name": "cover",
+          "description": "The whole way the element is in view, from its first edge coming in to its last one leaving."
+        },
+        {
+          "name": "contain",
+          "description": "The part of the way where all of the element is in view, or where it fills the view."
+        },
+        {
+          "name": "entry",
+          "description": "The part of the way where the element comes into view."
+        },
+        {
+          "name": "exit",
+          "description": "The part of the way where the element leaves the view."
+        },
+        {
+          "name": "entry-crossing",
+          "description": "The part of the way where the element crosses the edge it comes in by."
+        },
+        {
+          "name": "exit-crossing",
+          "description": "The part of the way where the element crosses the edge it leaves by."
         }
       ]
     },
@@ -2540,6 +3738,40 @@
           "name": "MDN Reference",
           "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/timeline-trigger-active-range-end"
         }
+      ],
+      "values": [
+        {
+          "name": "auto",
+          "description": "Specifies the value of the timeline-trigger-activation-range-end property."
+        },
+        {
+          "name": "normal",
+          "description": "Specifies the end, or 100%, of the normal range."
+        },
+        {
+          "name": "cover",
+          "description": "The whole way the element is in view, from its first edge coming in to its last one leaving."
+        },
+        {
+          "name": "contain",
+          "description": "The part of the way where all of the element is in view, or where it fills the view."
+        },
+        {
+          "name": "entry",
+          "description": "The part of the way where the element comes into view."
+        },
+        {
+          "name": "exit",
+          "description": "The part of the way where the element leaves the view."
+        },
+        {
+          "name": "entry-crossing",
+          "description": "The part of the way where the element crosses the edge it comes in by."
+        },
+        {
+          "name": "exit-crossing",
+          "description": "The part of the way where the element crosses the edge it leaves by."
+        }
       ]
     },
     {
@@ -2560,6 +3792,40 @@
         {
           "name": "MDN Reference",
           "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/timeline-trigger-active-range-start"
+        }
+      ],
+      "values": [
+        {
+          "name": "auto",
+          "description": "Specifies the value of the timeline-trigger-activation-range-start property."
+        },
+        {
+          "name": "normal",
+          "description": "Specifies the start, or 0%, of the normal range."
+        },
+        {
+          "name": "cover",
+          "description": "The whole way the element is in view, from its first edge coming in to its last one leaving."
+        },
+        {
+          "name": "contain",
+          "description": "The part of the way where all of the element is in view, or where it fills the view."
+        },
+        {
+          "name": "entry",
+          "description": "The part of the way where the element comes into view."
+        },
+        {
+          "name": "exit",
+          "description": "The part of the way where the element leaves the view."
+        },
+        {
+          "name": "entry-crossing",
+          "description": "The part of the way where the element crosses the edge it comes in by."
+        },
+        {
+          "name": "exit-crossing",
+          "description": "The part of the way where the element crosses the edge it leaves by."
         }
       ]
     },
@@ -2661,6 +3927,20 @@
           "name": "Specification",
           "url": "https://drafts.csswg.org/css-view-transitions-2/#view-transition-group-prop"
         }
+      ],
+      "values": [
+        {
+          "name": "normal",
+          "description": "The group nests in the closest group around it that holds others."
+        },
+        {
+          "name": "contain",
+          "description": "The group holds the groups of the elements inside it."
+        },
+        {
+          "name": "nearest",
+          "description": "The group nests in the group of the closest ancestor that has one."
+        }
       ]
     },
     {
@@ -2695,7 +3975,7 @@
           "baseline": {
             "status": "false"
           },
-          "description": "Sets view-transition-scope to none. This property limits discovery of elements with view-transition-name values to a specific element subtree when creating view transition snapshots."
+          "description": "The view transition names inside are seen by the whole page."
         },
         {
           "name": "all",
@@ -2708,7 +3988,7 @@
           "baseline": {
             "status": "false"
           },
-          "description": "Sets view-transition-scope to all. This property limits discovery of elements with view-transition-name values to a specific element subtree when creating view transition snapshots."
+          "description": "Limits the discoverability of elements to snapshot during a view transition to the subtree of the element on which this property is set."
         }
       ]
     },
@@ -2720,6 +4000,24 @@
         {
           "name": "Specification",
           "url": "https://drafts.csswg.org/css-text-4/#propdef-white-space-trim"
+        }
+      ],
+      "values": [
+        {
+          "name": "none",
+          "description": "The white space around and inside the edges of the element stays."
+        },
+        {
+          "name": "discard-before",
+          "description": "Removes the white space right before the element."
+        },
+        {
+          "name": "discard-after",
+          "description": "Removes the white space right after the element."
+        },
+        {
+          "name": "discard-inner",
+          "description": "Removes the white space at the start and at the end inside the element."
         }
       ]
     },
@@ -2737,11 +4035,11 @@
       "values": [
         {
           "name": "none",
-          "description": "Sets window-drag to none; the other keywords are move."
+          "description": "Dragging the element does not move the window."
         },
         {
           "name": "move",
-          "description": "Sets window-drag to move; the other keywords are none."
+          "description": "Dragging the element moves the window, as a title bar does."
         }
       ]
     },
@@ -2753,6 +4051,16 @@
         {
           "name": "MDN Reference",
           "url": "https://developer.mozilla.org/docs/Web/CSS/Reference/Properties/wrap-inside"
+        }
+      ],
+      "values": [
+        {
+          "name": "auto",
+          "description": "Lines can break at any allowed break point inside the box, as determined by the line-breaking rules in effect."
+        },
+        {
+          "name": "avoid",
+          "description": "Line breaks inside the box are avoided."
         }
       ]
     }

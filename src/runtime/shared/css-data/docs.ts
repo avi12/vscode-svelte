@@ -7,7 +7,7 @@ import { svgDataUri } from "#runtime/shared/svg-data-uri.ts";
 import { CSS_KEYWORDS } from "./keywords.generated.ts";
 
 const MDN_PAGE = "https://developer.mozilla.org/docs/Web/CSS/";
-const LABEL = "MDN Reference";
+const MDN_ORIGIN = "https://developer.mozilla.org/";
 const SWATCH_SIZE = 16;
 
 interface KeywordProperty {
@@ -24,6 +24,11 @@ interface Named {
 interface Described {
   description: string;
   url: string;
+}
+
+/** The text of a link: a name or a value no page of MDN has is linked to its standard. */
+function labelOf(url: string) {
+  return url.startsWith(MDN_ORIGIN) ? "MDN Reference" : "Reference";
 }
 
 /** The MDN page of a value: its own anchor on the page that explains it, else the property's page. */
@@ -44,16 +49,19 @@ function propertyDocs() {
     name,
     description: "",
     url: property.url,
-    label: LABEL,
-    values: Object.entries(property.values).map(([value, description]) => ({
-      name: value,
-      description,
-      url: valueUrl({
+    label: labelOf(property.url),
+    values: Object.entries(property.values).map(([value, description]) => {
+      const url = valueUrl({
         property,
         value
-      }),
-      label: LABEL
-    }))
+      });
+      return {
+        name: value,
+        description,
+        url,
+        label: labelOf(url)
+      };
+    })
   }));
 }
 
@@ -63,7 +71,7 @@ function wordDoc({ name, found }: { name: string; found: Described }) {
     name,
     description: found.description,
     url: found.url,
-    label: LABEL
+    label: labelOf(found.url)
   };
 }
 
@@ -87,18 +95,39 @@ function colorDocs() {
     name,
     description: `![${name}](${swatchOf(value)}) \`${value}\``,
     url,
-    label: LABEL
+    label: labelOf(url)
   }));
 }
 
+const NAMED_KINDS = [
+  SymbolKind.CSS_FUNCTION,
+  SymbolKind.CSS_AT_RULE,
+  SymbolKind.CSS_PSEUDO,
+  SymbolKind.CSS_UNIT
+] as const;
+
+/** The functions, at-rules, pseudo-classes, pseudo-elements and units: each has a page of its own. */
+function namedDocs() {
+  const names: Readonly<Record<(typeof NAMED_KINDS)[number], Readonly<Record<string, Described>>>> = CSS_KEYWORDS.names;
+  return NAMED_KINDS.flatMap(kind =>
+    Object.entries(names[kind]).map(([name, { description, url }]) => ({
+      kind,
+      name,
+      description,
+      url,
+      label: labelOf(url)
+    }))
+  );
+}
+
 /**
- * The docs of every CSS property the data lists with its values, of the words every property takes, and of the named
- * colours with their hex and a swatch.
+ * The docs of every CSS property the data lists with its values, of the words every property takes, of the named
+ * colours with their hex and a swatch, and of every function, at-rule, pseudo-class, pseudo-element and unit.
  *
  * @example
  *   defineSymbolDocs({ selector: ["css", "svelte"], symbols: cssKeywordDocs() });
  * @returns The docs; no property carries a sentence of its own, the built-in service has it.
  */
 export function cssKeywordDocs() {
-  return [...propertyDocs(), ...wordDocs(), ...colorDocs()];
+  return [...propertyDocs(), ...wordDocs(), ...colorDocs(), ...namedDocs()];
 }

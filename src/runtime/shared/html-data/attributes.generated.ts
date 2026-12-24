@@ -35,7 +35,7 @@ export const HTML_ATTRIBUTES = {
     },
     "*:contextmenu": {
       "description": "The id of a <menu> to use as the contextual menu for this element.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/contextmenu"
+      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes"
     },
     "*:dir": {
       "description": "An enumerated attribute indicating the directionality of the element's text.",
@@ -66,7 +66,7 @@ export const HTML_ATTRIBUTES = {
     },
     "*:dropzone": {
       "description": "An enumerated attribute indicating what types of content can be dropped on an element, using the Drag and Drop API.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/dropzone"
+      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes"
     },
     "*:enterkeyhint": {
       "description": "An enumerated attribute defining what action label (or icon) to present for the enter key on virtual keyboards.",
@@ -121,23 +121,23 @@ export const HTML_ATTRIBUTES = {
     },
     "*:itemid": {
       "description": "The unique, global identifier of an item.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/itemid"
+      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes"
     },
     "*:itemprop": {
       "description": "Used to add properties to an item.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/itemprop"
+      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes"
     },
     "*:itemref": {
       "description": "Properties that are not descendants of an element with the itemscope attribute can be associated with the item using an itemref.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/itemref"
+      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes"
     },
     "*:itemscope": {
       "description": "itemscope (usually) works along with itemtype to specify that the HTML contained in a block is about a particular item.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/itemscope"
+      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes"
     },
     "*:itemtype": {
       "description": "Specifies the URL of the vocabulary that will be used to define itemprops (item properties) in the data structure.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/itemtype"
+      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes"
     },
     "*:lang": {
       "description": "Helps define the language of an element: the language that non-editable elements are in, or the language that editable elements should be written in by the user.",
@@ -168,7 +168,7 @@ export const HTML_ATTRIBUTES = {
     },
     "*:role": {
       "description": "Sets the ARIA role of the element, which tells assistive technology what it is.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/role",
+      "url": "https://developer.mozilla.org/docs/Web/Accessibility/ARIA/Reference/Roles",
       "values": {
         "alert": {
           "description": "The value alert of the role attribute. Sets the ARIA role of the element, which tells assistive technology what it is."
@@ -553,275 +553,275 @@ export const HTML_ATTRIBUTES = {
     },
     "*:onabort": {
       "description": "The loading of a resource has been aborted.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/onabort"
+      "url": "https://developer.mozilla.org/docs/Web/API/HTMLMediaElement/abort_event"
     },
     "*:onblur": {
       "description": "An element has lost focus (does not bubble).",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/onblur"
+      "url": "https://developer.mozilla.org/docs/Web/API/Element/blur_event"
     },
     "*:oncanplay": {
       "description": "The user agent can play the media, but estimates that not enough data has been loaded to play the media up to its end without having to stop for further buffering of content.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/oncanplay"
+      "url": "https://developer.mozilla.org/docs/Web/API/HTMLMediaElement/canplay_event"
     },
     "*:oncanplaythrough": {
       "description": "The user agent can play the media up to its end without having to stop for further buffering of content.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/oncanplaythrough"
+      "url": "https://developer.mozilla.org/docs/Web/API/HTMLMediaElement/canplaythrough_event"
     },
     "*:onchange": {
       "description": "The change event is fired for <input>, <select>, and <textarea> elements when a change to the element's value is committed by the user.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/onchange"
+      "url": "https://developer.mozilla.org/docs/Web/API/HTMLElement/change_event"
     },
     "*:onclick": {
       "description": "A pointing device button has been pressed and released on an element.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/onclick"
+      "url": "https://developer.mozilla.org/docs/Web/API/Element/click_event"
     },
     "*:oncontextmenu": {
       "description": "The right button of the mouse is clicked (before the context menu is displayed).",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/oncontextmenu"
+      "url": "https://developer.mozilla.org/docs/Web/API/Element/contextmenu_event"
     },
     "*:ondblclick": {
       "description": "A pointing device button is clicked twice on an element.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/ondblclick"
+      "url": "https://developer.mozilla.org/docs/Web/API/Element/dblclick_event"
     },
     "*:ondrag": {
       "description": "An element or text selection is being dragged (every 350ms).",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/ondrag"
+      "url": "https://developer.mozilla.org/docs/Web/API/HTMLElement/drag_event"
     },
     "*:ondragend": {
       "description": "A drag operation is being ended (by releasing a mouse button or hitting the escape key).",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/ondragend"
+      "url": "https://developer.mozilla.org/docs/Web/API/HTMLElement/dragend_event"
     },
     "*:ondragenter": {
       "description": "A dragged element or text selection enters a valid drop target.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/ondragenter"
+      "url": "https://developer.mozilla.org/docs/Web/API/HTMLElement/dragenter_event"
     },
     "*:ondragleave": {
       "description": "A dragged element or text selection leaves a valid drop target.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/ondragleave"
+      "url": "https://developer.mozilla.org/docs/Web/API/HTMLElement/dragleave_event"
     },
     "*:ondragover": {
       "description": "An element or text selection is being dragged over a valid drop target (every 350ms).",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/ondragover"
+      "url": "https://developer.mozilla.org/docs/Web/API/HTMLElement/dragover_event"
     },
     "*:ondragstart": {
       "description": "The user starts dragging an element or text selection.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/ondragstart"
+      "url": "https://developer.mozilla.org/docs/Web/API/HTMLElement/dragstart_event"
     },
     "*:ondrop": {
       "description": "An element is dropped on a valid drop target.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/ondrop"
+      "url": "https://developer.mozilla.org/docs/Web/API/HTMLElement/drop_event"
     },
     "*:ondurationchange": {
       "description": "The duration attribute has been updated.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/ondurationchange"
+      "url": "https://developer.mozilla.org/docs/Web/API/HTMLMediaElement/durationchange_event"
     },
     "*:onemptied": {
       "description": "The media has become empty; for example, this event is sent if the media has already been loaded (or partially loaded), and the load() method is called to reload it.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/onemptied"
+      "url": "https://developer.mozilla.org/docs/Web/API/HTMLMediaElement/emptied_event"
     },
     "*:onended": {
       "description": "Playback has stopped because the end of the media was reached.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/onended"
+      "url": "https://developer.mozilla.org/docs/Web/API/HTMLMediaElement/ended_event"
     },
     "*:onerror": {
       "description": "A resource failed to load.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/onerror"
+      "url": "https://developer.mozilla.org/docs/Web/API/HTMLElement/error_event"
     },
     "*:onfocus": {
       "description": "An element has received focus (does not bubble).",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/onfocus"
+      "url": "https://developer.mozilla.org/docs/Web/API/Element/focus_event"
     },
     "*:onformchange": {
       "description": "Obsolete event handler attribute for a change in any control of the form.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/onformchange"
+      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes"
     },
     "*:onforminput": {
       "description": "Obsolete event handler attribute for input in any control of the form.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/onforminput"
+      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes"
     },
     "*:oninput": {
       "description": "The value of an element changes or the content of an element with the attribute contenteditable is modified.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/oninput"
+      "url": "https://developer.mozilla.org/docs/Web/API/Element/input_event"
     },
     "*:oninvalid": {
       "description": "A submittable element has been checked and doesn't satisfy its constraints.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/oninvalid"
+      "url": "https://developer.mozilla.org/docs/Web/API/HTMLInputElement/invalid_event"
     },
     "*:onkeydown": {
       "description": "A key is pressed down.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/onkeydown"
+      "url": "https://developer.mozilla.org/docs/Web/API/Element/keydown_event"
     },
     "*:onkeypress": {
       "description": "A key is pressed down and that key normally produces a character value (use input instead).",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/onkeypress"
+      "url": "https://developer.mozilla.org/docs/Web/API/Element/keypress_event"
     },
     "*:onkeyup": {
       "description": "A key is released.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/onkeyup"
+      "url": "https://developer.mozilla.org/docs/Web/API/Element/keyup_event"
     },
     "*:onload": {
       "description": "A resource and its dependent resources have finished loading.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/onload"
+      "url": "https://developer.mozilla.org/docs/Web/API/HTMLElement/load_event"
     },
     "*:onloadeddata": {
       "description": "The first frame of the media has finished loading.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/onloadeddata"
+      "url": "https://developer.mozilla.org/docs/Web/API/HTMLMediaElement/loadeddata_event"
     },
     "*:onloadedmetadata": {
       "description": "The metadata has been loaded.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/onloadedmetadata"
+      "url": "https://developer.mozilla.org/docs/Web/API/HTMLMediaElement/loadedmetadata_event"
     },
     "*:onloadstart": {
       "description": "Progress has begun.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/onloadstart"
+      "url": "https://developer.mozilla.org/docs/Web/API/HTMLMediaElement/loadstart_event"
     },
     "*:onmousedown": {
       "description": "A pointing device button (usually a mouse) is pressed on an element.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/onmousedown"
+      "url": "https://developer.mozilla.org/docs/Web/API/Element/mousedown_event"
     },
     "*:onmousemove": {
       "description": "A pointing device is moved over an element.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/onmousemove"
+      "url": "https://developer.mozilla.org/docs/Web/API/Element/mousemove_event"
     },
     "*:onmouseout": {
       "description": "A pointing device is moved off the element that has the listener attached or off one of its children.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/onmouseout"
+      "url": "https://developer.mozilla.org/docs/Web/API/Element/mouseout_event"
     },
     "*:onmouseover": {
       "description": "A pointing device is moved onto the element that has the listener attached or onto one of its children.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/onmouseover"
+      "url": "https://developer.mozilla.org/docs/Web/API/Element/mouseover_event"
     },
     "*:onmouseup": {
       "description": "A pointing device button is released over an element.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/onmouseup"
+      "url": "https://developer.mozilla.org/docs/Web/API/Element/mouseup_event"
     },
     "*:onmousewheel": {
       "description": "Obsolete event handler attribute for the mouse wheel turning over the element.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/onmousewheel"
+      "url": "https://developer.mozilla.org/docs/Web/API/Element/mousewheel_event"
     },
     "*:onmouseenter": {
       "description": "A pointing device is moved onto the element that has the listener attached.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/onmouseenter"
+      "url": "https://developer.mozilla.org/docs/Web/API/Element/mouseenter_event"
     },
     "*:onmouseleave": {
       "description": "A pointing device is moved off the element that has the listener attached.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/onmouseleave"
+      "url": "https://developer.mozilla.org/docs/Web/API/Element/mouseleave_event"
     },
     "*:onpause": {
       "description": "Playback has been paused.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/onpause"
+      "url": "https://developer.mozilla.org/docs/Web/API/HTMLMediaElement/pause_event"
     },
     "*:onplay": {
       "description": "Playback has begun.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/onplay"
+      "url": "https://developer.mozilla.org/docs/Web/API/HTMLMediaElement/play_event"
     },
     "*:onplaying": {
       "description": "Playback is ready to start after having been paused or delayed due to lack of data.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/onplaying"
+      "url": "https://developer.mozilla.org/docs/Web/API/HTMLMediaElement/playing_event"
     },
     "*:onprogress": {
       "description": "In progress.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/onprogress"
+      "url": "https://developer.mozilla.org/docs/Web/API/HTMLMediaElement/progress_event"
     },
     "*:onratechange": {
       "description": "The playback rate has changed.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/onratechange"
+      "url": "https://developer.mozilla.org/docs/Web/API/HTMLMediaElement/ratechange_event"
     },
     "*:onreset": {
       "description": "A form is reset.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/onreset"
+      "url": "https://developer.mozilla.org/docs/Web/API/HTMLFormElement/reset_event"
     },
     "*:onresize": {
       "description": "The document view has been resized.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/onresize"
+      "url": "https://developer.mozilla.org/docs/Web/API/Window/resize_event"
     },
     "*:onreadystatechange": {
       "description": "The readyState attribute of a document has changed.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/onreadystatechange"
+      "url": "https://developer.mozilla.org/docs/Web/API/Document/readystatechange_event"
     },
     "*:onscroll": {
       "description": "The document view or an element has been scrolled.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/onscroll"
+      "url": "https://developer.mozilla.org/docs/Web/API/Element/scroll_event"
     },
     "*:onseeked": {
       "description": "A seek operation completed.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/onseeked"
+      "url": "https://developer.mozilla.org/docs/Web/API/HTMLMediaElement/seeked_event"
     },
     "*:onseeking": {
       "description": "A seek operation began.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/onseeking"
+      "url": "https://developer.mozilla.org/docs/Web/API/HTMLMediaElement/seeking_event"
     },
     "*:onselect": {
       "description": "Some text is being selected.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/onselect"
+      "url": "https://developer.mozilla.org/docs/Web/API/HTMLInputElement/select_event"
     },
     "*:onshow": {
       "description": "A contextmenu event was fired on/bubbled to an element that has a contextmenu attribute",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/onshow"
+      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes"
     },
     "*:onstalled": {
       "description": "The user agent is trying to fetch media data, but data is unexpectedly not forthcoming.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/onstalled"
+      "url": "https://developer.mozilla.org/docs/Web/API/HTMLMediaElement/stalled_event"
     },
     "*:onsubmit": {
       "description": "A form is submitted.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/onsubmit"
+      "url": "https://developer.mozilla.org/docs/Web/API/HTMLFormElement/submit_event"
     },
     "*:onsuspend": {
       "description": "Media data loading has been suspended.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/onsuspend"
+      "url": "https://developer.mozilla.org/docs/Web/API/HTMLMediaElement/suspend_event"
     },
     "*:ontimeupdate": {
       "description": "The time indicated by the currentTime attribute has been updated.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/ontimeupdate"
+      "url": "https://developer.mozilla.org/docs/Web/API/HTMLMediaElement/timeupdate_event"
     },
     "*:onvolumechange": {
       "description": "The volume has changed.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/onvolumechange"
+      "url": "https://developer.mozilla.org/docs/Web/API/HTMLMediaElement/volumechange_event"
     },
     "*:onwaiting": {
       "description": "Playback has stopped because of a temporary lack of data.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/onwaiting"
+      "url": "https://developer.mozilla.org/docs/Web/API/HTMLMediaElement/waiting_event"
     },
     "*:onpointercancel": {
       "description": "The pointer is unlikely to produce any more events.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/onpointercancel"
+      "url": "https://developer.mozilla.org/docs/Web/API/Element/pointercancel_event"
     },
     "*:onpointerdown": {
       "description": "The pointer enters the active buttons state.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/onpointerdown"
+      "url": "https://developer.mozilla.org/docs/Web/API/Element/pointerdown_event"
     },
     "*:onpointerenter": {
       "description": "Pointing device is moved inside the hit-testing boundary.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/onpointerenter"
+      "url": "https://developer.mozilla.org/docs/Web/API/Element/pointerenter_event"
     },
     "*:onpointerleave": {
       "description": "Pointing device is moved out of the hit-testing boundary.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/onpointerleave"
+      "url": "https://developer.mozilla.org/docs/Web/API/Element/pointerleave_event"
     },
     "*:onpointerlockchange": {
       "description": "The pointer was locked or released.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/onpointerlockchange"
+      "url": "https://developer.mozilla.org/docs/Web/API/Document/pointerlockchange_event"
     },
     "*:onpointerlockerror": {
       "description": "It was impossible to lock the pointer for technical reasons or because the permission was denied.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/onpointerlockerror"
+      "url": "https://developer.mozilla.org/docs/Web/API/Document/pointerlockerror_event"
     },
     "*:onpointermove": {
       "description": "The pointer changed coordinates.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/onpointermove"
+      "url": "https://developer.mozilla.org/docs/Web/API/Element/pointermove_event"
     },
     "*:onpointerout": {
       "description": "The pointing device moved out of hit-testing boundary or leaves detectable hover range.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/onpointerout"
+      "url": "https://developer.mozilla.org/docs/Web/API/Element/pointerout_event"
     },
     "*:onpointerover": {
       "description": "The pointing device is moved into the hit-testing boundary.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/onpointerover"
+      "url": "https://developer.mozilla.org/docs/Web/API/Element/pointerover_event"
     },
     "*:onpointerup": {
       "description": "The pointer leaves the active buttons state.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/onpointerup"
+      "url": "https://developer.mozilla.org/docs/Web/API/Element/pointerup_event"
     },
     "*:aria-activedescendant": {
       "description": "Identifies the currently active element when DOM focus is on a composite widget, textbox, group, or application.",
@@ -1012,13 +1012,27 @@ export const HTML_ATTRIBUTES = {
       "description": "Indicates the availability and type of interactive popup element, such as menu or dialog, that can be triggered by an element.",
       "url": "https://www.w3.org/TR/wai-aria-1.1/#aria-haspopup",
       "values": {
-        "false": { "description": "(default) Indicates the element does not have a popup." },
-        "true": { "description": "Indicates the popup is a menu." },
-        "menu": { "description": "Indicates the popup is a menu." },
-        "listbox": { "description": "Indicates the popup is a listbox." },
-        "tree": { "description": "Indicates the popup is a tree." },
-        "grid": { "description": "Indicates the popup is a grid." },
-        "dialog": { "description": "Indicates the popup is a dialog." }
+        "false": {
+          "description": "(default) Indicates the element does not have a popup."
+        },
+        "true": {
+          "description": "Indicates the popup is a menu."
+        },
+        "menu": {
+          "description": "Indicates the popup is a menu."
+        },
+        "listbox": {
+          "description": "Indicates the popup is a listbox."
+        },
+        "tree": {
+          "description": "Indicates the popup is a tree."
+        },
+        "grid": {
+          "description": "Indicates the popup is a grid."
+        },
+        "dialog": {
+          "description": "Indicates the popup is a dialog."
+        }
       }
     },
     "*:aria-hidden": {
@@ -1275,11 +1289,11 @@ export const HTML_ATTRIBUTES = {
     },
     "*:aria-details": {
       "description": "Identifies the element that provides a detailed, extended description for the object.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/aria-details"
+      "url": "https://developer.mozilla.org/docs/Web/Accessibility/ARIA/Reference/Attributes/aria-details"
     },
     "*:aria-keyshortcuts": {
       "description": "Indicates keyboard shortcuts that an author has implemented to activate or give focus to an element.",
-      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/aria-keyshortcuts"
+      "url": "https://developer.mozilla.org/docs/Web/Accessibility/ARIA/Reference/Attributes/aria-keyshortcuts"
     },
     "html:manifest": {
       "description": "Specifies the URI of a resource manifest indicating resources that should be cached locally.",
@@ -1305,9 +1319,15 @@ export const HTML_ATTRIBUTES = {
       "description": "A name or keyword indicating the default location to display the result when hyperlinks or forms cause navigation, for elements that do not have an explicit target reference.",
       "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/base#target",
       "values": {
-        "_self": { "description": "Load the result into the same browsing context as the current one." },
-        "_blank": { "description": "Load the result into a new unnamed browsing context." },
-        "_parent": { "description": "Load the result into the parent browsing context of the current one." },
+        "_self": {
+          "description": "Load the result into the same browsing context as the current one."
+        },
+        "_blank": {
+          "description": "Load the result into a new unnamed browsing context."
+        },
+        "_parent": {
+          "description": "Load the result into the parent browsing context of the current one."
+        },
         "_top": {
           "description": "Load the result into the top-level browsing context (that is, the browsing context that is an ancestor of the current one, and has no parent)."
         }
@@ -1577,11 +1597,21 @@ export const HTML_ATTRIBUTES = {
       "description": "Indicates the numbering type.",
       "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/ol#type",
       "values": {
-        "1": { "description": "The value 1 of the type attribute. Indicates the numbering type." },
-        "a": { "description": "The value a of the type attribute. Indicates the numbering type." },
-        "A": { "description": "The value A of the type attribute. Indicates the numbering type." },
-        "i": { "description": "The value i of the type attribute. Indicates the numbering type." },
-        "I": { "description": "The value I of the type attribute. Indicates the numbering type." }
+        "1": {
+          "description": "The value 1 of the type attribute. Indicates the numbering type."
+        },
+        "a": {
+          "description": "The value a of the type attribute. Indicates the numbering type."
+        },
+        "A": {
+          "description": "The value A of the type attribute. Indicates the numbering type."
+        },
+        "i": {
+          "description": "The value i of the type attribute. Indicates the numbering type."
+        },
+        "I": {
+          "description": "The value I of the type attribute. Indicates the numbering type."
+        }
       }
     },
     "ol:compact": {
@@ -1612,9 +1642,15 @@ export const HTML_ATTRIBUTES = {
       "description": "Specifies where to display the linked URL.",
       "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/a#target",
       "values": {
-        "_self": { "description": "Load the URL into the same browsing context as the current one." },
-        "_blank": { "description": "Load the URL into a new browsing context." },
-        "_parent": { "description": "Load the URL into the parent browsing context of the current one." },
+        "_self": {
+          "description": "Load the URL into the same browsing context as the current one."
+        },
+        "_blank": {
+          "description": "Load the URL into a new browsing context."
+        },
+        "_parent": {
+          "description": "Load the URL into the parent browsing context of the current one."
+        },
         "_top": {
           "description": "Load the URL into the top-level browsing context (that is, the \"highest\" browsing context that is an ancestor of the current one, and has no parent)."
         }
@@ -1816,9 +1852,15 @@ export const HTML_ATTRIBUTES = {
       "description": "Applies extra restrictions to the content in the frame.",
       "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/iframe#sandbox",
       "values": {
-        "allow-forms": { "description": "Allows the resource to submit forms." },
-        "allow-modals": { "description": "Lets the resource open modal windows." },
-        "allow-pointer-lock": { "description": "Lets the resource use the Pointer Lock API." },
+        "allow-forms": {
+          "description": "Allows the resource to submit forms."
+        },
+        "allow-modals": {
+          "description": "Lets the resource open modal windows."
+        },
+        "allow-pointer-lock": {
+          "description": "Lets the resource use the Pointer Lock API."
+        },
         "allow-popups": {
           "description": "Allows popups (such as window.open(), target=\"_blank\", or showModalDialog())."
         },
@@ -1828,7 +1870,9 @@ export const HTML_ATTRIBUTES = {
         "allow-same-origin": {
           "description": "If this token is not used, the resource is treated as being from a special origin that always fails the same-origin policy."
         },
-        "allow-scripts": { "description": "Lets the resource run scripts (but not create popup windows)." },
+        "allow-scripts": {
+          "description": "Lets the resource run scripts (but not create popup windows)."
+        },
         "allow-top-navigation": {
           "description": "Lets the resource navigate the top-level browsing context (the one named _top)."
         }
@@ -2049,8 +2093,12 @@ export const HTML_ATTRIBUTES = {
       "description": "This enumerated attribute is intended to provide a hint to the browser about what the author thinks will lead to the best user experience.",
       "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/audio#preload",
       "values": {
-        "none": { "description": "Indicates that the audio should not be preloaded." },
-        "metadata": { "description": "Indicates that only audio metadata (e.g." },
+        "none": {
+          "description": "Indicates that the audio should not be preloaded."
+        },
+        "metadata": {
+          "description": "Indicates that only audio metadata (e.g."
+        },
         "auto": {
           "description": "Indicates that the whole audio file can be downloaded, even if the user is not expected to use it."
         }
@@ -2355,7 +2403,9 @@ export const HTML_ATTRIBUTES = {
       "description": "When the value of the method attribute is post, enctype is the MIME type of content that is used to submit the form to the server.",
       "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/form#enctype",
       "values": {
-        "application/x-www-form-urlencoded": { "description": "The default value if the attribute is not specified." },
+        "application/x-www-form-urlencoded": {
+          "description": "The default value if the attribute is not specified."
+        },
         "multipart/form-data": {
           "description": "The value used for an <input> element with the type attribute set to \"file\"."
         },
@@ -2394,7 +2444,9 @@ export const HTML_ATTRIBUTES = {
         "_self": {
           "description": "Load the response into the same HTML 4 frame (or HTML5 browsing context) as the current one."
         },
-        "_blank": { "description": "Load the response into a new unnamed HTML 4 window or HTML5 browsing context." },
+        "_blank": {
+          "description": "Load the response into a new unnamed HTML 4 window or HTML5 browsing context."
+        },
         "_parent": {
           "description": "Load the response into the HTML 4 frameset parent of the current frame, or HTML5 parent browsing context of the current one."
         },
@@ -2913,7 +2965,9 @@ export const HTML_ATTRIBUTES = {
       "description": "If the button is a submit button, this attribute specifies the type of content that is used to submit the form to the server.",
       "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/button#formenctype",
       "values": {
-        "application/x-www-form-urlencoded": { "description": "The default value if the attribute is not specified." },
+        "application/x-www-form-urlencoded": {
+          "description": "The default value if the attribute is not specified."
+        },
         "multipart/form-data": {
           "description": "Use this value if you are using an <input> element with the type attribute set to file."
         },
@@ -2929,7 +2983,9 @@ export const HTML_ATTRIBUTES = {
         "get": {
           "description": "The data from the form are appended to the form attribute URI, with a '?' as a separator, and the resulting URI is sent to the server."
         },
-        "post": { "description": "The data from the form are included in the body of the form and sent to the server." }
+        "post": {
+          "description": "The data from the form are included in the body of the form and sent to the server."
+        }
       }
     },
     "button:formnovalidate": {
@@ -2956,9 +3012,15 @@ export const HTML_ATTRIBUTES = {
       "description": "The type of the button.",
       "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/button#type",
       "values": {
-        "button": { "description": "The button has no default behavior." },
-        "submit": { "description": "The button submits the form data to the server." },
-        "reset": { "description": "The button resets all the controls to their initial values." }
+        "button": {
+          "description": "The button has no default behavior."
+        },
+        "submit": {
+          "description": "The button submits the form data to the server."
+        },
+        "reset": {
+          "description": "The button resets all the controls to their initial values."
+        }
       }
     },
     "button:value": {
@@ -3670,6 +3732,442 @@ export const HTML_ATTRIBUTES = {
     "fencedframe:width": {
       "description": "Sets the length of the rule on the page through a pixel or percentage value.",
       "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/fencedframe#width"
+    },
+    "a:attributionsourceid": {
+      "description": "Numbers the campaign of the link for Safari's private click measurement.",
+      "url": "https://privacycg.github.io/private-click-measurement/#dom-htmlanchorelement-attributionsourceid"
+    },
+    "a:hreftranslate": {
+      "description": "The language the browser is asked to translate the linked page to.",
+      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/a"
+    },
+    "a:interestfor": {
+      "description": "The id of the element told when the user shows interest in this one, by hover, focus or long press.",
+      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/a"
+    },
+    "area:interestfor": {
+      "description": "The id of the element told when the user shows interest in this one, by hover, focus or long press.",
+      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/area"
+    },
+    "area:referrerpolicy": {
+      "description": "Sets how much of this page's address the request for the linked page tells.",
+      "url": "https://html.spec.whatwg.org/multipage/links.html#attr-hyperlink-referrerpolicy",
+      "values": {
+        "no-referrer": {
+          "description": "Tells nothing of this page."
+        },
+        "no-referrer-when-downgrade": {
+          "description": "Tells the whole address, but nothing when going from https to http."
+        },
+        "same-origin": {
+          "description": "Tells the whole address to pages of the same site address, and nothing to others."
+        },
+        "origin": {
+          "description": "Tells only the site's address, without the path."
+        },
+        "strict-origin": {
+          "description": "Tells only the site's address, and nothing when going from https to http."
+        },
+        "origin-when-cross-origin": {
+          "description": "Tells the whole address to pages of the same site address, and others only that."
+        },
+        "strict-origin-when-cross-origin": {
+          "description": "Tells the whole address to pages of the same site address, others only that, and nothing from https to http."
+        },
+        "unsafe-url": {
+          "description": "Tells the whole address to every page, http ones included."
+        }
+      }
+    },
+    "audio:controlslist": {
+      "description": "Names the controls the browser leaves out of the ones it shows.",
+      "url": "https://wicg.github.io/controls-list/#solution-outline",
+      "values": {
+        "nodownload": {
+          "description": "There is no control for downloading the file."
+        },
+        "nofullscreen": {
+          "description": "There is no control for full screen."
+        },
+        "noremoteplayback": {
+          "description": "There is no control for playing on another device."
+        }
+      }
+    },
+    "audio:disableremoteplayback": {
+      "description": "Asks the browser not to offer playing on another device, such as a television.",
+      "url": "https://w3c.github.io/remote-playback/#the-disableremoteplayback-attribute"
+    },
+    "audio:loading": {
+      "description": "Sets whether to load at once, or only when it comes near the part of the page in view.",
+      "url": "https://html.spec.whatwg.org/multipage/media.html#attr-media-loading",
+      "values": {
+        "lazy": {
+          "description": "Loads when it comes near the part of the page in view."
+        },
+        "eager": {
+          "description": "Loads at once, wherever it is in the page."
+        }
+      }
+    },
+    "button:command": {
+      "description": "What the button does to the element commandfor names; a command of your own starts with two hyphens.",
+      "url": "https://html.spec.whatwg.org/multipage/form-elements.html#attr-button-command",
+      "values": {
+        "show-modal": {
+          "description": "Opens the dialog above the page, which cannot be used meanwhile."
+        },
+        "close": {
+          "description": "Closes the dialog."
+        },
+        "request-close": {
+          "description": "Asks the dialog to close, which its cancel event can prevent."
+        },
+        "show-popover": {
+          "description": "Shows the popover."
+        },
+        "hide-popover": {
+          "description": "Hides the popover."
+        },
+        "toggle-popover": {
+          "description": "Shows the popover, or hides it when it is showing."
+        }
+      }
+    },
+    "button:commandfor": {
+      "description": "The id of the dialog, popover or other element the button's command goes to.",
+      "url": "https://html.spec.whatwg.org/multipage/form-elements.html#attr-button-commandfor"
+    },
+    "button:interestfor": {
+      "description": "The id of the element told when the user shows interest in this one, by hover, focus or long press.",
+      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/button"
+    },
+    "canvas:content": {
+      "description": "Sets whether what is inside the canvas is laid out, so it can be drawn into the canvas.",
+      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/canvas",
+      "values": {
+        "fallback": {
+          "description": "What is inside shows only where the canvas does not work."
+        },
+        "drawable": {
+          "description": "What is inside is laid out, and what is marked drawable can be drawn with drawElementImage()."
+        }
+      }
+    },
+    "dialog:closedby": {
+      "description": "Sets what closes the dialog besides code.",
+      "url": "https://html.spec.whatwg.org/multipage/interactive-elements.html#attr-dialog-closedby",
+      "values": {
+        "any": {
+          "description": "A click outside the dialog closes it, and so does Esc or the back gesture."
+        },
+        "closerequest": {
+          "description": "Esc or the back gesture closes the dialog, a click outside does not."
+        },
+        "none": {
+          "description": "Only code closes the dialog."
+        }
+      }
+    },
+    "form:rel": {
+      "description": "What the page the form opens is to this one, such as noopener or noreferrer.",
+      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Attributes/rel"
+    },
+    "geolocation:autolocate": {
+      "description": "Locates the user as soon as the element shows, if permission was given before.",
+      "url": "https://wicg.github.io/PEPC/geolocation-element.html#element-attrdef-geolocation-autolocate"
+    },
+    "geolocation:watch": {
+      "description": "Gives the location each time it changes, not only once.",
+      "url": "https://wicg.github.io/PEPC/geolocation-element.html#element-attrdef-geolocation-watch"
+    },
+    "iframe:credentialless": {
+      "description": "Loads the frame without cookies or stored data, so a page with a strict embedder policy can show it.",
+      "url": "https://developer.mozilla.org/docs/Web/HTTP/Guides/IFrame_credentialless"
+    },
+    "iframe:loading": {
+      "description": "Sets whether to load at once, or only when it comes near the part of the page in view.",
+      "url": "https://html.spec.whatwg.org/multipage/iframe-embed-object.html#attr-iframe-loading",
+      "values": {
+        "lazy": {
+          "description": "Loads when it comes near the part of the page in view."
+        },
+        "eager": {
+          "description": "Loads at once, wherever it is in the page."
+        }
+      }
+    },
+    "iframe:privatetoken": {
+      "description": "The private state token operation, as JSON, that the frame's request carries out.",
+      "url": "https://wicg.github.io/trust-token-api/#iframe-private-token"
+    },
+    "img:controls": {
+      "description": "Lets the browser show controls over the image, such as one for viewing it full screen.",
+      "url": "https://html.spec.whatwg.org/multipage/embedded-content.html#attr-img-controls"
+    },
+    "input:alpha": {
+      "description": "Lets the user choose how transparent the color is.",
+      "url": "https://html.spec.whatwg.org/multipage/input.html#attr-input-alpha"
+    },
+    "input:colorspace": {
+      "description": "Sets the color space of the color the user picks.",
+      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/input/color",
+      "values": {
+        "limited-srgb": {
+          "description": "The color is in sRGB with 256 steps for each channel."
+        },
+        "display-p3": {
+          "description": "The color is in Display P3, which has more vivid colors."
+        }
+      }
+    },
+    "input:switch": {
+      "description": "Shows the checkbox as a switch.",
+      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/input/checkbox#switch"
+    },
+    "input:webkitdirectory": {
+      "description": "Lets the user choose a folder, all of whose files are given.",
+      "url": "https://wicg.github.io/entries-api/#dom-htmlinputelement-webkitdirectory"
+    },
+    "install:manifest": {
+      "description": "The address of the web app manifest to install; the page's own when not given.",
+      "url": "https://wicg.github.io/install-element/#dfn-manifest-0"
+    },
+    "install:manifestid": {
+      "description": "The id the manifest has to have, so no other app is installed.",
+      "url": "https://wicg.github.io/install-element/#dfn-manifestid"
+    },
+    "link:blocking": {
+      "description": "Holds back what it names until this resource is loaded.",
+      "url": "https://html.spec.whatwg.org/multipage/semantics.html#attr-link-blocking",
+      "values": {
+        "render": {
+          "description": "The page is not painted before the resource is loaded."
+        }
+      }
+    },
+    "link:disabled": {
+      "description": "Keeps the stylesheet from being loaded and applied until the attribute is removed.",
+      "url": "https://html.spec.whatwg.org/multipage/semantics.html#attr-link-disabled"
+    },
+    "link:fetchpriority": {
+      "description": "Tells the browser how important the resource is next to others of its kind.",
+      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Attributes/fetchpriority",
+      "values": {
+        "high": {
+          "description": "Loads the resource before others of its kind."
+        },
+        "low": {
+          "description": "Loads the resource after others of its kind."
+        },
+        "auto": {
+          "description": "The browser decides when the resource is loaded."
+        }
+      }
+    },
+    "link:imagesizes": {
+      "description": "The width the preloaded image shows at, for each media condition, as sizes on an image.",
+      "url": "https://html.spec.whatwg.org/multipage/semantics.html#attr-link-imagesizes"
+    },
+    "link:imagesrcset": {
+      "description": "The images to choose the preloaded one from, as srcset on an image.",
+      "url": "https://html.spec.whatwg.org/multipage/semantics.html#attr-link-imagesrcset"
+    },
+    "model:autoplay": {
+      "description": "Starts the model's animation by itself.",
+      "url": "https://immersive-web.github.io/model-element/#autoplay-attribute"
+    },
+    "model:height": {
+      "description": "The height the model shows at, in pixels.",
+      "url": "https://immersive-web.github.io/model-element/#height-attribute"
+    },
+    "model:loop": {
+      "description": "Starts the model's animation again at its end.",
+      "url": "https://immersive-web.github.io/model-element/#loop-attribute"
+    },
+    "model:src": {
+      "description": "The address of the 3D model.",
+      "url": "https://immersive-web.github.io/model-element/#src-attribute"
+    },
+    "model:stagemode": {
+      "description": "Sets how the user may move the model.",
+      "url": "https://immersive-web.github.io/model-element/#stagemode-attribute",
+      "values": {
+        "none": {
+          "description": "The user cannot move the model."
+        },
+        "orbit": {
+          "description": "The user can turn the model."
+        }
+      }
+    },
+    "model:width": {
+      "description": "The width the model shows at, in pixels.",
+      "url": "https://immersive-web.github.io/model-element/#width-attribute"
+    },
+    "script:blocking": {
+      "description": "Holds back what it names until this resource is loaded.",
+      "url": "https://html.spec.whatwg.org/multipage/scripting.html#attr-script-blocking",
+      "values": {
+        "render": {
+          "description": "The page is not painted before the resource is loaded."
+        }
+      }
+    },
+    "script:fetchpriority": {
+      "description": "Tells the browser how important the resource is next to others of its kind.",
+      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Attributes/fetchpriority",
+      "values": {
+        "high": {
+          "description": "Loads the resource before others of its kind."
+        },
+        "low": {
+          "description": "Loads the resource after others of its kind."
+        },
+        "auto": {
+          "description": "The browser decides when the resource is loaded."
+        }
+      }
+    },
+    "source:height": {
+      "description": "The height of the image in pixels, which gives its aspect ratio before it loads.",
+      "url": "https://html.spec.whatwg.org/multipage/embedded-content-other.html#attr-dim-height"
+    },
+    "source:width": {
+      "description": "The width of the image in pixels, which gives its aspect ratio before it loads.",
+      "url": "https://html.spec.whatwg.org/multipage/embedded-content-other.html#attr-dim-width"
+    },
+    "style:blocking": {
+      "description": "Holds back what it names until this resource is loaded.",
+      "url": "https://html.spec.whatwg.org/multipage/semantics.html#attr-style-blocking",
+      "values": {
+        "render": {
+          "description": "The page is not painted before the resource is loaded."
+        }
+      }
+    },
+    "template:for": {
+      "description": "The name of the marker in the page where the template's content goes as the page streams in.",
+      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/template#for"
+    },
+    "template:shadowrootclonable": {
+      "description": "Lets cloneNode copy the shadow root with its host.",
+      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/template#shadowrootclonable"
+    },
+    "template:shadowrootcustomelementregistry": {
+      "description": "Leaves the shadow root without a registry of custom elements, so code can give it its own.",
+      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/template#shadowrootcustomelementregistry"
+    },
+    "template:shadowrootdelegatesfocus": {
+      "description": "Gives the focus to the first element that takes it when the shadow root's host is focused.",
+      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/template#shadowrootdelegatesfocus"
+    },
+    "template:shadowrootmode": {
+      "description": "Makes the template the shadow root of its parent.",
+      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/template#shadowrootmode",
+      "values": {
+        "open": {
+          "description": "Scripts of the page reach the shadow root through the host's shadowRoot."
+        },
+        "closed": {
+          "description": "The host's shadowRoot is null, so scripts of the page do not reach the shadow root."
+        }
+      }
+    },
+    "template:shadowrootreferencetarget": {
+      "description": "The id of the element in the shadow root that a label or another reference to the host is meant for.",
+      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/template#shadowrootreferencetarget"
+    },
+    "template:shadowrootserializable": {
+      "description": "Lets getHTML write the shadow root out.",
+      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Elements/template#shadowrootserializable"
+    },
+    "template:shadowrootslotassignment": {
+      "description": "Sets how elements find their slot.",
+      "url": "https://html.spec.whatwg.org/multipage/scripting.html#attr-template-shadowrootslotassignment",
+      "values": {
+        "named": {
+          "description": "An element goes to the slot its slot attribute names."
+        },
+        "manual": {
+          "description": "Scripts give each slot its elements, with assign()."
+        }
+      }
+    },
+    "video:controlslist": {
+      "description": "Names the controls the browser leaves out of the ones it shows.",
+      "url": "https://wicg.github.io/controls-list/#solution-outline",
+      "values": {
+        "nodownload": {
+          "description": "There is no control for downloading the file."
+        },
+        "nofullscreen": {
+          "description": "There is no control for full screen."
+        },
+        "noremoteplayback": {
+          "description": "There is no control for playing on another device."
+        }
+      }
+    },
+    "video:disablepictureinpicture": {
+      "description": "Asks the browser not to offer picture in picture for the video.",
+      "url": "https://w3c.github.io/picture-in-picture/#dom-htmlvideoelement-disablepictureinpicture"
+    },
+    "video:disableremoteplayback": {
+      "description": "Asks the browser not to offer playing on another device, such as a television.",
+      "url": "https://w3c.github.io/remote-playback/#the-disableremoteplayback-attribute"
+    },
+    "video:loading": {
+      "description": "Sets whether to load at once, or only when it comes near the part of the page in view.",
+      "url": "https://html.spec.whatwg.org/multipage/media.html#attr-media-loading",
+      "values": {
+        "lazy": {
+          "description": "Loads when it comes near the part of the page in view."
+        },
+        "eager": {
+          "description": "Loads at once, wherever it is in the page."
+        }
+      }
+    },
+    "video:playsinline": {
+      "description": "Plays the video in its place in the page, not full screen at once.",
+      "url": "https://html.spec.whatwg.org/multipage/media.html#attr-video-playsinline"
+    },
+    "*:drawable": {
+      "description": "Lets the canvas the element is in draw it with drawElementImage().",
+      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes"
+    },
+    "*:elementtiming": {
+      "description": "Reports when the element is painted to PerformanceObserver, under the name given.",
+      "url": "https://w3c.github.io/element-timing/#dom-element-elementtiming"
+    },
+    "*:focusgroup": {
+      "description": "Lets the arrow keys move the focus between the elements inside, as in the widget it names.",
+      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes"
+    },
+    "*:focusgroupstart": {
+      "description": "Makes the element the first one the Tab key reaches in its focus group.",
+      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes"
+    },
+    "*:headingoffset": {
+      "description": "Adds a number from 0 to 8 to the level of each heading inside.",
+      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/headingoffset"
+    },
+    "*:headingreset": {
+      "description": "Keeps the heading offsets of the elements around this one from the headings inside.",
+      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/headingreset"
+    },
+    "*:writingsuggestions": {
+      "description": "Sets whether the browser suggests how to go on while the user types.",
+      "url": "https://developer.mozilla.org/docs/Web/HTML/Reference/Global_attributes/writingsuggestions",
+      "values": {
+        "true": {
+          "description": "The browser may suggest how to go on."
+        },
+        "false": {
+          "description": "The browser makes no suggestions."
+        }
+      }
     }
   }
 } as const;
