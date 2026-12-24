@@ -3,7 +3,7 @@
 // one file has no `await` of its own to refuse, or a single one around the whole of it
 import path from "node:path";
 
-import type { InlineConfig, Logger, Plugin, ResolvedConfig } from "vite";
+import type { InlineConfig, Logger, Plugin, ResolvedConfig, Rolldown } from "vite";
 import * as z from "zod";
 
 import { ModuleFormat } from "#commands/build/format.ts";
@@ -53,13 +53,33 @@ interface AwaitingBuild extends Output {
 }
 
 /** What a build goes by that the project's own configuration may have set. */
-type Settings = Pick<ResolvedConfig["build"], "minify" | "sourcemap" | "target">;
+type Settings = Pick<ResolvedConfig["build"], "minify" | "sourcemap" | "target"> & {
+  output: ResolvedConfig["build"]["rolldownOptions"]["output"];
+};
 
 /** What {@link attempt} learns of a build. */
 interface Found {
   settings?: Settings;
   logger?: Logger;
 }
+
+/** What the options of the output do to the finished file, so only the last pass may do it. */
+const FINISHING: ReadonlySet<string> = new Set([
+  "banner",
+  "footer",
+  "intro",
+  "minify",
+  "outro",
+  "plugins",
+  "postBanner",
+  "postFooter",
+  "sourcemapBaseUrl",
+  "sourcemapPathTransform"
+] satisfies (keyof Rolldown.OutputOptions)[]);
+/** The hooks of a plugin that find that file written. */
+const FINISHING_HOOKS = ["writeBundle", "closeBundle"] as const;
+/** The plugins of Vite itself, which every pass has. */
+const VITE_PLUGIN = /^vite:/u;
 
 /** Notes the settings a build ends up with, and holds back what it logs as an error until that is known to be one. */
 function attempt(vite: Vite) {
@@ -79,11 +99,19 @@ function attempt(vite: Vite) {
           }
         };
       },
-      configResolved({ build: { minify, sourcemap, target } }) {
+      configResolved({
+        build: {
+          minify,
+          sourcemap,
+          target,
+          rolldownOptions: { output }
+        }
+      }) {
         found.settings = {
           minify,
           sourcemap,
-          target
+          target,
+          output
         };
       }
     } satisfies Plugin,
@@ -92,6 +120,36 @@ function attempt(vite: Vite) {
         found.logger?.error(...parts);
       }
     }
+  };
+}
+
+function withoutFinish(output: Rolldown.OutputOptions) {
+  return Object.fromEntries(Object.entries(output).filter(([name]) => !FINISHING.has(name)));
+}
+
+/** Leaves what a project does to the finished file to a later pass: `plugins` are its plugins for that one. */
+function unfinished() {
+  const plugins: Plugin[] = [];
+  return {
+    plugins,
+    plugin: {
+      name: "vscode-svelte:unfinished",
+      configResolved({ build: { rolldownOptions }, plugins: resolved }) {
+        const { output = {} } = rolldownOptions;
+        rolldownOptions.output = Array.isArray(output) ? output.map(withoutFinish) : withoutFinish(output);
+        for (const plugin of resolved) {
+          const { name } = plugin;
+          const hooks = FINISHING_HOOKS.filter(hook => plugin[hook] !== undefined && !VITE_PLUGIN.test(name));
+          for (const hook of hooks) {
+            plugins.push({
+              name,
+              [hook]: plugin[hook]
+            });
+            Object.assign(plugin, { [hook]: undefined });
+          }
+        }
+      }
+    } satisfies Plugin
   };
 }
 
@@ -149,10 +207,13 @@ export async function buildAwaiting({ vite, root, format, input, optionsFor, has
   });
   const first = attempt(vite);
   try {
-    return await vite.build({
+    const built = await vite.build({
       ...options,
       plugins: [...(options.plugins ?? []), first.plugin]
     });
+    // Those of the project's plugins, which stopped nothing
+    first.release();
+    return built;
   } catch (error) {
     if (!isAwaitRefusal(error)) {
       first.release();
@@ -168,11 +229,12 @@ export async function buildAwaiting({ vite, root, format, input, optionsFor, has
     format: ModuleFormat.ES,
     input: hasExports ? input : LOADER_ID
   });
+  const second = unfinished();
   const built = await vite.build({
     ...rest,
     // The refused build has said what there was to warn of
     logLevel: "error",
-    plugins: [...plugins, loaderPlugin(input)],
+    plugins: [...plugins, loaderPlugin(input), second.plugin],
     build: {
       ...build,
       minify: false
@@ -193,6 +255,7 @@ export async function buildAwaiting({ vite, root, format, input, optionsFor, has
     format,
     input: bundle
   });
+  const { output: finish, ...settings } = first.found.settings ?? {};
   return vite.build({
     ...again,
     configFile: false,
@@ -201,11 +264,16 @@ export async function buildAwaiting({ vite, root, format, input, optionsFor, has
         id: bundle,
         code,
         map: map ? JSON.stringify(map) : null
-      })
+      }),
+      ...second.plugins
     ],
     build: {
       ...again.build,
-      ...first.found.settings
+      ...settings,
+      rollupOptions: {
+        ...again.build?.rollupOptions,
+        output: finish ?? {}
+      }
     }
   });
 }
