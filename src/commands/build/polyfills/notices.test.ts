@@ -6,6 +6,7 @@ import { test } from "node:test";
 
 import { buildFixture, extensionFixture } from "#testing/build/built-extension.ts";
 import { builtPages } from "#testing/build/built-pages.ts";
+import { workerScriptIn } from "#testing/build/worker-script.ts";
 
 const TEMPORAL = /^(?:"use strict";)?\/\*! Holds temporal-polyfill [\d.]+ and temporal-utils [\d.]+:$/gmu;
 const FLOAT16 = /^\/\*! Holds @petamoriken\/float16 [\d.]+:$/gmu;
@@ -69,7 +70,7 @@ test("so do a page's file and its worker, and what holds none stays without", as
   const holding = names.filter(name => read(name).includes("PlainMonthDay"));
   assert.equal(holding.length, 2, holding.join(", "));
   for (const name of names) {
-    const code = read(name);
+    const code = name.startsWith("job-") ? workerScriptIn(read(name)) : read(name);
     const expected = holding.includes(name) ? 1 : 0;
     assert.deepEqual(
       [TEMPORAL, PERMISSION].map(sign =>

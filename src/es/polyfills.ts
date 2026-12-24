@@ -37,8 +37,6 @@ export interface Polyfill extends StandIn {
   isInNode?: boolean;
   /** The only realm it is for, if not for both. */
   realm?: Realm;
-  /** Whether `install` is asynchronous. Such a one is for ES modules, which can wait for it. */
-  isAsync?: boolean;
 }
 
 /** A stand-in for a global that a bundle takes by import, which leaves the global itself alone. */
@@ -87,6 +85,8 @@ function signsOfMember({ holder, member }: { holder: string; member: string }) {
     new RegExp(String.raw`\b(?:${member})\b`, "u"),
     new RegExp(String.raw`\b${holder}${access}(?:${member})\b|${before}${holder}(?!${other})`, "u")
   ];
+}
+
 /** The signs of code that disposes of something by one of the symbols: it has the symbol, or a stack that reads it. */
 function signsOfDisposal(member: string) {
   const signs = signsOfMember({
@@ -94,8 +94,6 @@ function signsOfDisposal(member: string) {
     member
   });
   return signs.map(({ source }) => new RegExp(String.raw`${source}|\b(?:Async)?DisposableStack\b`, "u"));
-}
-
 }
 
 const ITERATOR = /\bIterator\b/u;
@@ -279,8 +277,7 @@ export const POLYFILLS: readonly Polyfill[] = [
     module: fileOf("./temporal/page.ts"),
     size: 70_300,
     signs: [/\b(?:Temporal|toTemporalInstant)\b/u],
-    realm: Realm.PAGE,
-    isAsync: true
+    realm: Realm.PAGE
   }
 ];
 

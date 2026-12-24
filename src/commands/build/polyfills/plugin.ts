@@ -17,10 +17,10 @@ import { globalsFor, injectedGlobals, takeStock, targetOf, usedBy } from "./poly
 import type { BundlePolyfills } from "./polyfills.ts";
 import { prepend } from "./prelude.ts";
 
-/** The files of a page's polyfills, each before the ending: `Temporal`, which a page waits for, has one of its own. */
+/** The files of the pages' polyfills, each before the ending: `Temporal` is large, and only some pages use it. */
 const PageFile = {
   SMALL: "vscode-svelte-polyfills",
-  AWAITED: "vscode-svelte-temporal"
+  TEMPORAL: "vscode-svelte-temporal"
 } as const;
 
 function chunksOf(bundle: Rolldown.OutputBundle) {
@@ -263,8 +263,8 @@ export function pagePolyfills(bundle: BundlePolyfills) {
   } satisfies Plugin;
 }
 
-function fileOf({ isAsync = false }: Polyfill) {
-  return isAsync ? PageFile.AWAITED : PageFile.SMALL;
+function fileOf({ realm }: Polyfill) {
+  return realm === Realm.PAGE ? PageFile.TEMPORAL : PageFile.SMALL;
 }
 
 /** How a chunk names a file of the output folder. */

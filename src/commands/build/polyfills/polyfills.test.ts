@@ -8,7 +8,7 @@ import type { TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { bundleSideEntries } from "#commands/build/side/bundle.ts";
-import { POLYFILLS } from "#es/polyfills.ts";
+import { POLYFILLS, Realm } from "#es/polyfills.ts";
 import { devConfigSchema } from "#shared/config.ts";
 import { sideEntrypointsOf } from "#shared/side-entries.ts";
 import { activateInNode, activateInWeb, buildFixture, extensionFixture } from "#testing/build/built-extension.ts";
@@ -78,7 +78,7 @@ test("a host's code uses every API of the catalog, and no global is made of what
   assert.match(printed, /Iterator\.zip, [^()]+ \(every VS Code so far\)/u);
 
   // What the language itself needs cannot be taken out
-  const names = POLYFILLS.filter(({ isAsync = false }) => !isAsync).flatMap(polyfill => polyfill.names);
+  const names = POLYFILLS.filter(({ realm }) => realm !== Realm.PAGE).flatMap(polyfill => polyfill.names);
   removeNatives([...names.filter(name => !name.includes("Symbol")), "Temporal", "Float16Array"]);
   assert.deepEqual(await activateInNode({ root }), {
     value: EVERY_ANSWER,

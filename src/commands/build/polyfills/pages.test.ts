@@ -3,9 +3,10 @@ import { test } from "node:test";
 import { createContext, runInContext } from "node:vm";
 
 import { builtPages } from "#testing/build/built-pages.ts";
+import { workerScriptIn } from "#testing/build/worker-script.ts";
 
 const SMALL = 'import"./vscode-svelte-polyfills.js";';
-const AWAITED = 'import"./vscode-svelte-temporal.js";';
+const TEMPORAL = 'import"./vscode-svelte-temporal.js";';
 
 test("the pages load what they use and the window lacks, each chunk by itself", async context => {
   const { names, read } = await builtPages({
@@ -25,13 +26,12 @@ test("the pages load what they use and the window lacks, each chunk by itself", 
   });
   const shared = names.find(name => name.startsWith("shared-")) ?? "";
   assert.ok(read(shared).startsWith(SMALL));
-  assert.ok(read("clock.js").startsWith(AWAITED));
+  assert.ok(read("clock.js").startsWith(TEMPORAL));
   assert.doesNotMatch(read("sum.js") + read("plain.js"), /vscode-svelte-/u);
 
-  // The large one is a file of its own, which only an engine without `Temporal` asks for
-  const [file] = /\.\/[\w-]+\.js/u.exec(read("vscode-svelte-temporal.js")) ?? [];
-  assert.match(read("vscode-svelte-temporal.js"), /"?`?Temporal"?`?\s*in globalThis\|\|/u);
-  assert.match(read(file ?? ""), /PlainDate/u);
+  // The large one is a file of its own, all of which is there before the page's `load` event
+  assert.match(read("vscode-svelte-temporal.js"), /PlainDate/u);
+  assert.doesNotMatch(read("vscode-svelte-temporal.js"), /\bawait\b|\bimport\b/u);
 
   const page = createContext({});
   runInContext(`delete Math.sumPrecise;${read("vscode-svelte-polyfills.js")}`, page);
@@ -47,7 +47,7 @@ test("a page's worker brings them inside, so it misses no message while it would
       "entrypoints/clock/job.ts": "onmessage = () => postMessage([Temporal.Now.instant(), Math.sumPrecise([1])]);\n"
     }
   });
-  const worker = read(names.find(name => name.startsWith("job-")) ?? "");
+  const worker = workerScriptIn(read(names.find(name => name.startsWith("job-")) ?? ""));
   assert.match(worker, /^\(\(\)=>\{/u);
   assert.match(worker, /PlainDate/u);
   assert.doesNotMatch(worker, /\bawait\b|\bimport\b/u);
@@ -62,7 +62,7 @@ test("a worker's script without an import has one copy of Temporal, whichever wa
       "entrypoints/clock/job.ts": "postMessage(new Date(0).toTemporalInstant() instanceof Temporal.Instant);\n"
     }
   });
-  const worker = read(names.find(name => name.startsWith("job-")) ?? "");
+  const worker = workerScriptIn(read(names.find(name => name.startsWith("job-")) ?? ""));
   assert.equal(worker.split("Cannot convert bigint").length, 2);
   const answers: unknown[] = [];
   const scope = createContext({

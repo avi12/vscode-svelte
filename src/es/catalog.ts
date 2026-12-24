@@ -89,9 +89,9 @@ export function namesIn({ names, code }: { names: readonly string[]; code: strin
 /** The source of a module that installs the polyfills. It must run before any other code of the bundle. */
 export function installerOf(polyfills: readonly Polyfill[]) {
   return polyfills
-    .flatMap(({ module, isAsync = false }, i) => [
+    .flatMap(({ module }, i) => [
       `import { install as install${i} } from ${JSON.stringify(module)};`,
-      `${isAsync ? "await " : ""}install${i}();`
+      `install${i}();`
     ])
     .join("\n");
 }
