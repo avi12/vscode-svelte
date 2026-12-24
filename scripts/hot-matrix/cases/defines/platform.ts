@@ -141,7 +141,7 @@ const DEFINED: Defined[] = [
   },
   {
     define: "defineTextEditorCommand",
-    body: `{ command: "hot.d.textEditor", callback: ran }`,
+    body: `{ id: "hot.d.textEditor", run: ran }`,
     trigger: `await vscode.window.showTextDocument(await vscode.workspace.openTextDocument({ content: "x" })); await vscode.commands.executeCommand("hot.d.textEditor")`
   },
   {

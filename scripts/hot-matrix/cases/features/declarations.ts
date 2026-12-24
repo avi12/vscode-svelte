@@ -127,8 +127,8 @@ export const declarationCases: Case[] = [
       });
       await context.fixture.edit({
         name: COMMAND_FILE,
-        from: `title: "Declared-v1",\n  keybinding: "ctrl+alt+j"`,
-        to: `title: "Declared-v2",\n  keybinding: "ctrl+alt+k"`
+        from: `title: "Declared-v1",\n  shortcut: "ctrl+alt+j"`,
+        to: `title: "Declared-v2",\n  shortcut: "ctrl+alt+k"`
       });
       await context.fixture.edit({
         name: SETTINGS_FILE,
