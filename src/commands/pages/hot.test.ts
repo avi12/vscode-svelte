@@ -292,7 +292,7 @@ test("serves what the Vite config and installed packages add, and swaps each edi
   });
 
   const served = {
-    "plain.css": /panel\/parts\/part\.svg[^]*\/shared\/named\.svg#dark[^]*color: red/u,
+    "plain.css": /panel\/parts\/part\.svg[^]*\/shared\/named\.svg(?:\?v=[^#"]+)?#dark[^]*color: red/u,
     "card.module.css": /red/u,
     "inline.css?inline": /export default "i \{ color: red[^]*panel\/parts\/part\.svg[^]*import\.meta\.url/u,
     "empty.wasm?init": /WebAssembly\.instantiate/u,
