@@ -57,6 +57,9 @@ export interface Unavailable {
   signs: readonly RegExp[];
 }
 
+/** The packages that the large ones are made of, by the id of a module. Their code names some of these APIs too. */
+export const POLYFILL_PACKAGE = /[\\/]node_modules[\\/](?:temporal-polyfill|@petamoriken[\\/]float16)[\\/]/u;
+
 function fileOf(module: string) {
   return fileURLToPath(new URL(module, import.meta.url));
 }

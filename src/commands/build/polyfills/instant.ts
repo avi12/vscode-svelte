@@ -4,11 +4,10 @@ import type { Plugin } from "vite";
 
 import { polyfillsFor } from "#es/catalog.ts";
 import type { Realm } from "#es/catalog.ts";
+import { POLYFILL_PACKAGE } from "#es/polyfills.ts";
 
 const MEMBER = "toTemporalInstant";
 const USE = /\btoTemporalInstant\b/u;
-/** The package that `Temporal` is taken from, whose own modules name it too. */
-const OWN_PACKAGE = /[\\/]node_modules[\\/]temporal-polyfill[\\/]/u;
 /** An `import` would turn a CommonJS module into another kind; for one, {@link polyfillsFor} is asked at the end. */
 const MODULE_SYNTAX = /^\s*(?:import|export)\b/mu;
 
@@ -29,7 +28,7 @@ export function instantTransform(polyfill: ReturnType<typeof instantPolyfill>) {
     filter: {
       code: USE,
       id: {
-        exclude: OWN_PACKAGE
+        exclude: POLYFILL_PACKAGE
       }
     },
     handler(code, id) {

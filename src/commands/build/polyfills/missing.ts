@@ -4,10 +4,8 @@ import type { Rolldown } from "vite";
 
 import { importedGlobalsIn, namesIn, polyfillsFor, unavailableIn } from "#es/catalog.ts";
 import type { Realm } from "#es/catalog.ts";
+import { POLYFILL_PACKAGE } from "#es/polyfills.ts";
 import { projectFile } from "#shared/vite/project-files.ts";
-
-/** The packages that the polyfills are made of, which ask for an API before they use it. */
-const OWN_PACKAGE = /[\\/]node_modules[\\/](?:temporal-polyfill|@petamoriken[\\/]float16)[\\/]/u;
 
 /** What {@link lackedIn} goes by. */
 interface Engine {
@@ -38,11 +36,11 @@ function lackedIn({ code, isRefusing, ...target }: Engine & { code: string }) {
   };
 }
 
-/** The modules that the chunks are made of, by the file from the extension folder. */
+/** The modules that the chunks are made of, by the file from the extension folder. Polyfills ask before they use. */
 function modulesOf({ root, chunks }: Pick<Finished, "chunks" | "root">) {
   return chunks
     .flatMap(({ modules }) => Object.entries(modules))
-    .filter(([id]) => !id.startsWith("\0") && !OWN_PACKAGE.test(id))
+    .filter(([id]) => !id.startsWith("\0") && !POLYFILL_PACKAGE.test(id))
     .map(([id, { code }]) => ({
       file: projectFile({
         root,

@@ -4,6 +4,7 @@ import type { Rolldown } from "vite";
 
 import { ANY_ENGINE, importedGlobalsFor, namesIn, polyfillsFor } from "#es/catalog.ts";
 import type { Polyfill, Realm } from "#es/catalog.ts";
+import { POLYFILL_PACKAGE } from "#es/polyfills.ts";
 import type { ConfiguredExtension } from "#shared/config.ts";
 import { oldestEnginesOf } from "#shared/engines/oldest-engines.ts";
 import type { OldestEngines } from "#shared/engines/oldest-engines.ts";
@@ -94,6 +95,15 @@ export function injectedGlobals(bundle: BundlePolyfills) {
   return bundle.polyfills.isEnabled ? globalsFor(targetOf(bundle)) : {};
 }
 
+/** Tells whether code that is of no polyfill names an API, as the code of some of them names others. */
+function namedOutside(chunks: readonly Rolldown.OutputChunk[]) {
+  const modules = chunks
+    .flatMap(chunk => Object.entries(chunk.modules))
+    .filter(([id]) => !POLYFILL_PACKAGE.test(id))
+    .map(([, { code }]) => code ?? "");
+  return ({ signs }: Polyfill) => signs.every(sign => modules.some(code => sign.test(code)));
+}
+
 /** What the finished chunks of one realm use that their engine lacks: notes it, and returns what to install. */
 export function takeStock({ chunks, ...bundle }: BundlePolyfills & { chunks: Rolldown.OutputChunk[] }) {
   const { polyfills, runtime, realm } = bundle;
@@ -127,10 +137,11 @@ export function takeStock({ chunks, ...bundle }: BundlePolyfills & { chunks: Rol
   // The bundler was told to take these in where the code names them
   const taken = [...importedGlobalsFor(target), instantPolyfill(target)].filter(row => row !== undefined);
   const code = chunks.map(chunk => chunk.code);
+  const isNamed = namedOutside(chunks);
   const due = polyfillsFor({
     code,
     ...target
-  }).filter(polyfill => !isBrought(polyfill));
+  }).filter(polyfill => !isBrought(polyfill) && isNamed(polyfill));
   polyfills.added.push(
     ...[...taken.filter(isBrought), ...due].map(({ names, chrome }) => ({
       names: namesIn({

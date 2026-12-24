@@ -126,6 +126,20 @@ test("an extension that never runs in a remote window gets only what the desktop
   assert.equal(printed, "Polyfills added for what lacks them: Math.sumPrecise (VS Code before 1.123.0)");
 });
 
+test("`Temporal` brings no polyfill that only its own code names", async context => {
+  const { printed, read } = await build({
+    context,
+    files: {
+      "entrypoints/main.ts": entrypoint({ use: 'Temporal.PlainDate.from("2026-12-24").dayOfYear' })
+    }
+  });
+  assert.equal(
+    printed,
+    "Polyfills added for what lacks them: Temporal (VS Code before 1.123.0, every remote window so far)"
+  );
+  assert.equal(read(NODE_BUNDLE).split("Cannot convert bigint").length, 2);
+});
+
 test("a module that awaits at its top level has them too, and so has a server", async context => {
   const { root, printed, read } = await build({
     context,
