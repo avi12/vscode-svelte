@@ -85,7 +85,13 @@
     "proof": ["src/es/functions/functions.test.ts", "src/commands/build/polyfills/polyfills.test.ts"]
   },
   {
-    "features": "regexp-modifiers duplicate-named-groups",
+    "features": "regexp-modifiers",
+    "answer": "asWritten",
+    "why": "In an older remote host, and on vscode.dev in Safari before 26, only the use of such a pattern throws, not the whole extension, and `build` names the file",
+    "proof": ["src/commands/build/syntax/regexp-literals.test.ts"]
+  },
+  {
+    "features": "duplicate-named-groups",
     "answer": "asWritten",
     "why": "In an older remote host only the use of such a pattern throws, not the whole extension, and `build` names the file",
     "proof": ["src/commands/build/syntax/regexp-literals.test.ts"]

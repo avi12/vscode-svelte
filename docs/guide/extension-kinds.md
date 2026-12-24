@@ -99,7 +99,8 @@ stays CommonJS. VS Code loads ES modules from 1.100, so set `engines.vscode` to 
   extension host; in a Markdown preview script, which may not compile code, `build` warns of it
 - A regular expression with `(?i:…)`, or with one group name in several alternatives, throws where it is used in a
   remote window of VS Code before 1.123, whose Node does not know it: `build` names each one while `engines.vscode`
-  takes such a version
+  takes such a version. In the bundle of `browser`, `(?i:…)` throws in Safari before 26 as well, where vscode.dev may be
+  open, and `build` names it whatever `engines.vscode` is
 
 ### Web extensions, remote and proposed APIs
 
