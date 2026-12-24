@@ -1,0 +1,116 @@
+// The exports of one version of a module, which read as an ECMAScript module's namespace object does
+
+/** What a module exports, by name; each is read as it is asked for, so a binding stays live. */
+export type Namespace = Record<string, unknown>;
+
+/** Why a module does not export a name. */
+export const Absence = {
+  /** Nothing of that name. */
+  MISSING: "missing",
+  /** Two `export *` give different ones, which leaves the module with neither. */
+  AMBIGUOUS: "ambiguous"
+} as const;
+
+function isNamespace(value: unknown): value is Namespace {
+  return typeof value === "object" && value !== null;
+}
+
+/**
+ * Whether two modules mean one binding by a name, as when both export it from a third. What says so is its value, as
+ * where a name was exported from is not known here; one that has none yet, in an import cycle, is taken for the same.
+ */
+function isSameExport({ one, other, name }: { one: Namespace; other: Namespace; name: string }) {
+  try {
+    return Object.is(one[name], other[name]);
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * The namespace of a module that is about to run.
+ *
+ * @example
+ * const namespace = createNamespace();
+ * namespace.define({ name: "a", get: () => a });
+ * namespace.complete();
+ */
+export function createNamespace() {
+  const exports: Namespace = Object.create(null);
+  Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
+  /** Whose export each name of an `export *` is. */
+  const starred: Map<string, Namespace> = new Map();
+  const ambiguous: Set<string> = new Set();
+
+  function define({ name, get }: { name: string; get: () => unknown }) {
+    // Not final: a swap points what an older version exports at the newer one's (`host/forward-exports.ts`)
+    Object.defineProperty(exports, name, {
+      enumerable: true,
+      configurable: true,
+      get
+    });
+  }
+
+  return {
+    exports,
+    define,
+    /** `export * from`: what a module exports itself wins, and a name two others give differently is none at all. */
+    exportAll(namespace: unknown) {
+      if (!isNamespace(namespace)) {
+        return;
+      }
+
+      for (const name of Object.keys(namespace)) {
+        const isTaken = name === "default" || ambiguous.has(name);
+        if (isTaken) {
+          continue;
+        }
+
+        if (!(name in exports)) {
+          starred.set(name, namespace);
+          define({
+            name,
+            get: () => namespace[name]
+          });
+          continue;
+        }
+
+        const known = starred.get(name);
+        const isConflicting =
+          known !== undefined &&
+          !isSameExport({
+            one: known,
+            other: namespace,
+            name
+          });
+        if (isConflicting) {
+          ambiguous.add(name);
+          delete exports[name];
+        }
+      }
+    },
+    /** The module ran, so what it exports is known: the names go in order, and no other can be added. */
+    complete() {
+      const names = Object.keys(exports);
+      const sorted = names.toSorted();
+      const isInOrder = names.every((name, index) => name === sorted[index]);
+      if (!isInOrder) {
+        const descriptors = Object.getOwnPropertyDescriptors(exports);
+        for (const name of sorted) {
+          delete exports[name];
+          Object.defineProperty(exports, name, descriptors[name] ?? {});
+        }
+      }
+
+      Object.preventExtensions(exports);
+    },
+    /** Why the module does not export `name`; nothing when it does. */
+    absenceOf(name: string) {
+      if (name in exports) {
+        return undefined;
+      }
+
+      return ambiguous.has(name) ? Absence.AMBIGUOUS : Absence.MISSING;
+    }
+  };
+}
