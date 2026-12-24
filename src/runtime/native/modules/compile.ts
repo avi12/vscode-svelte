@@ -8,6 +8,8 @@ import type * as viteTypes from "vite";
 
 import { importFromFolder } from "#runtime/host/import-from-folder.ts";
 
+import { parsedJson } from "./evaluator/typed-imports.ts";
+
 const BYTE_ORDER_MARK = /^\uFEFF/u;
 const IDENTIFIER = /^[A-Za-z_$][\w$]*$/u;
 const JSON_EXTENSION = ".json";
@@ -50,9 +52,12 @@ function defaultExport(value: unknown) {
  * The JSON value as the default export, and a named export per key that can be one. The module parses the text again,
  * as in an object literal a `__proto__` key would set the prototype, and `-0` would lose its sign.
  */
-function jsonModule(source: string) {
+function jsonModule({ id, source }: { id: string; source: string }) {
   const text = source.replace(BYTE_ORDER_MARK, "");
-  const value: unknown = JSON.parse(text);
+  const value = parsedJson({
+    id,
+    text
+  });
   const keys = typeof value === "object" && value !== null && !Array.isArray(value) ? Object.keys(value) : [];
   const named = keys.flatMap((key, index) =>
     key !== "default" && IDENTIFIER.test(key)
@@ -126,7 +131,10 @@ export async function compileModule({
 
   const extension = path.extname(id);
   if (extension === JSON_EXTENSION) {
-    return jsonModule(source);
+    return jsonModule({
+      id,
+      source
+    });
   }
 
   // A stylesheet imported for its effect does nothing in an extension host

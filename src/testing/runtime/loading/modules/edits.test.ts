@@ -140,6 +140,26 @@ const CASES: Record<string, Case> = {
       }
     ]
   },
+  json: {
+    title: "a JSON module that does not parse keeps the running version, and its file is named",
+    steps: [
+      {
+        files: {
+          "data.json": `{ "a": 1 }`,
+          "main.ts": `import data from "./data.json";
+${activating({ look: "data.a" })}`
+        },
+        seen: 1
+      },
+      {
+        files: {
+          "data.json": `{ "a": 1`
+        },
+        said: /json\/data\.json: Expected/u,
+        seen: 1
+      }
+    ]
+  },
   computed: {
     title: "what a computed import() reached swaps, by any attribute",
     steps: [

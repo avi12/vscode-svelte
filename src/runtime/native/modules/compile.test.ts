@@ -67,6 +67,16 @@ test("JSON is what JSON.parse reads: a byte order mark goes, a __proto__ key is 
   assert.equal(loaded["text"], "a\u2028b");
 });
 
+test("JSON that does not parse is told with its file", async () => {
+  await assert.rejects(
+    run({
+      name: "broken.json",
+      content: '{ "a": 1,, }'
+    }),
+    /broken\.json: Expected double-quoted property name/u
+  );
+});
+
 test("?init instantiates a WebAssembly module", async () => {
   const { value } = await run({
     name: "empty.wasm",

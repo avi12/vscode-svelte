@@ -89,7 +89,8 @@ export function sourceIdOf({ id, attributes }: { id: string; attributes: ImportA
   return isText ? textIdOf(id) : id;
 }
 
-function parsedJson({ id, text }: { id: string; text: string }) {
+/** The value of a JSON file; what is wrong with its text is told with its name. */
+export function parsedJson({ id, text }: { id: string; text: string }) {
   try {
     const value: unknown = JSON.parse(text);
     return value;
