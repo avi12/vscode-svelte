@@ -251,6 +251,36 @@ test("without polyfills each use is a warning that names the file and the first 
   ]);
 });
 
+test("a disposal needs nothing that Node lacks, unless an iterator is disposed of", async context => {
+  async function warningsOf(use: string) {
+    const { warnings } = await build({
+      context,
+      config: {
+        polyfills: false
+      },
+      files: {
+        "utils/use.ts": use,
+        "entrypoints/main.ts": entrypoint({
+          before: 'import { use } from "../utils/use.ts";',
+          use: "use()"
+        })
+      }
+    });
+    return warnings;
+  }
+
+  assert.deepEqual(
+    await warningsOf("export function use() { using held = { [Symbol.dispose]() {} }; return typeof held; }\n"),
+    []
+  );
+  assert.deepEqual(
+    await warningsOf("export function use() { const keys = new Map([[1, 2]]).keys(); keys[Symbol.dispose](); }\n"),
+    [
+      "utils/use.ts: `Iterator.prototype[Symbol.dispose]` is missing in remote windows before 1.123.0, and `polyfills` is `false`: raise `engines.vscode` to ^1.123.0, or do without it"
+    ]
+  );
+});
+
 test("what no polyfill can bring is a warning, and what the polyfills themselves ask for is none", async context => {
   const { warnings } = await build({
     context,

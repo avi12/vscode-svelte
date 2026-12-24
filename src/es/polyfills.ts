@@ -87,6 +87,15 @@ function signsOfMember({ holder, member }: { holder: string; member: string }) {
     new RegExp(String.raw`\b(?:${member})\b`, "u"),
     new RegExp(String.raw`\b${holder}${access}(?:${member})\b|${before}${holder}(?!${other})`, "u")
   ];
+/** The signs of code that disposes of something by one of the symbols: it has the symbol, or a stack that reads it. */
+function signsOfDisposal(member: string) {
+  const signs = signsOfMember({
+    holder: "Symbol",
+    member
+  });
+  return signs.map(({ source }) => new RegExp(String.raw`${source}|\b(?:Async)?DisposableStack\b`, "u"));
+}
+
 }
 
 const ITERATOR = /\bIterator\b/u;
@@ -206,19 +215,34 @@ export const POLYFILLS: readonly Polyfill[] = [
     signs: [/\bAtomics\b/u, /\bpause\b/u]
   },
   {
-    names: [
-      "Symbol.dispose",
-      "Symbol.asyncDispose",
-      "Iterator.prototype[Symbol.dispose]",
-      "AsyncIterator.prototype[Symbol.asyncDispose]"
-    ],
-    chrome: 134,
+    names: ["Symbol.dispose", "Symbol.asyncDispose"],
+    chrome: 127,
     module: fileOf("./disposal/symbols.ts"),
-    size: 680,
+    size: 150,
     signs: signsOfMember({
       holder: "Symbol",
       member: "asyncDispose|dispose"
-    })
+    }),
+    isInNode: true
+  },
+  {
+    names: ["Iterator.prototype[Symbol.dispose]"],
+    chrome: 134,
+    module: fileOf("./disposal/iterators.ts"),
+    size: 330,
+    signs: signsOfDisposal("dispose"),
+    isIteratorMethod: true
+  },
+  {
+    names: ["AsyncIterator.prototype[Symbol.asyncDispose]"],
+    chrome: 134,
+    module: fileOf("./disposal/async-iterators.ts"),
+    size: 480,
+    // Without an asynchronous iterator, which an async generator makes or an object has under the symbol, none needs it
+    signs: [
+      ...signsOfDisposal("asyncDispose"),
+      /\basync(?:\s+function)?\s*\*|\basyncIterator\b/u
+    ]
   },
   {
     names: ["SuppressedError"],
@@ -231,7 +255,7 @@ export const POLYFILLS: readonly Polyfill[] = [
     names: ["DisposableStack"],
     chrome: 134,
     module: fileOf("./disposal/disposable-stack.ts"),
-    size: 3150,
+    size: 2800,
     signs: [/\bDisposableStack\b/u]
   },
   {

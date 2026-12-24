@@ -119,6 +119,22 @@ const USES = [
     expected: "symbol"
   },
   {
+    needs: ["Symbol.dispose", "Iterator.prototype[Symbol.dispose]"],
+    source: "function* one() { yield 1; } answer(typeof one()[Symbol.dispose]);",
+    expected: "function"
+  },
+  {
+    needs: ["Iterator.prototype[Symbol.dispose]", "DisposableStack"],
+    source:
+      "function* one() { yield 1; } const stack = new DisposableStack(); const it = stack.use(one()); stack.dispose(); answer(it.next().done);",
+    expected: true
+  },
+  {
+    needs: ["Symbol.dispose", "AsyncIterator.prototype[Symbol.asyncDispose]"],
+    source: "async function* one() { yield 1; } answer(typeof one()[Symbol.asyncDispose]);",
+    expected: "function"
+  },
+  {
     needs: ["SuppressedError"],
     source: "answer(new SuppressedError(1, 2, 'both').message);",
     expected: "both"

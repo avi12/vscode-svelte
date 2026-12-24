@@ -12,6 +12,7 @@ interface Engine {
   /** As a Chrome version. */
   engine: number;
   realm: Realm;
+  isNode: boolean;
   /** Whether the project wants no polyfills, so that what has one is missing too. */
   isRefusing: boolean;
 }

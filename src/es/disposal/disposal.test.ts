@@ -4,7 +4,9 @@ import { test } from "node:test";
 import { removeNatives } from "#testing/es/natives.ts";
 
 import { install as installAsyncDisposableStack } from "./async-disposable-stack.ts";
+import { install as installAsyncIteratorDisposal } from "./async-iterators.ts";
 import { install as installDisposableStack } from "./disposable-stack.ts";
+import { install as installIteratorDisposal } from "./iterators.ts";
 import { install as installSuppressedError } from "./suppressed-error.ts";
 import { install as installSymbols } from "./symbols.ts";
 
@@ -16,6 +18,8 @@ removeNatives([
   "AsyncDisposableStack"
 ]);
 installSymbols();
+installIteratorDisposal();
+installAsyncIteratorDisposal();
 installSuppressedError();
 installDisposableStack();
 installAsyncDisposableStack();
