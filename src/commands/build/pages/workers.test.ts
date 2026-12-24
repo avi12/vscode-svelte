@@ -97,6 +97,7 @@ test("every way to start a worker starts the bundled worker from a blob: URL, as
         'start(new URL("./job.ts", import.meta.url));',
         'new Worker(new URL("job.ts", import.meta.url), { name: "constructed" });',
         'new SharedWorker(new URL("./job.ts", import.meta.url));',
+        'new SharedWorker(new URL("./job.ts", import.meta.url), "named");',
         ""
       ].join("\n"),
       "entrypoints/panel/job.ts": JOB,
@@ -127,7 +128,14 @@ test("every way to start a worker starts the bundled worker from a blob: URL, as
           type: "module"
         }
       ],
-      ["SharedWorker", { type: "module" }]
+      ["SharedWorker", { type: "module" }],
+      [
+        "SharedWorker",
+        {
+          name: "named",
+          type: "module"
+        }
+      ]
     ]
   );
   const [first] = started;

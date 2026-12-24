@@ -7,7 +7,10 @@ import type { Vite } from "#shared/vite/own-vite.ts";
 /** An address that names no source file as it is: a full URL, a public file, or one asked something of. */
 const NO_SOURCE = /^(?:[a-z][a-z\d+.-]*:|\/|.*[?#])/iu;
 const STARTER = "startWorker";
-const CONSTRUCTORS = ["Worker", "SharedWorker"];
+const SHARED_WORKER = "SharedWorker";
+const CONSTRUCTORS = ["Worker", SHARED_WORKER];
+/** The options of a shared worker, which may be its name alone. */
+const SHARED_OPTIONS = '(options => (typeof options === "string" ? { name: options } : options))';
 /** Starts the names this adds to a module, which its author would not take. */
 const PREFIX = "__vscodeSvelteWorker";
 /**
@@ -41,7 +44,7 @@ function isModuleUrl(node: ESTree.Argument | undefined) {
 }
 
 /** The literal of `new URL("<literal>", import.meta.url)`, if that is what `node` is and it names a source file. */
-function sourceIn(node: ESTree.Argument | undefined) {
+export function sourceIn(node: ESTree.Argument | undefined) {
   const isUrl = node?.type === "NewExpression" && node.callee.type === "Identifier" && node.callee.name === "URL";
   if (!isUrl) {
     return undefined;
@@ -113,7 +116,7 @@ export function withWorkerUrls({ vite, code, program }: StartingModule) {
   function visitNew({ callee, arguments: [url, options] }: ESTree.NewExpression) {
     const isWorker = callee.type === "Identifier" && CONSTRUCTORS.includes(callee.name);
     const source = isWorker ? sourceIn(url) : undefined;
-    const isRewritten = source !== undefined && options?.type !== "SpreadElement";
+    const isRewritten = isWorker && source !== undefined && options?.type !== "SpreadElement";
     if (!url || !isRewritten) {
       return;
     }
@@ -129,7 +132,7 @@ export function withWorkerUrls({ vite, code, program }: StartingModule) {
         {
           start: options.start,
           end: options.start,
-          text: "{ ...("
+          text: `{ ...${callee.name === SHARED_WORKER ? SHARED_OPTIONS : ""}(`
         },
         {
           start: options.end,

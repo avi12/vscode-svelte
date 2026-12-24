@@ -15,7 +15,7 @@ import { slashed, splitQuery } from "#runtime/native/plugins/compile-parts/modul
 import { importAttributes, importedFileOf } from "#shared/vite/import-attributes.ts";
 import { importOwnVite } from "#shared/vite/own-vite.ts";
 import type { Vite } from "#shared/vite/own-vite.ts";
-import { WORKER_BASE_NAME, workerUrlCode } from "#shared/vite/worker-urls.ts";
+import { sourceIn, WORKER_BASE_NAME, workerUrlCode } from "#shared/vite/worker-urls.ts";
 
 import { WORKER_ADDRESS } from "./worker-starts.ts";
 
@@ -44,8 +44,12 @@ function recordFiles(record: FileRecorder) {
   } satisfies Plugin;
 }
 
-/** Has each module of a worker read its `import.meta.url` as the server's address of its file. */
-function ownUrls(vite: Vite) {
+/**
+ * Has each module of a worker read its `import.meta.url` as the server's address of its file, but for a file that it
+ * names by `new URL("./x.txt", import.meta.url)`: Vite puts that into the worker, as in a build. Since VS Code 1.149 a
+ * worker waits 30 seconds for what it asks of the server.
+ */
+function ownUrls({ vite, record }: { vite: Vite; record: FileRecorder }) {
   return {
     // After TypeScript's types are gone, and before Vite makes assets of `new URL(…, import.meta.url)`
     name: "vscode-svelte:worker-urls",
@@ -57,10 +61,22 @@ function ownUrls(vite: Vite) {
       }
 
       const urls: Range[] = [];
+      /** The addresses of files that are put into the worker, by where they start. */
+      const bundled: Range[] = [];
+
+      function visitNew(node: ESTree.NewExpression) {
+        const source = sourceIn(node);
+        const asset = source === undefined ? undefined : path.resolve(path.dirname(file), source);
+        if (asset !== undefined && existsSync(asset)) {
+          record(slashed(asset));
+          bundled.push(node);
+        }
+      }
 
       function visitMember({ object, property, start, end }: ESTree.MemberExpression) {
         const isUrl = object.type === "MetaProperty" && property.type === "Identifier" && property.name === "url";
-        if (isUrl) {
+        const isBundled = bundled.some(range => range.start < start && end < range.end);
+        if (isUrl && !isBundled) {
           urls.push({
             start,
             end
@@ -68,7 +84,10 @@ function ownUrls(vite: Vite) {
         }
       }
 
-      new vite.Visitor({ MemberExpression: visitMember }).visit(this.parse(code));
+      new vite.Visitor({
+        MemberExpression: visitMember,
+        NewExpression: visitNew
+      }).visit(this.parse(code));
       const own = `(${WORKER_BASE_NAME} + ${JSON.stringify(encodeURI(slashed(file)))})`;
       return {
         code: urls.reduceRight((text, { start, end }) => text.slice(0, start) + own + text.slice(end), code),
@@ -118,7 +137,10 @@ async function bundle({ vite, file, root, folder, configFile, aliases, polyfills
         base: WORKER_BASE_NAME,
         isNested: true
       }),
-      ownUrls(vite),
+      ownUrls({
+        vite,
+        record
+      }),
       scriptPolyfills(lacked)
     ];
   }
