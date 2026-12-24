@@ -12,6 +12,8 @@ const HELD = [
   "show(map.values?.().join());",
   "show(map.values().map(show).filter(Boolean).join());",
   "show([...read(map.entries())]);",
+  "show([...map.keys().join()], ...map.values()?.join());",
+  "for (const key of map.keys().join()) { show(key); }",
   "show(text.matchAll(/a/gu).join());",
   "show(list[Symbol.iterator]().join());",
   "show(list[`values`]().join());",

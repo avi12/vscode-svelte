@@ -47,6 +47,11 @@ const MAKER = new RegExp(
   ].join("|"),
   "u"
 );
+/** The usual way to read one: a loop, a spread or `Array.from` takes all that a call without more behind it gives. */
+const READ_AT_ONCE = new RegExp(
+  String.raw`(?:\.{3}|\bof\s+|\bArray\.from\()[\w$.#]+\.${SOURCE_NAME}\([\w$.]*\)(?!\s*[.?[(])`,
+  "gu"
+);
 
 const SYMBOL = "Symbol";
 const ITERATOR = "Iterator";
@@ -231,7 +236,8 @@ class Reach {
  * code which is not in the bundle, such as another extension's, by a function with a name of its own.
  */
 export function mayHoldIterator(code: string) {
-  if (!MAKER.test(code)) {
+  const mayMake = MAKER.test(code) && MAKER.test(code.replaceAll(READ_AT_ONCE, ""));
+  if (!mayMake) {
     return false;
   }
 
