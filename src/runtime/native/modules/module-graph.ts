@@ -11,7 +11,6 @@ import type { HostModule } from "#runtime/host/module-graph.ts";
 import type { Handles } from "#runtime/live/handles/registry.ts";
 import { installPolyfills, largeGlobalsPreamble } from "#runtime/native/polyfills/polyfills.ts";
 import type { PushedModule } from "#runtime/native/server/protocol.ts";
-import { processWide } from "#runtime/shared/process-wide.ts";
 
 import {
   FUNCTION_EPILOGUE,
@@ -19,7 +18,7 @@ import {
   functionEvaluator,
   ModuleFormat
 } from "./evaluator/function-evaluator.ts";
-import { graphHooks } from "./hooks.ts";
+import { API_REGISTRY, apis, graphHooks } from "./hooks.ts";
 import { hotPreamble, hotRegistry } from "./hot-context.ts";
 import type { createHotContexts } from "./hot-context.ts";
 import { fetches, fetchPreamble } from "./preambles/fetch-preamble.ts";
@@ -33,8 +32,6 @@ const VERSION_QUERY = "?vscode-hot=";
 const RESOLVER_QUERY = "resolver";
 /** The URL scheme of the module that stands for `vscode`. */
 const API_SCHEME = "vscode-hot-api:";
-/** The global by which each graph's module that stands for `vscode` reaches its API. */
-const API_REGISTRY = "vscodeHotApis";
 
 /**
  * One version of one module. A stale one is no longer served, but still tells who imports what, as an invalidated
@@ -86,19 +83,6 @@ interface GraphParts {
   format?: ModuleFormat | undefined;
 }
 
-/** The APIs of the graphs in this process, by token. */
-function apis() {
-  return processWide({
-    key: API_REGISTRY,
-    is: isApis,
-    create: () => new Map<string, unknown>()
-  });
-}
-
-function isApis(value: unknown): value is Map<string, unknown> {
-  return value instanceof Map;
-}
-
 /** Whether a specifier names a file of the project rather than a package or a builtin. */
 function isProject(specifier: string) {
   return path.isAbsolute(specifier);
@@ -141,6 +125,8 @@ export function createModuleGraph(parts: GraphParts) {
   /** The modules that an entrypoint whose latest code failed still runs an older version of. */
   let held: ReadonlySet<string> = new Set();
   let versionCount = 0;
+  /** Whether a swap is under way, so what older versions made may still be at work. */
+  let isSwapping = false;
 
   installPolyfills();
   apis().set(token, api);
@@ -321,7 +307,7 @@ export function createModuleGraph(parts: GraphParts) {
   }
 
   /** Imports what an `import()` reaches, and notes who asked: the code of the importer may not name it. */
-  function loadDynamic({ importer, id }: { importer: string; id: string }) {
+  async function loadDynamic({ importer, id }: { importer: string; id: string }) {
     const version = versions.get(importer);
     const isNoted = version === undefined || version.imports.some(imported => imported.id === id);
     if (!isNoted) {
@@ -332,7 +318,19 @@ export function createModuleGraph(parts: GraphParts) {
       importersOf(id).add(importer);
     }
 
-    return load(id);
+    const exported = await load(id);
+    // No swap comes to settle what a request runs for the first time after an edit
+    if (!isSwapping) {
+      evaluator?.settle(held);
+    }
+
+    return exported;
+  }
+
+  /** Ends a swap: calls and live instances reach the newest versions, but for those of the modules held back. */
+  function settle() {
+    isSwapping = false;
+    evaluator?.settle(held);
   }
 
   /**
@@ -371,12 +369,13 @@ export function createModuleGraph(parts: GraphParts) {
       });
       const { url } = await versionOf(id);
       const exported = evaluator ? await evaluator.importModule(id) : await import(url);
-      for (const version of tree) {
+      // What is behind an `import()` came along, and runs with the load of its own that asks for it
+      for (const version of [...tree].filter(fetched => evaluator?.hasRun(fetched) ?? true)) {
         settled.add(version);
         markRun(version.url);
         tracked?.ran(version);
-        evaluator?.ran({
-          id: version.id,
+        evaluator?.loaded({
+          version,
           isApplied: true
         });
       }
@@ -391,8 +390,8 @@ export function createModuleGraph(parts: GraphParts) {
         if (isNeverRun && !isShared) {
           invalidate(version.id);
           tracked?.dropped(version);
-          evaluator?.ran({
-            id: version.id,
+          evaluator?.loaded({
+            version,
             isApplied: false
           });
         }
@@ -417,16 +416,19 @@ export function createModuleGraph(parts: GraphParts) {
 
   return {
     hooks,
-    /** A swap is over: calls reach the newest functions, but for those of the modules that are held back. */
+    /** A swap is over, but for the modules that are held back. */
     settle(outcome: { held: ReadonlySet<string> }) {
       ({ held } = outcome);
-      evaluator?.settle(held);
+      settle();
     },
     /** The view the swapper and the owner lookup read, shaped like Vite's evaluated modules. */
     evaluatedModules: {
       idToModuleMap: versions,
       getModuleById: (id: string) => versions.get(id),
-      invalidateModule: (module: HostModule) => invalidate(module.id)
+      invalidateModule(module: HostModule) {
+        isSwapping = true;
+        invalidate(module.id);
+      }
     },
     /**
      * Applies an update whose changes stop at modules that accept them: what changed is disposed, the boundaries are
@@ -446,6 +448,7 @@ export function createModuleGraph(parts: GraphParts) {
         return;
       }
 
+      isSwapping = true;
       const accepting = boundaries.map(boundary => ({
         id: boundary.id,
         callbacks: hot.callbacksOf(boundary)
@@ -460,7 +463,7 @@ export function createModuleGraph(parts: GraphParts) {
           await callback(updated);
         }
       }
-      evaluator?.settle(held);
+      settle();
     },
     /** Takes the code of a command, which spares fetching it. */
     supply(modules: PushedModule[]) {

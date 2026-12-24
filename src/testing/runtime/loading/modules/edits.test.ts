@@ -140,6 +140,49 @@ const CASES: Record<string, Case> = {
       }
     ]
   },
+  disposed: {
+    title: "an instance that is disposed as its generation stops is still what that generation made",
+    steps: ["save", "change"].map(event => ({
+      files: {
+        "main.ts": `class Watcher {
+  ${event === "save" ? "" : "#count = 1;"}
+  listener = () => {};
+  constructor(readonly bus) { bus.on("${event}", this.listener); }
+  dispose() { this.bus.off("${event}", this.listener)${event === "save" ? "" : ".setMaxListeners(this.#count)"}; }
+}
+export async function activate(kept, context) {
+  const { EventEmitter } = await import("node:events");
+  const bus = (kept.bus ??= new EventEmitter());
+  context.subscriptions.push(new Watcher(bus));
+  kept.look = () => [bus.listenerCount("save"), bus.listenerCount("change")];
+}`
+      },
+      seen: event === "save" ? [1, 0] : [0, 1]
+    }))
+  },
+  requested: {
+    title: "what only a request imports turns over once it runs, and not when it fails",
+    steps: [
+      ["one", ""],
+      ["two", "missing();"],
+      ["three", ""]
+    ].map(([version, last]) => ({
+      files: {
+        "panel.ts": `export const read = () => describe();
+function describe() { return "${version}"; }
+export class Panel { text() { return "${version}/" + describe(); } }
+${last}`,
+        "main.ts": `export function activate(kept) {
+  kept.look = () => [kept.made?.text(), kept.read?.()];
+  import("./panel.ts").then(({ Panel, read }) => {
+    kept.made ??= new Panel();
+    kept.read ??= read;
+  }, () => {});
+}`
+      },
+      seen: version === "three" ? ["three/three", "three"] : ["one/one", "one"]
+    }))
+  },
   json: {
     title: "a JSON module that does not parse keeps the running version, and its file is named",
     steps: [
@@ -296,8 +339,8 @@ function entrypoint(name: string) {
   return `import { activate } from "../lib/${name}/main.ts";
 export default {
   kind: "extension",
-  activate() {
-    activate((globalThis.${SEEN_GLOBAL} ??= {})["${name}"] ??= {});
+  activate(context) {
+    return activate((globalThis.${SEEN_GLOBAL} ??= {})["${name}"] ??= {}, context);
   }
 };
 `;

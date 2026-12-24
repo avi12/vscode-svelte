@@ -1,39 +1,40 @@
-// Keeps the live instances of the classes of swappable modules, so that a new version of a class reaches them: an
-// instance moves to the new prototype and gets the public fields the new class has and it lacks. Nothing here knows
-// of an engine: an evaluator hands over what the emitted code asks for (`__vite_ssr_track__`, `__vite_ssr_class__`)
+// Keeps the live instances of the classes of swappable modules, so that a new version of a class reaches them: once a
+// swap is over, an instance moves to the new prototype and gets the public fields the new class has and it lacks.
+// Until then it stays what it was made as, so the outgoing generation disposes it with the code that set it up
 
-/** The key of the field the emitter puts first in a class, and of the static method that fills in fields. */
-export const FIELDS_METHOD = Symbol.for("vscode-svelte.fields");
+import { fillFields, hasPrivateMembers } from "./emitted-class.ts";
+import type { TurnOver } from "./module-runs.ts";
 
-type Constructor = abstract new (...args: never[]) => object;
+/** A class, whatever its constructor takes. */
+export type Constructor = abstract new (...args: never[]) => object;
 
-interface TrackedInstance {
-  ref: WeakRef<object>;
-  /** Whether it holds `#private` members of the class, which belong to the version that made them. */
-  isPrivate: boolean;
-  /** Whether it holds those of a class that this one extends. */
-  isParentPrivate: boolean;
-}
+/** How many instances of a class may be noted before the ones that were collected are looked for. */
+const FIRST_SWEEP = 1024;
+/** How many live instances a class may have and still be followed: past it `new` costs what it does without `dev`. */
+const MAX_INSTANCES = 10_000;
 
 interface TrackedClass {
-  /** What the class has used since it was last replaced. */
-  current: Constructor | undefined;
-  instances: Set<TrackedInstance>;
+  refs: WeakRef<object>[];
+  /** At how many of them the collected ones are dropped. */
+  sweepAt: number;
+  /** Whether it had more instances than are followed, so none is. */
+  isStopped: boolean;
+  /** Whether the author was told so. */
+  isTold: boolean;
 }
 
 /** A replacement of one version of a class by the next. */
 interface Replacement {
   previous: Constructor;
   next: Constructor;
-  /** Takes what puts back each step. */
-  undo: (() => void)[];
 }
 
 /** What the tracker says of a swap, to be logged by whoever holds it. */
 export interface MigrationReport {
+  id: string;
   name: string;
   migrated: number;
-  /** Instances that stay on the old class: they hold `#private` members of it, or are frozen. */
+  /** Instances that stay on the old class: `#private` members came or went with the version, or they are frozen. */
   kept: number;
 }
 
@@ -58,28 +59,12 @@ function childOf({ instance, prototype }: { instance: object; prototype: object 
   }
 }
 
-/** Points `child` at another prototype; answers whether it could, as what is frozen keeps the one it has. */
-function point({ child, to, undo }: { child: object; to: object | null; undo: Replacement["undo"] }) {
-  const from: unknown = Object.getPrototypeOf(child);
-  const isMovable = Object.isExtensible(child);
-  if (isMovable) {
-    Object.setPrototypeOf(child, to);
-    undo.push(() => {
-      if (Object.isExtensible(child)) {
-        Object.setPrototypeOf(child, Object(from));
-      }
-    });
-  }
-
-  return isMovable;
-}
-
 /**
  * Moves an instance to the next version. For one of a subclass, that is to move the subclass, as the instance is still
  * its own; the next instance of it then finds it moved.
+ * @returns Whether it could, as what is frozen keeps the prototype it has
  */
-function moveInstance({ instance, replacement }: { instance: object; replacement: Replacement }) {
-  const { previous, next, undo } = replacement;
+function moveInstance({ instance, previous, next }: Replacement & { instance: object }) {
   const child = childOf({
     instance,
     prototype: previous.prototype
@@ -88,163 +73,183 @@ function moveInstance({ instance, replacement }: { instance: object; replacement
     return true;
   }
 
-  const isMoved = point({
-    child,
-    to: next.prototype,
-    undo
-  });
+  if (!Object.isExtensible(child)) {
+    return false;
+  }
+
+  Object.setPrototypeOf(child, next.prototype);
   const subclass: unknown = Object.getOwnPropertyDescriptor(child, "constructor")?.value;
-  const isExtending = isMoved && typeof subclass === "function" && Object.getPrototypeOf(subclass) === previous;
+  const isExtending =
+    typeof subclass === "function" && Object.getPrototypeOf(subclass) === previous && Object.isExtensible(subclass);
   if (isExtending) {
     // What `super` calls, and where the subclass finds the static members it inherits
-    point({
-      child: subclass,
-      to: next,
-      undo
-    });
+    Object.setPrototypeOf(subclass, next);
   }
 
-  return isMoved;
+  return true;
 }
 
-/** Gives an instance the public fields of `next` it lacks. An initializer that throws costs it a field, not the swap. */
-function fillFields({ instance, next }: { instance: object; next: Constructor }) {
-  const fill: unknown = Object(next)[FIELDS_METHOD];
-  const isFillable = typeof fill === "function" && Object.isExtensible(instance);
-  if (!isFillable) {
-    return;
+/** A class and the ones it extends. */
+function lineageOf(type: Constructor) {
+  const lineage = new Set<Constructor>();
+  let ancestor: unknown = type;
+  while (typeof ancestor === "function") {
+    lineage.add(Object(ancestor));
+    ancestor = Object.getPrototypeOf(ancestor);
   }
+  return lineage;
+}
 
-  try {
-    fill.call(next, instance);
-  } catch (error) {
-    console.error(`A live instance of ${next.name} lacks a field of the new version`, error);
+/** Whether `#private` members come or go between two versions: they cannot be given to an instance, nor taken along. */
+function isBound({ previous, next }: Replacement) {
+  const changed = lineageOf(previous).symmetricDifference(lineageOf(next));
+  return [...changed].some(hasPrivateMembers);
+}
+
+/** Drops the instances that were collected, or all of them when too many live. */
+function sweep(tracked: TrackedClass) {
+  const live = tracked.refs.filter(ref => ref.deref() !== undefined);
+  tracked.isStopped = live.length > MAX_INSTANCES;
+  tracked.refs = tracked.isStopped ? [] : live;
+  tracked.sweepAt = Math.max(FIRST_SWEEP, live.length * 2);
+}
+
+/** Tells the author once that a class is not followed. */
+function tellStopped({ tracked, name }: { tracked: TrackedClass; name: string }) {
+  if (!tracked.isTold) {
+    tracked.isTold = true;
+    console.warn(
+      `The class ${name} had more than ${MAX_INSTANCES} instances at once, so an instance keeps the version that made it`
+    );
   }
+}
+
+/** Moves the instances of the older versions of one class to the newest; they are the ones followed from then on. */
+function migrate({ tracked, older, next }: { tracked: TrackedClass; older: Constructor[]; next: Constructor }) {
+  const replacements = older.map(previous => ({
+    previous,
+    next,
+    isStaying: isBound({
+      previous,
+      next
+    })
+  }));
+  let migrated = 0;
+  let kept = 0;
+  tracked.refs = tracked.refs.filter(ref => {
+    const instance = ref.deref();
+    if (instance === undefined) {
+      return false;
+    }
+
+    const replacement = replacements.find(({ previous }) =>
+      Object.prototype.isPrototypeOf.call(previous.prototype, instance)
+    );
+    if (replacement === undefined) {
+      // Of the newest version, or left behind by an earlier swap
+      return Object.prototype.isPrototypeOf.call(next.prototype, instance);
+    }
+
+    const isMoved =
+      !replacement.isStaying &&
+      moveInstance({
+        ...replacement,
+        instance
+      });
+    if (!isMoved) {
+      kept += 1;
+      return false;
+    }
+
+    fillFields({
+      instance,
+      next
+    });
+    migrated += 1;
+    return true;
+  });
+  return {
+    migrated,
+    kept
+  };
 }
 
 /**
- * Tracks instances by (module, class name).
+ * Tracks instances by module and class name.
  * @example
  *   const tracker = createInstanceTracker();
- *   tracker.track({ id, name: "Panel", instance: this, hasPrivate: false });
- *   const report = tracker.replace({ id, name: "Panel", next: PanelV2 });
- *   tracker.settle({ id, isApplied: true });
+ *   const track = tracker.trackerOf(id);
+ *   track(new Panel(), "Panel");
+ *   const reports = tracker.turnOver({ id, older, newest });
  */
 export function createInstanceTracker() {
-  const classes = new Map<string, TrackedClass>();
-  /** The instances that hold `#private` members of a tracked class. */
-  const privates = new WeakSet();
-  /** By module, what puts its classes back, until it is known whether the module runs through. */
-  const undos = new Map<string, Replacement["undo"]>();
-
-  function entry({ id, name }: { id: string; name: string }) {
-    const key = `${id}\0${name}`;
-    const known = classes.get(key);
-    if (known) {
-      return known;
-    }
-
-    const made: TrackedClass = {
-      current: undefined,
-      instances: new Set()
-    };
-    classes.set(key, made);
-    return made;
-  }
-
+  const modules: Map<string, Map<string, TrackedClass>> = new Map();
   return {
-    /** An instance was constructed; what the emitted field initializer calls, first that of the class at the bottom. */
-    track({ id, name, instance, hasPrivate }: { id: string; name: string; instance: object; hasPrivate: boolean }) {
-      const tracked = entry({
-        id,
-        name
-      });
-      tracked.instances.add({
-        ref: new WeakRef(instance),
-        isPrivate: hasPrivate,
-        isParentPrivate: privates.has(instance)
-      });
+    /** What a module's classes call with each instance as it is constructed, first that of the class at the bottom. */
+    trackerOf(id: string) {
+      const classes = modules.get(id) ?? new Map<string, TrackedClass>();
+      modules.set(id, classes);
+      return (instance: object, name: string) => {
+        let tracked = classes.get(name);
+        if (tracked === undefined) {
+          tracked = {
+            refs: [],
+            sweepAt: FIRST_SWEEP,
+            isStopped: false,
+            isTold: false
+          };
+          classes.set(name, tracked);
+        }
 
-      if (hasPrivate) {
-        privates.add(instance);
-      }
+        if (tracked.isStopped) {
+          return;
+        }
+
+        tracked.refs.push(new WeakRef(instance));
+
+        if (tracked.refs.length >= tracked.sweepAt) {
+          sweep(tracked);
+        }
+      };
     },
     /**
-     * A version of the class was declared. The instances of the one before move to it, those of its subclasses among
-     * them, and what they lack of its public fields is filled in. The ones that hold `#private` members of a class that
-     * would change, and the frozen ones, stay.
+     * A swap is over. The instances of the older versions of a module's classes move to the newest, those of their
+     * subclasses among them, and what they lack of its public fields is filled in. The ones whose `#private` members
+     * the newest does not share, and the frozen ones, stay.
      */
-    replace({ id, name, next }: { id: string; name: string; next: Constructor }) {
-      const tracked = entry({
-        id,
-        name
-      });
-      const report: MigrationReport = {
-        name,
-        migrated: 0,
-        kept: 0
-      };
-      const previous = tracked.current;
-      tracked.current = next;
-
-      if (previous === undefined || previous === next) {
-        return report;
-      }
-
-      const undo = undos.get(id) ?? [];
-      undos.set(id, undo);
-      undo.push(() => {
-        tracked.current = previous;
-      });
-      const isParentChanged = Object.getPrototypeOf(previous.prototype) !== Object.getPrototypeOf(next.prototype);
-      for (const held of tracked.instances) {
-        const instance = held.ref.deref();
-        const isCurrent =
-          instance !== undefined &&
-          (Object.prototype.isPrototypeOf.call(previous.prototype, instance) ||
-            Object.prototype.isPrototypeOf.call(next.prototype, instance));
-        if (!isCurrent) {
-          // Collected, or left behind by an earlier swap
-          tracked.instances.delete(held);
+    turnOver({ id, older, newest }: TurnOver) {
+      const reports: MigrationReport[] = [];
+      const classes = modules.get(id) ?? new Map<string, TrackedClass>();
+      for (const [name, tracked] of classes) {
+        const next = newest.classes.get(name);
+        if (next === undefined) {
+          classes.delete(name);
           continue;
         }
 
-        const isBound = held.isPrivate || (held.isParentPrivate && isParentChanged);
-        const isMoved =
-          !isBound &&
-          moveInstance({
-            instance,
-            replacement: {
-              previous,
-              next,
-              undo
-            }
+        if (tracked.isStopped) {
+          tellStopped({
+            tracked,
+            name
           });
-        if (!isMoved) {
-          report.kept += 1;
           continue;
         }
 
-        fillFields({
-          instance,
+        const { migrated, kept } = migrate({
+          tracked,
+          older: older.flatMap(run => run.classes.get(name) ?? []),
           next
         });
-        report.migrated += 1;
+        if (migrated + kept > 0) {
+          reports.push({
+            id,
+            name,
+            migrated,
+            kept
+          });
+        }
       }
-      return report;
-    },
-    /** Whether the module that declared the new versions ran through. When it did not, all is as it was before. */
-    settle({ id, isApplied }: { id: string; isApplied: boolean }) {
-      const undo = undos.get(id) ?? [];
-      undos.delete(id);
-
-      if (isApplied) {
-        return;
-      }
-
-      for (const putBack of undo.toReversed()) {
-        putBack();
-      }
+      return reports;
     }
   };
 }

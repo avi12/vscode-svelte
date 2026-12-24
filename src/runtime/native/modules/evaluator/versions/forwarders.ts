@@ -3,26 +3,26 @@
 // Not a `Proxy`, whose calls cost several times as much, and whose text is `[native code]`
 
 import { constructAs } from "./construct-as.ts";
+import type { ModuleRun, TurnOver } from "./module-runs.ts";
 
 type Forwarded = (this: unknown, ...args: unknown[]) => unknown;
 
 /** One version of a function: when it ran, among the versions, and the function its module declares. */
-interface Version {
+export interface FunctionVersion {
   rank: number;
   fn: Forwarded;
 }
 
-/** The versions of one function: the newest that a finished swap has settled, and the one a swap ran. */
+/** What the versions of one function share. */
 interface Entry {
-  /** The module that declares it. */
-  id: string;
-  settled: Version | undefined;
-  pending: Version | undefined;
+  /** The one that calls of the older ones reach, once a swap has settled it. */
+  settled: FunctionVersion | undefined;
+  /** How many versions there were. */
   count: number;
 }
 
 /** The function to call for `mine`: a newer one, once a swap has settled it. */
-function newestOf({ entry, mine }: { entry: Entry; mine: Version }) {
+function newestOf({ entry, mine }: { entry: Entry; mine: FunctionVersion }) {
   const { settled } = entry;
   const isSettledNewer = settled !== undefined && settled.rank > mine.rank;
   return isSettledNewer ? settled.fn : mine.fn;
@@ -32,7 +32,7 @@ function newestOf({ entry, mine }: { entry: Entry; mine: Version }) {
  * Stands for a function that `new` calls. What it makes is of the version it stands for, as with a class: a newer one
  * has a `prototype` of its own, of which the code that asks here would not find the instance to be.
  */
-function constructible({ entry, mine }: { entry: Entry; mine: Version }) {
+function constructible({ entry, mine }: { entry: Entry; mine: FunctionVersion }) {
   return function forwarded(...args) {
     if (new.target !== undefined) {
       return constructAs({
@@ -50,7 +50,7 @@ function constructible({ entry, mine }: { entry: Entry; mine: Version }) {
 }
 
 /** Stands for a function that `new` refuses, an async one or a generator: a method, whose `this` is the caller's. */
-function callable({ entry, mine }: { entry: Entry; mine: Version }) {
+function callable({ entry, mine }: { entry: Entry; mine: FunctionVersion }) {
   return {
     forwarded(...args: unknown[]) {
       return newestOf({
@@ -85,11 +85,11 @@ function disguise({ forwarder, fn, text }: { forwarder: Forwarded; fn: Forwarded
  *
  * @example
  * const forwarders = createForwarders();
- * let run = forwarders.forward({ id: "/a.ts", name: "run", latest: runV1 });
- * forwarders.settle();
+ * let run = forwarders.forward({ id: "/a.ts", run: moduleRun, name: "run", latest: runV1 });
+ * forwarders.turnOver({ id: "/a.ts", older, newest });
  */
 export function createForwarders() {
-  const entries: Map<string, Entry> = new Map();
+  const modules: Map<string, Map<string, Entry>> = new Map();
   return {
     /**
      * What the line the server puts first for a top-level function, `name = __vite_ssr_forward__("name", name)`,
@@ -97,21 +97,20 @@ export function createForwarders() {
      * closure of an older one still running. Until then each version calls itself, so the generation being stopped is
      * stopped by its own code and the one being started starts on its own.
      */
-    forward({ id, name, latest }: { id: string; name: string; latest: Forwarded }) {
-      const key = JSON.stringify([id, name]);
-      const entry = entries.get(key) ?? {
-        id,
+    forward({ id, run, name, latest }: { id: string; run: ModuleRun; name: string; latest: Forwarded }) {
+      const entries = modules.get(id) ?? new Map<string, Entry>();
+      modules.set(id, entries);
+      const entry = entries.get(name) ?? {
         settled: undefined,
-        pending: undefined,
         count: 0
       };
-      entries.set(key, entry);
+      entries.set(name, entry);
       entry.count += 1;
-      const mine: Version = {
+      const mine: FunctionVersion = {
         rank: entry.count,
         fn: latest
       };
-      entry.pending = mine;
+      run.functions.set(name, mine);
       const parts = {
         entry,
         mine
@@ -125,25 +124,13 @@ export function createForwarders() {
       });
       return forwarder;
     },
-    /** A module did not run through: no call turns over to what that version of it declared. */
-    drop(id: string) {
-      for (const entry of entries.values()) {
-        if (entry.id === id) {
-          entry.pending = undefined;
-        }
-      }
-    },
     /**
-     * A swap is over: calls turn over to the version it ran. Those of the modules in `held`, which something still runs
-     * the version before of, wait for the swap that replaces that too.
+     * A swap is over: calls turn over to the version it ran. One that the module declares no more is let go, with all
+     * that its version of the module holds, and what still calls it by an older version runs that.
      */
-    settle(held: ReadonlySet<string> = new Set()) {
-      for (const entry of entries.values()) {
-        const isDue = entry.pending !== undefined && !held.has(entry.id);
-        if (isDue) {
-          entry.settled = entry.pending;
-          entry.pending = undefined;
-        }
+    turnOver({ id, newest }: TurnOver) {
+      for (const [name, entry] of modules.get(id) ?? []) {
+        entry.settled = newest.functions.get(name);
       }
     }
   };

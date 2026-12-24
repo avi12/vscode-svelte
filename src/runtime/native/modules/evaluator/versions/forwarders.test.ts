@@ -2,21 +2,47 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { createForwarders } from "./forwarders.ts";
+import { createModuleRuns } from "./module-runs.ts";
 
 const MODULE_ID = "/panel.ts";
 
-/** Forwards one version of a function of the module, as the first line of its code does. */
+/** Forwards the versions of the functions of a module, each version as the first line of a run's code does. */
 function forwarding() {
   const forwarders = createForwarders();
+  const runs = createModuleRuns();
+  let count = 0;
+  function lastRun() {
+    return {
+      id: MODULE_ID,
+      url: String(count)
+    };
+  }
   return {
-    settle: forwarders.settle,
-    drop: forwarders.drop,
-    version: (latest: Parameters<typeof forwarders.forward>[0]["latest"]) =>
-      forwarders.forward({
+    settle(held: ReadonlySet<string> = new Set()) {
+      runs.end({
+        version: lastRun(),
+        isApplied: true
+      });
+      for (const turned of runs.settle(held)) {
+        forwarders.turnOver(turned);
+      }
+    },
+    /** The load of the last version fails. */
+    drop() {
+      runs.end({
+        version: lastRun(),
+        isApplied: false
+      });
+    },
+    version(latest: Parameters<typeof forwarders.forward>[0]["latest"]) {
+      count += 1;
+      return forwarders.forward({
         id: MODULE_ID,
+        run: runs.begin(lastRun()),
         name: latest.name,
         latest
-      })
+      });
+    }
   };
 }
 
@@ -53,7 +79,7 @@ test("a swap that failed leaves the calls with the version that runs", () => {
   version(function read() {
     return "two";
   });
-  drop(MODULE_ID);
+  drop();
   settle();
   assert.equal(first(), "one");
 });
@@ -74,9 +100,32 @@ test("a version waits while something runs the one before it, and one that faile
   version(function read() {
     return "three";
   });
-  drop(MODULE_ID);
+  drop();
   settle();
   assert.equal(first(), "two");
+});
+
+test("a function that the module declares no more is let go, and its callers run their own version", () => {
+  const { version, settle } = forwarding();
+  const first = version(function read() {
+    return "one";
+  });
+  settle();
+  version(function read() {
+    return "two";
+  });
+  settle();
+  assert.equal(first(), "two");
+  version(function renamed() {
+    return "three";
+  });
+  settle();
+  assert.equal(first(), "one");
+  version(function read() {
+    return "four";
+  });
+  settle();
+  assert.equal(first(), "four");
 });
 
 test("a function is a constructor: new, instanceof, new.target, prototype and its constructor", () => {

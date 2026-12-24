@@ -5,10 +5,27 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { VSCODE_SPECIFIER } from "#runtime/native/options.ts";
+import { processWide } from "#runtime/shared/process-wide.ts";
 
 import { EXTERNAL_PREFIX } from "./evaluator/namespace.ts";
 import type { handleRegistry } from "./tracked/handle-registry.ts";
 import { standInSource } from "./tracked/stand-in.ts";
+
+/** The global by which each graph's module that stands for `vscode` reaches its API. */
+export const API_REGISTRY = "vscodeHotApis";
+
+function isApis(value: unknown): value is Map<string, unknown> {
+  return value instanceof Map;
+}
+
+/** The APIs of the graphs in this process, by token. */
+export function apis() {
+  return processWide({
+    key: API_REGISTRY,
+    is: isApis,
+    create: () => new Map<string, unknown>()
+  });
+}
 
 interface HookParts {
   /** What the URLs of this graph's versions hold. */

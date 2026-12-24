@@ -14,7 +14,8 @@ import { assertSupported, createJsonExporters, ImportType, sourceIdOf } from "./
 import type { ImportAttributes } from "./typed-imports.ts";
 import { createForwarders } from "./versions/forwarders.ts";
 import { createInstanceTracker } from "./versions/instance-tracker.ts";
-import type { MigrationReport } from "./versions/instance-tracker.ts";
+import type { Constructor, MigrationReport } from "./versions/instance-tracker.ts";
+import { createModuleRuns } from "./versions/module-runs.ts";
 
 /** How a host module's code is evaluated. */
 export const ModuleFormat = {
@@ -55,6 +56,8 @@ export const FUNCTION_EPILOGUE = "\n})();";
 type ModuleRecord = Exporter & {
   url: string;
   done: Promise<unknown>;
+  /** Whether its code ran to the end. */
+  isRun: boolean;
 };
 
 type StaticRequest = ImportRequest & {
@@ -105,7 +108,7 @@ interface EvaluatorParts {
   /** Whether a specifier names a project file. */
   isProject: (specifier: string) => boolean;
   /** Told what a new version of a class did to the live instances of the one before it. */
-  onMigrated?: ((report: MigrationReport & { id: string }) => void) | undefined;
+  onMigrated?: ((report: MigrationReport) => void) | undefined;
   /** Loads the project module an `import()` reaches, which the code of the importer may not name; its exports. */
   loadDynamic?: ((parts: { importer: string; id: string }) => Promise<Namespace>) | undefined;
   /** Told the exports of each version as it starts to run, so that what holds them can forward them to a newer one. */
@@ -127,6 +130,7 @@ export function functionEvaluator(parts: EvaluatorParts) {
   const { external = importFrom, resolvePackage = requiredUrl } = parts;
   const instances = createInstanceTracker();
   const forwarders = createForwarders();
+  const runs = createModuleRuns();
   const records: Map<string, ModuleRecord> = new Map();
   /** What importers that ask for JSON get, by the exports of the module it is read from. */
   const jsonExporterOf = createJsonExporters();
@@ -160,6 +164,7 @@ export function functionEvaluator(parts: EvaluatorParts) {
       throw new TypeError(`${version.url} did not compile to a function`);
     }
 
+    const current = runs.begin(version);
     const helpers = [
       exports,
       meta,
@@ -186,29 +191,13 @@ export function functionEvaluator(parts: EvaluatorParts) {
       (name: string, latest: Parameters<typeof forwarders.forward>[0]["latest"]) =>
         forwarders.forward({
           id: version.id,
+          run: current,
           name,
           latest
         }),
-      (instance: object, name: string, hasPrivate: boolean) =>
-        instances.track({
-          id: version.id,
-          name,
-          instance,
-          hasPrivate
-        }),
-      (name: string, next: Parameters<typeof instances.replace>[0]["next"]) => {
-        const report = instances.replace({
-          id: version.id,
-          name,
-          next
-        });
-        const isTouched = report.migrated > 0 || report.kept > 0;
-        if (isTouched) {
-          onMigrated?.({
-            ...report,
-            id: version.id
-          });
-        }
+      instances.trackerOf(version.id),
+      (name: string, declared: Constructor) => {
+        current.classes.set(name, declared);
       }
     ];
 
@@ -216,7 +205,8 @@ export function functionEvaluator(parts: EvaluatorParts) {
       url: version.url,
       exports,
       absenceOf,
-      done: Promise.resolve()
+      done: Promise.resolve(),
+      isRun: false
     };
     records.set(version.id, record);
     onExports?.({
@@ -229,6 +219,7 @@ export function functionEvaluator(parts: EvaluatorParts) {
       }
 
       namespace.complete();
+      record.isRun = true;
     });
     return record;
   }
@@ -351,22 +342,26 @@ export function functionEvaluator(parts: EvaluatorParts) {
 
   return {
     importModule,
+    /** Whether the code of a version ran to the end. */
+    hasRun({ id, url }: Pick<FunctionVersion, "id" | "url">) {
+      const record = records.get(id);
+      return record?.url === url && record.isRun;
+    },
+    /** The load that reached a version is over. When it failed, nothing ever turns over to what the version declared. */
+    loaded: runs.end,
     /**
-     * Whether a version ran through. When it did not, the live instances of its classes are those of the one before,
-     * and so are the functions that calls reach.
+     * A swap is over: calls of a module's functions, and the live instances of its classes, turn over to the version it
+     * ran. Those of the modules in `held`, which something still runs the version before of, wait for the swap that
+     * replaces that too.
      */
-    ran({ id, isApplied }: { id: string; isApplied: boolean }) {
-      instances.settle({
-        id,
-        isApplied
-      });
-
-      if (!isApplied) {
-        forwarders.drop(id);
+    settle(held: ReadonlySet<string> = new Set()) {
+      for (const turned of runs.settle(held)) {
+        forwarders.turnOver(turned);
+        for (const report of instances.turnOver(turned)) {
+          onMigrated?.(report);
+        }
       }
     },
-    /** A swap is over: the calls of each forwarded function turn over to the version it ran. */
-    settle: forwarders.settle,
     /** The version of each module that ran last, by id. */
     evaluatedUrls: () => new Map([...records].map(([id, record]) => [id, record.url]))
   };
