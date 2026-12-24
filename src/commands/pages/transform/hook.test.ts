@@ -86,6 +86,28 @@ test("takes the types off a script and keeps its source map; leaves the rest to 
   );
 });
 
+test("a deferred import is a plain one, as a build makes it, with the rest in its place", async () => {
+  const source = '// import defer * as no from "./no.js"\nimport defer * as late from "./late.js";\nexport { late };';
+  assert.equal(
+    codeOf(
+      await made({
+        file: "defers.js",
+        source
+      })
+    ),
+    source.replace("import defer * as late", "import       * as late")
+  );
+  assert.match(
+    codeOf(
+      await made({
+        file: "defers.ts",
+        source: 'import defer * as late from "./late.ts";\nexport const one: number = late.one;'
+      })
+    ),
+    /import \* as late from "\.\/late\.ts"/u
+  );
+});
+
 test("a script that starts a worker by its neighbour's address imports the bundled worker instead", async () => {
   await writeFile(`${FOLDER}/echo.ts`, "");
   const code = codeOf(
