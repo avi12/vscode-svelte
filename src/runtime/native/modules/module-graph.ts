@@ -9,6 +9,7 @@ import { pathToFileURL } from "node:url";
 
 import type { HostModule } from "#runtime/host/module-graph.ts";
 import type { Handles } from "#runtime/live/handles/registry.ts";
+import { installPolyfills, largeGlobalsPreamble } from "#runtime/native/polyfills/polyfills.ts";
 import type { PushedModule } from "#runtime/native/server/protocol.ts";
 import { processWide } from "#runtime/shared/process-wide.ts";
 
@@ -139,6 +140,7 @@ export function createModuleGraph(parts: GraphParts) {
   const loads: Set<Set<Version>> = new Set();
   let versionCount = 0;
 
+  installPolyfills();
   apis().set(token, api);
   /** Lets a timer find out which export its callback is. */
   const removeExportSource = handles?.addExportSource(() =>
@@ -217,6 +219,7 @@ export function createModuleGraph(parts: GraphParts) {
     const isHot = hot !== undefined && !isFunction && code.includes("import.meta.hot");
     const lead = [
       preamble,
+      largeGlobalsPreamble(code),
       ownFetch
         ? fetchPreamble({
             code,

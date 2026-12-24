@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import { after, describe, it } from "node:test";
 
+import { EVERY_ANSWER, EVERY_API } from "#testing/es/every-api.ts";
+
 import { setUpProject } from "./project.ts";
 import type { Files } from "./project.ts";
 
@@ -251,6 +253,21 @@ describe("host modules", () => {
       });
     }
   }
+
+  it("the JavaScript that the engine lacks is there, and what is large is no global of the host", async () => {
+    const before = ["Temporal", "Float16Array"].map(name => name in globalThis);
+    assert.equal(
+      await load({
+        name: "every-api.js",
+        code: EVERY_API
+      }),
+      EVERY_ANSWER
+    );
+    assert.deepEqual(
+      ["Temporal", "Float16Array"].map(name => name in globalThis),
+      before
+    );
+  });
 
   it("a frame of a TypeScript module names the line and the column of its source", async () => {
     const stack = await load({

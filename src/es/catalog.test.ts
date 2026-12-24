@@ -3,10 +3,11 @@ import { test } from "node:test";
 import { createContext, runInContext } from "node:vm";
 
 import { bundled } from "#testing/es/bundle.ts";
+import { EVERY_API } from "#testing/es/every-api.ts";
 import { descriptorOf, removeNatives } from "#testing/es/natives.ts";
 
 import { ANY_ENGINE, importedGlobalsFor, installerOf, polyfillsFor, Realm } from "./catalog.ts";
-import { POLYFILLS } from "./polyfills.ts";
+import { IMPORTED_GLOBALS, POLYFILLS } from "./polyfills.ts";
 
 /** The V8 of a page in VS Code 1.105. */
 const OLDEST_PAGE = 138;
@@ -151,6 +152,14 @@ for (const { needs, source, expected } of USES) {
     assert.deepEqual(answerWithoutNatives(code), expected);
   });
 }
+
+test("the code that the other tests run names every API of the catalog", () => {
+  const names = [...POLYFILLS, ...IMPORTED_GLOBALS].flatMap(standIn => standIn.names);
+  assert.deepEqual(
+    names.filter(name => !EVERY_API.includes(name.split(/\W+/u).findLast(Boolean) ?? "")),
+    []
+  );
+});
 
 test("an engine that has an API gets no polyfill for it", () => {
   const { chrome = 0 } = POLYFILLS.find(({ names }) => names.includes("Iterator.concat")) ?? {};
