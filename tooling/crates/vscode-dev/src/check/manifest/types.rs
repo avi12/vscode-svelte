@@ -187,12 +187,36 @@ impl From<String> for Proposal {
     }
 }
 
+/// The versions of other programs that the extension runs on.
+#[derive(Default, Deserialize)]
+pub(super) struct SupportedEngines {
+    pub(super) vscode: Option<String>,
+}
+
+/// Of the packages an extension is made with, those that are looked at.
+#[derive(Default, Deserialize)]
+struct Dependencies {
+    #[serde(rename = "@types/node")]
+    node_types: Option<String>,
+}
+
 #[derive(Default, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub(super) struct Manifest {
+    pub(super) engines: SupportedEngines,
+    dependencies: Dependencies,
+    dev_dependencies: Dependencies,
     pub(super) browser: Option<String>,
     pub(super) extension_kind: Vec<ExtensionKind>,
     pub(super) enabled_api_proposals: Vec<Proposal>,
     pub(super) capabilities: Capabilities,
     pub(super) contributes: Contributes,
+}
+
+impl Manifest {
+    pub(super) fn wants_node_types(&self) -> bool {
+        [&self.dependencies, &self.dev_dependencies]
+            .iter()
+            .any(|packages| packages.node_types.is_some())
+    }
 }

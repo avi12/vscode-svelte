@@ -14,6 +14,7 @@ use crate::support::entries;
 use crate::support::error::{Error, Result};
 use crate::support::schema;
 
+mod node_types;
 #[cfg(test)]
 mod tests;
 mod types;
@@ -228,5 +229,6 @@ pub(crate) fn problems(root: &Path) -> Result<Vec<Problem>> {
     let mut found = missing_files(root, &manifest.contributes);
     found.extend(settings_problems(&manifest));
     found.extend(container_problems(&manifest.contributes));
+    found.extend(node_types::problem(root, &manifest));
     Ok(found)
 }
