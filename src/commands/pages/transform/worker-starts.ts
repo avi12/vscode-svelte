@@ -5,8 +5,8 @@ import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 
-import { withWorkerUrls, WORKER_URL_NAME } from "#commands/build/pages/worker-urls.ts";
 import type { Vite } from "#shared/vite/own-vite.ts";
+import { withWorkerUrls, WORKER_URL_NAME } from "#shared/vite/worker-urls.ts";
 
 /** A call given a module's neighbour by its address, which one that starts a worker is. */
 const ADDRESSED_CALL = /\(\s*new\s+URL\(\s*(?:"[^"]*"|'[^']*')\s*,\s*import\.meta\.url/u;

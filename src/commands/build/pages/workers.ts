@@ -6,9 +6,9 @@ import { fileURLToPath } from "node:url";
 import type { Plugin } from "vite";
 
 import type { Vite } from "#shared/vite/own-vite.ts";
+import { withWorkerUrls, WORKER_URL_NAME } from "#shared/vite/worker-urls.ts";
 
 import { fileOfModule } from "./stylesheet.ts";
-import { withWorkerUrls, WORKER_URL_NAME } from "./worker-urls.ts";
 
 /** The page's side of it, whose `workerUrl` gives that `blob:` URL. */
 const RUNTIME = fileURLToPath(new URL("../../../webview/page/keep.ts", import.meta.url)).replaceAll("\\", "/");
