@@ -6,7 +6,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 
 import type { Vite } from "#shared/vite/own-vite.ts";
-import { withWorkerUrls, WORKER_URL_NAME } from "#shared/vite/worker-urls.ts";
+import { withWorkerUrls } from "#shared/vite/worker-urls.ts";
 
 /** A call given a module's neighbour by its address, which one that starts a worker is. */
 const ADDRESSED_CALL = /\(\s*new\s+URL\(\s*(?:"[^"]*"|'[^']*')\s*,\s*import\.meta\.url/u;
@@ -19,8 +19,6 @@ const STARTER = "Worker";
 const WORKER_ADDRESS = "?worker&url=";
 /** The same import as an author writes it, up to the quote. */
 const WRITTEN_ADDRESS = /\?(?<kind>(?:shared)?worker)&url(?=["'`])/gu;
-/** A bundled worker's URL is a `blob:` one of the page already, which it may start from. */
-const OWN_URL = `function ${WORKER_URL_NAME}(url) { return url; }`;
 
 /** Whether a module has the look of one that starts a worker, before it is read in full. */
 export function mayStartWorker(source: string) {
@@ -58,5 +56,5 @@ export function withBundledWorkers({ code, file }: { code: string; file: string 
     return `import ${name} from ${JSON.stringify(specifier + WORKER_ADDRESS)};`;
   });
   // At the end, so no line moves
-  return [started, OWN_URL, ...imports, ""].join("\n");
+  return [started, ...imports, ""].join("\n");
 }

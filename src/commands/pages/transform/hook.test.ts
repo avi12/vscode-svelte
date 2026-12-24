@@ -9,6 +9,8 @@ import { createContext, runInContext } from "node:vm";
 
 import * as z from "zod/mini";
 
+import { WORKER_BASE_NAME } from "#shared/vite/worker-urls.ts";
+
 import { transform } from "./hook.ts";
 import { PAGES_SETTINGS } from "./settings.ts";
 
@@ -143,9 +145,61 @@ test("a worker is one module, whose sources each know their own address, and all
 
 /** The script of a worker's module, which that has as a string. */
 function scriptOf(moduleCode: string) {
-  const [, script = ""] = /^const parts = \[`[^`]*`, (?<script>".*")\];$/mu.exec(moduleCode) ?? [];
+  const [, script = ""] = /new Blob\(\[`[^`]*`, (?<script>".*")\], \{/u.exec(moduleCode) ?? [];
   return z.string().parse(JSON.parse(script));
 }
+
+test("a worker's own workers are text in its script, and their files its inputs too", async () => {
+  await mkdir(`${FOLDER}/nested`);
+  await writeFile(
+    `${FOLDER}/nested/inner.ts`,
+    'const said: string = "from inner";\nself.postMessage(said + import.meta.url);'
+  );
+  const result = await made({
+    file: "outer.ts",
+    query: "?worker",
+    source: [
+      'import Inner from "./nested/inner.ts?worker";',
+      "new Inner();",
+      'new Worker(new URL("./nested/inner.ts", import.meta.url));'
+    ].join("\n")
+  });
+  const script = scriptOf(codeOf(result));
+  const texts: string[][] = [];
+  const started: unknown[][] = [];
+  runInContext(
+    script,
+    createContext({
+      [WORKER_BASE_NAME]: "http://localhost:1/@file/",
+      URL: {
+        createObjectURL: () => "blob:inner"
+      },
+      Blob: class {
+        constructor(parts: string[]) {
+          texts.push(parts);
+        }
+      },
+      Worker: class {
+        constructor(...options: unknown[]) {
+          started.push(options);
+        }
+      }
+    })
+  );
+  assert.equal(JSON.stringify(started), JSON.stringify(Array(2).fill(["blob:inner", { type: "module" }])));
+  assert.equal(texts.length, 1);
+  const messages: string[] = [];
+  runInContext(
+    [...(texts[0] ?? [])].join(""),
+    createContext({
+      self: {
+        postMessage: (text: string) => messages.push(text)
+      }
+    })
+  );
+  assert.deepEqual(messages, [`from innerhttp://localhost:1/@file/${FOLDER}/nested/inner.ts`]);
+  assert.ok(result && "inputs" in result && result.inputs.includes(`${FOLDER}/nested/inner.ts`));
+});
 
 test("a worker has ahead of it what it uses and the oldest window lacks, unless the project wants no polyfill", async () => {
   const worker = {

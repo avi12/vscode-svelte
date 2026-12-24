@@ -91,8 +91,9 @@ no setting). A swap evaluates the edited module and its importers anew, so what 
   a change of `deps` (a shader's `?raw` text) disposes it and makes it anew
 - `renderLoop({ key, frame })`: one loop per key; a swap hands it the new `frame`, so it never draws twice
 - `startWorker(url)`: a module worker from `new URL("./x.worker.ts", import.meta.url)`, which a webview cannot start
-  from another origin directly. It is bundled: it may be TypeScript, import other files and packages, and `await` at the
-  top level
+  from another origin directly. It is bundled into one script: it may be TypeScript, import other files and
+  packages, and `await` at the top level. It loads none of the extension's files at run time, so the page fetches them
+  for it
 
 Shaders come in with `?raw`, textures and models with `?url`, and WebAssembly compiles under the page's policy.
 `examples/graphics` spins a WebGL cube and draws a chart that both keep running while you edit them.

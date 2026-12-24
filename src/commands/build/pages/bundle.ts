@@ -22,7 +22,7 @@ import { modifiedUrls } from "./css-urls.ts";
 import { pageDefaults } from "./defaults.ts";
 import { remoteStyles } from "./remote-styles.ts";
 import { pagesRoot } from "./svelte-config.ts";
-import { pageWorkers } from "./workers.ts";
+import { pageWorkers, standaloneWorker } from "./workers.ts";
 
 /** The pages {@link buildPages} wrote. */
 export interface BuiltPages {
@@ -80,7 +80,11 @@ export async function buildPages({ root, config, entrypoints, polyfills }: Pages
         plugins: () => [
           importAttributes({ isPage: false }),
           ownEffects(root),
-          pageWorkers({ vite: hostVite }),
+          pageWorkers({
+            vite: hostVite,
+            isNested: true
+          }),
+          standaloneWorker(hostVite),
           scriptPolyfills(workerPolyfills)
         ]
       },

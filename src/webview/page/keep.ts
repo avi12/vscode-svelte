@@ -141,30 +141,17 @@ export function renderLoop({ key, frame }: Looping) {
   return () => release(`loop:${key}`);
 }
 
-/** The `blob:` URL by which the module of each URL starts as a worker. */
-const WORKER_URLS = /* @__PURE__ */ new Map<string, string>();
-
 /**
- * The URL a worker of the module at `url` starts from. A webview may only start a worker of its own origin, which
- * neither the development server's nor the built page's files are, so it is a `blob:` URL that imports the module. A
- * module has one, since a shared worker is found by its URL.
- */
-export function workerUrl(url: string | URL) {
-  const module = new URL(url, location.href).href;
-  const known = WORKER_URLS.get(module);
-  if (known !== undefined) {
-    return known;
-  }
-
-  const made = URL.createObjectURL(new Blob([`import ${JSON.stringify(module)};\n`], { type: "text/javascript" }));
-  WORKER_URLS.set(module, made);
-  return made;
-}
-
-/**
- * Starts a module worker from `url`, such as `new URL("./scene.worker.ts", import.meta.url)`, from another origin than
- * the page's. Keep it with {@link keep}, disposing it with `terminate`.
+ * Starts a module worker from `url`, written out as `new URL("./scene.worker.ts", import.meta.url)`: the worker is
+ * bundled, and its URL is a `blob:` one, as a webview starts no worker of another origin than the page's. Keep it with
+ * {@link keep}, disposing it with `terminate`.
  */
 export function startWorker(url: string | URL) {
-  return new Worker(workerUrl(url), { type: "module" });
+  const { href, protocol } = new URL(url, location.href);
+  // One that was not bundled is imported, which works for a server that answers a worker
+  const own =
+    protocol === "blob:"
+      ? href
+      : URL.createObjectURL(new Blob([`import ${JSON.stringify(href)};\n`], { type: "text/javascript" }));
+  return new Worker(own, { type: "module" });
 }

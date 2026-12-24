@@ -7,17 +7,17 @@ import { existsSync } from "node:fs";
 
 import type { Alias, ESTree, Plugin } from "vite";
 
+import { pageWorkers } from "#commands/build/pages/workers.ts";
 import { scriptPolyfills } from "#commands/build/polyfills/plugin.ts";
 import { createPolyfills, ofPageWorker } from "#commands/build/polyfills/polyfills.ts";
 import { slashed, splitQuery } from "#runtime/native/plugins/compile-parts/module-ids.ts";
 import { importAttributes, importedFileOf } from "#shared/vite/import-attributes.ts";
 import { importOwnVite } from "#shared/vite/own-vite.ts";
 import type { Vite } from "#shared/vite/own-vite.ts";
+import { WORKER_BASE_NAME, workerUrlCode } from "#shared/vite/worker-urls.ts";
 
 /** Where `vscode-web` serves every file of the project, by its path. */
 const SERVED_FILES = "/@file/";
-/** What a bundled module finds that address by, in full: a `blob:` URL has no folder a relative one could start from. */
-const FILES_NAME = "__vscodeSvelteFiles";
 
 interface Range {
   start: number;
@@ -66,7 +66,7 @@ function ownUrls(vite: Vite) {
       }
 
       new vite.Visitor({ MemberExpression: visitMember }).visit(this.parse(code));
-      const own = `(${FILES_NAME} + ${JSON.stringify(encodeURI(slashed(file)))})`;
+      const own = `(${WORKER_BASE_NAME} + ${JSON.stringify(encodeURI(slashed(file)))})`;
       return {
         code: urls.reduceRight((text, { start, end }) => text.slice(0, start) + own + text.slice(end), code),
         map: null
@@ -96,12 +96,30 @@ interface Bundling extends Omit<Asked, "id"> {
 
 /** The worker as one script. */
 async function bundle({ vite, file, root, folder, configFile, aliases, polyfills, record }: Bundling) {
-  const lacked = createPolyfills({
-    root,
-    config: {
-      polyfills
-    }
-  });
+  const lacked = ofPageWorker(
+    createPolyfills({
+      root,
+      config: {
+        polyfills
+      }
+    })
+  );
+
+  /** Those of the worker, and of each that it starts, which is text in its script. */
+  function plugins() {
+    return [
+      recordFiles(record),
+      importAttributes({ isPage: false }),
+      pageWorkers({
+        vite,
+        base: WORKER_BASE_NAME,
+        isNested: true
+      }),
+      ownUrls(vite),
+      scriptPolyfills(lacked)
+    ];
+  }
+
   const built = await vite.build({
     root: folder,
     configFile: configFile ?? false,
@@ -113,12 +131,16 @@ async function bundle({ vite, file, root, folder, configFile, aliases, polyfills
     resolve: {
       alias: [...aliases]
     },
-    plugins: [
-      recordFiles(record),
-      importAttributes({ isPage: false }),
-      ownUrls(vite),
-      scriptPolyfills(ofPageWorker(lacked))
-    ],
+    plugins: plugins(),
+    worker: {
+      format: "es",
+      plugins,
+      rolldownOptions: {
+        output: {
+          codeSplitting: false
+        }
+      }
+    },
     build: {
       write: false,
       minify: false,
@@ -179,14 +201,12 @@ export async function workerModule({ id, ...parts }: Asked) {
   const made = parameters.has("url")
     ? "export default url;"
     : `export default function (options) { return new ${kind}(url, { ...options, type: "module" }); }`;
+  const url = workerUrlCode({
+    base: `new URL("${SERVED_FILES}", import.meta.url).href`,
+    script: JSON.stringify(code)
+  });
   return {
-    code: [
-      `const files = JSON.stringify(new URL("${SERVED_FILES}", import.meta.url).href);`,
-      // On the first line of the script, so its source map holds
-      `const parts = [\`const ${FILES_NAME} = \${files}; \`, ${JSON.stringify(code)}];`,
-      'const url = URL.createObjectURL(new Blob(parts, { type: "text/javascript" }));',
-      made
-    ].join("\n"),
+    code: [`const url = ${url};`, made].join("\n"),
     inputs: [...inputs]
   };
 }

@@ -3,7 +3,7 @@ import { resolveObjectURL } from "node:buffer";
 import { test } from "node:test";
 import type { TestContext } from "node:test";
 
-import { keep, release, renderLoop, workerUrl } from "./keep.ts";
+import { keep, release, renderLoop, startWorker } from "./keep.ts";
 
 /** The globals, where the page's window defines its animation frames. */
 const GLOBALS: Record<string, unknown> = globalThis;
@@ -95,15 +95,24 @@ test("a render loop runs once per frame and takes a swapped frame without a seco
   assert.equal(frames.pending(), 0);
 });
 
-test("a worker of another origin starts from a blob: URL that imports it, one for each module", async context => {
+test("a bundled worker starts from its own blob: URL, and one of another origin from one that imports it", async context => {
+  const started: unknown[][] = [];
   GLOBALS["location"] = { href: "vscode-webview://a-page/index.html" };
+  GLOBALS["Worker"] = class {
+    constructor(...options: unknown[]) {
+      started.push(options);
+    }
+  };
   context.after(() => {
     delete GLOBALS["location"];
+    delete GLOBALS["Worker"];
   });
-  const file = "https://resource.example/out/pages/scene.js";
-  const url = workerUrl(file);
-  assert.match(url, /^blob:/u);
-  assert.equal(await resolveObjectURL(url)?.text(), `import "${file}";\n`);
-  assert.equal(workerUrl(new URL(file)), url);
-  assert.notEqual(workerUrl("https://resource.example/out/pages/other.js"), url);
+
+  const bundled = "blob:vscode-webview://a-page/0123";
+  startWorker(bundled);
+  const file = "https://resource.example/scene.js";
+  startWorker(new URL(file));
+  const [own, imported] = started;
+  assert.deepEqual(own, [bundled, { type: "module" }]);
+  assert.equal(await resolveObjectURL(String(imported?.[0]))?.text(), `import "${file}";\n`);
 });

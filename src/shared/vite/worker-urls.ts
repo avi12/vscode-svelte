@@ -1,5 +1,5 @@
-// Finds the workers a module starts by `new URL("./x.ts", import.meta.url)`, and has each start from the URL of the
-// file its worker is bundled into
+// Finds the workers a module starts by `new URL("./x.ts", import.meta.url)`, and has each start from the `blob:` URL of
+// the script its worker is bundled into
 import type { ESTree } from "vite";
 
 import type { Vite } from "#shared/vite/own-vite.ts";
@@ -10,8 +10,18 @@ const STARTER = "startWorker";
 const CONSTRUCTORS = ["Worker", "SharedWorker"];
 /** Starts the names this adds to a module, which its author would not take. */
 const PREFIX = "__vscodeSvelteWorker";
-/** The name under which the code expects `workerUrl` of the page's runtime. */
-export const WORKER_URL_NAME = `${PREFIX}Url`;
+/**
+ * The name that a worker's script has the address of its files by, since a `blob:` URL has no folder for a relative one
+ * to start from. As long as `import.meta.url`, which a build puts it in place of.
+ */
+export const WORKER_BASE_NAME = "__workerBaseUrl";
+
+/** The code of a worker's URL: of that address and of the script, each as an expression. */
+export function workerUrlCode({ base, script }: { base: string; script: string }) {
+  // On the first line of the script, so its source map holds
+  const parts = `[\`const ${WORKER_BASE_NAME} = \${JSON.stringify(${base})}; \`, ${script}]`;
+  return `/* @__PURE__ */ URL.createObjectURL(/* @__PURE__ */ new Blob(${parts}, { type: "text/javascript" }))`;
+}
 
 /** A replacement of `code.slice(start, end)`. */
 interface Edit {
@@ -75,9 +85,8 @@ interface StartingModule {
 }
 
 /**
- * The code with each such URL replaced by a name, which the caller imports the URL of the worker's file under, and
- * those names by the address of the worker. A constructor gets `workerUrl` of it, as `startWorker` calls that itself,
- * and the type `module`.
+ * The code with each such URL replaced by a name, which the caller imports the `blob:` URL of the bundled worker under,
+ * and those names by the address of the worker. A constructor gets the type `module`, as `startWorker` gives itself.
  */
 export function withWorkerUrls({ vite, code, program }: StartingModule) {
   const starters = startersOf(program);
@@ -112,7 +121,7 @@ export function withWorkerUrls({ vite, code, program }: StartingModule) {
     edits.push({
       start: url.start,
       end: url.end,
-      text: `${WORKER_URL_NAME}(${nameOf(source)})${options ? "" : ', { type: "module" }'}`
+      text: nameOf(source) + (options ? "" : ', { type: "module" }')
     });
 
     if (options) {

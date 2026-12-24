@@ -846,7 +846,7 @@ real VS Code). What a scene keeps across a hot swap:
 | `keepCanvas(key)`                        | A kept `<canvas>`, so its context (2D, WebGL, WebGPU) outlives remounts                                 |
 | `placeCanvas(canvas)`                    | Attachment that puts the canvas into an element and takes it out on cleanup                             |
 | `renderLoop({ key, frame })`             | One `requestAnimationFrame` loop per key; a swap replaces `frame`. Returns stop, for `$effect`          |
-| `startWorker(url)`                       | A worker of `new URL("./x.worker.ts", import.meta.url)`, started from a `blob:` URL that imports it     |
+| `startWorker(url)`                       | A worker of `new URL("./x.worker.ts", import.meta.url)`, bundled and started from a `blob:` URL         |
 
 Types: `Keeping<T>` (what `keep` takes), `Looping` (what `renderLoop` takes)
 
@@ -860,6 +860,13 @@ Types: `Keeping<T>` (what `keep` takes), `Looping` (what `renderLoop` takes)
   by attribute (`text`, `json`), top-level `await` and `import.meta.url` work in it, `importScripts` does not. A plugin it
   needs goes in `worker.plugins` of the pages' Vite config. An edit of it swaps the module that starts it; a worker in
   `keep` goes on until `release`
+- A worker is one script that the page starts from its text, dynamic imports included, since a worker's requests for the
+  extension's files reach nothing in VS Code 1.149 and later. What a worker imports with `?url`, and after `build` what
+  it names by `new URL("./model.bin", import.meta.url)`, is therefore in it as a `data:` URL: to `fetch` that, say
+  `csp: { connect: ["data:"] }`. `?init` needs nothing. It cannot load the public files itself: `fetch` them in the page
+  and post them. Set `onmessage` before the first top-level `await`, as no browser keeps the messages that come sooner
+- A `SharedWorker` is one for the page that starts it, however often; two views, or two panels of a page, each have
+  their own. Share through the extension host instead
 - Shaders: `import source from "./a.frag?raw"`; textures, models and `.wasm`: `?url`. The page policy allows
   `'wasm-unsafe-eval'`, `blob:` workers and `blob:` images
 - npm graphics libraries (three and the like) are ordinary page dependencies, served by the dev server and

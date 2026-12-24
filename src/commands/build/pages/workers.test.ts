@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
 import { resolveObjectURL } from "node:buffer";
-import { existsSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { pathToFileURL } from "node:url";
 
 import * as z from "zod";
 
@@ -12,7 +11,6 @@ import { builtPages } from "#testing/build/built-pages.ts";
 /** The globals, where the test puts what a page or a worker has and Node lacks. */
 const GLOBALS: Record<string, unknown> = globalThis;
 const PAGE_URL = "vscode-webview://a-page/index.html";
-const IMPORT = /^import "(?<file>[^"]+)";\n$/u;
 /** A worker with what a copied file could not have: types, imports of source files, text by attribute. */
 const JOB = [
   'import { greeting } from "./greeting.ts";',
@@ -68,21 +66,18 @@ async function workersOf(file: string) {
   return started;
 }
 
-/** The file that a worker's `blob:` URL imports, and what the worker answers. */
-async function jobOf({ url }: Started) {
+/** What a worker answers, run from the text of its `blob:` URL, where it can import no file. */
+async function answersOf({ url }: Started) {
   assert.match(url, /^blob:/u, "a webview refuses a worker of its files' origin");
-  const { file = "" } = IMPORT.exec((await resolveObjectURL(url)?.text()) ?? "")?.groups ?? {};
-  const answers: string[] = [];
+  const script = (await resolveObjectURL(url)?.text()) ?? "";
+  const answers: unknown[] = [];
   GLOBALS["answers"] = answers;
   try {
-    await import(file);
+    await import(`data:text/javascript;base64,${Buffer.from(script).toString("base64")}`);
   } finally {
     delete GLOBALS["answers"];
   }
-  return {
-    file: path.basename(fileURLToPath(file)),
-    answers
-  };
+  return answers;
 }
 
 test("every way to start a worker starts the bundled worker from a blob: URL, as a module", async context => {
@@ -137,24 +132,88 @@ test("every way to start a worker starts the bundled worker from a blob: URL, as
   );
   const [first] = started;
   assert.ok(first);
-  const { file, answers } = await jobOf(first);
-  assert.match(file, /^job-[\w-]+\.js$/u);
-  assert.ok(existsSync(path.join(folder, file)));
-  assert.deepEqual(answers, ["hello # from a note"]);
+  assert.deepEqual(await answersOf(first), ["hello # from a note"]);
   // A shared worker is found by its URL, so each start of one module has the same
   assert.equal(new Set(started.map(({ url }) => url)).size, 1);
 });
 
-test("a worker's own worker starts from a blob: URL too", async context => {
+test("a worker is one script: its dynamic imports, assets and own workers are in it", async context => {
+  const { folder, names } = await builtPages({
+    context,
+    files: {
+      "vite.config.ts":
+        'export default { build: { rollupOptions: { output: { chunkFileNames: "parts/[name].js" } } } };\n',
+      "entrypoints/panel/main.ts": 'const { start } = await import("./late.ts");\nstart();\n',
+      "entrypoints/panel/late.ts": 'import Outer from "./outer.ts?worker";\nexport const start = () => new Outer();\n',
+      "entrypoints/panel/outer.ts": [
+        'import { SHARED } from "./shared.ts";',
+        'import Inner from "./inner.ts?worker";',
+        'const { text } = await import("./part.ts");',
+        'const { protocol } = new URL("./model.bin", import.meta.url);',
+        "globalThis.answers.push(text, SHARED, protocol, import.meta.url);",
+        "globalThis.Worker = class { constructor(url) { globalThis.answers.push(url); } };",
+        "new Inner();",
+        ""
+      ].join("\n"),
+      "entrypoints/panel/shared.ts": 'export const SHARED: string = "shared";\n',
+      "entrypoints/panel/part.ts":
+        'import { SHARED } from "./shared.ts";\nexport const text: string = `late ${SHARED}`;\n',
+      "entrypoints/panel/model.bin": "a model",
+      "entrypoints/panel/inner.ts": 'const text: string = "inner";\nglobalThis.answers.push(text, import.meta.url);\n'
+    }
+  });
+  assert.deepEqual(
+    names.filter(name => /\.(?:js|bin)$/u.test(name)).map(name => name.replace(/-[\da-f]{8}\./u, ".")),
+    ["outer.js", "panel.js"]
+  );
+  // The address of the script that starts it, below which the page's files are
+  const base = pathToFileURL(path.join(folder, "parts/late.js")).href;
+  const [outer] = await workersOf(path.join(folder, "panel.js"));
+  assert.ok(outer);
+  try {
+    const [text, shared, protocol, address, inner] = await answersOf(outer);
+    assert.deepEqual([text, shared, protocol, address], ["late shared", "shared", "data:", base]);
+    const answers = await answersOf({
+      kind: "Worker",
+      url: String(inner),
+      options: {
+        type: "module"
+      }
+    });
+    assert.deepEqual(answers, ["inner", base]);
+  } finally {
+    delete GLOBALS["Worker"];
+  }
+});
+
+test("a page takes no polyfill for what only its worker uses", async context => {
   const { names, read } = await builtPages({
     context,
     files: {
-      "entrypoints/panel/main.ts": 'import Outer from "./outer.ts?worker";\nnew Outer();\n',
-      "entrypoints/panel/outer.ts": 'new Worker(new URL("./inner.ts", import.meta.url));\n',
-      "entrypoints/panel/inner.ts": 'const text: string = "inner";\nglobalThis.postMessage(text);\n'
+      "entrypoints/panel/main.ts": 'import Sums from "./sums.ts?worker";\nnew Sums();\n',
+      "entrypoints/panel/sums.ts": "globalThis.postMessage(Math.sumPrecise([1, 2]));\n"
     }
   });
-  const outer = names.find(name => name.startsWith("outer-")) ?? "";
-  assert.match(read(outer), /createObjectURL[^]*inner-[\w-]+\.js/u);
-  assert.ok(names.some(name => name.startsWith("inner-")));
+  assert.deepEqual(
+    names.filter(name => name.includes("polyfills")),
+    []
+  );
+  assert.match(read(names.find(name => name.startsWith("sums-")) ?? ""), /defineProperty[^]*sumPrecise/u);
+});
+
+test("a worker holds its own source map, which would have no file beside a blob: URL", async context => {
+  const { names, read } = await builtPages({
+    context,
+    files: {
+      "vite.config.ts": "export default { build: { sourcemap: true } };\n",
+      "entrypoints/panel/main.ts": 'import Job from "./job.ts?worker";\nnew Job();\n',
+      "entrypoints/panel/job.ts": "\nconst url: string = import.meta.url;\nglobalThis.postMessage(url);\n"
+    }
+  });
+  const script = read(names.find(name => /^job-.*\.js$/u.test(name)) ?? "");
+  assert.match(script, /sourceMappingURL=data:application\/json/u);
+  assert.deepEqual(
+    names.filter(name => name.endsWith(".map")),
+    ["panel.js.map"]
+  );
 });
