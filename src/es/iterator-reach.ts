@@ -236,8 +236,8 @@ class Reach {
  * code which is not in the bundle, such as another extension's, by a function with a name of its own.
  */
 export function mayHoldIterator(code: string) {
-  const mayMake = MAKER.test(code) && MAKER.test(code.replaceAll(READ_AT_ONCE, ""));
-  if (!mayMake) {
+  const canMakeOne = MAKER.test(code) && MAKER.test(code.replaceAll(READ_AT_ONCE, ""));
+  if (!canMakeOne) {
     return false;
   }
 
