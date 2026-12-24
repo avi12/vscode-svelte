@@ -10,6 +10,7 @@ import { compileFunction } from "node:vm";
 import { loadConfig } from "#commands/load-config.ts";
 import { loaderFor } from "#commands/tasks/loader-options.ts";
 import { startBridge } from "#commands/web-dev/bridge/bridge.ts";
+import { EVERY_ANSWER, EVERY_API } from "#testing/es/every-api.ts";
 
 const MODULES = fileURLToPath(new URL("../../../../node_modules", import.meta.url));
 const PATIENCE_MILLISECONDS = 30_000;
@@ -93,6 +94,13 @@ test("the web loader runs the entrypoints from the bridge and swaps an edit", as
       "  vscode.window.showInformationMessage(`${word} ${text}`); } };",
       ""
     ].join("\n"),
+    "entrypoints/apis.ts": [
+      'import * as vscode from "vscode";',
+      'import { result } from "../utils/every-api.js";',
+      'export default { kind: "extension", activate() { vscode.window.showInformationMessage(result); } };',
+      ""
+    ].join("\n"),
+    "utils/every-api.js": EVERY_API,
     "words/en.ts": 'export const word: string = "one";\n',
     "words/en.txt": "word",
     "tsconfig.json": '{ "compilerOptions": { "paths": { "@/*": ["./*"] } } }',
@@ -144,7 +152,7 @@ test("the web loader runs the entrypoints from the bridge and swaps an edit", as
       async update() {}
     }
   });
-  assert.deepEqual(said.toSorted(), ["first", "one word"], logged.join("\n"));
+  assert.deepEqual(said.toSorted(), [EVERY_ANSWER, "first", "one word"], logged.join("\n"));
 
   function logs() {
     return logged.join("\n");

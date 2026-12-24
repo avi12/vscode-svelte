@@ -4,6 +4,7 @@
 import type { Handles } from "#runtime/live/handles/registry.ts";
 import { createTimers } from "#runtime/live/handles/timers.ts";
 import { timersPreamble } from "#runtime/native/modules/preambles/timers-preamble.ts";
+import { installPolyfills, largeGlobalsPreamble } from "#runtime/native/polyfills/polyfills.ts";
 import { membersOf } from "#runtime/shared/zod/shapes.ts";
 
 import { builtinModule } from "./builtin-modules.ts";
@@ -157,6 +158,7 @@ export function createWebRunner(parts: WebRunnerParts) {
   const evaluated: WeakSet<WebModule> = new WeakSet();
   let versionCount = 0;
   handles?.addExportSource(() => [...modules].map(([id, module]) => [id, module.exports]));
+  installPolyfills();
 
   function timersOf(module: WebModule) {
     versionCount += 1;
@@ -298,7 +300,7 @@ export function createWebRunner(parts: WebRunnerParts) {
         })
       : "";
     await runCode({
-      code: `"use strict";${preamble}${timers}${code}`,
+      code: `"use strict";${preamble}${largeGlobalsPreamble(code)}${timers}${code}`,
       name: id,
       scope: {
         [HOOK.IMPORT]: imported,

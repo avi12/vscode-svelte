@@ -1,4 +1,7 @@
-// Puts the page client ahead of everything in a page, and lets the page's own policy take what the client adds later
+// Puts the page client ahead of everything in a page, after the JavaScript that the page's engine lacks, and lets the
+// page's own policy take what the client adds later
+
+import { pagePolyfills } from "#runtime/native/polyfills/polyfills.ts";
 
 import { pageClient } from "./client.ts";
 import type { Settings } from "./client.ts";
@@ -68,5 +71,5 @@ export function withClient({ html, settings }: { html: string; settings: Setting
     });
     return `${open}${content}${quote}`;
   });
-  return `${doctype}${CLIENT_MARK}${call}</script>${only}${rest}`;
+  return `${doctype}${CLIENT_MARK}${pagePolyfills()}${call}</script>${only}${rest}`;
 }
