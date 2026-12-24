@@ -25,6 +25,30 @@ test("a page's sheets are in the order it imports them, also those that other pa
   assert.match(read("four.css"), /\.own[^]*\.late/u);
 });
 
+test("a page's own sheets stay on both sides of a shared one, whose rules the last of them overrides", async context => {
+  for (const config of ["{}", "{ cssCodeSplit: false }"]) {
+    const { names, read } = await builtPages({
+      context,
+      files: {
+        "vite.config.ts": `export default { build: ${config} };\n`,
+        "entrypoints/one/main.ts": 'import "./first.css";\nimport "../mid.css";\nimport "./last.css";\n',
+        "entrypoints/two/main.ts": 'import "../mid.css";\nimport "./own.css";\nimport "../end.css";\n',
+        "entrypoints/three/main.ts": 'import "../mid.css";\nimport "../end.css";\n',
+        "entrypoints/mid.css": ".mid { padding: 8px }\n",
+        "entrypoints/end.css": ".end { padding: 9px }\n",
+        "entrypoints/one/first.css": ".first { padding: 1px }\n",
+        "entrypoints/one/last.css": ".last { padding: 2px }\n",
+        "entrypoints/two/own.css": ".own { padding: 3px }\n"
+      }
+    });
+    assert.match(read("one.css"), /\.first[^]*\.mid[^]*\.last/u);
+    assert.match(read("two.css"), /\.mid[^]*\.own[^]*\.end/u);
+    for (const name of names.filter(file => file.endsWith(".css"))) {
+      assert.doesNotMatch(read(name), /vscode-svelte-sheet/u);
+    }
+  }
+});
+
 test("a part loaded later does not bring a sheet that the page has again", async context => {
   const { names, read } = await builtPages({
     context,
