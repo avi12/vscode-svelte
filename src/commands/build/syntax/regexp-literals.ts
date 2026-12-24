@@ -124,16 +124,22 @@ export function regexpLiterals({ vite, root }: RegexpLiterals) {
           vite,
           program: ast
         });
+        // A pattern written twice in a file is named once
+        const warnings: Set<string> = new Set();
         for (const { node, syntax } of unknown) {
           const { pattern, flags } = node.regex;
           const call = `new globalThis.RegExp(${JSON.stringify(pattern)}, ${JSON.stringify(flags)})`;
           // Not by its bare name, which a variable around it may have taken. One that nothing reads is left out
           magicString.overwrite(node.start, node.end, `(/* @__PURE__ */ ${call})`);
-          this.warn(
+          warnings.add(
             `${file}: /${pattern}/${flags} has ${syntax}, which the Node of a remote window (WSL, SSH, a container) ` +
               `knows from VS Code ${since}. In an older one it throws where it is used: raise \`engines.vscode\` to ` +
               `^${since}, or write it another way`
           );
+        }
+
+        for (const warning of warnings) {
+          this.warn(warning);
         }
 
         return magicString.hasChanged() ? { code: magicString } : undefined;
