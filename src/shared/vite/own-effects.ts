@@ -13,8 +13,9 @@ const DEPENDENCY = /[\\/]node_modules[\\/]/u;
 /**
  * Keeps what a project imports for its effect alone, such as a polyfill of its own: `import "./polyfill.ts"`.
  * `"sideEffects": false` in its `package.json` would have the bundler drop that import without a word, though the flag
- * speaks to those who install a package, and an extension is installed by nobody. Any other import, and every
- * dependency, is shaken as the flag says.
+ * speaks to those who install a package, and an extension is installed by nobody. The same goes for what it loads by
+ * `import()`, whose module runs then, whether or not its exports are read. Any other import, and every dependency, is
+ * shaken as the flag says.
  */
 export function ownEffects(root: string) {
   function isOwn(id: string) {
@@ -44,7 +45,10 @@ export function ownEffects(root: string) {
       }
     },
     buildEnd() {
-      for (const id of kept) {
+      const loaded = [...this.getModuleIds()].filter(
+        id => isOwn(id) && (this.getModuleInfo(id)?.dynamicImporters.length ?? 0) > 0
+      );
+      for (const id of new Set([...kept, ...loaded])) {
         const module = this.getModuleInfo(id);
         // A stylesheet's says "no-treeshake", which keeps more
         if (module?.moduleSideEffects === false) {

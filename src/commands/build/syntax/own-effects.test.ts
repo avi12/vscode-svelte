@@ -3,6 +3,7 @@ import { rmSync, symlinkSync } from "node:fs";
 import { test } from "node:test";
 
 import { activateInNode, activateInWeb, buildFixture, extensionFixture } from "#testing/build/built-extension.ts";
+import { builtPages } from "#testing/build/built-pages.ts";
 
 const SIDE_EFFECT_FREE = '"sideEffects": false';
 
@@ -68,4 +69,47 @@ test("so does one of an extension folder that is opened by a link", async contex
     value: "kept",
     errors: []
   });
+});
+
+test("a page and a host run what they load by import(), though nothing reads its exports", async context => {
+  const files = {
+    "lib/values.ts": "export const one = 1;\n",
+    // It hands over a function that uses what the module itself declares
+    "lib/late.ts": 'import { one } from "./values.ts";\nglobalThis.fixtureLate(() => one);\nexport {};\n'
+  };
+  const root = extensionFixture({
+    context,
+    manifest: {
+      sideEffects: false
+    },
+    files: {
+      ...files,
+      "entrypoints/main.ts": [
+        "async function activate() {",
+        "  let read = () => 0;",
+        "  globalThis.fixtureLate = given => { read = given; };",
+        '  await import("../lib/late.ts");',
+        "  return read();",
+        "}",
+        'export default { kind: "extension", activate };',
+        ""
+      ].join("\n")
+    }
+  });
+  await buildFixture({ root });
+  for (const run of [activateInNode({ root }), activateInWeb(root)]) {
+    assert.deepEqual(await run, {
+      value: 1,
+      errors: []
+    });
+  }
+
+  const { names, read } = await builtPages({
+    context,
+    files: {
+      ...files,
+      "entrypoints/panel/main.ts": 'await import("../../lib/late.ts");\n'
+    }
+  });
+  assert.match(names.map(read).join("\n"), /fixtureLate/u);
 });
