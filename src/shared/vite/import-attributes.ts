@@ -4,6 +4,8 @@ import { readFileSync } from "node:fs";
 
 import type { Plugin } from "vite";
 
+import { WITH_ATTRIBUTES, wrongAttributesIn } from "./attribute-syntax.ts";
+import { importHostVite } from "./own-vite.ts";
 import { projectFile } from "./project-files.ts";
 
 /** The kinds of module an import can ask for. */
@@ -86,7 +88,8 @@ interface Destination {
  * - `json` is the parsed value, as the default export alone; an import without the attribute keeps its named exports
  * - `css` is a `CSSStyleSheet`, whose relative urls resolve from the file; a page alone has one
  *
- * Any other type stops the build and names the importing module.
+ * Any other type stops the build and names the importing module, as does a name that such a module does not export, and
+ * an `import()` whose attributes are not written in it.
  *
  * @example
  *   plugins: [importAttributes()]
@@ -173,6 +176,25 @@ export function importAttributes({ isPage = true }: Destination = {}) {
         code: SCRIPTS[type](file),
         moduleType: "js"
       };
+    },
+    transform: {
+      // As JavaScript
+      order: "post",
+      filter: {
+        code: WITH_ATTRIBUTES,
+        id: {
+          exclude: /[\\/]node_modules[\\/]/u
+        }
+      },
+      async handler(code, id) {
+        const problem = wrongAttributesIn({
+          vite: await importHostVite(),
+          program: this.parse(code)
+        });
+        if (problem !== undefined) {
+          this.error(`${named(id)} ${problem}`);
+        }
+      }
     }
   } satisfies Plugin;
 }

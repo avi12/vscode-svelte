@@ -181,6 +181,39 @@ test('type "css" is a CSSStyleSheet whose relative urls resolve, in a page alone
   );
 });
 
+test("a name that the value of a file does not export stops the build, and the message names the file", async () => {
+  await assert.rejects(
+    run({ source: 'import { greeting } from "../words.json" with { type: "json" };\nexport { greeting };\n' }),
+    /entries\/entry-\d+\.ts imports \{ greeting \} from "\.\.\/words\.json" with \{ type: "json" \}.*`greeting` from `value`/su
+  );
+  await assert.rejects(
+    run({ source: 'export { greeting as hello } from "../words.json" with { type: "json" };\n' }),
+    /imports \{ greeting \} from "\.\.\/words\.json"/u
+  );
+  const { greeting } = await run({
+    source: 'export { default as greeting } from "../words.json" with { type: "json" };\n'
+  });
+  assert.deepEqual(Object.keys(Object(greeting)), ["greeting", "__proto__"]);
+});
+
+test("an import() whose attributes a build cannot read stops it and says to write them", async () => {
+  for (const options of ["options", "{ with: attributes }", '{ with: { ["type"]: kind } }']) {
+    await assert.rejects(
+      run({
+        source: [
+          'const kind: string = "text";',
+          "const attributes = { type: kind };",
+          "const options = { with: attributes };",
+          `export const text = [kind, attributes, options, import("../query.sql", ${options})];`,
+          ""
+        ].join("\n")
+      }),
+      /entries\/entry-\d+\.ts imports "\.\.\/query\.sql".*write `import\("\.\.\/query\.sql", \{ with: \{ type: "text" \} \}\)`/su,
+      options
+    );
+  }
+});
+
 test("an unknown type and a file of another kind stop the build and name the module", async () => {
   await assert.rejects(
     run({ source: 'import x from "../note.txt" with { type: "nonsense" };\nexport { x };\n' }),

@@ -16,6 +16,7 @@ All notable changes to this project are documented here. The format follows
 
 - After a swap, work still running from the old code (a fetch, a stream, a timer) calls what its imports export now, not the old versions: the old instance's exports are pointed at the new one's
 - `chrome.runtime.onSuspend` fires once, when the extension really stops, and waits up to 1.5 s for listeners that return a promise; a dev hot swap no longer fires it
+- An import with `{ type: "json" }` gives the value as the default export alone, as the standard has it, so `build` refuses `import { version } from "./data.json" with { type: "json" }`: write `import data from` with the attribute, or leave the attribute out
 
 ## [0.0.3]
 
