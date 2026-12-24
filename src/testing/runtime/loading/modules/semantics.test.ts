@@ -103,6 +103,24 @@ export const result = [late(), viaStar];`,
     expected: ["function", 1]
   },
   {
+    title: "modules imported side by side wait for their top-level awaits together, so one may wait for the next",
+    code: `import { order } from "./order.js";
+import { heard } from "./listening.js";
+import "./speaking.js";
+export const result = [heard, ...order];`,
+    files: {
+      "order.js": "export const order = [];\nexport const { promise, resolve } = Promise.withResolvers();",
+      "listening.js": `import { order, promise } from "./order.js";
+order.push("listening");
+export const heard = await promise;
+order.push("heard");`,
+      "speaking.js": `import { order, resolve } from "./order.js";
+order.push("speaking");
+resolve("word");`
+    },
+    expected: ["word", "listening", "speaking", "heard"]
+  },
+  {
     title: "JSON by its attribute is the default export alone, with a __proto__ key as data",
     code: `import * as names from "./data.json" with { type: "json" };
 import byName, { count } from "./data.json";

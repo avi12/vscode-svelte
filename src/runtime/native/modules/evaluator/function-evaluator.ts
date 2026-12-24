@@ -17,6 +17,7 @@ import { createForwarders } from "./versions/forwarders.ts";
 import { createInstanceTracker } from "./versions/instance-tracker.ts";
 import type { Constructor, MigrationReport } from "./versions/instance-tracker.ts";
 import { createModuleRuns } from "./versions/module-runs.ts";
+import { createWaiting, isTellingOfImports, READY_HELPER } from "./versions/waiting.ts";
 
 /** How a host module's code is evaluated. */
 export const ModuleFormat = {
@@ -47,7 +48,8 @@ const HELPERS = [
   "__vite_ssr_exportName__",
   "__vite_ssr_forward__",
   "__vite_ssr_track__",
-  "__vite_ssr_class__"
+  "__vite_ssr_class__",
+  READY_HELPER
 ] as const;
 /** Before a module's code, on its first line, so its lines stay the server's: the body may `await`. */
 export const FUNCTION_PROLOGUE = '"use strict";return (async()=>{';
@@ -59,6 +61,7 @@ type ModuleRecord = Exporter & {
   done: Promise<unknown>;
   /** Whether its code ran to the end. */
   isRun: boolean;
+  waiting: ReturnType<typeof createWaiting>;
 };
 
 type StaticRequest = ImportRequest & {
@@ -66,6 +69,8 @@ type StaticRequest = ImportRequest & {
   names: string[];
   /** The modules whose run waits for it. */
   chain: ReadonlySet<string>;
+  /** Of the importer, when its code says that it has all its imports; otherwise each is waited for to its end. */
+  waiting: ReturnType<typeof createWaiting> | undefined;
 };
 
 /** What the server says of a static import besides its specifier. */
@@ -166,6 +171,7 @@ export function functionEvaluator(parts: EvaluatorParts) {
     }
 
     const current = runs.begin(version);
+    const waiting = createWaiting();
     const helpers = [
       exports,
       meta,
@@ -175,7 +181,8 @@ export function functionEvaluator(parts: EvaluatorParts) {
           names: importedNames,
           attributes,
           chain: inner,
-          version
+          version,
+          waiting: isTellingOfImports(source) ? waiting : undefined
         }),
       (specifier: unknown, options?: ImportCallOptions) =>
         importDynamically({
@@ -204,7 +211,8 @@ export function functionEvaluator(parts: EvaluatorParts) {
           hasPrivate,
           fill
         });
-      }
+      },
+      waiting.ready
     ];
 
     const record: ModuleRecord = {
@@ -212,7 +220,8 @@ export function functionEvaluator(parts: EvaluatorParts) {
       exports,
       absenceOf,
       done: Promise.resolve(),
-      isRun: false
+      isRun: false,
+      waiting
     };
     records.set(version.id, record);
     onExports?.({
@@ -230,26 +239,20 @@ export function functionEvaluator(parts: EvaluatorParts) {
     return record;
   }
 
-  async function importProject({ id, chain }: { id: string; chain: ReadonlySet<string> }) {
+  /** The record of a project module's current version, whose code runs from here on when it had not. */
+  async function startProject({ id, chain }: { id: string; chain: ReadonlySet<string> }) {
     const version = await versionOf(id);
     const known = records.get(id);
-    const record =
-      known?.url === version.url
-        ? known
-        : evaluate({
-            version,
-            chain
-          });
-    // An import cycle answers the exports as they are, which fill in as the module runs, as ES modules' do
-    if (!chain.has(id)) {
-      await record.done;
-    }
-
-    return record;
+    return known?.url === version.url
+      ? known
+      : evaluate({
+          version,
+          chain
+        });
   }
 
   /** What an import that asks for JSON gets of the module that holds it. */
-  async function importStatically({ specifier, names, attributes, chain, version }: StaticRequest) {
+  async function importStatically({ specifier, names, attributes, chain, version, waiting }: StaticRequest) {
     assertSupported({
       attributes,
       specifier,
@@ -274,7 +277,7 @@ export function functionEvaluator(parts: EvaluatorParts) {
       id: specifier,
       attributes
     });
-    const record = await importProject({
+    const record = await startProject({
       id,
       chain
     });
@@ -285,16 +288,23 @@ export function functionEvaluator(parts: EvaluatorParts) {
           exports: record.exports
         })
       : record;
-    // In a cycle, what the module exports is not all there yet
-    if (!chain.has(id)) {
+    // An import cycle answers the exports as they are, which fill in as the module runs, as ES modules' do
+    if (chain.has(id)) {
+      return exporter.exports;
+    }
+
+    const done = record.done.then(() =>
       assertExports({
         names,
         exporter,
         id: specifier,
         importer: version.file
-      });
-    }
-
+      })
+    );
+    await (waiting?.start({
+      done,
+      isOnHold: record.waiting.isOnHold
+    }) ?? done);
     return exporter.exports;
   }
 
@@ -339,10 +349,11 @@ export function functionEvaluator(parts: EvaluatorParts) {
 
   /** The exports of the current version of a project module, run first when it has not. */
   async function importModule(id: string) {
-    const { exports } = await importProject({
+    const { exports, done } = await startProject({
       id,
       chain: new Set()
     });
+    await done;
     return exports;
   }
 
