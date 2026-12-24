@@ -160,6 +160,17 @@ ${activating({ look: "data.a" })}`
       }
     ]
   },
+  commonjs: {
+    title: "an edit of a CommonJS file swaps",
+    steps: [1, 2].map(version => ({
+      files: {
+        "legacy.cjs": `exports.version = ${version};`,
+        "main.ts": `import { version } from "./legacy.cjs";
+${activating({ look: "version" })}`
+      },
+      seen: version
+    }))
+  },
   computed: {
     title: "what a computed import() reached swaps, by any attribute",
     steps: [

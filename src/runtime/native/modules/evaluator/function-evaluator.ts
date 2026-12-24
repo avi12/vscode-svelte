@@ -6,7 +6,7 @@
 import path from "node:path";
 import { compileFunction, constants } from "node:vm";
 
-import { computedSpecifier, requiredUrl, resolveUrl } from "./import-request.ts";
+import { COMMON_JS_EXTENSION, computedSpecifier, requiredUrl, resolveUrl } from "./import-request.ts";
 import type { ResolvePackage } from "./import-request.ts";
 import { assertExports, createNamespace, namesOfPackage } from "./namespace.ts";
 import type { Exporter, Namespace } from "./namespace.ts";
@@ -223,7 +223,13 @@ export function functionEvaluator(parts: EvaluatorParts) {
       id: version.id,
       exports
     });
-    record.done = Promise.resolve(run(...helpers)).then(namespace.complete);
+    record.done = Promise.resolve(run(...helpers)).then(() => {
+      if (path.extname(version.id) === COMMON_JS_EXTENSION) {
+        namespace.exportAll({ ...Object(exports["default"]) });
+      }
+
+      namespace.complete();
+    });
     return record;
   }
 

@@ -8,6 +8,7 @@ import type * as viteTypes from "vite";
 
 import { importFromFolder } from "#runtime/host/import-from-folder.ts";
 
+import { COMMON_JS_EXTENSION } from "./evaluator/import-request.ts";
 import { parsedJson } from "./evaluator/typed-imports.ts";
 
 const BYTE_ORDER_MARK = /^\uFEFF/u;
@@ -65,6 +66,17 @@ function jsonModule({ id, source }: { id: string; source: string }) {
       : []
   );
   return [`const data = JSON.parse(${JSON.stringify(text)});`, "export default data;", ...named].join("\n");
+}
+
+/** A CommonJS file, which Node runs, anew for each version; the evaluator adds its members to the default export. */
+function commonJsModule(id: string) {
+  return [
+    'import { createRequire } from "node:module";',
+    `const require = createRequire(${JSON.stringify(id)});`,
+    `const file = require.resolve(${JSON.stringify(id)});`,
+    "delete require.cache[file];",
+    "export default require(file);"
+  ].join("\n");
 }
 
 /** `?init`: a function that instantiates the module, whose bytes it holds, as a web worker has no file system. */
@@ -135,6 +147,10 @@ export async function compileModule({
       id,
       source
     });
+  }
+
+  if (extension === COMMON_JS_EXTENSION) {
+    return commonJsModule(id);
   }
 
   // A stylesheet imported for its effect does nothing in an extension host

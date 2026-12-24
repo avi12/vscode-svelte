@@ -167,6 +167,17 @@ export const result = [urlOf("./other.js"), urlOf("dual"), import.meta.resolve("
     expected: ["other.js", "module.js", "node:fs", "https://a.b/c"]
   },
   {
+    title: "a CommonJS file exports its members, and `module.exports` as the default",
+    code: `import legacy, { count } from "./legacy.cjs";
+import text from "./legacy.cjs" with { type: "text" };
+const name = "./legacy.cjs";
+export const result = [legacy(), count, (await import(name)).default === legacy, (await import(name)).count, text];`,
+    files: {
+      "legacy.cjs": "module.exports = () => __filename.length > 0; module.exports.count = 1;"
+    },
+    expected: [true, 1, true, 1, "module.exports = () => __filename.length > 0; module.exports.count = 1;"]
+  },
+  {
     title: "a name of a CommonJS package that Node cannot find by reading it is a member of its exports",
     code: `import wrapped, { run } from "wrapped";
 export const result = [run(), run === wrapped.run];`,

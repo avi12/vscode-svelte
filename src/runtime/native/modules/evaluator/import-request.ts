@@ -8,8 +8,10 @@ import { ImportType, withoutQuery } from "./typed-imports.ts";
 import type { ImportAttributes } from "./typed-imports.ts";
 
 const RELATIVE = /^\.\.?\//u;
+/** Of a CommonJS file, whose members are exports besides the default one, `module.exports`. */
+export const COMMON_JS_EXTENSION = ".cjs";
 /** What only Node itself loads, so a computed specifier of one goes to it as it is. */
-const NATIVE_EXTENSIONS = new Set([".cjs", ".node", ".wasm"]);
+const NATIVE_EXTENSIONS = new Set([".node", ".wasm"]);
 
 /** The id by which the server knows a file, its query kept. */
 function idOfUrl(url: string) {
