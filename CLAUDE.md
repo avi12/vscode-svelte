@@ -29,6 +29,9 @@
   doc links, the symbol locator and `SymbolKind`): `bun run gen:mirror` writes the `*.generated.ts` copies, `bun run gen:mirror:check`
   (part of `check`) fails when one differs or the sibling is missing; a fix goes upstream, never into a copy, and a new thing to share
   is a row
+- `src/es/` holds the polyfills and `catalog.ts`, which says what a finished bundle needs; `src/commands/build/polyfills/` adds
+  that to what `build` writes. The runtime of `dev` has no bundler, so `bun run gen:es` writes them as text to
+  `src/runtime/native/polyfills/scripts.generated.ts` (`gen:es:check`, part of `check`, fails on drift): run it after a change there
 - `src/runtime/` is TypeScript that `vscode-dev install` compiles to CommonJS (its contract is at the top of
   `tooling/crates/vscode-dev/src/install/transpile.rs`); it imports through `#runtime/*`
 - `src/runtime/loader.ts` is a bootstrap that only a window reload replaces, so keep logic out of it and in the modules

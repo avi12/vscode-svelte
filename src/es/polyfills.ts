@@ -68,7 +68,8 @@ function signsOfMember({ holder, member }: { holder: string; member: string }) {
 }
 
 const ITERATOR = /\bIterator\b/u;
-const TEMPORAL_CHROME = 144;
+/** The first Chrome with `Temporal`. */
+export const TEMPORAL_CHROME = 144;
 
 /** Every polyfill, in the order that they are installed in. */
 export const POLYFILLS: readonly Polyfill[] = [
