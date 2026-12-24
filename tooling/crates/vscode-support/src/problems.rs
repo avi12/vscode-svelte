@@ -186,7 +186,7 @@ mod tests {
             if let Some(proposal) = map.snapshot.finished.first_mut() {
                 *proposal = Finished {
                     name: "Pipelines".to_owned(),
-                    edition: 2030,
+                    edition: proposal.edition,
                 };
             }
         });

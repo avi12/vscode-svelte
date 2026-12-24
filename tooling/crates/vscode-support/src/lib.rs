@@ -92,11 +92,15 @@ pub fn snapshot_proposals(root: &Path, list: &Path, day: &str) -> Result<()> {
     Ok(write(&root.join(SNAPSHOT_FILE), &format!("{text}\n"))?)
 }
 
+/// How far the repository is above this crate.
+#[cfg(test)]
+const REPOSITORY_DEPTH: usize = 3;
+
 /// The repository these sources are in, whose map and web data the tests read.
 #[cfg(test)]
 fn repository() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .ancestors()
-        .nth(3)
+    let own = Path::new(env!("CARGO_MANIFEST_DIR"));
+    own.ancestors()
+        .nth(REPOSITORY_DEPTH)
         .map_or_default(Path::to_path_buf)
 }
