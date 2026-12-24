@@ -3,6 +3,9 @@
 // versions are asked for as a script
 import { POLL_MILLISECONDS } from "./poll.ts";
 
+/** The tag this bundle runs by, which the page names only until the script first awaits. A build has no document. */
+const RUN_BY = globalThis.document?.currentScript;
+
 /** The name the version file and every run of a script find the registry by. */
 export const PREVIEW_REGISTRY = "vscodeSveltePreview";
 
@@ -101,14 +104,13 @@ export function retire(name: string) {
 
 /** Takes the script that just ran as the running version of `name`, and watches for the next. */
 export function follow({ name, version, dispose }: { name: string; version: string; dispose: unknown }) {
-  const tag = document.currentScript;
-  if (!(tag instanceof HTMLScriptElement)) {
+  if (!(RUN_BY instanceof HTMLScriptElement)) {
     return;
   }
 
   const loader = {
-    src: tag.src,
-    nonce: tag.nonce ?? ""
+    src: RUN_BY.src,
+    nonce: RUN_BY.nonce ?? ""
   };
   const known = registry() ?? createRegistry(loader);
   Object.assign(globalThis, { [PREVIEW_REGISTRY]: known });
