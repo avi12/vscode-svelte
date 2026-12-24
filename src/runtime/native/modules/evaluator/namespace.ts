@@ -1,5 +1,8 @@
 // The exports of one version of a module, which read as an ECMAScript module's namespace object does
 
+/** The server's mark of an installed package's file, followed by its file URL. */
+export const EXTERNAL_PREFIX = "external:";
+
 /** What a module exports, by name; each is read as it is asked for, so a binding stays live. */
 export type Namespace = Record<string, unknown>;
 
@@ -144,4 +147,59 @@ export function assertExports({
       );
     }
   }
+}
+
+/**
+ * What an import of `names` gets of a module that Node loaded. Node finds the names of a CommonJS module by reading it,
+ * and one it cannot find is a member of the default export, as in `build`.
+ * @throws {SyntaxError} When an ES module of a package does not export a name.
+ */
+export function namesOfPackage({
+  namespace,
+  names,
+  attributes,
+  specifier,
+  importer
+}: {
+  namespace: unknown;
+  names: string[];
+  attributes: Readonly<Record<string, unknown>>;
+  specifier: string;
+  importer: string;
+}) {
+  if (!isNamespace(namespace)) {
+    return namespace;
+  }
+
+  const missing = names.filter(name => !(name in namespace));
+  if (missing.length === 0) {
+    return namespace;
+  }
+
+  const hasMembers = "default" in namespace && Object.keys(attributes).length === 0;
+  if (hasMembers) {
+    const members: Namespace = Object.create(namespace);
+    for (const name of missing) {
+      Object.defineProperty(members, name, {
+        get: () => Object(namespace["default"])[name]
+      });
+    }
+    return members;
+  }
+
+  // What a builtin of an older Node lacks is for the importer to check
+  const isOfPackage = specifier.startsWith(EXTERNAL_PREFIX);
+  if (isOfPackage) {
+    assertExports({
+      names: missing,
+      exporter: {
+        exports: namespace,
+        absenceOf: () => Absence.MISSING
+      },
+      id: specifier.slice(EXTERNAL_PREFIX.length),
+      importer
+    });
+  }
+
+  return namespace;
 }

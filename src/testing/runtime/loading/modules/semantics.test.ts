@@ -30,7 +30,16 @@ const PACKAGE = {
   "node_modules/dual/notes.txt": "of the package",
   "node_modules/dual/data.json": `{ "of": "the package" }`,
   "node_modules/dual/module.js": "",
-  "node_modules/dual/common.cjs": ""
+  "node_modules/dual/common.cjs": "",
+  "node_modules/wrapped/package.json": "{}",
+  "node_modules/wrapped/index.js": `(function (root, factory) { module.exports = factory(); })(this, () => ({
+  run: () => "wrapped"
+}));`,
+  "node_modules/named/package.json": JSON.stringify({
+    type: "module",
+    exports: "./index.js"
+  }),
+  "node_modules/named/index.js": "export const present = 1;"
 };
 
 interface Case {
@@ -156,6 +165,12 @@ export const result = [typeof inEval.join, typeof inFunction.join];`,
     code: `const urlOf = specifier => import.meta.resolve(specifier).split("/").at(-1);
 export const result = [urlOf("./other.js"), urlOf("dual"), import.meta.resolve("fs"), import.meta.resolve("https://a.b/c")];`,
     expected: ["other.js", "module.js", "node:fs", "https://a.b/c"]
+  },
+  {
+    title: "a name of a CommonJS package that Node cannot find by reading it is a member of its exports",
+    code: `import wrapped, { run } from "wrapped";
+export const result = [run(), run === wrapped.run];`,
+    expected: ["wrapped", true]
   }
 ];
 
@@ -165,6 +180,11 @@ const FAILURES = [
     title: "a name the module does not export",
     code: `import { absent } from "./names.js";\nexport const result = absent;`,
     message: /"absent" of \S+\/names\.js, which does not export it/u
+  },
+  {
+    title: "a name that a package does not export",
+    code: `import { absent } from "named";\nexport const result = absent;`,
+    message: /"absent" of \S+\/named\/index\.js, which does not export it/u
   },
   {
     title: "a name re-exported that the module does not export",

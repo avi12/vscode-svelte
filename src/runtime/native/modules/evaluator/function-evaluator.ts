@@ -8,7 +8,7 @@ import { compileFunction, constants } from "node:vm";
 
 import { computedSpecifier, requiredUrl, resolveUrl } from "./import-request.ts";
 import type { ResolvePackage } from "./import-request.ts";
-import { assertExports, createNamespace } from "./namespace.ts";
+import { assertExports, createNamespace, namesOfPackage } from "./namespace.ts";
 import type { Exporter, Namespace } from "./namespace.ts";
 import { assertSupported, createJsonExporters, ImportType, sourceIdOf } from "./typed-imports.ts";
 import type { ImportAttributes } from "./typed-imports.ts";
@@ -254,10 +254,16 @@ export function functionEvaluator(parts: EvaluatorParts) {
     });
 
     if (!isProject(specifier)) {
-      return external({
-        specifier,
+      return namesOfPackage({
+        namespace: await external({
+          specifier,
+          attributes,
+          version
+        }),
+        names,
         attributes,
-        version
+        specifier,
+        importer: version.file
       });
     }
 

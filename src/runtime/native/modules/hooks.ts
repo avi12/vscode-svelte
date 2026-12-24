@@ -6,11 +6,9 @@ import { fileURLToPath } from "node:url";
 
 import { VSCODE_SPECIFIER } from "#runtime/native/options.ts";
 
+import { EXTERNAL_PREFIX } from "./evaluator/namespace.ts";
 import type { handleRegistry } from "./tracked/handle-registry.ts";
 import { standInSource } from "./tracked/stand-in.ts";
-
-/** The server's mark of a dependency, followed by its file URL. */
-const EXTERNAL_PREFIX = "external:";
 
 interface HookParts {
   /** What the URLs of this graph's versions hold. */
