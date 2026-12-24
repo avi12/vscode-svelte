@@ -3,10 +3,11 @@ import { Script } from "node:vm";
 
 import type { ESTree } from "vite";
 
+import { LEADING_COMMENTS } from "#shared/vite/comments.ts";
 import type { Vite } from "#shared/vite/own-vite.ts";
 
 /** The directive after nothing but comments. */
-const STRICT_START = /^(?:\s|\/\/[^\n]*\n|\/\*[^]*?\*\/)*["']use strict["']/u;
+const STRICT_START = new RegExp(String.raw`^${LEADING_COMMENTS}["']use strict["']`, "u");
 /** What the parser takes the language from. */
 const MODULE_NAME = "module.cjs";
 /** What Node wraps a CommonJS module in. */
@@ -44,7 +45,7 @@ function namesIn(patterns: readonly (ESTree.Node | null)[]) {
   return names;
 }
 
-/** Whether the code parses, with or without strict mode. */
+/** Whether the code compiles as CommonJS, with or without strict mode. An ES module does not. */
 function isSyntax({ code, isStrict }: { code: string; isStrict: boolean }) {
   try {
     void new Script(`(function (${COMMONJS_NAMES.join(", ")}) { ${isStrict ? '"use strict";' : ""}${code}\n})`);
@@ -142,28 +143,26 @@ export function isSloppyOnly({ vite, code }: { vite: Vite; code: string }) {
     return false;
   }
 
-  const { program, module, errors } = vite.parseSync(MODULE_NAME, code, {
-    sourceType: "commonjs",
-    preserveParens: false
-  });
-  const isCommonJs = errors.length === 0 && !module.hasModuleSyntax;
-  if (!isCommonJs) {
-    return false;
-  }
-
+  // The engine tells so in a fraction of the time that a syntax tree takes, which only CommonJS needs then
   const isStrictSyntax = isSyntax({
     code,
     isStrict: true
   });
-  return isStrictSyntax
-    ? usesSloppyScope({
-        vite,
-        program
-      })
-    : isSyntax({
-        code,
-        isStrict: false
-      });
+  if (!isStrictSyntax) {
+    return isSyntax({
+      code,
+      isStrict: false
+    });
+  }
+
+  const { program } = vite.parseSync(MODULE_NAME, code, {
+    sourceType: "commonjs",
+    preserveParens: false
+  });
+  return usesSloppyScope({
+    vite,
+    program
+  });
 }
 
 /** The modules that code asks for by a literal, each of which a bundler finds only in code of its own. */

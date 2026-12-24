@@ -18,6 +18,20 @@ const DEPENDENCY = [
   ""
 ].join("\n");
 
+test("a module with many comments ahead of its code is judged at once", async () => {
+  const vite = await importHostVite();
+  const comments = "/* eslint-disable */\n".repeat(200);
+  assert.deepEqual(
+    ['"use strict"; undeclared = 1;', "undeclared = 1;", "export const own = 1;"].map(code =>
+      isSloppyOnly({
+        vite,
+        code: comments + code
+      })
+    ),
+    [false, true, false]
+  );
+});
+
 test("the project's code is strict in both host bundles, and a dependency that needs sloppy mode runs", async context => {
   const root = extensionFixture({
     context,

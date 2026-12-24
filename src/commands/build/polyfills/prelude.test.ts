@@ -35,6 +35,20 @@ test("the line that names the interpreter stays first, and strict mode stays on"
   );
   assert.equal(
     prepended({
+      code: '/*! ACME */\n// By hand\n"use strict";run();\n',
+      text: "add();"
+    }),
+    '"use strict";add();\n/*! ACME */\n// By hand\n"use strict";run();\n'
+  );
+  assert.equal(
+    prepended({
+      code: '/* "use strict" */run();\n',
+      text: "add();"
+    }),
+    'add();\n/* "use strict" */run();\n'
+  );
+  assert.equal(
+    prepended({
       code: "run();\n",
       text: "add();"
     }),

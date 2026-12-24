@@ -1,8 +1,13 @@
 // Puts a line ahead of the code of a finished chunk, with its source map still right
 import type { Rolldown } from "vite";
 
+import { LEADING_COMMENTS } from "#shared/vite/comments.ts";
+
 /** What must stay first in a file: the line that names its interpreter, and the directive of strict mode. */
-const HEAD = /^(?<hashbang>#!.*\n)?(?<directive>\s*(?<quote>["'])use strict\k<quote>)?/u;
+const HEAD = new RegExp(
+  String.raw`^(?<hashbang>#!.*\n)?(?:${LEADING_COMMENTS}(?<directive>(?<quote>["'])use strict\k<quote>))?`,
+  "u"
+);
 const INLINE_MAP = /(?<start>\n\/\/# sourceMappingURL=data:application\/json[^,\n]*;base64,)(?<map>[\w+/=]+)\s*$/u;
 
 /** Vite's map of a file as JSON, with each line of the file `lines` further down. */
