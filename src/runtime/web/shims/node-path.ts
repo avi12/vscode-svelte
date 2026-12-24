@@ -158,7 +158,7 @@ export function toNamespacedPath(file: string) {
 
 export { DELIMITER as delimiter, SEPARATOR as sep };
 
-const posix = {
+const members = {
   normalize,
   isAbsolute,
   join,
@@ -172,5 +172,18 @@ const posix = {
   toNamespacedPath,
   sep: SEPARATOR,
   delimiter: DELIMITER
+};
+type Members = typeof members;
+
+/** Node's `path.posix`, which has itself as `posix` too. */
+interface Posix extends Members {
+  posix: Posix;
+}
+
+export const posix: Posix = {
+  ...members,
+  get posix() {
+    return posix;
+  }
 };
 export default posix;

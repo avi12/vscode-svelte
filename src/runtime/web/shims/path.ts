@@ -1,5 +1,8 @@
 // What the runtime asks of `path` in a web worker, where every path is a module id: absolute, with `/`
 
+// What the runtime asks of `path.posix` is of paths from the extension folder
+export { posix } from "./node-path.ts";
+
 /** The path as it is, since the web host has only absolute paths. */
 export function resolve(file: string) {
   return file.replaceAll("\\", "/");

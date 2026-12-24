@@ -10,7 +10,7 @@ const MODULES = {
   },
   path: {
     ...path,
-    default: path
+    default: path.posix
   }
 };
 

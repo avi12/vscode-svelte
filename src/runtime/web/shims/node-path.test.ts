@@ -3,6 +3,7 @@ import path from "node:path";
 import { test } from "node:test";
 
 import * as shim from "./node-path.ts";
+import * as runtimePath from "./path.ts";
 
 const FILES = [
   "",
@@ -55,4 +56,14 @@ test("answers as Node's POSIX path for what a bundle asks", () => {
   );
   assert.equal(shim.sep, "/");
   assert.equal(shim.delimiter, ":");
+});
+
+test("is its own `posix`, as Node's is", () => {
+  assert.equal(shim.posix.join("a", "b"), "a/b");
+  assert.equal(shim.default.posix, shim.posix);
+  assert.equal(shim.posix.posix, shim.posix);
+});
+
+test("the runtime's `path` has a `posix` for paths from the extension folder", () => {
+  assert.equal(runtimePath.posix.basename(runtimePath.posix.dirname("assets/icons/a.svg")), "icons");
 });
