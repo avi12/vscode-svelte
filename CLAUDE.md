@@ -52,6 +52,8 @@ Exemptions live in config with a reason, never as a disable comment:
   - `src/cli.ts`, `src/launch.ts`, `src/register-typescript.ts`, `src/commands/tasks/dev-task.ts`,
     `src/commands/pages/runes/compiler-hook.ts` and `src/testing/runtime/module-globals.ts` turn `house/tree-shaking`
     off: importing one runs it
+  - `src/runtime/native/modules/evaluator/versions/construct-as.ts` turns `house/house-syntax` and `no-restricted-globals`
+    off: only `Reflect.construct` makes an instance for a `new.target` that is another function's
   - `src/testing/runtime/fake-vscode.ts` turns `house/positional-parameters` off: its fake `commands` namespace mirrors VS
     Code's positional `registerCommand(id, callback)` and `executeCommand(id, ...args)`
   - `src/typescript-hook.ts` turns `house/positional-parameters` off: Node's `load(url, context, next)` hook signature
