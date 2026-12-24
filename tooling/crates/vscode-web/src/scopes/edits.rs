@@ -72,6 +72,9 @@ impl Edits {
 mod tests {
     use super::*;
 
+    /// After the third letter.
+    const THIRD_END: u32 = 3;
+
     #[test]
     fn writes_edits_at_one_offset_in_the_order_noted() {
         let mut edits = Edits::default();
@@ -79,7 +82,7 @@ mod tests {
         edits.insert(2, ")");
         edits.insert(1, "(");
         edits.insert(2, "]");
-        edits.replace(2, 3, "-");
+        edits.replace(2, THIRD_END, "-");
         edits.fill(slot, "[".to_owned());
         assert_eq!(edits.apply("abcd"), "a[(b)]-d");
     }

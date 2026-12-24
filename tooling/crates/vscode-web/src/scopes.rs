@@ -192,7 +192,8 @@ impl<'a> Visit<'a> for Finder<'_> {
 
     /// An async generator awaits what it returns.
     fn visit_return_statement(&mut self, it: &ReturnStatement<'a>) {
-        if self.function.is_async_generator && it.argument.is_some() {
+        let is_awaited = self.function.is_async_generator && it.argument.is_some();
+        if is_awaited {
             self.suspension();
         }
         walk::walk_return_statement(self, it);
@@ -239,7 +240,8 @@ impl<'a> Visit<'a> for Finder<'_> {
         let opening = self.edits.reserve(it.span.start);
         self.visit_block_statement(&it.block);
         if let Some(handler) = &it.handler {
-            if self.function.count > before {
+            let is_block_suspending = self.function.count > before;
+            if is_block_suspending {
                 let inside = handler.body.span.start.saturating_add(1);
                 self.edits.insert(inside, restore.as_str());
             }
@@ -277,7 +279,8 @@ impl<'a> Visit<'a> for Finder<'_> {
             &it.left,
             ForStatementLeft::VariableDeclaration(declared) if declared.kind.is_await_using()
         );
-        if !it.r#await && !is_disposing {
+        let is_plain = !it.r#await && !is_disposing;
+        if is_plain {
             walk::walk_for_of_statement(self, it);
             return;
         }
