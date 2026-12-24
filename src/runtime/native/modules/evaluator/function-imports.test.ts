@@ -37,3 +37,14 @@ test("reads a specifier with an escaped quote or a Windows path", () => {
     ['C:/work/a "b".ts']
   );
 });
+
+test("a file is the module its import's attributes make of it, and none for a type that no host module gets", () => {
+  const code = `const __vite_ssr_import_0__ = await __vite_ssr_import__("/p/data.json", {"importedNames":["default"],"attributes":{"type":"json"}});const __vite_ssr_import_1__ = await __vite_ssr_import__("/p/a}\\"b.geojson", {"attributes":{"type":"json"}});const __vite_ssr_import_2__ = await __vite_ssr_import__("/p/notes.txt?text", {"importedNames":["default"]});const __vite_ssr_import_3__ = await __vite_ssr_import__("/p/sheet.css", {"attributes":{"type":"css"}});const __vite_ssr_import_4__ = await __vite_ssr_import__("/p/last.ts");`;
+  assert.deepEqual(
+    functionImportsOf({
+      code,
+      isDynamic: false
+    }),
+    ["/p/data.json", '/p/a}"b.geojson?text', "/p/notes.txt?text", "/p/last.ts"]
+  );
+});

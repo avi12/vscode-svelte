@@ -1,0 +1,298 @@
+// Edits of host modules, through the loader and the real server: what an edit in progress leaves running, and what of
+// the running version goes over to the next one
+import assert from "node:assert/strict";
+import { after, describe, it } from "node:test";
+import { setTimeout } from "node:timers/promises";
+import { isDeepStrictEqual } from "node:util";
+
+import { setUpProject } from "./project.ts";
+import type { Files } from "./project.ts";
+
+const SEEN_GLOBAL = "hostEditsSeen";
+const WAIT_MILLISECONDS = 20_000;
+const POLL_MILLISECONDS = 25;
+
+/** Ends a case's module: `activate` keeps the first version's `made`, and `look` is asked for what it shows. */
+function activating({ made = "undefined", look }: { made?: string; look: string }) {
+  return `
+export function activate(kept) {
+  kept.made ??= ${made};
+  kept.look = () => ${look};
+}
+`;
+}
+
+function panel({ version, look, last = "" }: { version: string; look: string; last?: string }) {
+  return `class Panel {
+  version() { return ${JSON.stringify(version)}; }
+}
+class Wide extends Panel {
+  own() { return "own of " + this.version(); }
+}
+const frozen = () => Object.freeze(new Panel());
+${last}
+${activating({
+  made: "[new Panel(), new Wide(), frozen(), Wide]",
+  look
+})}`;
+}
+
+/** Whose instances each made is, and by which version's methods they answer. */
+const PANEL_LOOK = `[
+  kept.made[0].version(), kept.made[0] instanceof Panel,
+  kept.made[1].own(), kept.made[1] instanceof Wide, kept.made[1] instanceof Panel,
+  kept.made[2].version()
+]`;
+
+interface Step {
+  files: Files;
+  /** What the module shows then. */
+  seen?: unknown;
+  /** What the output says then. */
+  said?: RegExp;
+}
+
+interface Case {
+  title: string;
+  /** The files of the module's folder, at first and as each edit writes them. */
+  steps: Step[];
+}
+const CASES: Record<string, Case> = {
+  missing: {
+    title: "an import of a name that comes with the next save keeps the running version, then runs",
+    steps: [
+      {
+        files: {
+          "names.ts": "export const one = 1;",
+          "main.ts": `import { one } from "./names.ts";${activating({ look: "one" })}`
+        },
+        seen: 1
+      },
+      {
+        files: {
+          "main.ts": `import { one, two } from "./names.ts";${activating({ look: "one + two" })}`
+        },
+        said: /missing.main\.ts imports "two" of \S+missing\/names\.ts, which does not export it/u,
+        seen: 1
+      },
+      {
+        files: {
+          "names.ts": "export const one = 1;\nexport const two = 10;"
+        },
+        seen: 11
+      }
+    ]
+  },
+  first: {
+    title: "a module that fails at first for want of a name starts once the name is there",
+    steps: [
+      {
+        files: {
+          "names.ts": "export const one = 1;",
+          "main.ts": `import { two } from "./names.ts";${activating({ look: "two" })}`
+        },
+        said: /first.main\.ts imports "two" of/u
+      },
+      {
+        files: {
+          "names.ts": "export const two = 2;"
+        },
+        seen: 2
+      }
+    ]
+  },
+  classes: {
+    title: "live instances go with each version, a subclass's too, and with none that did not run through",
+    steps: [
+      {
+        files: {
+          "main.ts": panel({
+            version: "one",
+            look: PANEL_LOOK
+          })
+        },
+        seen: ["one", true, "own of one", true, true, "one"]
+      },
+      {
+        files: {
+          "main.ts": panel({
+            version: "two",
+            look: PANEL_LOOK
+          })
+        },
+        seen: ["two", true, "own of two", true, true, "one"]
+      },
+      {
+        files: {
+          "main.ts": panel({
+            version: "broken",
+            look: PANEL_LOOK,
+            last: `throw new Error("edit in progress");`
+          })
+        },
+        said: /Error: edit in progress/u,
+        seen: ["two", true, "own of two", true, true, "one"]
+      },
+      {
+        files: {
+          "main.ts": panel({
+            version: "three",
+            look: PANEL_LOOK
+          })
+        },
+        seen: ["three", true, "own of three", true, true, "one"]
+      }
+    ]
+  },
+  computed: {
+    title: "what a computed import() reached swaps, by any attribute",
+    steps: [
+      {
+        files: {
+          "data.json": `{ "a": 1 }`,
+          "data.txt": "one",
+          "data.ts": "export const typed: string = 'one';",
+          "main.ts": `const name = "data";
+const { default: data } = await import(\`./\${name}.json\`, { with: { type: "json" } });
+const { default: text } = await import(\`./\${name}.txt\`, { with: { type: "text" } });
+const { typed } = await import(\`./\${name}.ts\`);
+${activating({ look: "[data.a, text, typed]" })}`
+        },
+        seen: [1, "one", "one"]
+      },
+      {
+        files: {
+          "data.json": `{ "a": 2 }`
+        },
+        seen: [2, "one", "one"]
+      },
+      {
+        files: {
+          "data.txt": "two"
+        },
+        seen: [2, "two", "one"]
+      },
+      {
+        files: {
+          "data.ts": "export const typed: string = 'two';"
+        },
+        seen: [2, "two", "two"]
+      }
+    ]
+  },
+  failing: {
+    title: "an import() that fails leaves the module it imports back, which runs, to the load that runs it",
+    steps: [1, 2].map(version => ({
+      files: {
+        "main.ts": `export { activate } from "./panel.ts";
+await new Promise(resolve => setTimeout(resolve, 100));`,
+        "broken.ts": `import { Panel } from "./panel.ts";
+throw new Error("no " + Panel.name);`,
+        "panel.ts": `export class Panel {
+  version() { return ${version}; }
+}
+const name = "broken";
+let failure = "";
+import(\`./\${name}.ts\`).catch(error => { failure = error.message; });
+${activating({
+  made: "new Panel()",
+  look: "[kept.made.version(), kept.made instanceof Panel, failure]"
+})}`
+      },
+      seen: [version, true, "no Panel"]
+    }))
+  },
+  functions: {
+    title: "a call held by an older version reaches the newest function",
+    steps: ["one", "two", "three"].map(version => ({
+      files: {
+        "main.ts": `function describe(first: string) { return "${version} " + first; }
+${activating({
+  made: `() => [describe("a"), describe.length, describe.name]`,
+  look: "kept.made()"
+})}`
+      },
+      seen: [`${version} a`, 1, "describe"]
+    }))
+  }
+};
+
+function entrypoint(name: string) {
+  return `import { activate } from "../lib/${name}/main.ts";
+export default {
+  kind: "extension",
+  activate() {
+    activate((globalThis.${SEEN_GLOBAL} ??= {})["${name}"] ??= {});
+  }
+};
+`;
+}
+
+/** The files as the project has them, in the folder of the case `name`. */
+function placed({ name, files }: { name: string; files: Files }) {
+  return Object.fromEntries(Object.entries(files).map(([file, content]) => [`lib/${name}/${file}`, content]));
+}
+
+async function until({ isDone, describeWait }: { isDone: () => boolean; describeWait: () => string }) {
+  const deadline = performance.now() + WAIT_MILLISECONDS;
+  while (!isDone()) {
+    assert.ok(performance.now() < deadline, describeWait());
+    await setTimeout(POLL_MILLISECONDS);
+  }
+}
+
+describe("edits of host modules", () => {
+  const globals: Record<string, unknown> = globalThis;
+  const { write, output } = setUpProject(
+    Object.assign(
+      {},
+      ...Object.entries(CASES).map(([name, { steps }]) => ({
+        [`entrypoints/${name}.ts`]: entrypoint(name),
+        ...placed({
+          name,
+          files: steps[0]?.files ?? {}
+        })
+      }))
+    )
+  );
+  /** What the newest version that runs shows. */
+  function look(name: string) {
+    const show: unknown = Object(Object(globals[SEEN_GLOBAL])[name]).look;
+    return show instanceof Function ? show() : undefined;
+  }
+
+  function linesSince(count: number) {
+    return output().slice(count).join("\n");
+  }
+
+  after(() => {
+    delete globals[SEEN_GLOBAL];
+  });
+
+  for (const [name, { title, steps }] of Object.entries(CASES)) {
+    it(title, async () => {
+      for (const [index, { files, seen, said }] of steps.entries()) {
+        const lineCount = index === 0 ? 0 : output().length;
+        const isEdit = index > 0;
+        if (isEdit) {
+          write(
+            placed({
+              name,
+              files
+            })
+          );
+        }
+
+        await until({
+          isDone: () => said === undefined || said.test(linesSince(lineCount)),
+          describeWait: () => `step ${index} said:\n${linesSince(lineCount)}`
+        });
+        await until({
+          isDone: () => isDeepStrictEqual(look(name), seen),
+          describeWait: () =>
+            `step ${index} shows ${JSON.stringify(look(name))}, not ${JSON.stringify(seen)}\n${linesSince(lineCount)}`
+        });
+      }
+    });
+  }
+});

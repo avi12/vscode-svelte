@@ -1624,6 +1624,10 @@ never reloads an open page. Vite only builds, and runs the pages' plugins for `v
   entrypoint, so dispose what the old version registered. Not in `dev --web`
 - Host modules import TypeScript, TSX, JavaScript, JSON, assets (their path on disk, as `?url` gives), `?raw`,
   `?inline` and `?init` (WebAssembly). A worker is a `<name>.worker.ts` entrypoint, not `?worker`
+- An import takes `with { type: "text" }` or `with { type: "json" }`, for a file of any extension and in an `import()`
+  too, computed or not; another type is an error that names the importer. The config file takes both as well
+- An import of a name that the module does not export fails in `dev` as in `build`, and keeps the running version until
+  a save brings the name. Import a type with `import type`
 - Node loads dependencies as published and strips no types under `node_modules`, so an installed package that ships
   TypeScript (`vscode-svelte` itself) is compiled from a copy in the temporary folder that a lockfile change refreshes
 - Edits are watched in the extension folder, `vscode-svelte/src` and the linked sibling packages the extension's

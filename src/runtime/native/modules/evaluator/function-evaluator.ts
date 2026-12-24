@@ -6,8 +6,21 @@
 import path from "node:path";
 import { compileFunction, constants } from "node:vm";
 
-import { createInstanceTracker } from "./instance-tracker.ts";
-import type { MigrationReport } from "./instance-tracker.ts";
+import {
+  assertSupported,
+  computedSpecifier,
+  ImportType,
+  isJsonFile,
+  requiredUrl,
+  resolveUrl,
+  sourceIdOf
+} from "./import-request.ts";
+import type { ImportAttributes, ResolvePackage } from "./import-request.ts";
+import { Absence, createNamespace } from "./namespace.ts";
+import type { Namespace } from "./namespace.ts";
+import { createForwarders } from "./versions/forwarders.ts";
+import { createInstanceTracker } from "./versions/instance-tracker.ts";
+import type { MigrationReport } from "./versions/instance-tracker.ts";
 
 /** How a host module's code is evaluated. */
 export const ModuleFormat = {
@@ -45,18 +58,38 @@ export const FUNCTION_PROLOGUE = '"use strict";return (async()=>{';
 /** After a module's code, on a line of its own, so a closing line comment ends before it. */
 export const FUNCTION_EPILOGUE = "\n})();";
 
-type Namespace = Record<string, unknown>;
+/** A module's exports, and what tells why it lacks one. */
+type Exporter = Pick<ReturnType<typeof createNamespace>, "exports" | "absenceOf">;
 
-/** One version of a module's function: when it ran, among the versions, and the function. */
-interface Version {
-  rank: number;
-  fn: (...args: unknown[]) => unknown;
+type ModuleRecord = Exporter & {
+  url: string;
+  done: Promise<unknown>;
+};
+
+type StaticRequest = ImportRequest & {
+  /** The names it takes, `default` among them. */
+  names: string[];
+  /** The modules whose run waits for it. */
+  chain: ReadonlySet<string>;
+};
+
+/** What the server says of a static import besides its specifier. */
+interface ImportMeta {
+  /** The names it takes, `default` among them; none for `import "x"` and `import * as`. */
+  importedNames?: string[];
+  attributes?: ImportAttributes;
 }
 
-interface ModuleRecord {
-  url: string;
-  exports: Namespace;
-  done: Promise<unknown>;
+/** The second argument of an `import()`. */
+interface ImportCallOptions {
+  with?: ImportAttributes;
+}
+
+/** An import that a version of a module makes. */
+interface ImportRequest {
+  specifier: string;
+  version: FunctionVersion;
+  attributes: ImportAttributes;
 }
 
 /** One version of one module, as the graph serves it. */
@@ -75,25 +108,79 @@ interface EvaluatorParts {
    * What a specifier that is not a project file answers: `vscode`, a tracked builtin, a package. Imports natively as
    * if from the version's own file by default, so the loader hooks and Node's resolution treat it as a native module.
    */
-  external?: ((request: { specifier: string; version: FunctionVersion }) => Promise<unknown>) | undefined;
+  external?: ((request: ImportRequest) => Promise<unknown>) | undefined;
+  /** What a module's `import.meta.resolve` answers for a package. */
+  resolvePackage?: ResolvePackage | undefined;
   /** Whether a specifier names a project file. */
   isProject: (specifier: string) => boolean;
   /** Told what a new version of a class did to the live instances of the one before it. */
   onMigrated?: ((report: MigrationReport & { id: string }) => void) | undefined;
+  /** Loads the project module an `import()` reaches, which the code of the importer may not name; its exports. */
+  loadDynamic?: ((parts: { importer: string; id: string }) => Promise<Namespace>) | undefined;
   /** Told the exports of each version as it starts to run, so that what holds them can forward them to a newer one. */
   onExports?: ((parts: { id: string; exports: unknown }) => void) | undefined;
   /** What a version's `import.meta.hot` is; nothing for one that does not use it. */
   hotOf?: ((id: string) => unknown) | undefined;
 }
 
-function moduleNamespace() {
-  const exports: Namespace = Object.create(null);
-  Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
-  return exports;
+/** What an importer that names an export the module does not have is told, as an ES module would be. */
+function assertExports({
+  names,
+  exporter,
+  id,
+  importer
+}: {
+  names: string[];
+  exporter: Exporter;
+  id: string;
+  importer: string;
+}) {
+  for (const name of names) {
+    const absence = exporter.absenceOf(name);
+    if (absence === Absence.AMBIGUOUS) {
+      throw new SyntaxError(
+        `${importer} imports "${name}" of ${id}, where two "export *" give a different one, so it exports neither`
+      );
+    }
+
+    if (absence === Absence.MISSING) {
+      throw new SyntaxError(
+        `${importer} imports "${name}" of ${id}, which does not export it; a type is imported with "import type"`
+      );
+    }
+  }
 }
 
-function isNamespace(value: unknown): value is Namespace {
-  return typeof value === "object" && value !== null;
+function parsedJson({ id, text }: { id: string; text: string }) {
+  try {
+    const value: unknown = JSON.parse(text);
+    return value;
+  } catch (error) {
+    throw new SyntaxError(`${id}: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
+  }
+}
+
+/** What an importer that asks for JSON gets: the value, as the default export alone. */
+function jsonExporter({ id, exports }: { id: string; exports: Namespace }) {
+  const namespace = createNamespace();
+  if (isJsonFile(id)) {
+    namespace.define({
+      name: "default",
+      get: () => exports["default"]
+    });
+  } else {
+    const value = parsedJson({
+      id,
+      text: String(exports["default"])
+    });
+    namespace.define({
+      name: "default",
+      get: () => value
+    });
+  }
+
+  namespace.complete();
+  return namespace;
 }
 
 /**
@@ -105,74 +192,99 @@ function isNamespace(value: unknown): value is Namespace {
  * const exported = await evaluator.importModule("/project/entry.ts");
  */
 export function functionEvaluator(parts: EvaluatorParts) {
-  const { versionOf, takeSource, external = importFrom, isProject, hotOf, onExports, onMigrated } = parts;
+  const { versionOf, takeSource, isProject, hotOf, loadDynamic, onExports, onMigrated } = parts;
+  const { external = importFrom, resolvePackage = requiredUrl } = parts;
   const instances = createInstanceTracker();
+  const forwarders = createForwarders();
   const records: Map<string, ModuleRecord> = new Map();
-  /** What each module function's versions are: the newest that a finished swap has settled, and the one a swap ran. */
-  const forwarders: Map<
-    string,
-    {
-      settled: Version | undefined;
-      pending: Version | undefined;
-      count: number;
-    }
-  > = new Map();
-
-  /**
-   * The line the server puts first for a top-level function, `name = __vite_ssr_forward__("name", name)`: the module's
-   * own calls of the function reach the newest version once a swap is over, even from a closure of an older one still
-   * running. Until then each version calls itself, so the generation being stopped is stopped by its own code and the
-   * one being started starts on its own.
-   */
-  function forward({ id, name, latest }: { id: string; name: string; latest: (...args: unknown[]) => unknown }) {
-    const key = JSON.stringify([id, name]);
-    const entry = forwarders.get(key) ?? {
-      settled: undefined,
-      pending: undefined,
-      count: 0
-    };
-    forwarders.set(key, entry);
-    entry.count += 1;
-    const mine: Version = {
-      rank: entry.count,
-      fn: latest
-    };
-    entry.pending = mine;
-    // A method of an object, whose `this` is the caller's, as the function it stands for gets
-    const holder = {
-      forwarded(...args: unknown[]) {
-        const { settled } = entry;
-        const isSettledNewer = settled !== undefined && settled.rank > mine.rank;
-        const target = isSettledNewer ? settled.fn : mine.fn;
-        return target.apply(this, args);
-      }
-    };
-    Object.defineProperty(holder.forwarded, "name", { value: name });
-    return holder.forwarded;
-  }
-
+  /** What importers that ask for JSON get, by the exports of the module it is read from. */
+  const jsonExporters: WeakMap<Namespace, Exporter> = new WeakMap();
   function evaluate({ version, chain }: { version: FunctionVersion; chain: ReadonlySet<string> }) {
     const source = takeSource(version.url);
     if (source === undefined) {
       throw new Error(`No code for ${version.url}`);
     }
 
-    const exports = moduleNamespace();
+    const namespace = createNamespace();
+    const { exports, absenceOf } = namespace;
     const inner = new Set(chain).add(version.id);
     const meta = {
       url: version.url,
       filename: version.file,
       dirname: path.dirname(version.file),
+      resolve: (specifier: string) =>
+        resolveUrl({
+          specifier,
+          parent: version.url,
+          resolvePackage
+        }),
       hot: hotOf?.(version.id)
     };
-    const run: unknown = compileFunction(source, [...HELPERS], { filename: version.url });
+    const run: unknown = compileFunction(source, [...HELPERS], {
+      filename: version.url,
+      // An `import()` in what the module gives to `eval` or `new Function` is Node's
+      importModuleDynamically: constants.USE_MAIN_CONTEXT_DEFAULT_LOADER
+    });
     if (!(run instanceof Function)) {
       throw new TypeError(`${version.url} did not compile to a function`);
     }
 
+    const helpers = [
+      exports,
+      meta,
+      (specifier: string, { importedNames = [], attributes = {} }: ImportMeta = {}) =>
+        importStatically({
+          specifier,
+          names: importedNames,
+          attributes,
+          chain: inner,
+          version
+        }),
+      (specifier: unknown, options?: ImportCallOptions) =>
+        importDynamically({
+          specifier: String(specifier),
+          attributes: options?.with ?? {},
+          version
+        }),
+      namespace.exportAll,
+      (name: string, get: () => unknown) =>
+        namespace.define({
+          name,
+          get
+        }),
+      (name: string, latest: Parameters<typeof forwarders.forward>[0]["latest"]) =>
+        forwarders.forward({
+          id: version.id,
+          name,
+          latest
+        }),
+      (instance: object, name: string, hasPrivate: boolean) =>
+        instances.track({
+          id: version.id,
+          name,
+          instance,
+          hasPrivate
+        }),
+      (name: string, next: Parameters<typeof instances.replace>[0]["next"]) => {
+        const report = instances.replace({
+          id: version.id,
+          name,
+          next
+        });
+        const isTouched = report.migrated > 0 || report.kept > 0;
+        if (isTouched) {
+          onMigrated?.({
+            ...report,
+            id: version.id
+          });
+        }
+      }
+    ];
+
     const record: ModuleRecord = {
       url: version.url,
       exports,
+      absenceOf,
       done: Promise.resolve()
     };
     records.set(version.id, record);
@@ -180,62 +292,7 @@ export function functionEvaluator(parts: EvaluatorParts) {
       id: version.id,
       exports
     });
-    record.done = Promise.resolve(
-      run(
-        exports,
-        meta,
-        (specifier: string) =>
-          importSpecifier({
-            specifier,
-            chain: inner,
-            version
-          }),
-        (specifier: string) =>
-          importSpecifier({
-            specifier,
-            chain: new Set(),
-            version
-          }),
-        (namespace: unknown) =>
-          exportAll({
-            exports,
-            namespace
-          }),
-        (name: string, getter: () => unknown) =>
-          Object.defineProperty(exports, name, {
-            enumerable: true,
-            configurable: true,
-            get: getter
-          }),
-        (name: string, latest: (...args: unknown[]) => unknown) =>
-          forward({
-            id: version.id,
-            name,
-            latest
-          }),
-        (instance: object, name: string, hasPrivate: boolean) =>
-          instances.track({
-            id: version.id,
-            name,
-            instance,
-            hasPrivate
-          }),
-        (name: string, next: Parameters<typeof instances.replace>[0]["next"]) => {
-          const report = instances.replace({
-            id: version.id,
-            name,
-            next
-          });
-          const isTouched = report.migrated > 0 || report.kept > 0;
-          if (isTouched) {
-            onMigrated?.({
-              ...report,
-              id: version.id
-            });
-          }
-        }
-      )
-    );
+    record.done = Promise.resolve(run(...helpers)).then(namespace.complete);
     return record;
   }
 
@@ -254,57 +311,126 @@ export function functionEvaluator(parts: EvaluatorParts) {
       await record.done;
     }
 
-    return record.exports;
+    return record;
   }
 
-  async function importSpecifier({
-    specifier,
-    chain,
-    version
-  }: {
-    specifier: string;
-    chain: ReadonlySet<string>;
-    version: FunctionVersion;
-  }) {
-    return isProject(specifier)
-      ? importProject({
+  /** What an import that asks for JSON gets of the module that holds it. */
+  function jsonExporterOf({ id, exports }: { id: string; exports: Namespace }) {
+    const known =
+      jsonExporters.get(exports) ??
+      jsonExporter({
+        id,
+        exports
+      });
+    jsonExporters.set(exports, known);
+    return known;
+  }
+
+  async function importStatically({ specifier, names, attributes, chain, version }: StaticRequest) {
+    assertSupported({
+      attributes,
+      specifier,
+      importer: version.file
+    });
+
+    if (!isProject(specifier)) {
+      return external({
+        specifier,
+        attributes,
+        version
+      });
+    }
+
+    const id = sourceIdOf({
+      id: specifier,
+      attributes
+    });
+    const record = await importProject({
+      id,
+      chain
+    });
+    const isJson = attributes["type"] === ImportType.JSON;
+    const exporter = isJson
+      ? jsonExporterOf({
           id: specifier,
-          chain
+          exports: record.exports
         })
-      : external({
-          specifier,
-          version
-        });
+      : record;
+    // In a cycle, what the module exports is not all there yet
+    if (!chain.has(id)) {
+      assertExports({
+        names,
+        exporter,
+        id: specifier,
+        importer: version.file
+      });
+    }
+
+    return exporter.exports;
+  }
+
+  /** `import()`, whose specifier is the server's when the code has it as a literal, and the module's own otherwise. */
+  async function importDynamically({ specifier, attributes, version }: ImportRequest) {
+    assertSupported({
+      attributes,
+      specifier,
+      importer: version.file
+    });
+    const file = computedSpecifier({
+      specifier,
+      attributes,
+      parent: version.url,
+      resolvePackage
+    });
+    if (!isProject(file)) {
+      return external({
+        specifier: file,
+        attributes,
+        version
+      });
+    }
+
+    const id = sourceIdOf({
+      id: file,
+      attributes
+    });
+    const exports = await (loadDynamic?.({
+      importer: version.id,
+      id
+    }) ?? importModule(id));
+    if (attributes["type"] !== ImportType.JSON) {
+      return exports;
+    }
+
+    return jsonExporterOf({
+      id: file,
+      exports
+    }).exports;
+  }
+
+  /** The exports of the current version of a project module, run first when it has not. */
+  async function importModule(id: string) {
+    const { exports } = await importProject({
+      id,
+      chain: new Set()
+    });
+    return exports;
   }
 
   return {
-    /** The exports of the current version of a project module, run first when it has not. */
-    importModule: (id: string) =>
-      importProject({
-        id,
-        chain: new Set()
-      }),
-    /**
-     * The swap is over: the calls of each forwarded function turn over to the version that ran last, or, when the swap
-     * failed, stay with the one that was running.
-     */
-    settle({ isApplied }: { isApplied: boolean }) {
-      for (const entry of forwarders.values()) {
-        if (isApplied && entry.pending) {
-          entry.settled = entry.pending;
-        }
-
-        entry.pending = undefined;
-      }
-    },
+    importModule,
+    /** Whether a version ran through. When it did not, the live instances of its classes are those of the one before. */
+    ran: instances.settle,
+    /** A swap is over: the calls of each forwarded function turn over to the version it ran, unless it failed. */
+    settle: forwarders.settle,
     /** The version of each module that ran last, by id. */
     evaluatedUrls: () => new Map([...records].map(([id, record]) => [id, record.url]))
   };
 }
 
 /** `import()` as if written in the version's file: its URL is the referrer the loader hooks and Node resolve from. */
-function importFrom({ specifier, version }: { specifier: string; version: FunctionVersion }) {
-  const run: unknown = compileFunction("return import(specifier)", ["specifier"], {
+function importFrom({ specifier, attributes, version }: ImportRequest) {
+  const run: unknown = compileFunction("return import(specifier, options)", ["specifier", "options"], {
     filename: version.url,
     importModuleDynamically: constants.USE_MAIN_CONTEXT_DEFAULT_LOADER
   });
@@ -312,21 +438,5 @@ function importFrom({ specifier, version }: { specifier: string; version: Functi
     throw new TypeError(`${version.url} could not import`);
   }
 
-  return Promise.resolve(run(specifier));
-}
-
-function exportAll({ exports, namespace }: { exports: Namespace; namespace: unknown }) {
-  if (!isNamespace(namespace)) {
-    return;
-  }
-
-  for (const name of Object.keys(namespace)) {
-    if (name !== "default" && !(name in exports)) {
-      Object.defineProperty(exports, name, {
-        enumerable: true,
-        configurable: true,
-        get: () => namespace[name]
-      });
-    }
-  }
+  return Promise.resolve(run(specifier, { with: attributes }));
 }

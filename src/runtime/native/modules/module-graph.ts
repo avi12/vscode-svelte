@@ -3,6 +3,7 @@
 // each under its own URL, the file's own with a query, so `import.meta.url` stays right; Node never forgets a URL, so
 // a replaced version stays in memory until the extension host ends
 
+import { createRequire } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -27,6 +28,8 @@ import { handleRegistry } from "./tracked/handle-registry.ts";
 
 /** Marks the URL of a module version; followed by the graph's token and the version's number. */
 const VERSION_QUERY = "?vscode-hot=";
+/** Marks the URL of the module that resolves packages for a version. */
+const RESOLVER_QUERY = "resolver";
 /** The URL scheme of the module that stands for `vscode`. */
 const API_SCHEME = "vscode-hot-api:";
 /** The global by which each graph's module that stands for `vscode` reaches its API. */
@@ -132,6 +135,8 @@ export function createModuleGraph(parts: GraphParts) {
   const unloaded: Map<string, string> = new Map();
   /** The versions part of an import that succeeded. */
   const settled: WeakSet<Version> = new WeakSet();
+  /** The versions that each load in progress fetched. */
+  const loads: Set<Set<Version>> = new Set();
   let versionCount = 0;
 
   apis().set(token, api);
@@ -240,7 +245,7 @@ export function createModuleGraph(parts: GraphParts) {
       versionsOf: `${token}:${id}`,
       url,
       file: known,
-      code: source,
+      code,
       preambleLength: isFunction ? FUNCTION_PROLOGUE.length + lead.length : lead.length
     });
     versions.set(id, version);
@@ -285,6 +290,8 @@ export function createModuleGraph(parts: GraphParts) {
           return source;
         },
         hotOf: id => hot?.contextOf(id),
+        loadDynamic,
+        resolvePackage,
         onMigrated,
         onExports({ id, exports }) {
           const version = versions.get(id);
@@ -294,6 +301,34 @@ export function createModuleGraph(parts: GraphParts) {
         }
       })
     : undefined;
+
+  /**
+   * Asks Node's own `import.meta.resolve` for a package, by a module that stands at the URL of the version that asks:
+   * the exports of a package that `import` gets are not those that `require` does.
+   */
+  function resolvePackage({ specifier, parent }: { specifier: string; parent: string }) {
+    const asker = `${parent}&${RESOLVER_QUERY}`;
+    // Node loads it once, and asks for its code no more
+    unloaded.set(asker, "export const resolve = import.meta.resolve;");
+    const { resolve }: Pick<ImportMeta, "resolve"> = createRequire(parent)(asker);
+    unloaded.delete(asker);
+    return resolve(specifier);
+  }
+
+  /** Imports what an `import()` reaches, and notes who asked: the code of the importer may not name it. */
+  function loadDynamic({ importer, id }: { importer: string; id: string }) {
+    const version = versions.get(importer);
+    const isNoted = version === undefined || version.imports.some(imported => imported.id === id);
+    if (!isNoted) {
+      version.imports.push({
+        id,
+        isDynamic: true
+      });
+      importersOf(id).add(importer);
+    }
+
+    return load(id);
+  }
 
   /**
    * Fetches whatever of a module and its imports is missing: Node's hooks are synchronous, so all of it comes
@@ -317,6 +352,50 @@ export function createModuleGraph(parts: GraphParts) {
         await (imported.isDynamic ? fetching.catch(() => undefined) : fetching);
       })
     );
+  }
+
+  /** Imports the current version of a module, fetching what it needs first. */
+  async function load(id: string) {
+    const tree: Set<Version> = new Set();
+    loads.add(tree);
+    try {
+      await fetchTree({
+        id,
+        tree,
+        visited: new Set()
+      });
+      const { url } = await versionOf(id);
+      const exported = evaluator ? await evaluator.importModule(id) : await import(url);
+      for (const version of tree) {
+        settled.add(version);
+        markRun(version.url);
+        tracked?.ran(version);
+        evaluator?.ran({
+          id: version.id,
+          isApplied: true
+        });
+      }
+      return exported;
+    } catch (error) {
+      // Node remembers that a URL failed, so the next try needs new versions of what never ran
+      for (const version of tree) {
+        const isCurrent = versions.get(version.id) === version;
+        const isNeverRun = isCurrent && !settled.has(version);
+        // One that another load fetched too may be running yet, and that load tells how it went
+        const isShared = [...loads].some(other => other !== tree && other.has(version));
+        if (isNeverRun && !isShared) {
+          invalidate(version.id);
+          tracked?.dropped(version);
+          evaluator?.ran({
+            id: version.id,
+            isApplied: false
+          });
+        }
+      }
+      throw error;
+    } finally {
+      loads.delete(tree);
+    }
   }
 
   const hooks = graphHooks({
@@ -368,11 +447,12 @@ export function createModuleGraph(parts: GraphParts) {
         invalidate(id);
       }
       for (const { id, callbacks } of accepting) {
-        const updated = await this.load(id);
+        const updated = await load(id);
         for (const callback of callbacks) {
           await callback(updated);
         }
       }
+      evaluator?.settle({ isApplied: true });
     },
     /** Takes the code of a command, which spares fetching it. */
     supply(modules: PushedModule[]) {
@@ -382,36 +462,7 @@ export function createModuleGraph(parts: GraphParts) {
     },
     /** Drops the code no import asked for. */
     discardSupplied: () => supplied.clear(),
-    /** Imports the current version of a module, fetching what it needs first. */
-    async load(id: string) {
-      const tree: Set<Version> = new Set();
-      try {
-        await fetchTree({
-          id,
-          tree,
-          visited: new Set()
-        });
-        const { url } = await versionOf(id);
-        const exported = evaluator ? await evaluator.importModule(id) : await import(url);
-        for (const version of tree) {
-          settled.add(version);
-          markRun(version.url);
-          tracked?.ran(version);
-        }
-        return exported;
-      } catch (error) {
-        // Node remembers that a URL failed, so the next try needs new versions of what never ran
-        for (const version of tree) {
-          const isCurrent = versions.get(version.id) === version;
-          const isNeverRun = isCurrent && !settled.has(version);
-          if (isNeverRun) {
-            invalidate(version.id);
-            tracked?.dropped(version);
-          }
-        }
-        throw error;
-      }
-    },
+    load,
     close() {
       apis().delete(token);
       fetches().delete(token);
