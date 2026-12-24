@@ -4,7 +4,7 @@
 // the browser has stays as it is
 import { mayHoldIterator } from "./iterator-reach.ts";
 import type { ImportedGlobal, Polyfill, Realm } from "./polyfills.ts";
-import { IMPORTED_GLOBALS, POLYFILLS } from "./polyfills.ts";
+import { IMPORTED_GLOBALS, POLYFILLS, UNAVAILABLE } from "./polyfills.ts";
 
 export { Realm } from "./polyfills.ts";
 export type { Polyfill } from "./polyfills.ts";
@@ -56,6 +56,26 @@ export function importedGlobalsFor({ engine, realm }: Target) {
       realm
     })
   );
+}
+
+/** The same globals, those of them that finished code of the target names, for a bundler that was told of none. */
+export function importedGlobalsIn({ code, ...target }: Target & { code: string }) {
+  return importedGlobalsFor(target).filter(({ name }) =>
+    new RegExp(String.raw`(?<![\w$."'\x60])${name}\b`, "u").test(code)
+  );
+}
+
+/** What finished code uses that the engine lacks and no polyfill brings. */
+export function unavailableIn({ code, engine }: Omit<Target, "realm"> & { code: string }) {
+  return UNAVAILABLE.filter(({ chrome, signs }) => chrome > engine && signs.every(sign => sign.test(code)));
+}
+
+/** Those of the names, each written as `Iterator.prototype.join`, whose last part the code has. */
+export function namesIn({ names, code }: { names: readonly string[]; code: string }) {
+  return names.filter(name => {
+    const [member = name] = name.split(/\W+/u).filter(Boolean).slice(-1);
+    return new RegExp(String.raw`\b${member}\b`, "u").test(code);
+  });
 }
 
 /** The source of a module that installs the polyfills. It must run before any other code of the bundle. */

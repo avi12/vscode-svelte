@@ -6,7 +6,16 @@ import { bundled } from "#testing/es/bundle.ts";
 import { EVERY_API } from "#testing/es/every-api.ts";
 import { descriptorOf, removeNatives } from "#testing/es/natives.ts";
 
-import { ANY_ENGINE, importedGlobalsFor, installerOf, polyfillsFor, Realm } from "./catalog.ts";
+import {
+  ANY_ENGINE,
+  importedGlobalsFor,
+  importedGlobalsIn,
+  installerOf,
+  namesIn,
+  polyfillsFor,
+  Realm,
+  unavailableIn
+} from "./catalog.ts";
 import { IMPORTED_GLOBALS, POLYFILLS } from "./polyfills.ts";
 
 /** The V8 of a page in VS Code 1.105. */
@@ -247,4 +256,35 @@ test("a page gets Temporal as a global before its code runs", async () => {
   removeNatives(["Temporal", "Date.prototype.toTemporalInstant"]);
   await import(`data:text/javascript,${encodeURIComponent(code)}`);
   assert.equal(descriptorOf("answered")?.value, "12/24/2026");
+});
+
+test("what no polyfill brings is found by the name that the code calls it by", () => {
+  function namesFor(code: string) {
+    return unavailableIn({
+      code,
+      engine: OLDEST_REMOTE
+    }).flatMap(({ names }) =>
+      namesIn({
+        names,
+        code
+      })
+    );
+  }
+
+  assert.deepEqual(namesFor("new Intl.DurationFormat(`en`)"), ["Intl.DurationFormat"]);
+  assert.deepEqual(namesFor("new Intl.Locale(`en`).getWeekInfo()"), ["Intl.Locale.prototype.getWeekInfo"]);
+  assert.deepEqual(namesFor("calendar.getWeekInfo()"), []);
+});
+
+test("a global that is taken by import counts where the code names it, not where a text does", () => {
+  function namesFor(code: string) {
+    return importedGlobalsIn({
+      code,
+      engine: OLDEST_REMOTE,
+      realm: Realm.HOST
+    }).map(({ name }) => name);
+  }
+
+  assert.deepEqual(namesFor("Temporal.Now.instant()"), ["Temporal"]);
+  assert.deepEqual(namesFor("mine.Temporal.Now;`Temporal`"), []);
 });

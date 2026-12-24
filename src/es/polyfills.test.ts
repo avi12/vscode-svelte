@@ -8,7 +8,7 @@ import { bundled } from "#testing/es/bundle.ts";
 import { descriptorOf, removeNatives } from "#testing/es/natives.ts";
 
 import { installerOf } from "./catalog.ts";
-import { IMPORTED_GLOBALS, POLYFILLS, Realm } from "./polyfills.ts";
+import { IMPORTED_GLOBALS, POLYFILLS, Realm, UNAVAILABLE } from "./polyfills.ts";
 
 /** How many parameters the specification gives each function. */
 const LENGTHS: Readonly<Record<string, number>> = {
@@ -106,7 +106,7 @@ test("what the engine has is never replaced", async () => {
   );
 });
 
-for (const { names, chrome } of [...POLYFILLS, ...IMPORTED_GLOBALS]) {
+for (const { names, chrome } of [...POLYFILLS, ...IMPORTED_GLOBALS, ...UNAVAILABLE]) {
   test(`Chrome ${chrome ?? "without a version"} is the first with ${names.join(", ")}`, () => {
     const versions = names.map(chromeOf);
     const isComplete = versions.every(version => version !== undefined);

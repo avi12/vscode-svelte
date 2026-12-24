@@ -48,6 +48,15 @@ export interface ImportedGlobal extends StandIn {
   realm?: Realm;
 }
 
+/** What nothing stands in for. */
+export interface Unavailable {
+  names: readonly string[];
+  /** The first Chrome whose V8 has all of them. */
+  chrome: number;
+  /** What finished code that uses it holds, every one of them. */
+  signs: readonly RegExp[];
+}
+
 function fileOf(module: string) {
   return fileURLToPath(new URL(module, import.meta.url));
 }
@@ -254,5 +263,31 @@ export const IMPORTED_GLOBALS: readonly ImportedGlobal[] = [
     chrome: 135,
     module: fileOf("./numbers/float16-array.ts"),
     size: 11_300
+  }
+];
+
+/** What an engine of a supported VS Code may lack and a bundle cannot bring: each needs the language data of the engine. */
+export const UNAVAILABLE: readonly Unavailable[] = [
+  {
+    names: ["Intl.DurationFormat"],
+    chrome: 129,
+    signs: [/\bDurationFormat\b/u]
+  },
+  {
+    names: [
+      "Intl.Locale.prototype.getCalendars",
+      "Intl.Locale.prototype.getCollations",
+      "Intl.Locale.prototype.getHourCycles",
+      "Intl.Locale.prototype.getNumberingSystems",
+      "Intl.Locale.prototype.getTextInfo",
+      "Intl.Locale.prototype.getTimeZones",
+      "Intl.Locale.prototype.getWeekInfo"
+    ],
+    chrome: 130,
+    signs: [
+      /\bIntl\b/u,
+      /\bLocale\b/u,
+      /\bget(?:Calendars|Collations|HourCycles|NumberingSystems|TextInfo|TimeZones|WeekInfo)\b/u
+    ]
   }
 ];
