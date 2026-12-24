@@ -24,7 +24,10 @@ const HELD = [
   "show(Iterator.from(source).join());",
   "class Rows extends Iterator { next() {} }",
   "show([...(isKey ? read(map.keys()) : [])]);",
-  "import source from './source.js'; show(source.keys());"
+  "import source from './source.js'; show(source.keys());",
+  "class List { *[Symbol.iterator]() { yield 1; } } show(new List()[Symbol.iterator]().join());",
+  "class List { static *rows() { yield 1; } } show(List.rows().join());",
+  "const { keys } = Map.prototype; show(keys.call(map).join());"
 ];
 /** In these every iterator ends where it is made, or there is none. */
 const FREE = [
@@ -44,7 +47,10 @@ const FREE = [
   "async function* pages() { yield 1; }",
   "const { values } = schema; show(values.join(), schema.keys.includes('a'), schema.values);",
   "List.prototype[Symbol.iterator] = start; List.prototype.values = start;",
-  "class List { [Symbol.iterator]() { return start; } values() { return []; } }"
+  "class List { [Symbol.iterator]() { return start; } values() { return []; } }",
+  "class List { *[Symbol.iterator]() { yield 1; } } show([...new List()].join());",
+  "show([...{ *[Symbol.iterator]() { yield 1; } }].join());",
+  "show(`function* values()`, [1].join());"
 ];
 
 for (const code of HELD) {
@@ -55,4 +61,4 @@ for (const code of FREE) {
   test(`no iterator is held: ${code}`, () => assert.equal(mayHoldIterator(code), false));
 }
 
-test("code that does not parse may hold one", () => assert.equal(mayHoldIterator("const = 1"), true));
+test("code that does not parse may hold one", () => assert.equal(mayHoldIterator("const = map.keys()"), true));

@@ -30,6 +30,24 @@ const READING_CLASSES = new Set(["Map", "Set", "WeakMap", "WeakSet"]);
 /** How a method that was read as a value is called on an object after all. */
 const BORROWING = new Set(["apply", "bind", "call"]);
 
+/** The names of {@link SOURCES} as code has them where it is no data: called, borrowed, or read off a prototype. */
+const SOURCE_NAME = "(?:entries|iterate|keys|matchAll|values)";
+const PROTOTYPE = String.raw`\bprototype\s*`;
+/** One of these is in all code that makes an iterator. Most modules have none, and need not be parsed. */
+const MAKER = new RegExp(
+  [
+    String.raw`\bIterator\b`,
+    // Read, not the name of a method that makes an object iterable
+    String.raw`\bSymbol\s*\.\s*(?:iterator|matchAll)\b(?!\s*\]\s*\([^)]*\)\s*\{)`,
+    // A generator, as a function and as a method
+    String.raw`(?<!\basync\s+)\bfunction\s*\*`,
+    String.raw`(?:[{};,]|\*\/|\bstatic\b)\s*\*\s*(?!\[\s*Symbol\s*\.\s*iterator\b)(?:\[|["'\x60]|#?[\w$]+\s*\()`,
+    String.raw`(?<!\bObject\s*\.\s*)\b${SOURCE_NAME}\b["'\x60]?\s*\]?\s*(?:\?\.\s*)?(?:\(|\.\s*(?:apply|bind|call)\b)`,
+    String.raw`${PROTOTYPE}(?:\.|\[\s*["'\x60])\s*${SOURCE_NAME}\b|\}\s*=[^;]*${PROTOTYPE}`
+  ].join("|"),
+  "u"
+);
+
 const SYMBOL = "Symbol";
 const ITERATOR = "Iterator";
 /** Its `keys`, `values` and `entries` give arrays. */
@@ -38,6 +56,13 @@ const MODULE_NAME = "bundle.js";
 
 /** A pattern that puts the properties of an object into variables, new ones or not. */
 type ObjectTarget = ESTree.ObjectAssignmentTarget | ESTree.ObjectPattern;
+
+/** A method, or one part of an object or of an object pattern. */
+interface Keyed {
+  computed: boolean;
+  key: ESTree.Node;
+  value: ESTree.Node | null;
+}
 
 /** The name of a node that is one. */
 function nameOf(node: ESTree.Node) {
@@ -68,8 +93,8 @@ function keyOf({ computed: isComputed, property }: ESTree.MemberExpression) {
   return isComputed ? computedKeyOf(property) : nameOf(property);
 }
 
-/** The key of one part of an object pattern. */
-function keyOfProperty({ computed: isComputed, key }: ESTree.BindingProperty | ESTree.AssignmentTargetProperty) {
+/** The key of a member, as it is written where the member is defined or taken out. */
+function keyOfProperty({ computed: isComputed, key }: Pick<Keyed, "computed" | "key">) {
   return isComputed ? computedKeyOf(key) : nameOf(key);
 }
 
@@ -99,6 +124,8 @@ class Reach {
   readonly #ended = new WeakSet<ESTree.Node>();
   /** The members that are called or written to, so that no method is read as a value there. */
   readonly #calledOrWritten = new WeakSet<ESTree.Node>();
+  /** The methods that make an object iterable: whoever asks one for an iterator by its symbol is seen there. */
+  readonly #iterability = new WeakSet<ESTree.Node>();
   isReached = false;
 
   /** The value of the node is read to its end. */
@@ -141,6 +168,17 @@ class Reach {
         isPrototype
       })
     );
+  }
+
+  /** An object or a class gets a member. */
+  define(member: Keyed) {
+    if (member.value && keyOfProperty(member) === "[iterator]") {
+      this.#iterability.add(member.value);
+    }
+  }
+
+  make(node: ESTree.Function) {
+    this.isReached ||= node.generator && !node.async && !this.#iterability.has(node);
   }
 
   call(node: ESTree.CallExpression) {
@@ -193,6 +231,10 @@ class Reach {
  * code which is not in the bundle, such as another extension's, by a function with a name of its own.
  */
 export function mayHoldIterator(code: string) {
+  if (!MAKER.test(code)) {
+    return false;
+  }
+
   const vite: Vite = createRequire(import.meta.url)("vite");
   const { program, errors } = vite.parseSync(MODULE_NAME, code, {
     sourceType: "unambiguous",
@@ -246,8 +288,12 @@ export function mayHoldIterator(code: string) {
     });
   }
 
-  function visitFunction({ generator: isGenerator, async: isAsync }: ESTree.Function) {
-    reach.isReached ||= isGenerator && !isAsync;
+  function visitFunction(node: ESTree.Function) {
+    reach.make(node);
+  }
+
+  function visitProperty(node: Keyed) {
+    reach.define(node);
   }
 
   function visitIdentifier({ name }: { name: string }) {
@@ -290,8 +336,10 @@ export function mayHoldIterator(code: string) {
     Identifier: visitIdentifier,
     LogicalExpression: visitFallback,
     MemberExpression: visitMember,
+    MethodDefinition: visitProperty,
     NewExpression: visitNew,
     ObjectPattern: visitPattern,
+    Property: visitProperty,
     SpreadElement: visitSpread,
     VariableDeclarator: visitDeclarator
   }).visit(program);
