@@ -1535,6 +1535,7 @@ Not there, as `dev --web` says when it starts:
   is not verified, and only the default profile is covered. Other manifest edits are pending until you reload
 - An import of any Node builtin but `events` and `path` fails with its name, and the running version stays
 - Each dependency is bundled alone, so two that share a third get a copy each
+- A stack trace names the source file but the line of the compiled code, whose source map leads to the source's
 - Debug adapter executables and servers cannot run in a web extension host at all; only inline adapters
 
 `<name>.worker.ts` and `<name>.server.ts` are bundled as one script for a web worker, under `dev --web` or when the
@@ -1721,7 +1722,8 @@ never reloads an open page. Vite only builds, and runs the pages' plugins for `v
 - With `VSCODE_SVELTE_MODULE_FORMAT=native` every replaced module version stays in memory until the extension host ends
 - A top-level function is called through a stand-in that reaches its newest version, so one that calls itself overflows
   the stack at less than half the depth it reaches once built
-- Stack traces of host modules name the source file, line and column, from the source maps in the code
+- Stack traces of host modules name the source file, line and column, from the source maps in the code (under
+  `dev --web`, the line of the compiled code)
 
 ## Video thumbnails (`vscode-svelte/video`)
 

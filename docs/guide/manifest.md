@@ -104,8 +104,9 @@ Keep `test/` out of the package with `.vscodeignore`
 `vscode-svelte submit [-- <vsce arguments>]` builds, then runs `vsce publish --no-dependencies`; authentication is
 `vsce`'s own (`vsce login` or `VSCE_PAT`)
 
-In development, errors from host modules name the source file, line and column. For the built extension, and for
-`vscode:uninstall` scripts and minifying, see [`API.md`](../../API.md#what-build-leaves-to-hostconfigfile)
+In development, errors from host modules name the source file, line and column (under `dev --web`,
+the line of the compiled code). For the built extension, and for `vscode:uninstall` scripts and minifying, see
+[`API.md`](../../API.md#what-build-leaves-to-hostconfigfile)
 
 ### Public API
 

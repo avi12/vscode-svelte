@@ -5,11 +5,10 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { moduleRunnerTransform } from "vite";
 import * as z from "zod/mini";
 
 import type { ScopeService } from "#commands/web-dev/awaits.ts";
-import { keepAttributes } from "#commands/web-dev/import-attributes.ts";
+import { functionBody } from "#commands/web-dev/function-body.ts";
 import type * as runner from "#runtime/native/options.ts";
 import { startPluginSidecar } from "#runtime/native/plugins/link.ts";
 import { ENTRY_FILE, entrySource, serverArguments } from "#runtime/native/server/server-command.ts";
@@ -100,13 +99,12 @@ export async function startHot({ options, log, onEdited, onOutdated, scopes }: H
   return {
     /** A module's code as the body of the function the web runner makes of it. */
     async module(id: string) {
-      const code = keepAttributes(await session.fetchCode(id));
-      const transformed = await moduleRunnerTransform(code, null, id, code);
-      if (!transformed) {
-        throw new Error(`${id} could not be transformed`);
-      }
-
-      return scopes.keepScopeOverAwaits(transformed.code);
+      return scopes.keepScopeOverAwaits(
+        await functionBody({
+          code: await session.fetchCode(id),
+          id
+        })
+      );
     },
     close
   };

@@ -5,6 +5,7 @@ export const WEB_LIMITS = [
   "`chrome.downloads` and `devicePage`: not in a web worker, which has no Downloads folder and cannot listen on a port",
   "A request whose body is a stream or over 8 MiB is not handed to the next version",
   "Each dependency is bundled alone, so two that share a third get a copy each",
+  "A stack trace names the source file but the line of the compiled code, whose source map leads to the source's",
   "A changed worker or server restarts every entrypoint; language servers must be web workers",
   "TypeScript server plugins load into desktop VS Code's tsserver; a browser-hosted VS Code is untested",
   "Debug adapter executables and servers: impossible, as a web extension host starts no process (only inline adapters)",
