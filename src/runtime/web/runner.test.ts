@@ -41,9 +41,7 @@ test("a module's namespace is a module object", async () => {
 });
 
 test("a computed import() asks the bridge which module it names", async () => {
-  const { result, asked } = await run(
-    exporting("(await __vite_ssr_dynamic_import__(`./words/${language}.ts`, { with: { type: 'json' } })).word")
-  );
+  const { result, asked } = await run(exporting("(await __vite_ssr_dynamic_import__(`./words/${language}.ts`)).word"));
   assert.equal(result, "one");
   assert.deepEqual(asked, [`${IMPORTER} ./words/en.ts`]);
 });
@@ -61,6 +59,6 @@ test("an import() that names nothing the host has rejects and says so", async ()
   });
   await assert.rejects(run(exporting("await __vite_ssr_dynamic_import__('./a', { with: { type: 'bytes' } })")), {
     name: "TypeError",
-    message: 'Import attribute "type" with value "bytes" is not supported'
+    message: /entry\.ts imports "\.\/a" with \{ type: "bytes" \}, which is no type of import: use "text" or "json"/u
   });
 });

@@ -114,3 +114,34 @@ export function createNamespace() {
     }
   };
 }
+
+/** A module's exports, and what tells why it lacks one. */
+export type Exporter = Pick<ReturnType<typeof createNamespace>, "exports" | "absenceOf">;
+
+/** What an importer that names an export the module does not have is told, as an ES module would be. */
+export function assertExports({
+  names,
+  exporter,
+  id,
+  importer
+}: {
+  names: string[];
+  exporter: Exporter;
+  id: string;
+  importer: string;
+}) {
+  for (const name of names) {
+    const absence = exporter.absenceOf(name);
+    if (absence === Absence.AMBIGUOUS) {
+      throw new SyntaxError(
+        `${importer} imports "${name}" of ${id}, where two "export *" give a different one, so it exports neither`
+      );
+    }
+
+    if (absence === Absence.MISSING) {
+      throw new SyntaxError(
+        `${importer} imports "${name}" of ${id}, which does not export it; a type is imported with "import type"`
+      );
+    }
+  }
+}

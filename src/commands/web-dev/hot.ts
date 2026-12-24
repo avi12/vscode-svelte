@@ -9,6 +9,7 @@ import { moduleRunnerTransform } from "vite";
 import * as z from "zod/mini";
 
 import type { ScopeService } from "#commands/web-dev/awaits.ts";
+import { keepAttributes } from "#commands/web-dev/import-attributes.ts";
 import type * as runner from "#runtime/native/options.ts";
 import { startPluginSidecar } from "#runtime/native/plugins/link.ts";
 import { ENTRY_FILE, entrySource, serverArguments } from "#runtime/native/server/server-command.ts";
@@ -99,7 +100,7 @@ export async function startHot({ options, log, onEdited, onOutdated, scopes }: H
   return {
     /** A module's code as the body of the function the web runner makes of it. */
     async module(id: string) {
-      const code = await session.fetchCode(id);
+      const code = keepAttributes(await session.fetchCode(id));
       const transformed = await moduleRunnerTransform(code, null, id, code);
       if (!transformed) {
         throw new Error(`${id} could not be transformed`);

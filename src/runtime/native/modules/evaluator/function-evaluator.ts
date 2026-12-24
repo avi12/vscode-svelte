@@ -6,18 +6,12 @@
 import path from "node:path";
 import { compileFunction, constants } from "node:vm";
 
-import {
-  assertSupported,
-  computedSpecifier,
-  ImportType,
-  isJsonFile,
-  requiredUrl,
-  resolveUrl,
-  sourceIdOf
-} from "./import-request.ts";
-import type { ImportAttributes, ResolvePackage } from "./import-request.ts";
-import { Absence, createNamespace } from "./namespace.ts";
-import type { Namespace } from "./namespace.ts";
+import { computedSpecifier, requiredUrl, resolveUrl } from "./import-request.ts";
+import type { ResolvePackage } from "./import-request.ts";
+import { assertExports, createNamespace } from "./namespace.ts";
+import type { Exporter, Namespace } from "./namespace.ts";
+import { assertSupported, createJsonExporters, ImportType, sourceIdOf } from "./typed-imports.ts";
+import type { ImportAttributes } from "./typed-imports.ts";
 import { createForwarders } from "./versions/forwarders.ts";
 import { createInstanceTracker } from "./versions/instance-tracker.ts";
 import type { MigrationReport } from "./versions/instance-tracker.ts";
@@ -57,9 +51,6 @@ const HELPERS = [
 export const FUNCTION_PROLOGUE = '"use strict";return (async()=>{';
 /** After a module's code, on a line of its own, so a closing line comment ends before it. */
 export const FUNCTION_EPILOGUE = "\n})();";
-
-/** A module's exports, and what tells why it lacks one. */
-type Exporter = Pick<ReturnType<typeof createNamespace>, "exports" | "absenceOf">;
 
 type ModuleRecord = Exporter & {
   url: string;
@@ -123,66 +114,6 @@ interface EvaluatorParts {
   hotOf?: ((id: string) => unknown) | undefined;
 }
 
-/** What an importer that names an export the module does not have is told, as an ES module would be. */
-function assertExports({
-  names,
-  exporter,
-  id,
-  importer
-}: {
-  names: string[];
-  exporter: Exporter;
-  id: string;
-  importer: string;
-}) {
-  for (const name of names) {
-    const absence = exporter.absenceOf(name);
-    if (absence === Absence.AMBIGUOUS) {
-      throw new SyntaxError(
-        `${importer} imports "${name}" of ${id}, where two "export *" give a different one, so it exports neither`
-      );
-    }
-
-    if (absence === Absence.MISSING) {
-      throw new SyntaxError(
-        `${importer} imports "${name}" of ${id}, which does not export it; a type is imported with "import type"`
-      );
-    }
-  }
-}
-
-function parsedJson({ id, text }: { id: string; text: string }) {
-  try {
-    const value: unknown = JSON.parse(text);
-    return value;
-  } catch (error) {
-    throw new SyntaxError(`${id}: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
-  }
-}
-
-/** What an importer that asks for JSON gets: the value, as the default export alone. */
-function jsonExporter({ id, exports }: { id: string; exports: Namespace }) {
-  const namespace = createNamespace();
-  if (isJsonFile(id)) {
-    namespace.define({
-      name: "default",
-      get: () => exports["default"]
-    });
-  } else {
-    const value = parsedJson({
-      id,
-      text: String(exports["default"])
-    });
-    namespace.define({
-      name: "default",
-      get: () => value
-    });
-  }
-
-  namespace.complete();
-  return namespace;
-}
-
 /**
  * Runs project modules as functions, one record per module: a newer version replaces the record, so the one before
  * it and everything only it held can be collected.
@@ -198,7 +129,7 @@ export function functionEvaluator(parts: EvaluatorParts) {
   const forwarders = createForwarders();
   const records: Map<string, ModuleRecord> = new Map();
   /** What importers that ask for JSON get, by the exports of the module it is read from. */
-  const jsonExporters: WeakMap<Namespace, Exporter> = new WeakMap();
+  const jsonExporterOf = createJsonExporters();
   function evaluate({ version, chain }: { version: FunctionVersion; chain: ReadonlySet<string> }) {
     const source = takeSource(version.url);
     if (source === undefined) {
@@ -315,17 +246,6 @@ export function functionEvaluator(parts: EvaluatorParts) {
   }
 
   /** What an import that asks for JSON gets of the module that holds it. */
-  function jsonExporterOf({ id, exports }: { id: string; exports: Namespace }) {
-    const known =
-      jsonExporters.get(exports) ??
-      jsonExporter({
-        id,
-        exports
-      });
-    jsonExporters.set(exports, known);
-    return known;
-  }
-
   async function importStatically({ specifier, names, attributes, chain, version }: StaticRequest) {
     assertSupported({
       attributes,

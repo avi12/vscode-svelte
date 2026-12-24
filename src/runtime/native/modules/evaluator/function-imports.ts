@@ -2,8 +2,8 @@
 // calls by then, which a lexer of ECMAScript imports does not see, and the graph needs them to fetch what a module
 // needs and to know who imports whom
 
-import { isSupported, sourceIdOf } from "./import-request.ts";
-import type { ImportAttributes } from "./import-request.ts";
+import { isSupported, sourceIdOf } from "./typed-imports.ts";
+import type { ImportAttributes } from "./typed-imports.ts";
 
 /** A string as the server writes it, with `JSON.stringify`. */
 const TEXT = String.raw`"(?:[^"\\\n]|\\.)*"`;

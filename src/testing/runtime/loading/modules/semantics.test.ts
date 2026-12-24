@@ -179,12 +179,12 @@ const FAILURES = [
   {
     title: "a type that no host module gets",
     code: `import data from "./data.bin" with { type: "bytes" };\nexport const result = data;`,
-    message: /data\.bin with type "bytes"; a host module's import takes type "json" or "text"/u
+    message: /data\.bin" with \{ type: "bytes" \}, which is no type of import: use "text" or "json"/u
   },
   {
     title: "a type that no host module gets, of an import()",
     code: `export const result = await import("./names.js", { with: { type: "css" } });`,
-    message: /names\.js with type "css"; a host module's import takes type "json" or "text"/u
+    message: /names\.js" with \{ type: "css" \}, which gives a CSSStyleSheet: only a page has one/u
   }
 ];
 const FAILURE_FILES = {

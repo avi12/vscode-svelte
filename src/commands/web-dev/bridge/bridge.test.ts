@@ -87,11 +87,12 @@ test("the web loader runs the entrypoints from the bridge and swaps an edit", as
     ].join("\n"),
     "entrypoints/words.ts": [
       'import * as vscode from "vscode";',
+      'import mark from "../words/mark.data" with { type: "json" };',
       'const language: string = ["e", "n"].join("");',
       'export default { kind: "extension", async activate() {',
       "  const { word } = await import(`../words/${language}.ts`);",
       '  const { default: text } = await import(`@/words/${language}.txt`, { with: { type: "text" } });',
-      "  vscode.window.showInformationMessage(`${word} ${text}`); } };",
+      "  vscode.window.showInformationMessage(`${word} ${text}${mark}`); } };",
       ""
     ].join("\n"),
     "entrypoints/apis.ts": [
@@ -103,6 +104,7 @@ test("the web loader runs the entrypoints from the bridge and swaps an edit", as
     "utils/every-api.js": EVERY_API,
     "words/en.ts": 'export const word: string = "one";\n',
     "words/en.txt": "word",
+    "words/mark.data": '"."',
     "tsconfig.json": '{ "compilerOptions": { "paths": { "@/*": ["./*"] } } }',
     "utils/greeting.ts": greetingModule("first")
   };
@@ -152,7 +154,7 @@ test("the web loader runs the entrypoints from the bridge and swaps an edit", as
       async update() {}
     }
   });
-  assert.deepEqual(said.toSorted(), [EVERY_ANSWER, "first", "one word"], logged.join("\n"));
+  assert.deepEqual(said.toSorted(), [EVERY_ANSWER, "first", "one word."], logged.join("\n"));
 
   function logs() {
     return logged.join("\n");
@@ -166,7 +168,7 @@ test("the web loader runs the entrypoints from the bridge and swaps an edit", as
   // The module a computed specifier named swaps as any other
   writeFileSync(path.join(root, "words/en.ts"), 'export const word: string = "two";\n');
   await eventually({
-    isMet: () => said.includes("two word"),
+    isMet: () => said.includes("two word."),
     what: logs
   });
 

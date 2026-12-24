@@ -3,12 +3,20 @@
 
 import type { Handles } from "#runtime/live/handles/registry.ts";
 import { createTimers } from "#runtime/live/handles/timers.ts";
+import { assertExports } from "#runtime/native/modules/evaluator/namespace.ts";
+import {
+  assertSupported,
+  createJsonExporters,
+  ImportType,
+  sourceIdOf
+} from "#runtime/native/modules/evaluator/typed-imports.ts";
+import type { ImportAttributes } from "#runtime/native/modules/evaluator/typed-imports.ts";
 import { timersPreamble } from "#runtime/native/modules/preambles/timers-preamble.ts";
 import { installPolyfills, largeGlobalsPreamble } from "#runtime/native/polyfills/polyfills.ts";
 import { membersOf } from "#runtime/shared/zod/shapes.ts";
 
 import { builtinModule } from "./builtin-modules.ts";
-import { AWAIT_HOOKS } from "./protocol.ts";
+import { ATTRIBUTES_MARK, AWAIT_HOOKS } from "./protocol.ts";
 import type { ComputedImport, DependencyCode } from "./protocol.ts";
 import { pauseScopes, resumeScopes } from "./shims/suspensions.ts";
 
@@ -27,29 +35,30 @@ const HOOK = {
   EXPORT_ALL: "__vite_ssr_exportAll__",
   META: "__vite_ssr_import_meta__"
 } as const;
-/** The kinds of module an `import()` can ask for by its `type` attribute. */
-const ImportType = {
-  TEXT: "text",
-  JSON: "json"
-} as const;
-/** What the server's id of a file's text ends with. */
-const TEXT_QUERY = "?text";
 
 const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
 
 type Exports = Record<string, unknown>;
 
+/** An import that a module makes. */
+interface ImportRequest {
+  specifier: string;
+  attributes: ImportAttributes;
+  /** The names that a declaration takes, `default` among them */
+  names?: string[] | undefined;
+}
+
 /** What a module's `import` declarations and `import()` answer. */
-type Importing = (specifier: string) => Promise<unknown>;
+type Importing = (request: ImportRequest) => Promise<unknown>;
+
+/** What the server says of a declaration besides its specifier. */
+interface ImportMeta {
+  importedNames?: string[];
+}
 
 /** The options `import()` takes. */
 interface ImportOptions {
   with?: ImportAttributes;
-}
-/** The attributes of an import. */
-interface ImportAttributes {
-  /** The kind of module wanted */
-  type?: string;
 }
 
 /** The namespace object of a module, which its code fills. */
@@ -83,19 +92,22 @@ function exportHooks(exports: Exports) {
   };
 }
 
-/**
- * `import()` as code calls it whose specifier the server could not read, so what it asks for is still to be told.
- * @param called - The specifier, then the options
- */
-function dynamicImport(importing: Importing) {
-  return async (...[specifier, options]: [specifier: unknown, options?: ImportOptions]) => {
-    const type = options?.with?.type;
-    const isKnown = type === undefined || Object.values<string>(ImportType).includes(type);
-    if (!isKnown) {
-      throw new TypeError(`Import attribute "type" with value "${type}" is not supported`);
-    }
-
-    return importing(type === ImportType.TEXT ? `${String(specifier)}${TEXT_QUERY}` : String(specifier));
+/** The parameters by which a module imports: as a declaration does, and as `import()`. */
+function importHooks(importing: Importing) {
+  return {
+    async [HOOK.IMPORT](...[written, meta]: [written: string, meta?: ImportMeta]) {
+      const [specifier = "", attributes = "{}"] = written.split(ATTRIBUTES_MARK);
+      return importing({
+        specifier,
+        attributes: JSON.parse(attributes),
+        names: meta?.importedNames
+      });
+    },
+    [HOOK.DYNAMIC_IMPORT]: async (...[specifier, options]: [specifier: unknown, options?: ImportOptions]) =>
+      importing({
+        specifier: String(specifier),
+        attributes: options?.with ?? {}
+      })
   };
 }
 
@@ -156,6 +168,7 @@ export function createWebRunner(parts: WebRunnerParts) {
   const keys: WeakMap<WebModule, string> = new WeakMap();
 
   const evaluated: WeakSet<WebModule> = new WeakSet();
+  const jsonExporterOf = createJsonExporters();
   let versionCount = 0;
   handles?.addExportSource(() => [...modules].map(([id, module]) => [id, module.exports]));
   installPolyfills();
@@ -209,15 +222,11 @@ export function createWebRunner(parts: WebRunnerParts) {
       return answer;
     }
 
-    async function imported(name: string) {
-      return required(name);
-    }
     await runCode({
       code,
       name: url,
       scope: {
-        [HOOK.IMPORT]: imported,
-        [HOOK.DYNAMIC_IMPORT]: dynamicImport(imported),
+        ...importHooks(async ({ specifier }) => required(specifier)),
         ...exportHooks(exports),
         [HOOK.META]: {
           url
@@ -286,12 +295,35 @@ export function createWebRunner(parts: WebRunnerParts) {
     module.code = code;
     const within = new Set(chain).add(id);
 
-    function imported(specifier: string) {
-      return resolve({
+    async function imported({ specifier, attributes, names = [] }: ImportRequest) {
+      assertSupported({
+        attributes,
         specifier,
+        importer: id
+      });
+      const answer = await resolve({
+        specifier: sourceIdOf({
+          id: specifier,
+          attributes
+        }),
         importer: id,
         chain: within
       });
+      if (attributes["type"] !== ImportType.JSON) {
+        return answer;
+      }
+
+      const exporter = jsonExporterOf({
+        id: specifier,
+        exports: membersOf(answer)
+      });
+      assertExports({
+        names,
+        exporter,
+        id: specifier,
+        importer: id
+      });
+      return exporter.exports;
     }
     const timers = handles
       ? timersPreamble({
@@ -303,8 +335,7 @@ export function createWebRunner(parts: WebRunnerParts) {
       code: `"use strict";${preamble}${largeGlobalsPreamble(code)}${timers}${code}`,
       name: id,
       scope: {
-        [HOOK.IMPORT]: imported,
-        [HOOK.DYNAMIC_IMPORT]: dynamicImport(imported),
+        ...importHooks(imported),
         ...exportHooks(exports),
         [HOOK.META]: {
           url: `file:///${id.replace(/^\//u, "")}`

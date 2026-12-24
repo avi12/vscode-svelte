@@ -28,6 +28,9 @@ export const QUERY = Object.freeze({
   IMPORTER: "importer"
 });
 
+/** What stands between the specifier of an import declaration and its attributes as JSON, in a module's code. */
+export const ATTRIBUTES_MARK = "\0with:";
+
 /** The method of a request that sends something; the rest are GETs. */
 export const POST = "POST";
 
