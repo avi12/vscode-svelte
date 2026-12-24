@@ -3,7 +3,8 @@
 
 import type { Handles } from "#runtime/live/handles/registry.ts";
 import { createTimers } from "#runtime/live/handles/timers.ts";
-import { assertExports } from "#runtime/native/modules/evaluator/namespace.ts";
+import { assertExports, createNamespace } from "#runtime/native/modules/evaluator/namespace.ts";
+import type { Exporter } from "#runtime/native/modules/evaluator/namespace.ts";
 import {
   assertSupported,
   createJsonExporters,
@@ -39,8 +40,6 @@ const HOOK = {
 
 const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
 
-type Exports = Record<string, unknown>;
-
 /** An import that a module makes. */
 interface ImportRequest {
   specifier: string;
@@ -62,33 +61,21 @@ interface ImportOptions {
   with?: ImportAttributes;
 }
 
-/** The namespace object of a module, which its code fills. */
-function createExports() {
-  const exports: Exports = Object.create(null);
-  Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
-  return exports;
+/** What an import finds. */
+interface Imported {
+  exports: object;
+  /** Why it lacks a name, of a module whose exports are all known. */
+  absenceOf?: Exporter["absenceOf"];
 }
 
-/** What code that went through `moduleRunnerTransform` fills `exports` with. */
-function exportHooks(exports: Exports) {
-  /** Defines a getter on the module's exports. */
-  function exportName(...[name, read]: [name: string, read: () => unknown]) {
-    Object.defineProperty(exports, name, {
-      enumerable: true,
-      configurable: true,
-      get: read
-    });
-  }
-
-  function exportAll(source: object) {
-    for (const name of Object.keys(source)) {
-      if (name !== "default" && !(name in exports)) {
-        exportName(name, () => membersOf(source)[name]);
-      }
-    }
-  }
+/** The parameters by which a module's code fills its namespace. */
+function exportHooks({ define, exportAll }: ReturnType<typeof createNamespace>) {
   return {
-    [HOOK.EXPORT_NAME]: exportName,
+    [HOOK.EXPORT_NAME]: (...[name, get]: [name: string, get: () => unknown]) =>
+      define({
+        name,
+        get
+      }),
     [HOOK.EXPORT_ALL]: exportAll
   };
 }
@@ -119,7 +106,7 @@ function runCode({ code, scope, name }: { code: string; scope: Record<string, un
 }
 
 /** One version of one module; the swapper reads it as {@link import("../host/module-graph.ts").HostModule}. */
-interface WebModule {
+interface WebModule extends Exporter {
   /** The server's id of it */
   id: string;
   /** The file it was read from */
@@ -130,10 +117,8 @@ interface WebModule {
   importers: Set<string>;
   /** Whether an edit replaced it */
   isStale: boolean;
-  /** What it exports, filled as it runs */
-  exports: Exports;
-  /** Its evaluation */
-  running: Promise<unknown> | undefined;
+  /** Its evaluation, which answers it */
+  running: Promise<WebModule> | undefined;
   /** What it runs, which stands for the source a web worker cannot read */
   code?: string;
 }
@@ -213,7 +198,8 @@ export function createWebRunner(parts: WebRunnerParts) {
 
   async function evaluateDependency(url: string) {
     const { code, isCommonJs } = await fetchDependency(url);
-    const exports = createExports();
+    const namespace = createNamespace();
+    const { exports } = namespace;
     function required(name: string) {
       const answer = provided(name);
       if (!answer) {
@@ -229,7 +215,7 @@ export function createWebRunner(parts: WebRunnerParts) {
       name: url,
       scope: {
         ...importHooks(async ({ specifier }) => required(specifier)),
-        ...exportHooks(exports),
+        ...exportHooks(namespace),
         [HOOK.META]: {
           url
         },
@@ -238,6 +224,7 @@ export function createWebRunner(parts: WebRunnerParts) {
     });
 
     if (!isCommonJs) {
+      namespace.complete();
       return exports;
     }
 
@@ -259,15 +246,15 @@ export function createWebRunner(parts: WebRunnerParts) {
     return known;
   }
 
-  /** What an import of `specifier` by `importer` answers. */
+  /** What an import of `specifier` by `importer` finds. */
   async function resolve({ specifier, importer, chain }: { specifier: string; importer: string; chain: Set<string> }) {
     if (specifier.startsWith(EXTERNAL_PREFIX)) {
-      return dependency(specifier.slice(EXTERNAL_PREFIX.length));
+      return { exports: await dependency(specifier.slice(EXTERNAL_PREFIX.length)) };
     }
 
     const answer = provided(specifier);
     if (answer) {
-      return answer;
+      return { exports: answer };
     }
 
     // The server writes the ids of the specifiers it can read; one that is computed arrives as it is
@@ -285,14 +272,29 @@ export function createWebRunner(parts: WebRunnerParts) {
     }
 
     importersOf(id).add(importer);
-    return load({
+    const { exports, absenceOf } = await load({
       id,
       chain
     });
+    // In a cycle, what the module exports is not all there yet
+    return chain.has(id)
+      ? { exports }
+      : {
+          exports,
+          absenceOf
+        };
   }
 
-  async function evaluate({ module, chain }: { module: WebModule; chain: Set<string> }) {
-    const { id, exports } = module;
+  async function evaluate({
+    module,
+    namespace,
+    chain
+  }: {
+    module: WebModule;
+    namespace: ReturnType<typeof createNamespace>;
+    chain: Set<string>;
+  }) {
+    const { id } = module;
     const code = await fetchModule(id);
     module.code = code;
     const within = new Set(chain).add(id);
@@ -303,7 +305,7 @@ export function createWebRunner(parts: WebRunnerParts) {
         specifier,
         importer: id
       });
-      const answer = await resolve({
+      const found = await resolve({
         specifier: sourceIdOf({
           id: specifier,
           attributes
@@ -311,21 +313,26 @@ export function createWebRunner(parts: WebRunnerParts) {
         importer: id,
         chain: within
       });
-      if (attributes["type"] !== ImportType.JSON) {
-        return answer;
+      const { exports, absenceOf }: Imported =
+        attributes["type"] === ImportType.JSON
+          ? jsonExporterOf({
+              id: specifier,
+              exports: membersOf(found.exports)
+            })
+          : found;
+      if (absenceOf) {
+        assertExports({
+          names,
+          exporter: {
+            exports: membersOf(exports),
+            absenceOf
+          },
+          id: specifier,
+          importer: id
+        });
       }
 
-      const exporter = jsonExporterOf({
-        id: specifier,
-        exports: membersOf(answer)
-      });
-      assertExports({
-        names,
-        exporter,
-        id: specifier,
-        importer: id
-      });
-      return exporter.exports;
+      return exports;
     }
     const timers = handles
       ? timersPreamble({
@@ -338,7 +345,7 @@ export function createWebRunner(parts: WebRunnerParts) {
       name: id,
       scope: {
         ...importHooks(imported),
-        ...exportHooks(exports),
+        ...exportHooks(namespace),
         [HOOK.META]: importMetaOf(id),
         fetch,
         [AWAIT_HOOKS.PAUSE]: pauseScopes,
@@ -346,31 +353,35 @@ export function createWebRunner(parts: WebRunnerParts) {
         [TIMERS]: timersOf(module)
       }
     });
+    namespace.complete();
     evaluated.add(module);
     release(ran.get(id));
     ran.set(id, module);
-    return exports;
+    return module;
   }
 
-  /** The current version of a module, evaluated once. A cycle answers what the module has exported so far. */
+  /** The current version of a module, evaluated once. A cycle answers it as it runs. */
   function load({ id, chain }: { id: string; chain: Set<string> }) {
     const known = modules.get(id);
     if (known?.running && !known.isStale) {
-      return chain.has(id) ? Promise.resolve(known.exports) : known.running;
+      return chain.has(id) ? Promise.resolve(known) : known.running;
     }
 
+    const namespace = createNamespace();
     const module: WebModule = {
       id,
       file: id,
       stackName: id,
       importers: importersOf(id),
       isStale: false,
-      exports: createExports(),
+      exports: namespace.exports,
+      absenceOf: namespace.absenceOf,
       running: undefined
     };
     modules.set(id, module);
     module.running = evaluate({
       module,
+      namespace,
       chain
     }).catch(error => {
       // So the next try fetches it again
@@ -397,10 +408,12 @@ export function createWebRunner(parts: WebRunnerParts) {
         }
       }
     },
-    import: (file: string) =>
-      load({
+    async import(file: string) {
+      const { exports } = await load({
         id: file,
         chain: new Set()
-      })
+      });
+      return exports;
+    }
   };
 }
