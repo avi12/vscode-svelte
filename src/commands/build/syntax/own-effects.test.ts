@@ -14,14 +14,17 @@ test("a bare import of the project's own file keeps its effect, one of a depende
     },
     files: {
       "lib/polyfill.ts": 'Reflect.set(globalThis, "fixtureOwn", "kept");\n',
+      "lib/commented.js": '/* a polyfill */ import /* of our own */ "./later.js";\n',
+      "lib/later.js": 'Reflect.set(globalThis, "fixtureCommented", "kept");\n',
       "node_modules/pure/package.json": `{ "name": "pure", "exports": "./index.js", "type": "module", ${SIDE_EFFECT_FREE} }`,
       "node_modules/pure/index.js": 'globalThis.fixtureDependency = "kept";\n',
       "entrypoints/main.ts": [
         'import "../lib/polyfill.ts";',
+        'import "../lib/commented.js";',
         'import "pure";',
         "export default {",
         '  kind: "extension",',
-        '  activate: () => ["fixtureOwn", "fixtureDependency"].map(name => String(Reflect.get(globalThis, name)))',
+        '  activate: () => ["fixtureOwn", "fixtureCommented", "fixtureDependency"].map(name => String(Reflect.get(globalThis, name)))',
         "};",
         ""
       ].join("\n")
@@ -29,7 +32,7 @@ test("a bare import of the project's own file keeps its effect, one of a depende
   });
   await buildFixture({ root });
   const expected = {
-    value: ["kept", "undefined"],
+    value: ["kept", "kept", "undefined"],
     errors: []
   };
   assert.deepEqual(await activateInNode({ root }), expected);

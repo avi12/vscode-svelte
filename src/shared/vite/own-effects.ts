@@ -1,9 +1,13 @@
 import type { Plugin } from "vite";
 
+import { BLOCK_COMMENT } from "./comments.ts";
 import { isInProject, projectFile } from "./project-files.ts";
 
 /** An import for its effect alone, at the start of a statement; one in a string is no file, or does no harm. */
-const BARE_IMPORT = /(?:^|;)\s*import\s*(?<quote>["'])(?<source>[^"'\n]+)\k<quote>/gmu;
+const BARE_IMPORT = new RegExp(
+  String.raw`(?:^|;)(?:\s|${BLOCK_COMMENT})*import(?:\s|${BLOCK_COMMENT})*(?<quote>["'])(?<source>[^"'\n]+)\k<quote>`,
+  "gmu"
+);
 const DEPENDENCY = /[\\/]node_modules[\\/]/u;
 
 /**
@@ -27,7 +31,7 @@ export function ownEffects(root: string) {
     transform: {
       order: "post",
       filter: {
-        code: /\bimport\s*["']/u
+        code: /\bimport\s*(?:["']|\/\*)/u
       },
       async handler(code, id) {
         for (const { groups } of code.matchAll(BARE_IMPORT)) {
