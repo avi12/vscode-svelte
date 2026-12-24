@@ -57,3 +57,65 @@ function defineBurstTests() {
     assert.equal(stops.length, activations.length - 1);
   });
 }
+
+describe("a class with #private members whose module is edited", defineClassTests);
+
+function defineClassTests() {
+  const { state, edit, output } = setUpLoader();
+
+  /** The entry builds one `Gauge` of the leaf's when it starts. */
+  const entrySource = `import { Gauge, version } from "./leaf.ts";
+const state = Reflect.get(globalThis, "loaderTest");
+export function start() {
+  state.events.push(\`activate \${version}\`);
+  state.gauge = new Gauge();
+  state.events.push(\`gauge \${version}\`);
+}
+export function stop() {
+  state.events.push(\`deactivate \${version}\`);
+}
+`;
+
+  /** One version of the leaf. */
+  function leaf(version: number) {
+    return `export const version = ${version};
+export const throwsOnActivate = false;
+export const throwsOnDeactivate = false;
+export class Gauge {
+  #reading = ${version};
+  read() { return this.#reading; }
+}
+`;
+  }
+
+  it("is replaced by the restart of the entrypoints that import it, and the log says so", async () => {
+    await edit({
+      name: "leaf.ts",
+      content: leaf(1)
+    });
+    await edit({
+      name: "extension.ts",
+      content: entrySource
+    });
+    await waitFor({
+      condition: () => state.events.includes("gauge 1"),
+      description: "the entry on the class"
+    });
+    const first: { read(): number } = Object(state)["gauge"];
+    assert.equal(first.read(), 1);
+    await edit({
+      name: "leaf.ts",
+      content: leaf(2)
+    });
+    await waitFor({
+      condition: () => state.events.includes("gauge 2"),
+      description: "the second generation"
+    });
+    const second: { read(): number } = Object(state)["gauge"];
+    assert.equal(second.read(), 2);
+    assert.ok(
+      output().some(line => line.includes("hold #private members")),
+      output().join("\n")
+    );
+  });
+}
