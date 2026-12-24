@@ -11,18 +11,17 @@
   "license": "Apache-2.0",
   "publisher": "vscode-svelte-examples",
   "type": "module",
-  "sideEffects": false,
   "main": "./out/extension.cjs",
   "scripts": {
     "dev": "cargo build --release --manifest-path ../../tooling/Cargo.toml --target-dir ../../tooling/target && ../../tooling/target/release/vscode-dev",
     "build": "node ./node_modules/vscode-svelte/src/cli.ts build",
     "install:dev": "node ./node_modules/vscode-svelte/src/cli.ts install",
-    "check": "tsc -p tsconfig.json && svelte-check --tsconfig entrypoints/tsconfig.json --fail-on-warnings",
+    "check": "tsc -p tsconfig.json && svelte-check --tsconfig entrypoints/tsconfig.json --fail-on-warnings --diagnostic-sources \"js,svelte\"",
     "package": "node ./node_modules/vscode-svelte/src/cli.ts build && bunx @vscode/vsce package --no-dependencies --skip-license --allow-missing-repository"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
-    "@types/node": "^24.19.4",
+    "@types/node": "^22.20.8",
     "@types/vscode": "~1.105.0",
     "@types/vscode-webview": "^1.57.5",
     "svelte": "^5.61.0",

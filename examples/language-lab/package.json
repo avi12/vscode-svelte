@@ -10,7 +10,6 @@
   "license": "Apache-2.0",
   "publisher": "vscode-svelte-examples",
   "type": "module",
-  "sideEffects": false,
   "main": "./out/extension.cjs",
   "scripts": {
     "build": "node ./node_modules/vscode-svelte/src/cli.ts build",
@@ -20,7 +19,7 @@
     "package": "node ./node_modules/vscode-svelte/src/cli.ts zip -- --skip-license --allow-missing-repository"
   },
   "devDependencies": {
-    "@types/node": "^24.19.4",
+    "@types/node": "^22.20.8",
     "@types/vscode": "~1.105.0",
     "typescript": "^6.0.3",
     "vite": "^8.4.3",

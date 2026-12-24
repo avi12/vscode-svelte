@@ -2,7 +2,7 @@
   "extends": "../tsconfig.base.json",
   "compilerOptions": {
     "lib": ["ESNext"],
-    "types": ["node", "vscode"],
+    "types": ["node", "vscode", "vscode-svelte/es"],
     "paths": { "@/*": ["./*"] }
   },
   "include": ["utils", "entrypoints/*.ts", "entrypoints/*/index.ts", "vscode-svelte.config.ts", "vite.config.ts"]
