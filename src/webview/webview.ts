@@ -177,8 +177,8 @@ export function pageHtml({ webview, extensionUri, page, preview, csp, inset }: P
         "media-src": [cspSource, "data:", "blob:"],
         // A worker starts from a blob: URL that imports its module, the page's resources being another origin
         "worker-src": [cspSource, "blob:"],
-        // A page may `fetch` its public files
-        "connect-src": [cspSource]
+        // A page may `fetch` its public files, and a worker what is in it
+        "connect-src": [cspSource, "data:"]
       },
       csp
     }),
@@ -247,7 +247,7 @@ export function devPageHtml({ origin, page, cspSource, preview, csp, inset }: De
         "frame-src": any["frame-src"],
         "worker-src": [origin, "blob:"],
         // The page's own resources too, as in the build: `fetch(asWebviewUri(...))`
-        "connect-src": [origin, cspSource, ...any["connect-src"]]
+        "connect-src": [origin, cspSource, "data:", ...any["connect-src"]]
       },
       csp: sources.csp
     }),
