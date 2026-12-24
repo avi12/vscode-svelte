@@ -184,7 +184,11 @@ export function pageStylesPlugin(pages: readonly string[]) {
         }
 
         // One file for all pages would be no page's
-        return { build: { cssCodeSplit: true } };
+        return {
+          build: {
+            cssCodeSplit: true
+          }
+        };
       }
     },
     {
