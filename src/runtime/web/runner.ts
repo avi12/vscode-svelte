@@ -16,6 +16,7 @@ import { installPolyfills, largeGlobalsPreamble } from "#runtime/native/polyfill
 import { membersOf } from "#runtime/shared/zod/shapes.ts";
 
 import { builtinModule } from "./builtin-modules.ts";
+import { importMetaOf } from "./import-meta.ts";
 import { ATTRIBUTES_MARK, AWAIT_HOOKS } from "./protocol.ts";
 import type { ComputedImport, DependencyCode } from "./protocol.ts";
 import { pauseScopes, resumeScopes } from "./shims/suspensions.ts";
@@ -337,9 +338,7 @@ export function createWebRunner(parts: WebRunnerParts) {
       scope: {
         ...importHooks(imported),
         ...exportHooks(exports),
-        [HOOK.META]: {
-          url: `file:///${id.replace(/^\//u, "")}`
-        },
+        [HOOK.META]: importMetaOf(id),
         fetch,
         [AWAIT_HOOKS.PAUSE]: pauseScopes,
         [AWAIT_HOOKS.RESUME]: resumeScopes,
