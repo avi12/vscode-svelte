@@ -15,11 +15,12 @@ export function withoutDeferral({ file, source }: { file: string; source: string
 
   const vite: Vite = createRequire(import.meta.url)("vite");
   const { program } = vite.parseSync(file, source);
-  return program.body
-    .filter(statement => statement.type === "ImportDeclaration")
-    .filter(({ phase }) => phase === PHASE)
-    .reduce((code, { start }) => {
-      const at = code.indexOf(PHASE, start);
-      return code.slice(0, at) + " ".repeat(PHASE.length) + code.slice(at + PHASE.length);
-    }, source);
+  let code = source;
+  for (const statement of program.body) {
+    if (statement.type === "ImportDeclaration" && statement.phase === PHASE) {
+      const start = code.indexOf(PHASE, statement.start);
+      code = code.slice(0, start) + " ".repeat(PHASE.length) + code.slice(start + PHASE.length);
+    }
+  }
+  return code;
 }
