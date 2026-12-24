@@ -26,7 +26,7 @@ import {
   viteConfigOf
 } from "./compile-parts/container.ts";
 import type { Vite } from "./compile-parts/container.ts";
-import { digestOf, isFile } from "./compile-parts/file-io.ts";
+import { ABSENT, digestOf, isFile } from "./compile-parts/file-io.ts";
 import { createImportRewriter } from "./compile-parts/import-rewrite.ts";
 import { slashed, splitQuery } from "./compile-parts/module-ids.ts";
 import { isStub } from "./compile-parts/stub-names.ts";
@@ -35,7 +35,18 @@ import type { Compiled } from "./messages.ts";
 import type { SidecarParts } from "./messages.ts";
 import type { HotPayload } from "./messages.ts";
 import { lacksSyntax, olderEnginePlugins } from "./older-engine.ts";
+import { sheetsOf } from "./page-parts/sheet-imports.ts";
+import { createSheetResolver } from "./page-parts/sheet-resolver.ts";
 import { createPageModules, isStylesheet, STYLESHEET } from "./pages.ts";
+
+/** What Vite's watcher calls a change of a file, by the digests before and after it. */
+function eventOf({ before, digest }: { before: string; digest: string }) {
+  if (digest === ABSENT) {
+    return "delete";
+  }
+
+  return before === ABSENT ? "create" : "update";
+}
 
 /** The files the server would run as they are; what else a plugin leaves alone is not its module. */
 const SCRIPT = /\.m?[jt]s$/u;
@@ -94,7 +105,8 @@ export async function createPluginCompiler({
     isPages,
     root
   });
-  const framework = isPages ? [servedByPages(aliases)] : [];
+  const sheetResolver = createSheetResolver();
+  const framework = isPages ? [servedByPages(aliases), sheetResolver.plugin] : [];
   const isOlder = v8Version !== undefined && lacksSyntax(v8Version);
   const lowering = isOlder
     ? await olderEnginePlugins({
@@ -172,7 +184,16 @@ export async function createPluginCompiler({
       seen.set(file, digest);
       const isChanged = before !== undefined && before !== digest;
       if (isChanged) {
-        await container.watchChange(file, { event: "update" });
+        const event = eventOf({
+          before,
+          digest
+        });
+        // The resolvers look anew only for a file that came or went
+        if (event !== "update") {
+          sheetResolver.forget();
+        }
+
+        await container.watchChange(file, { event });
         handled.push(
           await server.hotUpdate({
             file,
@@ -316,7 +337,10 @@ export async function createPluginCompiler({
       // A plugin such as PostCSS's says what it read once it is done, so for a module it could not finish these are the
       // files of its last version, and the one the error is in
       const known = [...(inputsOf.get(moduleId) ?? []), ...(isPlacedError(error) ? [error.id] : [])];
-      for (const file of known.filter(isFile)) {
+      // Nor does it say which file it looked for in vain, whose coming mends the stylesheet
+      const [own = ""] = splitQuery(moduleId);
+      const sheets = STYLESHEET.test(own) && isFile(own) ? sheetsOf(own) : undefined;
+      for (const file of [...known.filter(isFile), ...(sheets?.present ?? []), ...(sheets?.missing ?? [])]) {
         recorded.add(slashed(file));
       }
     }

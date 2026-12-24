@@ -5,7 +5,7 @@ import path from "node:path";
 import { test } from "node:test";
 
 import { viteConfigOf } from "./container.ts";
-import { digestOf, isFile, writeStub } from "./file-io.ts";
+import { ABSENT, digestOf, isFile, writeStub } from "./file-io.ts";
 import { sha256Hex } from "./hash.ts";
 import { applyEdits, editOf } from "./import-edits.ts";
 import { slashed, splitQuery } from "./module-ids.ts";
@@ -90,7 +90,7 @@ test("reads files from disk: whether a path is a file, its digest, and a stub th
   assert.ok(!isFile(folder));
   assert.ok(!isFile("relative.txt"));
   assert.equal(await digestOf(file), sha256Hex("one"));
-  assert.equal(await digestOf(path.join(folder, "missing")), sha256Hex(""));
+  assert.equal(await digestOf(path.join(folder, "missing")), ABSENT);
   const stub = await writeStub({
     stubFolder: folder,
     id: "virtual:x"

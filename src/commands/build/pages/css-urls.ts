@@ -3,6 +3,8 @@ import path from "node:path";
 
 import type { Plugin, Rollup } from "vite";
 
+import { sheetsOf } from "#runtime/native/plugins/page-parts/sheet-imports.ts";
+
 import { fileOfModule, STYLESHEET } from "./stylesheet.ts";
 
 const HAS_MODIFIED_URL = /url\(\s*(?:"[^"\n]+"|'[^'\n]+')\s*[\w-]/iu;
@@ -10,22 +12,6 @@ const HAS_MODIFIED_URL = /url\(\s*(?:"[^"\n]+"|'[^'\n]+')\s*[\w-]/iu;
 const MODIFIED_URL = /(?<=(?<![\w-])url\(\s*(?<quote>["']))(?<address>[^"'\\\n]+)(?=\k<quote>\s*[\w-])/giu;
 /** An address that is no file: a full URL, or an element of the page. */
 const NO_FILE = /^(?:[a-z][a-z\d+.-]*:|\/\/|#)/iu;
-const IMPORTED = /@import\s+(?:url\(\s*)?["']?(?<sheet>[^"')\s;]+)/gu;
-
-/** The files a stylesheet is made of: its own, and those its `@import` rules name, which Vite puts into it. */
-function sheetsOf(file: string) {
-  const seen = new Set([file]);
-  for (const sheet of seen) {
-    for (const { groups } of readFileSync(sheet, "utf8").matchAll(IMPORTED)) {
-      const imported = path.resolve(path.dirname(sheet), groups?.["sheet"] ?? "");
-      if (existsSync(imported)) {
-        seen.add(imported);
-      }
-    }
-  }
-
-  return [...seen];
-}
 
 /** What {@link fileOf} looks up. */
 interface Referred {
@@ -73,7 +59,7 @@ export function modifiedUrls() {
       async handler(code, id) {
         const own = fileOfModule(id);
         // A plugin's virtual stylesheet is no file
-        const sheets = existsSync(own) ? sheetsOf(own) : [];
+        const sheets = existsSync(own) ? sheetsOf(own).present : [];
         const urls = new Map<string, string>();
         for (const { groups } of code.matchAll(MODIFIED_URL)) {
           const url = groups?.["address"] ?? "";

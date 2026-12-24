@@ -17,9 +17,12 @@ export function isFile(file: string) {
   );
 }
 
-/** A digest of a file's contents, or nothing when it cannot be read. */
+/** The digest of a file that is not there, which no contents have. */
+export const ABSENT = "";
+
+/** A digest of a file's contents, or {@link ABSENT} when it cannot be read. */
 export async function digestOf(file: string) {
-  return sha256Hex(await readFile(file).catch(() => ""));
+  return readFile(file).then(sha256Hex, () => ABSENT);
 }
 
 /**

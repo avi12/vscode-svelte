@@ -328,6 +328,18 @@ test("serves what the Vite config and installed packages add, and swaps each edi
       allowed: UPDATE
     },
     {
+      file: "entrypoints/panel/plain.css",
+      content: '@import "./parts/later.css";\np { margin: 1px; color: tomato }',
+      module: "plain.css",
+      expected: /throw new Error\(".*ENOENT/u
+    },
+    {
+      file: "entrypoints/panel/parts/later.css",
+      content: ".later { margin: 5px }",
+      module: "plain.css",
+      expected: /margin: 5px[^]*margin: 1px/u
+    },
+    {
       file: "entrypoints/panel/pong.js",
       content: "export const pong = ;",
       module: "ping.js?worker",
