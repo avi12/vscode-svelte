@@ -4779,8 +4779,8 @@ dependencies = [
  "rayon",
  "serde",
  "serde_json",
- "tempfile",
  "thiserror",
+ "vscode-report",
 ]
 
 [[package]]
@@ -4797,6 +4797,14 @@ dependencies = [
  "sha2",
  "thiserror",
  "tokio",
+]
+
+[[package]]
+name = "vscode-report"
+version = "0.0.1"
+dependencies = [
+ "tempfile",
+ "thiserror",
 ]
 
 [[package]]

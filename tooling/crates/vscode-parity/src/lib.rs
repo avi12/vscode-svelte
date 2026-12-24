@@ -6,7 +6,6 @@
 //! Which names the package exports is the TypeScript checker's to say, so the caller answers it.
 
 use std::collections::HashSet;
-use std::fs;
 use std::path::{Path, PathBuf};
 
 mod data;
@@ -17,6 +16,9 @@ mod problems;
 mod render;
 
 pub use error::{Error, Result};
+pub use vscode_report::Mode;
+
+use vscode_report::{read, settle, write};
 
 use data::Mapping;
 use enumerate::web::{Globals, LIBRARIES};
@@ -31,28 +33,9 @@ const CHROME_PACKAGE: &str = "package.json";
 /// Where the snapshot of `@types/chrome` is kept, from the repository's root.
 const SNAPSHOT_FILE: &str = "scripts/parity/map/chrome-snapshot.json";
 
-/// How many hyphens make a table's rule.
-const RULE_WIDTH: usize = 3;
 /// How deep this crate is in the repository, which the tests read.
 #[cfg(test)]
 const REPOSITORY_DEPTH: usize = 3;
-
-/// What a run does with the report.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Mode {
-    /// Writes it.
-    Write,
-    /// Writes nothing and fails when it differs from what the sources produce.
-    Check,
-}
-
-fn read(path: &Path) -> Result<String> {
-    fs::read_to_string(path).map_err(|source| Error::File {
-        action: "cannot read",
-        path: path.to_path_buf(),
-        source,
-    })
-}
 
 #[derive(serde::Deserialize)]
 struct Package {
@@ -94,33 +77,6 @@ fn enumerate(root: &Path) -> Result<(indexmap::IndexSet<String>, Globals, String
     Ok((members?, globals?, version))
 }
 
-/// Line endings and table padding are the formatter's to choose.
-fn unpadded(markdown: &str) -> String {
-    let mut text = String::with_capacity(markdown.len());
-    let mut hyphens = 0_usize;
-    let flush = |text: &mut String, hyphens: &mut usize| {
-        // A run of three or more is a table's rule, whatever its width
-        let is_rule = *hyphens >= RULE_WIDTH;
-        let kept = if is_rule { RULE_WIDTH } else { *hyphens };
-        text.push_str(&"-".repeat(kept));
-        *hyphens = 0;
-    };
-    for character in markdown
-        .chars()
-        .filter(|found| !matches!(found, ' ' | '\t' | '\r'))
-    {
-        let is_hyphen = character == '-';
-        if is_hyphen {
-            hyphens += 1;
-        } else {
-            flush(&mut text, &mut hyphens);
-            text.push(character);
-        }
-    }
-    flush(&mut text, &mut hyphens);
-    text
-}
-
 /// Writes the report of the repository at `root`, or checks it; `exported` tells which of the
 /// claims it is given (`web.…`, `page.…`, `window.…`) the package exports. Fails with every
 /// problem of the mapping, which is still written in `Mode::Write`.
@@ -135,19 +91,9 @@ where
     let model = Model::build(mapping, enumerated?, exported)?;
     let mut found = problems::all(&model);
     let report = render::parity(&model);
-    let path = root.join(OUTPUT);
-    match mode {
-        Mode::Write => fs::write(&path, &report).map_err(|source| Error::File {
-            action: "cannot write",
-            path,
-            source,
-        })?,
-        Mode::Check => {
-            let is_current = unpadded(&read(&path)?) == unpadded(&report);
-            if !is_current {
-                found.push(format!("{OUTPUT} is out of date: run vscode-dev parity"));
-            }
-        }
+    let is_current = settle(&root.join(OUTPUT), &report, mode)?;
+    if !is_current {
+        found.push(format!("{OUTPUT} is out of date: run vscode-dev parity"));
     }
     if found.is_empty() {
         Ok(())
@@ -163,12 +109,7 @@ pub fn snapshot_chrome(root: &Path, folder: &Path) -> Result<()> {
         &read(&folder.join(CHROME_TYPES))?,
         &read(&folder.join(CHROME_PACKAGE))?,
     )?;
-    let path = root.join(SNAPSHOT_FILE);
-    fs::write(&path, text).map_err(|source| Error::File {
-        action: "cannot write",
-        path,
-        source,
-    })
+    Ok(write(&root.join(SNAPSHOT_FILE), &text)?)
 }
 
 /// The repository these sources are in, which the tests read the real mapping and types of.
@@ -182,14 +123,7 @@ fn repository() -> PathBuf {
 
 #[cfg(test)]
 mod tests {
-    use crate::{repository, run, unpadded, Error, Mode};
-
-    #[test]
-    fn padding_and_line_endings_do_not_count() {
-        assert_eq!(unpadded("| a |  b |\r\n| ------- | - |"), "|a|b|\n|---|-|");
-        assert_eq!(unpadded("a - b -- c --- d"), "a-b--c---d");
-        assert_eq!(unpadded("x-----"), "x---");
-    }
+    use crate::{repository, run, Error, Mode};
 
     #[test]
     fn a_claim_that_is_not_exported_is_a_problem() {

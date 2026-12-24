@@ -1,6 +1,6 @@
 //! What stops the parity check.
 
-use std::path::PathBuf;
+use vscode_report::FileError;
 
 /// The check's result.
 pub type Result<T> = std::result::Result<T, Error>;
@@ -9,15 +9,8 @@ pub type Result<T> = std::result::Result<T, Error>;
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     /// A file could not be read or written.
-    #[error("{action} {}: {source}", path.display())]
-    File {
-        /// What was being done.
-        action: &'static str,
-        /// The file.
-        path: PathBuf,
-        /// Why it failed.
-        source: std::io::Error,
-    },
+    #[error(transparent)]
+    File(#[from] FileError),
     /// A declaration file does not parse.
     #[error("{name} does not parse: {reason}")]
     Syntax {

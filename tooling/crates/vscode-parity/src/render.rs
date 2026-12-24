@@ -1,21 +1,12 @@
 //! `PARITY.md`, written from the model alone.
 
+use vscode_report::table;
+
 use crate::data::{words, Area, Counterpart, MappedRow, Tier};
 use crate::model::{claims_of, status_of, Model, Status};
 
 /// How the report names the command that writes it.
 const GENERATOR: &str = "vscode-dev parity";
-
-fn table(head: &[&str], body: &[Vec<String>]) -> String {
-    let separator = vec!["---".to_owned(); head.len()];
-    let head: Vec<String> = head.iter().map(|cell| (*cell).to_owned()).collect();
-    [head, separator]
-        .iter()
-        .chain(body)
-        .map(|cells| format!("| {} |", cells.join(" | ")))
-        .collect::<Vec<_>>()
-        .join("\n")
-}
 
 fn code<'name>(names: impl IntoIterator<Item = &'name str>) -> String {
     names
