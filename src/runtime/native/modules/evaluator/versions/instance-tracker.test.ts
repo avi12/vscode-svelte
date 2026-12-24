@@ -34,7 +34,7 @@ function classOf({
 }: {
   name?: string;
   base?: string;
-  fields?: Record<string, string>;
+  fields?: Record<string, string> | undefined;
   members?: string;
 }) {
   const fills = Object.entries(fields).map(
@@ -135,9 +135,9 @@ test("a live instance moves to each new version, and gets the fields it lacks", 
     assert.deepEqual(reports, [["Panel", 1, 0]]);
     assert.equal(instance.version(), version);
     assert.ok(await isOf({ instance }));
+    // What it already held stays: only what it lacks is filled in
+    assert.equal(instance.filled, "two");
   }
-  // What it already held stays: only what it lacks is filled in
-  assert.equal(instance.filled, "two");
 });
 
 test("until the swap is over, an instance is what it was made as: its generation is disposed by its own code", async () => {
@@ -264,7 +264,55 @@ test("a field whose initializer throws does not stop the swap", async context =>
   );
   assert.deepEqual(reports, [["Panel", 1, 0]]);
   assert.equal(instance.version(), "two");
+  assert.equal(instance.size, undefined);
   assert.equal(reported.mock.callCount(), 1);
+});
+
+test("a field's initializer runs once it is read, so an instance that was disposed opens nothing again", async () => {
+  const { swap, make } = moduleOf();
+  await swap(versioned({ version: "one" }));
+  const instances = [await make(), await make(), await make()];
+  const [reading, writing, disposed] = instances;
+  assert.ok(reading && writing && disposed);
+  const sizes = `static opened = 0;`;
+  for (const version of ["two", "three"]) {
+    await swap(
+      versioned({
+        version,
+        members: sizes,
+        fields: {
+          size: `"${version}" + ++Panel.opened`
+        }
+      })
+    );
+  }
+  assert.equal(reading.size, "three1", "the newest version's");
+  assert.equal(reading.size, "three1");
+  writing.size = "own";
+  assert.equal(writing.size, "own");
+  assert.deepEqual(Object.keys(disposed), Object.keys(reading));
+  assert.equal(Object(Object(disposed).constructor).opened, 1);
+});
+
+test("an instance of a subclass gets the fields that either class adds", async () => {
+  const { swap, make } = moduleOf();
+  function source(fields?: Record<string, string>[]) {
+    return (
+      versioned({
+        version: "one",
+        fields: fields?.[0]
+      }) +
+      classOf({
+        name: "Wide",
+        base: "Panel",
+        fields: fields?.[1]
+      })
+    );
+  }
+  await swap(source());
+  const instance = await make("Wide");
+  await swap(source([{ size: "1" }, { filled: "this.size + 1" }]));
+  assert.deepEqual([instance.filled, instance.size], [2, 1]);
 });
 
 test("a version that did not run through leaves no trace on the instances, and the next one moves them", async () => {
