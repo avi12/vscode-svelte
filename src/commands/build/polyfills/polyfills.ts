@@ -8,6 +8,7 @@ import type { ConfiguredExtension } from "#shared/config.ts";
 import { oldestEnginesOf } from "#shared/engines/oldest-engines.ts";
 import type { OldestEngines } from "#shared/engines/oldest-engines.ts";
 
+import { instantPolyfill } from "./instant.ts";
 import { missingIn } from "./missing.ts";
 
 /** What runs a bundle. */
@@ -66,15 +67,19 @@ export interface BundlePolyfills {
 }
 
 /**
- * The oldest engine that runs a bundle, as a Chrome version. MDN dates the APIs apart for the browsers of vscode.dev, so
- * there everything counts as lacked; what the browser has stays as it is.
+ * What a bundle runs on, for the catalog: the oldest engine as a Chrome version. MDN dates the APIs apart for the
+ * browsers of vscode.dev, so there everything counts as lacked; what the browser has stays as it is.
  */
-function engineOf({ polyfills: { engines }, runtime }: BundlePolyfills) {
-  return {
+export function targetOf({ polyfills: { engines }, runtime, realm }: BundlePolyfills) {
+  const engine = {
     [Runtime.NODE]: engines.nodeV8,
     [Runtime.WEB]: ANY_ENGINE,
     [Runtime.PAGE]: engines.chromium
   }[runtime];
+  return {
+    engine,
+    realm
+  };
 }
 
 /** The globals that code for an engine takes by import, for the bundler to inject: `{ Temporal: [file, "Temporal"] }`. */
@@ -86,12 +91,7 @@ export function globalsFor(target: Parameters<typeof importedGlobalsFor>[0]) {
 
 /** Those of a bundle, unless the project wants none. */
 export function injectedGlobals(bundle: BundlePolyfills) {
-  return bundle.polyfills.isEnabled
-    ? globalsFor({
-        engine: engineOf(bundle),
-        realm: bundle.realm
-      })
-    : {};
+  return bundle.polyfills.isEnabled ? globalsFor(targetOf(bundle)) : {};
 }
 
 /** What the finished chunks of one realm use that their engine lacks: notes it, and returns what to install. */
@@ -123,17 +123,16 @@ export function takeStock({ chunks, ...bundle }: BundlePolyfills & { chunks: Rol
     return [];
   }
 
-  const target = {
-    engine: engineOf(bundle),
-    realm
-  };
+  const target = targetOf(bundle);
+  // The bundler was told to take these in where the code names them
+  const taken = [...importedGlobalsFor(target), instantPolyfill(target)].filter(row => row !== undefined);
   const code = chunks.map(chunk => chunk.code);
   const due = polyfillsFor({
     code,
     ...target
   }).filter(polyfill => !isBrought(polyfill));
   polyfills.added.push(
-    ...[...importedGlobalsFor(target).filter(isBrought), ...due].map(({ names, chrome }) => ({
+    ...[...taken.filter(isBrought), ...due].map(({ names, chrome }) => ({
       names: namesIn({
         names,
         code: code.join("\n")

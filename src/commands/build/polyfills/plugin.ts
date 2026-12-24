@@ -11,7 +11,8 @@ import { installPolyfills } from "#runtime/native/polyfills/polyfills.ts";
 
 import { bundlePolyfills, scriptOf } from "./bundle.ts";
 import type { BuildTarget } from "./bundle.ts";
-import { globalsFor, injectedGlobals, takeStock, usedBy } from "./polyfills.ts";
+import { instantPolyfill, instantTransform } from "./instant.ts";
+import { globalsFor, injectedGlobals, takeStock, targetOf, usedBy } from "./polyfills.ts";
 import type { BundlePolyfills } from "./polyfills.ts";
 import { prepend } from "./prelude.ts";
 
@@ -67,7 +68,13 @@ export function runningPolyfills() {
           realm: Realm.HOST
         }),
         build
+      }),
+    transform: instantTransform(
+      instantPolyfill({
+        engine: ANY_ENGINE,
+        realm: Realm.HOST
       })
+    )
   } satisfies Plugin;
 }
 
@@ -88,6 +95,7 @@ export function scriptPolyfills(bundle: BundlePolyfills) {
     configResolved({ build }) {
       ({ target } = build);
     },
+    transform: instantTransform(bundle.polyfills.isEnabled ? instantPolyfill(targetOf(bundle)) : undefined),
     generateBundle: {
       order: "post",
       async handler(_options, output) {

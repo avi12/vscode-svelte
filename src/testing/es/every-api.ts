@@ -44,6 +44,7 @@ const USES = [
   ["new AsyncDisposableStack().disposed", false],
   ["Temporal.PlainDate.from('2026-12-24').add({ days: 8 }).toString()", "2027-01-01"],
   ["new Date(0).toTemporalInstant().epochMilliseconds", 0],
+  ["new Date(0).toTemporalInstant() instanceof Temporal.Instant", true],
   ["new Float16Array([1.1])[0]", 1.099_609_375]
 ] as const;
 

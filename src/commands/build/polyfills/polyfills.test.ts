@@ -1,11 +1,15 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { SourceMap } from "node:module";
 import path from "node:path";
 import { test } from "node:test";
 import type { TestContext } from "node:test";
 
+import { bundleSideEntries } from "#commands/build/side/bundle.ts";
 import { POLYFILLS } from "#es/polyfills.ts";
+import { devConfigSchema } from "#shared/config.ts";
+import { sideEntrypointsOf } from "#shared/side-entries.ts";
 import { activateInNode, activateInWeb, buildFixture, extensionFixture } from "#testing/build/built-extension.ts";
 import { EVERY_ANSWER, EVERY_API } from "#testing/es/every-api.ts";
 import { removeNatives } from "#testing/es/natives.ts";
@@ -50,7 +54,7 @@ async function build({ context, files, manifest = {}, config = {} }: Built) {
 }
 
 test("a host's code uses every API of the catalog, and no global is made of what is large", async context => {
-  const { root, printed, warnings } = await build({
+  const { root, printed, warnings, read } = await build({
     context,
     manifest: {
       browser: "dist/web/extension.cjs",
@@ -80,6 +84,8 @@ test("a host's code uses every API of the catalog, and no global is made of what
     errors: []
   });
   assert.deepEqual([typeof globalThis.Temporal, typeof globalThis.Float16Array], ["undefined", "undefined"]);
+  // One copy of what is large, whichever of its names the code has
+  assert.equal(read(NODE_BUNDLE).split("Cannot convert bigint").length, 2);
   assert.deepEqual(await activateInWeb(root), {
     value: EVERY_ANSWER,
     errors: []
@@ -141,6 +147,26 @@ test("a module that awaits at its top level has them too, and so has a server", 
     /Iterator\.zip.* \(every VS Code so far\); RegExp\.escape \(remote windows before 1\.123\.0\)/u
   );
   assert.match(read("out/servers/lint.cjs"), /Object\.hasOwn/u);
+});
+
+test("a server that `dev` bundles has them too", async context => {
+  const root = extensionFixture({
+    context,
+    files: {
+      "entrypoints/lint.server.ts": 'console.log(RegExp.escape("a.b"));\n'
+    }
+  });
+  await bundleSideEntries({
+    root,
+    config: devConfigSchema.parse({}),
+    entries: sideEntrypointsOf(root),
+    isDev: true
+  });
+  const bundle = path.join(root, "out/servers/lint.cjs");
+  const printed = execFileSync(process.execPath, ["-e", `delete RegExp.escape; require(${JSON.stringify(bundle)})`], {
+    encoding: "utf8"
+  });
+  assert.equal(printed.trim(), String.raw`\x61\.b`);
 });
 
 test("without polyfills each use is a warning that names the file and the first version that has it", async context => {
