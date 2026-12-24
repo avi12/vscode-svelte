@@ -2,6 +2,7 @@
 
 use oxc_ast::ast::{
     ArrowFunctionExpression, AwaitExpression, ForOfStatement, Function, ImportMeta, Program,
+    VariableDeclaration, VariableDeclarationKind,
 };
 use oxc_ast_visit::{walk, Visit};
 use oxc_semantic::ScopeFlags;
@@ -60,6 +61,15 @@ impl<'a> Visit<'a> for Guard<'_> {
             self.reject(it.span, TOP_LEVEL_AWAIT);
         }
         walk::walk_for_of_statement(self, it);
+    }
+
+    fn visit_variable_declaration(&mut self, it: &VariableDeclaration<'a>) {
+        let is_top_level_await =
+            it.kind == VariableDeclarationKind::AwaitUsing && self.is_top_level();
+        if is_top_level_await {
+            self.reject(it.span, TOP_LEVEL_AWAIT);
+        }
+        walk::walk_variable_declaration(self, it);
     }
 
     fn visit_import_meta(&mut self, it: &ImportMeta) {

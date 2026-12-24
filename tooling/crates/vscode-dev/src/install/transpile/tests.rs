@@ -113,6 +113,21 @@ fn top_level_await_is_rejected_where_it_is() {
         "module.ts:2:11: top-level await cannot be written as CommonJS; wrap it in an async function"
     );
     assert!(failure("for await (const x of y) {}\n").contains("module.ts:1:1"));
+    assert!(
+        failure("{\n  await using a = open();\n}\n").starts_with("module.ts:2:3: top-level await")
+    );
+    assert!(failure("for (await using a of []) {}\n").starts_with("module.ts:1:6: top-level await"));
+    let inside = compile("export async function run() { await using a = open(); }\n");
+    assert!(inside.contains("await using a = open();"));
+}
+
+#[test]
+fn a_hashbang_is_dropped_since_the_header_takes_its_place() {
+    let compiled = compile("#!/usr/bin/env node\nexport const a = 1;\n");
+    assert_eq!(
+        compiled,
+        format!("{HEADER}const a = 1;\nexports.a = a;\n{FOOTER}")
+    );
 }
 
 #[test]

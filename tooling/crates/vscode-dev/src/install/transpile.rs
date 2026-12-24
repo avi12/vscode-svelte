@@ -67,6 +67,8 @@ fn strip_types(source: &str, file: &Path) -> Result<String, Failure> {
             .collect();
         return Err(Failure::new(file, found));
     }
+    // Nothing runs the compiled module as a program, and a hashbang is one only as the first line
+    program.hashbang = None;
     Ok(Codegen::new().build(&program).code)
 }
 
