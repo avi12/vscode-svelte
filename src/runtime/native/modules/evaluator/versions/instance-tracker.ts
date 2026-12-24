@@ -13,6 +13,9 @@ const FIRST_SWEEP = 1024;
 /** How many live instances a class may have and still be followed: past it `new` costs what it does without `dev`. */
 const MAX_INSTANCES = 10_000;
 
+/** The instances that a swap moved to another version of a class. */
+type Moved = WeakSet<object>;
+
 interface TrackedClass {
   refs: WeakRef<object>[];
   /** At how many of them the collected ones are dropped. */
@@ -125,7 +128,17 @@ function tellStopped({ tracked, name }: { tracked: TrackedClass; name: string })
 }
 
 /** Moves the instances of the older versions of one class to the newest; they are the ones followed from then on. */
-function migrate({ tracked, older, next }: { tracked: TrackedClass; older: Constructor[]; next: Constructor }) {
+function migrate({
+  tracked,
+  older,
+  next,
+  moved
+}: {
+  tracked: TrackedClass;
+  older: Constructor[];
+  next: Constructor;
+  moved: Moved;
+}) {
   const replacements = older.map(previous => ({
     previous,
     next,
@@ -147,7 +160,17 @@ function migrate({ tracked, older, next }: { tracked: TrackedClass; older: Const
     );
     if (replacement === undefined) {
       // Of the newest version, or left behind by an earlier swap
-      return Object.prototype.isPrototypeOf.call(next.prototype, instance);
+      const isOfNext = Object.prototype.isPrototypeOf.call(next.prototype, instance);
+      const isTakenAlong = isOfNext && moved.has(instance);
+      if (isTakenAlong) {
+        // Its subclass, of a module that settled first, took it along, without the fields of this class
+        fillFields({
+          instance,
+          next
+        });
+      }
+
+      return isOfNext;
     }
 
     const isMoved =
@@ -165,6 +188,7 @@ function migrate({ tracked, older, next }: { tracked: TrackedClass; older: Const
       instance,
       next
     });
+    moved.add(instance);
     migrated += 1;
     return true;
   });
@@ -184,6 +208,7 @@ function migrate({ tracked, older, next }: { tracked: TrackedClass; older: Const
  */
 export function createInstanceTracker() {
   const modules: Map<string, Map<string, TrackedClass>> = new Map();
+  const moved: Moved = new WeakSet();
   return {
     /** What a module's classes call with each instance as it is constructed, first that of the class at the bottom. */
     trackerOf(id: string) {
@@ -238,7 +263,8 @@ export function createInstanceTracker() {
         const { migrated, kept } = migrate({
           tracked,
           older: older.flatMap(run => run.classes.get(name) ?? []),
-          next
+          next,
+          moved
         });
         if (migrated + kept > 0) {
           reports.push({
