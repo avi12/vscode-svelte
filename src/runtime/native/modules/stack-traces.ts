@@ -7,6 +7,16 @@ import { SourceMap } from "node:module";
 const STATE_KEY = "vscodeHotStackTraces";
 /** A frame's location in a module version: the version's URL, its line and its column. */
 const LOCATION = /(file:\/\/\S*?\?vscode-hot=[\w-]+(?:&[^\s():]*)?):(\d+):(\d+)/g;
+/** A string of the code, or what is neither one nor the end of a statement. */
+const STATEMENT = String.raw`(?:"(?:[^"\\\n]|\\.)*"|[^";\n])*;`;
+/**
+ * What the server puts before a module's first line in the function format, which no source map knows of: the binding
+ * of its functions, its exports and its imports.
+ */
+const HEADER = new RegExp(
+  String.raw`^(?:(?:\S+ = __vite_ssr_forward__|__vite_ssr_exportName__|(?:const \S+ = await )?__vite_ssr_import__|__vite_ssr_exportAll__)\(${STATEMENT})+`,
+  "u"
+);
 const INLINE_MAP = /\n\/\/# sourceMappingURL=data:application\/json;(?:charset=[\w-]+;)?base64,([A-Za-z0-9+/=]+)\s*$/;
 
 interface TracedModule {
@@ -16,9 +26,9 @@ interface TracedModule {
   url: string;
   /** The source's path. */
   file: string;
-  /** What Node evaluates. */
+  /** The server's code, whose last line may be its source map. */
   code: string;
-  /** How much of the first line the loader added. */
+  /** How much the loader put before it, all of it on the first line. */
   preambleLength: number;
 }
 type Traced = TracedModule & {
@@ -77,8 +87,9 @@ function mapOf(module: Traced) {
 
 /** The source position that a position in a compiled module came from. */
 function sourceLocation({ module, line, column }: { module: Traced; line: number; column: number }) {
-  const generatedColumn = line === 1 ? column - module.preambleLength : column;
-  const entry = mapOf(module)?.findEntry(line - 1, Math.max(generatedColumn - 1, 0));
+  const headerLength = line === 1 ? module.preambleLength + (HEADER.exec(module.code)?.[0].length ?? 0) : 0;
+  const generatedColumn = Math.max(column - headerLength, 1);
+  const entry = mapOf(module)?.findEntry(line - 1, generatedColumn - 1);
   if (entry && "originalLine" in entry) {
     return `${module.file}:${entry.originalLine + 1}:${entry.originalColumn + 1}`;
   }
