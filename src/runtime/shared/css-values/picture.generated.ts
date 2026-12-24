@@ -93,8 +93,16 @@ const PICTURES: readonly PictureKind[] = [
   }
 ];
 
-// The value itself, or with each branch of its `if()` in its place: `if(print: a; else: b) c` is `a c` or `b c`
-function choicesOf(value: string) {
+/**
+ * The branches of an `if()` that can give the value, or the value alone when it has none: `if(print: a; else: b) c` is
+ * `a c` or `b c`.
+ *
+ * @example
+ *   choicesOf("if(style(--a: 1): red; else: blue)"); // ["red", "blue"]
+ * @param value - A declaration's value.
+ * @returns The values to draw, one per branch.
+ */
+export function choicesOf(value: string) {
   const choices: string[] = [];
   const pending = [value];
   for (let next = pending.pop(); next !== undefined; next = pending.pop()) {

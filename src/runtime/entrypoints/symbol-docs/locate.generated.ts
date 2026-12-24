@@ -113,37 +113,61 @@ function scriptSymbol({ text, offset }: { text: string; offset: number }) {
   };
 }
 
+/** Where the scan of a start tag stands: how deep in `{}` and in which quote, the quote only outside braces. */
+interface TagScan {
+  depth: number;
+  quote: string;
+}
+
+// One character inside a tag; false once the tag is closed by its `>`
+function scanInTag({ scan, character }: { scan: TagScan; character: string }) {
+  const isQuote = scan.depth === 0 && (character === '"' || character === "'");
+  if (isQuote) {
+    const isOpening = scan.quote === "";
+    const isClosing = scan.quote === character;
+    if (isOpening) {
+      scan.quote = character;
+    } else if (isClosing) {
+      scan.quote = "";
+    }
+
+    return true;
+  }
+
+  if (scan.quote !== "") {
+    return true;
+  }
+
+  if (character === "{") {
+    scan.depth++;
+  } else if (character === "}" && scan.depth > 0) {
+    scan.depth--;
+  }
+
+  return !(scan.depth === 0 && character === ">");
+}
+
 function startTagAt({ text, offset }: { text: string; offset: number }) {
   let tagStart = -1;
-  let depth = 0;
-  let quote = "";
+  const scan: TagScan = {
+    depth: 0,
+    quote: ""
+  };
   for (let index = 0; index < offset; index++) {
     const character = text.charAt(index);
-    const isOutsideTag = tagStart === -1;
-    if (isOutsideTag) {
+    if (tagStart === -1) {
       const isTagOpen = character === "<" && /[A-Za-z]/u.test(text.charAt(index + 1));
       tagStart = isTagOpen ? index : -1;
-      depth = 0;
-      quote = "";
+      scan.depth = 0;
+      scan.quote = "";
       continue;
     }
 
-    const isQuote = depth === 0 && (character === '"' || character === "'");
-    if (isQuote) {
-      const isOpen = quote === "";
-      const isClosing = quote === character;
-      if (isOpen) {
-        quote = character;
-      } else if (isClosing) {
-        quote = "";
-      }
-    } else if (quote === "" && character === "{") {
-      depth++;
-    } else if (quote === "" && character === "}" && depth > 0) {
-      depth--;
-    } else if (quote === "" && depth === 0 && character === ">") {
-      tagStart = -1;
-    }
+    const isStillInside = scanInTag({
+      scan,
+      character
+    });
+    tagStart = isStillInside ? tagStart : -1;
   }
 
   const tag = tagStart === -1 ? null : /^<(?<name>[\w.:-]+)/u.exec(text.slice(tagStart));

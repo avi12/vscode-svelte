@@ -39,6 +39,18 @@ function placeOf({ word, size }: { word: string; size: number }) {
     : share * size;
 }
 
+// How far from its side a side word puts the place: nothing when the next word is another side or there is none
+function distanceAfter({ next, size }: { next: string; size: number }) {
+  if (SIDES.has(next) || next === "") {
+    return 0;
+  }
+
+  return lengthOf({
+    text: next,
+    whole: size
+  });
+}
+
 // `right 10px bottom 20%`: each side with how far from it, `center` having none
 function fromSides({ words, width, height }: Box & { words: readonly string[] }) {
   const point: Partial<Point> = {};
@@ -49,14 +61,10 @@ function fromSides({ words, width, height }: Box & { words: readonly string[] })
     }
 
     const size = axis === "x" ? width : height;
-    const next = words[index + 1] ?? "";
-    const distance =
-      SIDES.has(next) || next === ""
-        ? 0
-        : lengthOf({
-            text: next,
-            whole: size
-          });
+    const distance = distanceAfter({
+      next: words[index + 1] ?? "",
+      size
+    });
     if (distance === undefined) {
       return undefined;
     }

@@ -107,6 +107,22 @@ function partIn({ token, part, rule }: { token: CssToken; part: Part; rule: stri
   } satisfies Part;
 }
 
+// What a colon or a semicolon makes of the place a part is in
+function markPlace({ part, token, word }: { part: Part; token: CssToken; word: string }) {
+  const isColon = token.text === ":";
+  const isBranchEnd = token.text === ";" && part.isBranches === true;
+  const isInProperty = isColon && part.place === Place.PROPERTY;
+  const isInCondition = isColon && part.place === Place.CONDITION;
+  if (isInProperty) {
+    part.place = Place.VALUE;
+    part.property = word;
+  } else if (isInCondition) {
+    part.place = Place.VALUE;
+  } else if (isBranchEnd) {
+    part.place = Place.CONDITION;
+  }
+}
+
 /** The parts that are open where the token at `index` is, the innermost last. */
 function partAt({ tokens, index, statement }: { tokens: readonly CssToken[]; index: number; statement: CssStatement }) {
   const [first] = tokens;
@@ -130,13 +146,12 @@ function partAt({ tokens, index, statement }: { tokens: readonly CssToken[]; ind
       );
     } else if (token.kind === TokenKind.CLOSE && open.length > 1) {
       open.pop();
-    } else if (token.text === ":" && part.place === Place.PROPERTY) {
-      part.place = Place.VALUE;
-      part.property = word;
-    } else if (token.text === ":" && part.place === Place.CONDITION) {
-      part.place = Place.VALUE;
-    } else if (token.text === ";" && part.isBranches === true) {
-      part.place = Place.CONDITION;
+    } else {
+      markPlace({
+        part,
+        token,
+        word
+      });
     }
   }
 
