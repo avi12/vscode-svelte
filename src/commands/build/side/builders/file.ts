@@ -103,7 +103,16 @@ function enginePlugins({ vite, root, entry, format }: FileBuild & { vite: Vite }
   }
 
   return [
-    isPage ? pageDefaults(engines) : targetByDefault(targets.web),
+    ...(isPage
+      ? [pageDefaults(engines)]
+      : [
+          targetByDefault(targets.web),
+          regexpLiterals({
+            vite,
+            root,
+            isWeb: true
+          })
+        ]),
     // An ES module has its own `import.meta`
     ...(format === ModuleFormat.IIFE
       ? [

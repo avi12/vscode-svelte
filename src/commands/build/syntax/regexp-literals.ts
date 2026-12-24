@@ -1,5 +1,6 @@
-// What a regular expression literal may hold that Node of VS Code's older remote hosts cannot parse. A literal it cannot
-// parse is a syntax error of the whole bundle, so the extension would not even start there
+// What a regular expression literal may hold that Node of VS Code's older remote hosts cannot parse, or Safari, where
+// vscode.dev may be open. A literal an engine cannot parse is a syntax error of the whole bundle, so the extension would
+// not even start there
 
 import type { ESTree, Plugin } from "vite";
 
@@ -10,6 +11,8 @@ import { projectFile } from "#shared/vite/project-files.ts";
 
 /** The Chrome version whose V8 first had both `(?i:…)` and a name that several alternatives share. */
 const FIRST_V8 = 125;
+/** The Safari that first had `(?i:…)`; every one that `targetsFor` names has the other. */
+const FIRST_SAFARI = 26;
 
 /** The names of the syntax, for a message. */
 const Syntax = {
@@ -93,22 +96,40 @@ interface RegexpLiterals {
   vite: Vite;
   /** The extension folder. */
   root: string;
+  /** Whether a web worker runs the bundle, which on vscode.dev is of any browser. */
+  isWeb?: boolean;
 }
 
-/**
- * For an extension that a remote host may run whose Node lacks the syntax: such a literal becomes a call of the
- * constructor, which fails where it runs and not where the bundle is read, and the build warns of it.
- */
-export function regexpLiterals({ vite, root }: RegexpLiterals) {
-  const isKnown = oldestEnginesOf(root).nodeV8 >= FIRST_V8;
-  if (isKnown) {
-    return null;
+/** Which engine lacks the syntax, and what to do about it. */
+function lackingEngine({ isWeb }: { isWeb: boolean }) {
+  if (isWeb) {
+    return (
+      `Safari knows from version ${FIRST_SAFARI}. In an older one, where vscode.dev may be open, it throws where it is ` +
+      "used: write it another way"
+    );
   }
 
   const since = firstVersionWith({
     chrome: FIRST_V8,
     engine: "remoteV8"
   });
+  return (
+    `the Node of a remote window (WSL, SSH, a container) knows from VS Code ${since}. In an older one it throws where ` +
+    `it is used: raise \`engines.vscode\` to ^${since}, or write it another way`
+  );
+}
+
+/**
+ * For an extension that a remote host may run whose Node lacks the syntax, or an older Safari: such a literal becomes a
+ * call of the constructor, which fails where it runs and not where the bundle is read, and the build warns of it.
+ */
+export function regexpLiterals({ vite, root, isWeb = false }: RegexpLiterals) {
+  const isKnown = !isWeb && oldestEnginesOf(root).nodeV8 >= FIRST_V8;
+  if (isKnown) {
+    return null;
+  }
+
+  const lacking = lackingEngine({ isWeb });
   return {
     name: "vscode-svelte:regexp-literals",
     transform: {
@@ -129,7 +150,7 @@ export function regexpLiterals({ vite, root }: RegexpLiterals) {
         const unknown = unknownIn({
           vite,
           program: ast
-        });
+        }).filter(({ syntax }) => !isWeb || syntax === Syntax.MODIFIERS);
         // A pattern written twice in a file is named once
         const warnings: Set<string> = new Set();
         for (const { node, syntax } of unknown) {
@@ -137,11 +158,7 @@ export function regexpLiterals({ vite, root }: RegexpLiterals) {
           const call = `new globalThis.RegExp(${JSON.stringify(pattern)}, ${JSON.stringify(flags)})`;
           // Not by its bare name, which a variable around it may have taken. One that nothing reads is left out
           magicString.overwrite(node.start, node.end, `(/* @__PURE__ */ ${call})`);
-          warnings.add(
-            `${file}: /${pattern}/${flags} has ${syntax}, which the Node of a remote window (WSL, SSH, a container) ` +
-              `knows from VS Code ${since}. In an older one it throws where it is used: raise \`engines.vscode\` to ` +
-              `^${since}, or write it another way`
-          );
+          warnings.add(`${file}: /${pattern}/${flags} has ${syntax}, which ${lacking}`);
         }
 
         for (const warning of warnings) {

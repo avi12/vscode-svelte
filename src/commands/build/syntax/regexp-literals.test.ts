@@ -4,7 +4,7 @@ import path from "node:path";
 import { test } from "node:test";
 import type { TestContext } from "node:test";
 
-import { activateInNode, buildFixture, extensionFixture } from "#testing/build/built-extension.ts";
+import { activateInNode, activateInWeb, buildFixture, extensionFixture } from "#testing/build/built-extension.ts";
 
 import { newSyntaxOf } from "./regexp-literals.ts";
 
@@ -102,6 +102,31 @@ for (const [where, manifest] of [
     assert.doesNotMatch(printed, /has a flag/u);
   });
 }
+
+test("a web bundle starts in an older Safari too, and the build names what fails there", async context => {
+  const { root, printed } = await built({
+    context,
+    manifest: {
+      browser: "dist/web/extension.cjs",
+      engines: {
+        vscode: "^1.123.0"
+      }
+    }
+  });
+  const web = readFileSync(path.join(root, "dist/web/extension.cjs"), "utf8");
+  assert.doesNotMatch(web, /\/\(\?i:/u);
+  // Every Safari that the bundle is compiled for has this one
+  assert.match(web, /\/\(\?<year>/u);
+  assert.match(
+    printed,
+    /entrypoints\/main\.ts: \/\(\?i:a\)\\\/b\/u has a flag for a part of it.*Safari knows from version 26/u
+  );
+  assert.doesNotMatch(printed, /one group name|remote window/u);
+  assert.deepEqual(await activateInWeb(root), {
+    value: [true, "2026", true],
+    errors: []
+  });
+});
 
 test("only a group that is one counts", () => {
   const known = [/(?:a)(?=b)(?!c)(?<=d)(?<!e)/u, /(?<one>a)(?<two>b)/u, /\(?i:a/u, /[(?i:]/u, /[\](?i:]/u];

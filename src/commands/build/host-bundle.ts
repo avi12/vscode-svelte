@@ -185,6 +185,11 @@ async function bundleHost({ vite, root, config, entrypoints, shipment, polyfills
             ]
           : [
               nodeBuiltinsPlugin(root),
+              regexpLiterals({
+                vite,
+                root,
+                isWeb: true
+              }),
               importMetaInScript({
                 vite,
                 root,
