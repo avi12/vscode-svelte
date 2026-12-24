@@ -11,7 +11,7 @@ import type { TestContext } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
-const compilerScript = path.join(root, "../intellij-svelte/tooling/crates/web-hot/browser/compiler.mjs");
+const scripts = path.join(root, "../intellij-svelte/tooling/crates/web-hot/browser");
 const runtime = import.meta.resolve("svelte/internal/client");
 
 /** What each evaluates its state from: `await` in the module, in a function of a value, and as a word. */
@@ -38,22 +38,25 @@ export function version() { edited += 0; return edited; }
 `;
 }
 
+/** A script that `web-hot` starts its compiler's process with. */
+function scriptOf(name: string) {
+  return readFileSync(path.join(scripts, name), "utf8");
+}
+
 /** Compiles in the process `web-hot` compiles in, with the hook `dev` preloads. */
 function startCompiler() {
   const hook = pathToFileURL(fileURLToPath(new URL("compiler-hook.ts", import.meta.url))).href;
-  const child = spawn(
-    process.execPath,
-    ["--input-type=module", "--eval", readFileSync(compilerScript, "utf8"), "--", root],
-    {
-      cwd: root,
-      env: {
-        ...process.env,
-        NODE_OPTIONS: `--import=${hook}`,
-        WEB_HOT_SETTINGS: "export function createSvelteSettings() { return {}; }"
-      },
-      stdio: ["pipe", "pipe", "inherit"]
-    }
-  );
+  const child = spawn(process.execPath, ["--input-type=module", "--eval", scriptOf("compiler.mjs"), "--", root], {
+    cwd: root,
+    env: {
+      ...process.env,
+      NODE_OPTIONS: `--import=${hook}`,
+      WEB_HOT_SETTINGS: "export function createSvelteSettings() { return {}; }",
+      WEB_HOT_STRIP_TYPES: scriptOf("strip-types.mjs"),
+      WEB_HOT_SYNTAX: scriptOf("svelte-syntax.mjs")
+    },
+    stdio: ["pipe", "pipe", "inherit"]
+  });
   const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
   return {
     async compile(text: string) {
