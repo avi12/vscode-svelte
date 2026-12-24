@@ -39,6 +39,7 @@
         "typescript-eslint": "^8.76.0",
         "vscode-data-newest": "npm:@vscode/web-custom-data@0.6.4",
         "vscode-data-oldest": "npm:@vscode/web-custom-data@0.6.0",
+        "web-features": "3.51.0",
       },
       "peerDependencies": {
         "@types/chrome": "0.3.10",
@@ -1566,6 +1567,8 @@
     "vscode-data-oldest": ["@vscode/web-custom-data@0.6.0", "", {}, "sha512-ZcDarMVk4SquxEtgVcFQc+9DoWTyT3s+lUjreNQz1fmcoCB21DF+wSgy4H9BGcicPUInmiJnGDxRJ9U7LjOmGw=="],
 
     "vscode-svelte": ["vscode-svelte@root:", { "bin": { "vscode-svelte": "./src/launch.mjs" } }],
+
+    "web-features": ["web-features@3.51.0", "", {}, "sha512-cQ5ukSa2VlHO8aUog12K4oEJhAZwDLSI8yyD+7ig/f6wDDmf8MzbJbpjTga0O22LGuWJ1/EkMkH5Q+8bTdlfrg=="],
 
     "which": ["which@2.0.2", "", { "dependencies": { "isexe": "^2.0.0" }, "bin": { "node-which": "./bin/node-which" } }, "sha512-BLI3Tl1TW3Pvl70l3yq3Y64i+awpwXqsGBYWkkqMtnbXgrMD+yj7rhW0kuEDxzJaYXGjEW5ogapKNMEKNMjibA=="],
 

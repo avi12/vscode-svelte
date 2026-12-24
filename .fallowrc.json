@@ -79,6 +79,8 @@
     "@ast-grep/cli",
     // `scripts/vendor/pade.ts` copies its build into `src/vendor/`
     "pade-ide-bridge",
+    // `vscode-dev support` reads its data
+    "web-features",
     "vscode-svelte"
   ]
 }
