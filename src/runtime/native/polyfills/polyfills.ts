@@ -8,28 +8,31 @@ import { processWide } from "#runtime/shared/process-wide.ts";
 import { FLOAT16_ARRAY, SMALL_POLYFILLS, TEMPORAL, TEMPORAL_CHROME } from "./scripts.generated.ts";
 
 /** The global by which modules reach the large ones. */
-const LARGE_REGISTRY = "vscodeSvelteLargeGlobals";
-/** The script that gives each global that is large. */
+const LARGE_REGISTRY = "vscodeSvelteLargeScripts";
+/** The script that gives each global that is large, and what else is made of it. */
 const LARGE = {
   Temporal: TEMPORAL,
   Float16Array: FLOAT16_ARRAY
 };
+const LARGE_NAMES = ["Temporal", "Float16Array"] as const;
 const INSTANT = /\btoTemporalInstant\b/u;
 
 /** `Function`, by which a script becomes one: neither host's loader takes text. */
 const { constructor: ScriptFunction } = Object.getPrototypeOf(() => {});
 
-/** What the large ones' scripts gave, each evaluated once in this process. */
-function largeOnes() {
-  return processWide({
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+/** What a large one's script gave. It runs once in this process, so there is one class of each. */
+function largeOne(name: keyof typeof LARGE) {
+  const kept = processWide({
     key: LARGE_REGISTRY,
     is: isRecord,
     create: () => Object.create(null)
   });
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
+  kept[name] ??= new ScriptFunction(`return ${LARGE[name]}`)();
+  return Object(kept[name]);
 }
 
 /** Whether the engine lacks a global. Asked each time, as another extension may have added it. */
@@ -46,24 +49,22 @@ export function installPolyfills() {
 export function largeGlobalsPreamble(code: string) {
   const isInstantDue = isLacked("Temporal") && INSTANT.test(code);
   if (isInstantDue) {
-    new ScriptFunction(`${TEMPORAL}.installInstant()`)();
+    largeOne("Temporal").installInstant();
   }
 
-  return Object.entries(LARGE)
-    .filter(
-      ([name]) =>
-        isLacked(name) &&
-        usesBareName({
-          code,
-          name
-        })
-    )
-    .map(([name, script]) => {
-      const kept = largeOnes();
-      kept[name] ??= new ScriptFunction(`return ${script}.${name}`)();
-      return `const ${name}=globalThis.${LARGE_REGISTRY}.${name};`;
-    })
-    .join("");
+  const names = LARGE_NAMES.filter(
+    name =>
+      isLacked(name) &&
+      usesBareName({
+        code,
+        name
+      })
+  );
+  for (const name of names) {
+    largeOne(name);
+  }
+
+  return names.map(name => `const ${name}=globalThis.${LARGE_REGISTRY}.${name}.${name};`).join("");
 }
 
 /**

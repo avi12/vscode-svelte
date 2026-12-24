@@ -30,11 +30,12 @@ test("a host has every small API, and its modules the large ones without a globa
       "return [",
       '  Temporal.PlainDate.from("2026-12-24").dayOfYear,',
       "  new Float16Array([1.1])[0] === 1.099609375,",
-      "  new Date(0).toTemporalInstant().epochMilliseconds",
+      "  new Date(0).toTemporalInstant().epochMilliseconds,",
+      "  new Date(0).toTemporalInstant() instanceof Temporal.Instant",
       "];"
     ].join("\n")
   );
-  assert.deepEqual(result, [DAY_OF_YEAR, true, 0]);
+  assert.deepEqual(result, [DAY_OF_YEAR, true, 0, true]);
   assert.deepEqual([typeof globalThis.Temporal, typeof globalThis.Float16Array], ["undefined", "undefined"]);
 });
 
