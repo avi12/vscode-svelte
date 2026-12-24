@@ -67,12 +67,21 @@ function linearAngle(layout: readonly string[]) {
   }
 
   const [side = "", other] = sides;
-  return other === undefined
-    ? TO_SIDES.get(side)
-    : cornerAngle({
+  if (other === undefined) {
+    return TO_SIDES.get(side);
+  }
+
+  // A corner is one vertical side and one horizontal, whichever comes first: `to top bottom` names none
+  const isCorner =
+    sides.length === 2 &&
+    sides.some(word => word === "top" || word === "bottom") &&
+    sides.some(word => word === "left" || word === "right");
+  return isCorner
+    ? cornerAngle({
         isTop: sides.includes("top"),
         isRight: sides.includes("right")
-      });
+      })
+    : undefined;
 }
 
 function linear({ layout, ...gradient }: Gradient) {

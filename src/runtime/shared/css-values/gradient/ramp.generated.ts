@@ -64,7 +64,9 @@ function stopsFrom({ part, placeOf }: { part: string; placeOf: (text: string) =>
   const places = words.map(word => word.at).filter(found => found !== undefined);
   const isEveryWordRead = words.every(word => word.color !== undefined || word.at !== undefined);
   const mostPlaces = color === undefined ? 1 : MOST_PLACES;
-  const isStop = isEveryWordRead && otherColors.length === 0 && places.length <= mostPlaces;
+  // The color comes first: `10% red` is no stop
+  const isColorFirst = color === undefined || words[0]?.color !== undefined;
+  const isStop = isEveryWordRead && isColorFirst && otherColors.length === 0 && places.length <= mostPlaces;
   if (!isStop) {
     return undefined;
   }
