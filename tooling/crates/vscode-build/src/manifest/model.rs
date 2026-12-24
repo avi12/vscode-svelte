@@ -99,11 +99,56 @@ pub(super) enum Configuration {
     Many(Vec<Block>),
 }
 
+/// The settings of a block, by their ids.
+const PROPERTIES: &str = "properties";
+
 /// One block of settings.
 #[derive(Debug, Default, Deserialize)]
+#[serde(try_from = "Entry")]
 pub(super) struct Block {
-    #[serde(default)]
     pub(super) properties: Entry,
-    #[serde(flatten)]
     pub(super) rest: Entry,
+    /// How many fields the manifest writes before `properties`: a build that moved one would change
+    /// a file that somebody else wrote.
+    place: usize,
+}
+
+impl Block {
+    /// A block whose settings, none so far, come after its other fields.
+    pub(super) fn without_settings(rest: Entry) -> Self {
+        Self {
+            properties: Entry::new(),
+            place: rest.len(),
+            rest,
+        }
+    }
+
+    /// The block as the manifest writes it.
+    pub(super) fn into_value(self) -> Value {
+        let mut fields = self.rest;
+        fields.shift_insert(
+            self.place,
+            PROPERTIES.to_owned(),
+            Value::Object(self.properties),
+        );
+        Value::Object(fields)
+    }
+}
+
+impl TryFrom<Entry> for Block {
+    type Error = String;
+
+    fn try_from(mut rest: Entry) -> std::result::Result<Self, Self::Error> {
+        let place = rest.keys().position(|name| name == PROPERTIES);
+        let properties = match rest.shift_remove(PROPERTIES) {
+            None => Entry::new(),
+            Some(Value::Object(properties)) => properties,
+            Some(_) => return Err(format!("`{PROPERTIES}` must be an object")),
+        };
+        Ok(Self {
+            properties,
+            place: place.unwrap_or(rest.len()),
+            rest,
+        })
+    }
 }

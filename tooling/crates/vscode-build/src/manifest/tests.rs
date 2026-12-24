@@ -86,6 +86,28 @@ fn declarations_join_the_hand_written_ones_and_leave_with_their_declaration() {
 }
 
 #[test]
+fn a_block_of_settings_keeps_the_order_of_its_fields() {
+    let declarations = json!({ "settings": { "sample.name": { "type": "string" } } });
+    let made = merged(
+        &json!({ "name": "sample", "displayName": "Sample" }),
+        declarations.clone(),
+    );
+    let again = merged(&made.clone().unwrap(), declarations.clone());
+    let text = |manifest: &Value| manifest["contributes"]["configuration"].to_string();
+    let unchanged = again.unwrap_or_else(|| made.clone().unwrap());
+    assert_eq!(text(&unchanged), text(&made.unwrap()));
+    for fields in [
+        r#"{"title":"Hand","properties":{"sample.name":{"type":"string"}},"order":1}"#,
+        r#"{"properties":{"sample.name":{"type":"string"}},"title":"Hand"}"#,
+    ] {
+        let block: Value = serde_json::from_str(fields).unwrap();
+        let source = json!({ "contributes": { "configuration": block } });
+        let written = merged(&source, declarations.clone()).unwrap();
+        assert_eq!(text(&written), fields);
+    }
+}
+
+#[test]
 fn a_manifest_nothing_was_declared_for_is_left_alone() {
     assert_eq!(merged(&json!({ "name": "sample" }), json!({})), None);
 }

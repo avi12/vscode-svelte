@@ -11,7 +11,6 @@ use crate::manifest::model::{
 };
 
 const CONTRIBUTES: &str = "contributes";
-const PROPERTIES: &str = "properties";
 
 /// The keys of `contributes` that are merged, in the order a manifest that has them lists them,
 /// before every other one.
@@ -356,16 +355,12 @@ fn merged_configuration(
             .properties
             .retain(|name, _| !written.contains(name) && !declared.contains_key(name));
     }
-    let is_made = blocks.is_empty();
-    if is_made {
+    if blocks.is_empty() {
         let rest = title
             .into_iter()
             .map(|title| ("title".to_owned(), Value::String(title)))
             .collect();
-        blocks.push(Block {
-            properties: Map::new(),
-            rest,
-        });
+        blocks.push(Block::without_settings(rest));
     }
     if let Some(first) = blocks.first_mut() {
         first.properties.extend(declared.clone());
@@ -373,7 +368,7 @@ fn merged_configuration(
     let mut all: Vec<Value> = blocks
         .into_iter()
         .filter(|block| !block.properties.is_empty())
-        .map(|block| block_value(block, is_made))
+        .map(Block::into_value)
         .collect();
     let is_list = was_list || all.len() > 1;
     if is_list {
@@ -381,15 +376,4 @@ fn merged_configuration(
     } else {
         all.pop()
     }
-}
-
-/// A hand-written block lists its `properties` first, the one made here its `title`.
-fn block_value(block: Block, is_made: bool) -> Value {
-    let properties = (PROPERTIES.to_owned(), Value::Object(block.properties));
-    let value: Map<String, Value> = if is_made {
-        block.rest.into_iter().chain([properties]).collect()
-    } else {
-        [properties].into_iter().chain(block.rest).collect()
-    };
-    Value::Object(value)
 }
