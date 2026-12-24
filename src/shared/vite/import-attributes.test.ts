@@ -214,6 +214,17 @@ test("an import() whose attributes a build cannot read stops it and says to writ
   }
 });
 
+test("an import() of an address known at run time keeps its options, beside an import with attributes", async () => {
+  const { load } = await run({
+    source: [
+      'import query from "../query.sql" with { type: "text" };',
+      "export const load = (address: string, options: ImportCallOptions) => [query, () => import(address, options)];",
+      ""
+    ].join("\n")
+  });
+  assert.equal(typeof load, "function");
+});
+
 test("an unknown type and a file of another kind stop the build and name the module", async () => {
   await assert.rejects(
     run({ source: 'import x from "../note.txt" with { type: "nonsense" };\nexport { x };\n' }),

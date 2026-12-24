@@ -72,6 +72,15 @@ function namedIn(statement: ESTree.Node) {
   };
 }
 
+/** The address of an `import()`, when it is written out. */
+function addressIn(source: ESTree.Node) {
+  if (source.type === "TemplateLiteral") {
+    return source.quasis.length === 1 ? source.quasis[0]?.value.raw : undefined;
+  }
+
+  return source.type === "Literal" ? textOf(source) : undefined;
+}
+
 /** What is wrong with the attributes of a module's imports, for the message of an error, or `undefined`. */
 export function wrongAttributesIn({ vite, program }: { vite: Vite; program: ESTree.Program }) {
   for (const statement of program.body) {
@@ -87,8 +96,10 @@ export function wrongAttributesIn({ vite, program }: { vite: Vite; program: ESTr
 
   let problem: string | undefined;
   function visitImport({ source, options }: ESTree.ImportExpression) {
-    const file = source.type === "TemplateLiteral" ? source.quasis[0]?.value.raw : textOf(source);
-    if (options && !isWritten(options)) {
+    const file = addressIn(source);
+    // The engine reads the attributes of an address that is known at run time alone
+    const isWrong = file !== undefined && options && !isWritten(options);
+    if (isWrong) {
       problem ??=
         `imports "${file}" with attributes that are not written in the \`import()\`, where alone a build can read ` +
         `them: write \`import("${file}", { with: { type: "text" } })\``;
