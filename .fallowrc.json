@@ -20,6 +20,9 @@
     // Loaded by path into the pages server's processes
     "src/commands/pages/runes/compiler-hook.ts",
     "src/commands/pages/transform/hook.ts",
+    // Bundled by path, as `src/es/polyfills.ts` says, into the extension that needs one
+    "src/es/numbers/float16-array.ts",
+    "src/es/temporal/*.ts",
     "scripts/parity/exports.ts",
     "scripts/hot-matrix/main.ts",
     "scripts/hot-matrix/suite.ts",
@@ -61,6 +64,8 @@
   "duplicates": { "ignore": ["src/runtime/shared/html-data/*.generated.ts"] },
   // `vscode-dev gen api` writes every shape and guard the Rust model has; consumers (units B to E) pick from them
   "ignoreExports": [
+    // The contract of a polyfill: whichever module it is, a bundle calls its `install`
+    { "file": "src/es/**/*.ts", "exports": ["install"] },
     { "file": "src/shared/api/types.generated.ts", "exports": ["*"] },
     { "file": "src/runtime/shared/css-drawings/*.generated.ts", "exports": ["*"] },
     { "file": "src/runtime/shared/css-data/*.generated.ts", "exports": ["*"] },
