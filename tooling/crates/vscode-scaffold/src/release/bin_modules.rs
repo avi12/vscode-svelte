@@ -17,12 +17,12 @@ use crate::{pretty_json, read, write, Error, Result};
 /// One of them, by its paths from the package's folder.
 #[derive(Debug, Clone, Copy)]
 struct BinModule {
-    /// Imports nothing of the package but another of these, as Node would load the rest itself too.
+    /// Imports nothing of the package but one of these from its own folder: Node would load the rest itself too.
     source: &'static str,
     published: &'static str,
 }
 
-const MODULES: [BinModule; 4] = [
+const MODULES: [BinModule; 5] = [
     BinModule {
         source: "./src/launch.ts",
         published: "./src/launch.mjs",
@@ -34,6 +34,10 @@ const MODULES: [BinModule; 4] = [
     BinModule {
         source: "./src/typescript-hook.ts",
         published: "./src/typescript-hook.mjs",
+    },
+    BinModule {
+        source: "./src/shared/vite/latest-syntax.ts",
+        published: "./src/latest-syntax.mjs",
     },
     BinModule {
         source: "./src/shared/vite/svelte-syntax.ts",
@@ -51,6 +55,19 @@ pub(crate) enum Spelling {
     TypeScript,
     /// The file written from it, as in the published package.
     Module,
+}
+
+/// The specifier of a module for one beside it.
+fn neighbour(path: &str) -> String {
+    let name = path.rsplit_once('/').map_or(path, |(_folder, name)| name);
+    format!("\"./{name}\"")
+}
+
+/// The code with each import of another of these modules naming the file written from it.
+fn with_published_imports(code: String) -> String {
+    MODULES.iter().fold(code, |code, module| {
+        code.replace(&neighbour(module.source), &neighbour(module.published))
+    })
 }
 
 impl BinModule {
@@ -97,7 +114,7 @@ pub(crate) fn write_all(folder: &Path) -> Result<()> {
     for module in MODULES {
         let file = folder.join(module.source);
         let code = strip_types(&file, &read(&file)?)?;
-        write(&folder.join(module.published), code)?;
+        write(&folder.join(module.published), with_published_imports(code))?;
     }
     Ok(())
 }
@@ -136,7 +153,9 @@ pub(crate) fn remove_all(folder: &Path) -> Result<()> {
 mod tests {
     use std::path::Path;
 
-    use crate::release::bin_modules::{point_exports, strip_types, Spelling};
+    use crate::release::bin_modules::{
+        point_exports, strip_types, with_published_imports, Spelling,
+    };
 
     #[test]
     fn keeps_the_code_and_drops_the_types() {
@@ -149,8 +168,17 @@ mod tests {
     }
 
     #[test]
+    fn an_import_of_another_module_names_its_written_file() {
+        let code = "import { a } from \"./svelte-syntax.ts\";\nawait import(\"./cli.ts\");\n";
+        assert_eq!(
+            with_published_imports(code.to_owned()),
+            "import { a } from \"./svelte-syntax.mjs\";\nawait import(\"./cli.ts\");\n"
+        );
+    }
+
+    #[test]
     fn an_export_names_the_written_file_once_published_and_its_source_again() {
-        let source = "{\n  \"exports\": {\n    \"./a\": \"./src/a.ts\",\n    \"./b\": \"./src/shared/vite/svelte-syntax.ts\"\n  }\n}\n";
+        let source = "{\n  \"exports\": {\n    \"./a\": \"./src/a.ts\",\n    \"./b\": \"./src/shared/vite/latest-syntax.ts\"\n  }\n}\n";
         let folder = tempfile::tempdir().unwrap();
         let manifest = folder.path().join("package.json");
         std::fs::write(&manifest, source).unwrap();
@@ -161,8 +189,8 @@ mod tests {
         assert_eq!(
             published["exports"]["./b"],
             serde_json::json!({
-                "types": "./src/shared/vite/svelte-syntax.ts",
-                "default": "./src/svelte-syntax.mjs"
+                "types": "./src/shared/vite/latest-syntax.ts",
+                "default": "./src/latest-syntax.mjs"
             })
         );
         point_exports(&manifest, Spelling::TypeScript).unwrap();

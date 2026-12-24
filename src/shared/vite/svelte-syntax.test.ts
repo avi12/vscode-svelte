@@ -201,6 +201,12 @@ test("A bundled compiler that was loaded before takes it as well, and another co
   assert.equal(stdout.trim(), "true true true", stderr);
 });
 
+/** A file of this folder as the release compiles it. */
+async function compiled(name: string) {
+  const code = stripTypeScriptTypes(await readFile(new URL(`${name}.ts`, import.meta.url), "utf8"));
+  return code.replace('"./svelte-syntax.ts"', '"./svelte-syntax.mjs"');
+}
+
 /** What the check says of each component of an extension that has this package installed as it is published. */
 async function checked({ viteConfig, components }: { viteConfig: string; components: Record<string, string> }) {
   const folder = await realpath(await mkdtemp(path.join(scratch, "checked-")));
@@ -220,11 +226,9 @@ async function checked({ viteConfig, components }: { viteConfig: string; compone
     }),
     "vite.config.ts": viteConfig,
     ...components,
-    "node_modules/vscode-svelte/package.json":
-      '{ "type": "module", "exports": { "./vite": "./svelte-syntax.mjs" } }',
-    "node_modules/vscode-svelte/svelte-syntax.mjs": stripTypeScriptTypes(
-      await readFile(fileURLToPath(MODULE_URL), "utf8")
-    )
+    "node_modules/vscode-svelte/package.json": '{ "type": "module", "exports": { "./vite": "./latest-syntax.mjs" } }',
+    "node_modules/vscode-svelte/latest-syntax.mjs": await compiled("latest-syntax"),
+    "node_modules/vscode-svelte/svelte-syntax.mjs": await compiled("svelte-syntax")
   };
   await mkdir(installed, { recursive: true });
   await mkdir(path.join(folder, "node_modules/@sveltejs"));

@@ -85,7 +85,7 @@
       "types": "./src/es/types/typescript-5.d.ts",
       "default": "./src/es/es.ts"
     },
-    "./vite": "./src/shared/vite/svelte-syntax.ts",
+    "./vite": "./src/shared/vite/latest-syntax.ts",
     "./markdown": "./src/lib/markdown/markdown.ts",
     "./css-values": "./src/lib/css-values/index.ts",
     "./css-data": "./src/lib/css-data/css-data.ts",

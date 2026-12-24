@@ -14,11 +14,12 @@ use crate::{read, Error, Result};
 
 /// Scripts that run at install, which none may: the binaries are fetched the first time they are needed.
 const INSTALL_SCRIPTS: [&str; 3] = ["preinstall", "install", "postinstall"];
-const REQUIRED: [&str; 15] = [
+const REQUIRED: [&str; 16] = [
     "scripts/install-binaries.mjs",
     "src/launch.mjs",
     "src/typescript-hook.mjs",
     "src/register-typescript.mjs",
+    "src/latest-syntax.mjs",
     "src/svelte-syntax.mjs",
     "src/cli.ts",
     "src/runtime/loader.cjs",

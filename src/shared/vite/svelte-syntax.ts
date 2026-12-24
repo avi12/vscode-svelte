@@ -1,10 +1,8 @@
 // Has the extension's Svelte take every finished JavaScript feature. Svelte (5.63 included) asks its parser, acorn, for
 // ES2025, in which `using` and `await using` are syntax errors; everything after the parser handles them. A module hook
 // raises that one number as Svelte loads, in the build that `@sveltejs/vite-plugin-svelte` compiles in and in both
-// threads that compile for `dev`. `svelte-check` and the editor's Svelte language server load the extension's Svelte in
-// a process of their own, where the one thing of the extension that runs is its Vite config: `latestSyntax()` there does
-// the same. This file is an export for that, so once published it is one JavaScript file (`vscode-dev release
-// bin-modules` writes it), which imports no other file of the package.
+// threads that compile for `dev`; `latest-syntax.ts` does it for `svelte-check` and the editor. Imports no other file of
+// the package, for the reason given there.
 //
 // One place stays closed: the top level of a component's instance script. What is opened there would be closed as soon
 // as the component is set up, not when it goes away (sveltejs/svelte#16192), so it is an error that says what to do.
@@ -252,20 +250,4 @@ export function acceptLatestSyntax({
     }
   });
   renewLoaded();
-}
-
-/**
- * A plugin for the pages' Vite config, by which `svelte-check` and the editor's Svelte language server take the
- * JavaScript in components that `dev` and `build` take: `using` and `await using`, with the same error for one at the
- * top level of a component.
- *
- * @example
- *   export default defineConfig({ plugins: [svelte(), latestSyntax()] });
- */
-export function latestSyntax() {
-  acceptLatestSyntax();
-  return {
-    // Its start says that it is none for `dev` to run on the pages
-    name: "vite-plugin-svelte-latest-syntax"
-  };
 }
