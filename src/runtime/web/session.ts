@@ -17,6 +17,7 @@ import type { SwapperState } from "#runtime/host/swapper.ts";
 import { createLiveApi } from "#runtime/live-api.ts";
 import { isImageFile } from "#runtime/live/kept/views/icon-files.ts";
 import { createOperationsPort } from "#runtime/live/operations/host-port.ts";
+import { followPolyfillSettings } from "#runtime/native/polyfills/polyfills.ts";
 import { createGenerationClock } from "#runtime/relay/generation-clock.ts";
 import { lazyShape } from "#runtime/shared/zod/guard.ts";
 import { provideZod } from "#runtime/shared/zod/instance.ts";
@@ -94,6 +95,7 @@ export async function start({ url, context, exports, log, replace, handed: relea
   provideNodeGlobals();
   const bridge = createBridge(url);
   let hello = await bridge.hello();
+  followPolyfillSettings(hello);
   const handed = await takeOver(isWebCore(released) ? released : undefined);
   const core = handed ?? createWebCore(hello);
   core.store = createStore(core.store.data);
@@ -170,6 +172,7 @@ export async function start({ url, context, exports, log, replace, handed: relea
     runner,
     async replaceRunner() {
       hello = await bridge.hello();
+      followPolyfillSettings(hello);
       core.runner = createRunner();
     },
     generations,

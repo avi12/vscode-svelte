@@ -45,7 +45,8 @@ export function answerRoutes({
           entrypoints: hostEntrypoints(options),
           swapMessage: options.swapMessage,
           originGlobal: options.originGlobal,
-          origin: options.origin
+          origin: options.origin,
+          polyfills: options.polyfills !== false
         };
       case ROUTE.NEXT:
         return events.next({

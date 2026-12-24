@@ -5,7 +5,7 @@ import { compileFunction, createContext, runInContext } from "node:vm";
 import { POLYFILLS } from "#es/polyfills.ts";
 import { descriptorOf, removeNatives } from "#testing/es/natives.ts";
 
-import { installPolyfills, largeGlobalsPreamble, pagePolyfills } from "./polyfills.ts";
+import { followPolyfillSettings, installPolyfills, largeGlobalsPreamble, pagePolyfills } from "./polyfills.ts";
 
 const SMALL = POLYFILLS.filter(({ module }) => !module.includes("temporal")).flatMap(({ names }) => names);
 const DAY_OF_YEAR = 358;
@@ -14,6 +14,24 @@ const DAY_OF_YEAR = 358;
 function runModule(code: string) {
   return compileFunction(`"use strict";${largeGlobalsPreamble(code)}${code}`)();
 }
+
+test("an extension that turns them off has what its engine has, until it turns them on", context => {
+  const settings = { polyfills: false };
+  followPolyfillSettings(settings);
+  context.after(() => followPolyfillSettings({}));
+  removeNatives(["DisposableStack", "Temporal"]);
+  installPolyfills();
+  assert.equal(descriptorOf("DisposableStack"), undefined);
+  assert.equal(largeGlobalsPreamble("export const now = Temporal.Now.instant();"), "");
+  assert.equal(pagePolyfills(), "");
+
+  // The loader changes its options in place
+  settings.polyfills = true;
+  installPolyfills();
+  assert.ok(descriptorOf("DisposableStack"));
+  assert.notEqual(largeGlobalsPreamble("export const now = Temporal.Now.instant();"), "");
+  assert.notEqual(pagePolyfills(), "");
+});
 
 test("a host has every small API, and its modules the large ones without a global", () => {
   // Symbols of the language cannot be taken out

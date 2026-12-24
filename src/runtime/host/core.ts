@@ -9,6 +9,7 @@ import { createLiveApi } from "#runtime/live-api.ts";
 import { createL10n } from "#runtime/live/extensions/l10n.ts";
 import type { createNativeRunner } from "#runtime/native/native-runner.ts";
 import type { LoaderOptions } from "#runtime/native/options.ts";
+import { followPolyfillSettings } from "#runtime/native/polyfills/polyfills.ts";
 import { createGenerationClock } from "#runtime/relay/generation-clock.ts";
 import type { createRelay } from "#runtime/relay/relay.ts";
 import { CORE_VERSION } from "#runtime/swap/handover.ts";
@@ -94,6 +95,7 @@ export function bindCore({
   context: ExtensionContext;
   options: LoaderOptions;
 }) {
+  followPolyfillSettings(options);
   // This version's kernel over what the previous one kept
   core.store = createStore(core.store.data);
   const { store, ports } = core;

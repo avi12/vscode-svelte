@@ -65,6 +65,8 @@ export interface Hello {
   originGlobal: string;
   /** Where the webviews are served */
   origin: string;
+  /** Whether the extension's code gets the JavaScript its engine lacks */
+  polyfills: boolean;
 }
 /** An event that the bridge sends to the web host. */
 export interface BridgeEvent {

@@ -40,6 +40,7 @@ test("the loader runs the host modules from the extension folder", async context
         root,
         packageFolder: HOST_VITE_FOLDER,
         rootAlias: true,
+        polyfills: true,
         maxOperationMinutes: 30,
         aliases: [],
         defines: [],
@@ -53,6 +54,14 @@ test("the loader runs the host modules from the extension folder", async context
       }
     }
   );
+});
+
+test("`polyfills: false` reaches the loader", async context => {
+  const { options } = await loaderFor({
+    root: extension({ context }),
+    config: devConfigSchema.parse({ polyfills: false })
+  });
+  assert.equal(options.polyfills, false);
 });
 
 test("a configured port reaches the loader", async context => {

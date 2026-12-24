@@ -29,6 +29,8 @@ export interface LoaderOptions {
   defines?: readonly (readonly [string, string])[];
   /** The host Vite config, when it has plugins, which then run over each host module; or {@link NO_PLUGIN_CONFIG}. */
   pluginConfig?: string;
+  /** Whether the extension's code gets the JavaScript its engine lacks; left out, it does. */
+  polyfills?: boolean;
   /** How long an operation of a swapped-out generation may run, in minutes. */
   maxOperationMinutes?: number;
   /** Passed on to the live API. */
