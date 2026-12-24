@@ -16,7 +16,7 @@ const CONTROLS = new Map([
  * What is escaped: a letter or a digit at the start, which would go on an escape before it, white space, half of a
  * surrogate pair, and all punctuation of ASCII but the underscore.
  */
-const ESCAPED = /^[\da-z]|[\s\p{Cs}!-/:-@[-^`{-~]/giu;
+const ESCAPED = /^[\dA-Za-z]|[\s\p{Cs}!-/:-@[-^`{-~]/gu;
 const HEX_RADIX = 16;
 /** The largest code that `\x` takes, with two digits; `\u` takes four. */
 const LARGEST_BYTE = 0xff;

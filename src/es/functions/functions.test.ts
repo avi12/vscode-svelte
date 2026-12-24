@@ -21,6 +21,9 @@ test("an escaped text matches itself wherever it is put", () => {
 
   // A digit at the start would go on with a reference in front of it, a letter with a control character
   assert.equal(RegExp.escape("1a"), String.raw`\x31a`);
+  // These two are an s and a K where case is ignored, but no letters of ASCII
+  assert.equal(RegExp.escape("\u017F"), "\u017F");
+  assert.equal(RegExp.escape("\u212A"), "\u212A");
   assert.throws(() => RegExp.escape(JSON.parse("1")), TypeError);
 });
 
