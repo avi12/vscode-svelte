@@ -47,6 +47,28 @@ function filesOf({ source, exclude = [] }: CopyRow) {
   });
 }
 
+const IMPORT_LINE = /^import [^\n]* from "(?<from>[^"]+)";\n/u;
+
+/** The code with its leading single-line imports in the order the formatter writes them, by what they import from. */
+function withSortedImports(code: string) {
+  interface Import {
+    from: string;
+    line: string;
+  }
+  const imports: Import[] = [];
+  let rest = code;
+  for (let match = IMPORT_LINE.exec(rest); match?.groups?.["from"] !== undefined; match = IMPORT_LINE.exec(rest)) {
+    imports.push({
+      from: match.groups["from"],
+      line: match[0]
+    });
+    rest = rest.slice(match[0].length);
+  }
+
+  const sorted = imports.toSorted((first, second) => first.from.localeCompare(second.from, "en"));
+  return sorted.map(({ line }) => line).join("") + rest;
+}
+
 /** Turns a copy row into what `runGenerator` takes. */
 export function copyRowOf(row: CopyRow) {
   function outputs() {
@@ -61,7 +83,7 @@ export function copyRowOf(row: CopyRow) {
           command: "gen:mirror",
           source: `intellij-svelte's ${path.relative(SIBLING, path.join(folder, name)).replaceAll("\\", "/")}`
         });
-        return [path.join(row.target, name.replace(TS_EXTENSION, GENERATED)), header + code];
+        return [path.join(row.target, name.replace(TS_EXTENSION, GENERATED)), `${header}\n${withSortedImports(code)}`];
       })
     );
   }
