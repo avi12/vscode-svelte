@@ -7,7 +7,7 @@ struct Edit {
     text: String,
 }
 
-/// An edit whose place is taken before its text is known; see [`Edits::reserve`].
+/// An edit whose text may still change, by [`Edits::fill`].
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Slot(usize);
 
@@ -29,22 +29,22 @@ impl Edits {
     }
 
     /// Puts `text` where `start` to `end` was.
-    pub(super) fn replace(&mut self, start: u32, end: u32, text: impl Into<String>) {
+    pub(super) fn replace(&mut self, start: u32, end: u32, text: impl Into<String>) -> Slot {
         self.0.push(Edit {
             start: offset_of(start),
             end: offset_of(end),
             text: text.into(),
         });
+        Slot(self.0.len().saturating_sub(1))
     }
 
     /// Takes the place of an insertion at `offset`, which stays empty unless [`Self::fill`] is
     /// called.
     pub(super) fn reserve(&mut self, offset: u32) -> Slot {
-        self.insert(offset, "");
-        Slot(self.0.len().saturating_sub(1))
+        self.replace(offset, offset, "")
     }
 
-    /// Gives a reserved insertion its text.
+    /// Gives an edit another text.
     pub(super) fn fill(&mut self, slot: Slot, text: String) {
         if let Some(edit) = self.0.get_mut(slot.0) {
             edit.text = text;

@@ -1,5 +1,6 @@
 // Each way a host module can resume, run as the web runner runs it: the scope of the code holds after it
 import assert from "node:assert/strict";
+import { AsyncLocalStorage as NodeStorage } from "node:async_hooks";
 import { after, test } from "node:test";
 
 import { startScopeService } from "#commands/web-dev/awaits.ts";
@@ -67,6 +68,83 @@ for (const [name, code] of Object.entries(RESUMPTIONS)) {
       seen.map(() => "status")
     );
     assert.equal(storage.getStore(), undefined);
+  });
+}
+
+/** What both hosts' storages do. */
+interface Scoped {
+  run: (store: string, task: () => unknown) => unknown;
+  getStore: () => string | undefined;
+}
+
+/** What `code`, which makes what others call from another scope, answers in Node and in a web worker. */
+async function comparedWithNode(code: string) {
+  const answers: unknown[] = [];
+  const storages: Scoped[] = [new NodeStorage<string>(), new AsyncLocalStorage<string>()];
+  for (const storage of storages) {
+    const body = storage instanceof NodeStorage ? code : await service.keepScopeOverAwaits(code);
+    const run = new AsyncFunction("storage", AWAIT_HOOKS.PAUSE, AWAIT_HOOKS.RESUME, `"use strict";${PRELUDE}${body}`);
+    const { first, second, seen } = await run(storage, pauseScopes, resumeScopes);
+    await storage.run("one", first);
+    const between = storage.getStore();
+    // In one turn with what follows it, as an event's listener is
+    const running = storage.run("two", second);
+    const after = storage.getStore();
+    await running;
+    answers.push({
+      seen,
+      between,
+      after,
+      last: storage.getStore()
+    });
+  }
+  return answers;
+}
+
+/** Each has `first` run in one scope, then `second` in another. */
+const CALLERS = {
+  "a generator, advanced by next()": `
+    function* ids() { let id = 0; while (true) { look(); yield id++; } }
+    const it = ids();
+    return { seen, first() { it.next(); look(); }, second() { it.next(); look(); } };`,
+  "a finally of a generator, run by return()": `
+    function* ids() { try { yield 1; } finally { look(); } }
+    const it = ids();
+    return { seen, first() { it.next(); }, second() { it.return(); look(); } };`,
+  "an async generator, advanced by next()": `
+    async function* events() { while (true) { look(); await wait(); look(); yield 1; } }
+    const it = events();
+    return { seen, async first() { await it.next(); look(); }, async second() { const next = it.next(); look(); await next; look(); } };`,
+  "what an async generator keeps, after next() in another scope": `
+    async function* events() {
+      using one = { [Symbol.dispose]: look };
+      try { yield 1; look(); await Promise.reject(1); } catch { look(); }
+      await Promise.reject(1);
+    }
+    const it = events();
+    return { seen, async first() { await it.next(); }, async second() { try { await it.next(); } catch { look(); } } };`,
+  "a resource whose block is left by a rejection": `
+    async function leave() { using one = { [Symbol.dispose]: look }; await Promise.reject(1); }
+    async function first() { try { await leave(); } catch { look(); } }
+    return { seen, first, second: first };`,
+  "a resource beside one whose awaited value rejects": `
+    async function leave() { using one = { [Symbol.dispose]: look }, two = await Promise.reject(1); }
+    async function first() { try { await leave(); } catch { look(); } }
+    return { seen, first, second: first };`,
+  "the resource of a for of whose body rejects": `
+    async function leave() { for (using one of [{ [Symbol.dispose]: look }]) await Promise.reject(1); }
+    async function first() { try { await leave(); } catch { look(); } }
+    return { seen, first, second: first };`,
+  "the resource of a for await whose body rejects": `
+    async function leave() { for await (using one of [{ [Symbol.dispose]: look }]) await Promise.reject(1); }
+    async function first() { try { await leave(); } catch { look(); } }
+    return { seen, first, second: first };`
+};
+
+for (const [name, code] of Object.entries(CALLERS)) {
+  test(`the scope is the one that Node gives: ${name}`, async () => {
+    const [inNode, inWorker] = await comparedWithNode(code);
+    assert.deepEqual(inWorker, inNode);
   });
 }
 

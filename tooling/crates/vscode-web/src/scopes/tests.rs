@@ -25,10 +25,23 @@ fn wraps_an_await() {
 }
 
 #[test]
-fn wraps_a_yield() {
+fn leaves_a_generator_the_scope_of_its_caller() {
+    let plain = "function* values() { using a = f(); try { yield 1; } catch { yield* b; } }";
+    assert_eq!(rewrite(plain), plain);
+    let awaited = "async function* values() { yield 1; }";
+    assert_eq!(rewrite(awaited), awaited);
     assert_eq!(
-        rewrite("function* values() { yield 1; }"),
-        "function* values() { R(P(),yield 1); }"
+        rewrite("async function* values() { yield* a; }"),
+        "async function* values() { R(P(),yield* a); }"
+    );
+}
+
+#[test]
+fn renews_what_is_kept_at_a_yield() {
+    assert_eq!(
+        rewrite("async function* g() { using a = f(); try { yield 1; } finally { b(); } }"),
+        "async function* g() { using a = f();;using s45={kept:P(),[Symbol.dispose](){R(this.kept);}}; \
+         {let s47=P();try { R([],yield 1,s45.kept=P(),s47=P()); } finally {R(s47); b(); }} }"
     );
 }
 
@@ -36,8 +49,8 @@ fn wraps_a_yield() {
 fn keeps_scopes_around_a_labelled_for_await() {
     assert_eq!(
         rewrite("outer: for await (const v of vs) f(v);\nfor await (const v of vs) { g(await v); }\nreturn 1;"),
-        "{const s10=P();try{outer: for await (const v of vs) {R(s10);f(v);}}finally{R(s10);}}\n\
-         {const s49=P();try{for await (const v of vs) {R(s49);{ g(R(P(),await v)); }}}finally{R(s49);}}\n\
+        "{let s10=P();try{outer: for await (const v of vs) {R(s10);f(v);}}finally{R(s10);}}\n\
+         {let s49=P();try{for await (const v of vs) {R(s49);{ g(R(P(),await v)); }}}finally{R(s49);}}\n\
          return 1;"
     );
 }
@@ -46,11 +59,11 @@ fn keeps_scopes_around_a_labelled_for_await() {
 fn takes_a_suspension_as_the_whole_body_of_a_for_await() {
     assert_eq!(
         rewrite("for await (const v of vs) await f(v);"),
-        "{const s10=P();try{for await (const v of vs) {R(s10);R(P(),await f(v));}}finally{R(s10);}}"
+        "{let s10=P();try{for await (const v of vs) {R(s10);R(P(),await f(v));}}finally{R(s10);}}"
     );
     assert_eq!(
         rewrite("async function* g() { for await (const v of vs) yield v }"),
-        "async function* g() { {const s32=P();try{for await (const v of vs) {R(s32);R(P(),yield v)}}\
+        "async function* g() { {let s32=P();try{for await (const v of vs) {R(s32);R([],yield v,s32=P())}}\
          finally{R(s32);}} }"
     );
 }
@@ -59,8 +72,8 @@ fn takes_a_suspension_as_the_whole_body_of_a_for_await() {
 fn nests_a_bare_for_await_in_another() {
     assert_eq!(
         rewrite("for await (const a of b) for await (const c of a) await c;"),
-        "{const s10=P();try{for await (const a of b) {R(s10);\
-         {const s35=P();try{for await (const c of a) {R(s35);R(P(),await c);}}finally{R(s35);}}\
+        "{let s10=P();try{for await (const a of b) {R(s10);\
+         {let s35=P();try{for await (const c of a) {R(s35);R(P(),await c);}}finally{R(s35);}}\
          }}finally{R(s10);}}"
     );
 }
@@ -69,11 +82,11 @@ fn nests_a_bare_for_await_in_another() {
 fn keeps_an_else_with_its_if() {
     assert_eq!(
         rewrite("if (a) for await (const v of vs) f(v); else g();"),
-        "if (a) {const s17=P();try{for await (const v of vs) {R(s17);f(v);}}finally{R(s17);}} else g();"
+        "if (a) {let s17=P();try{for await (const v of vs) {R(s17);f(v);}}finally{R(s17);}} else g();"
     );
     assert_eq!(
         rewrite("if (a) try { await b; } catch {} else g();"),
-        "if (a) {const s17=P();try { R(P(),await b); } catch {R(s17);}} else g();"
+        "if (a) {let s17=P();try { R(P(),await b); } catch {R(s17);}} else g();"
     );
 }
 
@@ -81,16 +94,16 @@ fn keeps_an_else_with_its_if() {
 fn puts_scopes_back_in_catch_and_finally() {
     assert_eq!(
         rewrite("try { await a; } catch (error) { b(error); } finally { c(); }"),
-        "{const s10=P();try { R(P(),await a); } catch (error) {R(s10); b(error); } finally {R(s10); c(); }}"
+        "{let s10=P();try { R(P(),await a); } catch (error) {R(s10); b(error); } finally {R(s10); c(); }}"
     );
     assert_eq!(
         rewrite("try { a(); } catch { await b; } finally { c(); }"),
-        "{const s10=P();try { a(); } catch { R(P(),await b); } finally {R(s10); c(); }}"
+        "{let s10=P();try { a(); } catch { R(P(),await b); } finally {R(s10); c(); }}"
     );
     assert_eq!(
         rewrite("try{await a}finally{}try{await b}finally{}"),
-        "{const s10=P();try{R(P(),await a)}finally{R(s10);}}\
-         {const s31=P();try{R(P(),await b)}finally{R(s31);}}"
+        "{let s10=P();try{R(P(),await a)}finally{R(s10);}}\
+         {let s31=P();try{R(P(),await b)}finally{R(s31);}}"
     );
 }
 
@@ -112,10 +125,29 @@ fn counts_only_the_suspensions_of_the_function_a_try_is_in() {
 fn takes_the_return_of_an_async_generator_as_a_suspension() {
     assert_eq!(
         rewrite("async function* g() { try { return a; } finally { b(); } }"),
-        "async function* g() { {const s32=P();try { return a; } finally {R(s32); b(); }} }"
+        "async function* g() { {let s32=P();try { return a; } finally {R(s32); b(); }} }"
     );
     let plain = "async function g() { try { return a; } finally { b(); } }";
     assert_eq!(rewrite(plain), plain);
+}
+
+#[test]
+fn declares_a_guard_after_a_resource_whose_block_may_reject() {
+    assert_eq!(
+        rewrite(
+            "{ using a = f(), b = g(), c = await h(); using d = f()\n await i; } using e = f();"
+        ),
+        "{ using a = f(), b = g();using s36={kept:P(),[Symbol.dispose](){R(this.kept);}};\
+         using c = R(P(),await h());\
+         ;using s49={kept:P(),[Symbol.dispose](){R(this.kept);}}; \
+         using d = f();using s63={kept:P(),[Symbol.dispose](){R(this.kept);}};\n \
+         R(P(),await i); } using e = f();"
+    );
+    assert_eq!(
+        rewrite("for (using a of b) await c; for (using a of b) c;"),
+        "for (using a of b) {;using s28={kept:P(),[Symbol.dispose](){R(this.kept);}};\
+         R(P(),await c);} for (using a of b) {c;}"
+    );
 }
 
 #[test]
@@ -142,7 +174,7 @@ fn declares_a_guard_before_each_resource_of_one_await_using() {
 fn keeps_scopes_around_a_for_await_using() {
     assert_eq!(
         rewrite("for (await using a of b) f(a);"),
-        "{const s10=P();try{for (await using a of b) {R(s10);f(a);}}finally{R(s10);}}"
+        "{let s10=P();try{for (await using a of b) {R(s10);f(a);}}finally{R(s10);}}"
     );
 }
 

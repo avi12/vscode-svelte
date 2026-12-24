@@ -1525,7 +1525,9 @@ what runs to the new one (an edit of the bootstrap itself is pending until you r
   body, or `init.identity`), not sent again; the retired generation's abort leaves it running. Not a stream body or one
   over 8 MiB
 - What code registers after an `await` belongs to its entrypoint, also from modules several entrypoints share: the dev
-  server carries the scope over each `await`, `yield` and `for await`
+  server carries the scope over each `await`, `for await` and disposal. After a `yield`, a generator runs in the scope
+  of whoever called `next()`, as in Node; the `finally` that `return()` runs in an async generator, and what follows
+  its `yield*`, are in the scope of an earlier caller
 
 Not there, as `dev --web` says when it starts:
 
