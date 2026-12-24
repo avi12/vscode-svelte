@@ -9,7 +9,7 @@ type HintedProperty = Pick<CssCustomProperty, "syntax" | "light" | "dark">;
 
 const COLOR_SYNTAX = "<color>";
 const COLOR_KEYWORD = /^(?:transparent|currentcolor)$/iu;
-const COLOR_FUNCTION = /^(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix|light-dark)\(/iu;
+const COLOR_FUNCTION = /^(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix|contrast-color|alpha|light-dark)\(/iu;
 /** The longest a value is shown in a hint; the tooltip carries the rest. */
 const MAX_SHOWN_LENGTH = 32;
 const ELLIPSIS = "…";
