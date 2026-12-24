@@ -84,6 +84,7 @@ describe("matchMedia", () => {
       ["screen and (prefers-color-scheme:DARK)", "screen and (min-width: 0)"],
       ["((prefers-color-scheme: light)) or (prefers-contrast: more)", "((max-width: -1px)) or (max-width: -1px)"],
       ["(prefers-contrast: less), (prefers-contrast: no-preference)", "(max-width: -1px), (min-width: 0)"],
+      ["not (prefers-contrast)", "not (max-width: -1px)"],
       // Neither depends on the theme: the first asks whether there is a preference, the second is no value of it
       ["(prefers-color-scheme)", "(prefers-color-scheme)"],
       ["(prefers-color-scheme: bogus)", "(prefers-color-scheme: bogus)"]
@@ -97,6 +98,24 @@ describe("matchMedia", () => {
         expected
       );
     }
+  });
+
+  it("answers whether there is any preference of contrast from the theme too", () => {
+    const query = "( Prefers-Contrast )";
+    assert.equal(
+      underTheme({
+        query,
+        kind: ColorThemeKind.HighContrastLight
+      }),
+      "(min-width: 0)"
+    );
+    assert.equal(
+      underTheme({
+        query,
+        kind: ColorThemeKind.Light
+      }),
+      "(max-width: -1px)"
+    );
   });
 
   it("leaves other queries to the page's own matchMedia", async () => {

@@ -7,7 +7,7 @@ import { ColorThemeKind } from "#webview/window/schema/names.ts";
 
 /** A theme feature with a value the standard has; what any other value answers does not depend on the theme. */
 const THEME_FEATURE =
-  /\(\s*(?:prefers-color-scheme\s*:\s*(?:light|dark)|prefers-contrast\s*:\s*(?:more|less|custom|no-preference))\s*\)/giu;
+  /\(\s*(?:prefers-color-scheme\s*:\s*(?:light|dark)|prefers-contrast(?:\s*:\s*(?:more|less|custom|no-preference))?)\s*\)/giu;
 /** Features that match in every window, and in none: what a theme feature is replaced by. */
 const ALWAYS = "(min-width: 0)";
 const NEVER = "(max-width: -1px)";
@@ -46,7 +46,8 @@ export function themeMatches({ kind, feature, value }: { kind: number; feature: 
  */
 export function underTheme({ query, kind }: { query: string; kind: number }) {
   return query.replaceAll(THEME_FEATURE, text => {
-    const [feature = "", value = ""] = text
+    // Without a value, `(prefers-contrast)` asks for any, and a theme has `more` alone
+    const [feature = "", value = ContrastValue.MORE] = text
       .slice(1, -1)
       .toLowerCase()
       .split(":")
