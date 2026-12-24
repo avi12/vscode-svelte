@@ -8,14 +8,14 @@ For an extension whose `engines.vscode` is `^1.105.0`, as `vscode-svelte init` w
 - The extension host of a remote window (WSL, SSH, a container) is a plain Node, 22.19 there, whose V8 is that of Chrome 124
 - The newest engines known are those of VS Code 1.144: Chromium 150, and remotely the V8 of Chrome 136
 
-| Answer | Means |
-| --- | --- |
-| native | Every VS Code of the range has it |
-| compiled | The framework writes what the older engine runs, so use it |
-| polyfilled | `build` adds code that stands in for it to each bundle that uses it, and `dev` has it there, so use it |
-| needs 1.123 | It is left as you wrote it, and works from that VS Code on |
-| in part | It is left as you wrote it, and every VS Code of the range has the part of it that the row names |
-| not supported | It is left as you wrote it, and no VS Code has it yet |
+| Answer        | Means                                                                                                  |
+| ------------- | ------------------------------------------------------------------------------------------------------ |
+| native        | Every VS Code of the range has it                                                                      |
+| compiled      | The framework writes what the older engine runs, so use it                                             |
+| polyfilled    | `build` adds code that stands in for it to each bundle that uses it, and `dev` has it there, so use it |
+| needs 1.123   | It is left as you wrote it, and works from that VS Code on                                             |
+| in part       | It is left as you wrote it, and every VS Code of the range has the part of it that the row names       |
+| not supported | It is left as you wrote it, and no VS Code has it yet                                                  |
 
 Sources: web-features 3.51.0, [TC39's finished proposals](https://github.com/tc39/proposals/blob/main/finished-proposals.md) as of 2026-12-23, and the engines of each VS Code.
 
@@ -27,49 +27,49 @@ Sources: web-features 3.51.0, [TC39's finished proposals](https://github.com/tc3
 
 #### ES2027
 
-| Feature | Window | Remote host | Answer | How | Proven by |
-| --- | --- | --- | --- | --- | --- |
-| Import Text | none yet | none yet | compiled | `dev` and `build` put the text into the module, whatever the file is called | `src/commands/build/syntax/import-attributes.test.ts` `src/shared/vite/import-attributes.test.ts` `src/testing/runtime/loading/modules/semantics.test.ts` `src/typescript-hook.test.ts` |
-| Dynamic Code Brand Checks | none yet | none yet | in part | `eval` of a `TrustedScript` works in every page, `new Function` of trusted texts throws. Both matter only once you turn Trusted Types on |  |
-| iterator chunking | none yet | none yet | polyfilled | `chunks` and `windows` | `src/es/iterators/iterators.test.ts` `src/commands/build/polyfills/polyfills.test.ts` |
-| Iterator Includes | none yet | none yet | polyfilled | A bundle gets it when its code can hold an iterator | `src/es/iterators/iterators.test.ts` `src/commands/build/polyfills/polyfills.test.ts` |
-| Iterator Join | none yet | none yet | polyfilled | A bundle gets it when its code can hold an iterator | `src/es/iterators/iterators.test.ts` `src/commands/build/polyfills/polyfills.test.ts` |
-| Explicit Resource Management | every | 1.123 | compiled | `build` lowers `using` and `await using` in every bundle; `DisposableStack`, `SuppressedError` and the symbols are polyfilled. The top level of a component's own script refuses `using` | `src/commands/build/syntax/target.test.ts` `src/shared/vite/svelte-syntax.test.ts` `src/es/disposal/disposal.test.ts` |
-| Atomics.pause | every | 1.123 | polyfilled | It does nothing, as the specification allows | `src/commands/build/polyfills/polyfills.test.ts` |
-| Joint Iteration | none yet | none yet | polyfilled | `Iterator.zip` and `Iterator.zipKeyed` | `src/es/iterators/iterators.test.ts` `src/commands/build/polyfills/polyfills.test.ts` |
-| Temporal | 1.123 | none yet | polyfilled | A host module that names `Temporal` gets it, and no global is made. In a page it is a global | `src/commands/build/polyfills/polyfills.test.ts` `src/testing/runtime/loading/modules/semantics.test.ts` |
+| Feature                      | Window   | Remote host | Answer     | How                                                                                                                                                                                      | Proven by                                                                                                                                                                               |
+| ---------------------------- | -------- | ----------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Import Text                  | none yet | none yet    | compiled   | `dev` and `build` put the text into the module, whatever the file is called                                                                                                              | `src/commands/build/syntax/import-attributes.test.ts` `src/shared/vite/import-attributes.test.ts` `src/testing/runtime/loading/modules/semantics.test.ts` `src/typescript-hook.test.ts` |
+| Dynamic Code Brand Checks    | none yet | none yet    | in part    | `eval` of a `TrustedScript` works in every page, `new Function` of trusted texts throws. Both matter only once you turn Trusted Types on                                                 |                                                                                                                                                                                         |
+| iterator chunking            | none yet | none yet    | polyfilled | `chunks` and `windows`                                                                                                                                                                   | `src/es/iterators/iterators.test.ts` `src/commands/build/polyfills/polyfills.test.ts`                                                                                                   |
+| Iterator Includes            | none yet | none yet    | polyfilled | A bundle gets it when its code can hold an iterator                                                                                                                                      | `src/es/iterators/iterators.test.ts` `src/commands/build/polyfills/polyfills.test.ts`                                                                                                   |
+| Iterator Join                | none yet | none yet    | polyfilled | A bundle gets it when its code can hold an iterator                                                                                                                                      | `src/es/iterators/iterators.test.ts` `src/commands/build/polyfills/polyfills.test.ts`                                                                                                   |
+| Explicit Resource Management | every    | 1.123       | compiled   | `build` lowers `using` and `await using` in every bundle; `DisposableStack`, `SuppressedError` and the symbols are polyfilled. The top level of a component's own script refuses `using` | `src/commands/build/syntax/target.test.ts` `src/shared/vite/svelte-syntax.test.ts` `src/es/disposal/disposal.test.ts`                                                                   |
+| Atomics.pause                | every    | 1.123       | polyfilled | It does nothing, as the specification allows                                                                                                                                             | `src/commands/build/polyfills/polyfills.test.ts`                                                                                                                                        |
+| Joint Iteration              | none yet | none yet    | polyfilled | `Iterator.zip` and `Iterator.zipKeyed`                                                                                                                                                   | `src/es/iterators/iterators.test.ts` `src/commands/build/polyfills/polyfills.test.ts`                                                                                                   |
+| Temporal                     | 1.123    | none yet    | polyfilled | A host module that names `Temporal` gets it, and no global is made. In a page it is a global                                                                                             | `src/commands/build/polyfills/polyfills.test.ts` `src/testing/runtime/loading/modules/semantics.test.ts`                                                                                |
 
 #### ES2026
 
-| Feature | Window | Remote host | Answer | How | Proven by |
-| --- | --- | --- | --- | --- | --- |
-| Upsert | 1.123 | none yet | polyfilled | Also `getOrInsertComputed`, of `Map` and `WeakMap` | `src/es/collections/upsert.test.ts` `src/commands/build/polyfills/polyfills.test.ts` |
-| Iterator Sequencing | 1.123 | none yet | polyfilled | A bundle gets it when its code can hold an iterator | `src/es/iterators/iterators.test.ts` `src/commands/build/polyfills/polyfills.test.ts` |
-| Uint8Array to/from Base64 | 1.107 | none yet | polyfilled | `toBase64`, `fromBase64`, `setFromBase64` and the same for hex | `src/es/binary/binary.test.ts` `src/commands/build/polyfills/polyfills.test.ts` |
-| Math.sumPrecise | 1.123 | none yet | polyfilled | The sum is rounded once | `src/es/numbers/numbers.test.ts` `src/commands/build/polyfills/polyfills.test.ts` |
-| Error.isError | every | 1.123 | polyfilled | Added where it is missing | `src/es/functions/functions.test.ts` `src/commands/build/polyfills/polyfills.test.ts` |
+| Feature                   | Window | Remote host | Answer     | How                                                            | Proven by                                                                             |
+| ------------------------- | ------ | ----------- | ---------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Upsert                    | 1.123  | none yet    | polyfilled | Also `getOrInsertComputed`, of `Map` and `WeakMap`             | `src/es/collections/upsert.test.ts` `src/commands/build/polyfills/polyfills.test.ts`  |
+| Iterator Sequencing       | 1.123  | none yet    | polyfilled | A bundle gets it when its code can hold an iterator            | `src/es/iterators/iterators.test.ts` `src/commands/build/polyfills/polyfills.test.ts` |
+| Uint8Array to/from Base64 | 1.107  | none yet    | polyfilled | `toBase64`, `fromBase64`, `setFromBase64` and the same for hex | `src/es/binary/binary.test.ts` `src/commands/build/polyfills/polyfills.test.ts`       |
+| Math.sumPrecise           | 1.123  | none yet    | polyfilled | The sum is rounded once                                        | `src/es/numbers/numbers.test.ts` `src/commands/build/polyfills/polyfills.test.ts`     |
+| Error.isError             | every  | 1.123       | polyfilled | Added where it is missing                                      | `src/es/functions/functions.test.ts` `src/commands/build/polyfills/polyfills.test.ts` |
 
 #### ES2025
 
-| Feature | Window | Remote host | Answer | How | Proven by |
-| --- | --- | --- | --- | --- | --- |
-| RegExp.escape | every | 1.123 | polyfilled | Added where it is missing | `src/es/functions/functions.test.ts` `src/commands/build/polyfills/polyfills.test.ts` |
-| Float16 on TypedArrays, DataView, Math.f16round | every | 1.123 | polyfilled | A module that names `Float16Array` gets it, and no global is made. `Math.f16round` and the methods of `DataView` are added | `src/es/numbers/numbers.test.ts` `src/commands/build/polyfills/polyfills.test.ts` `src/testing/runtime/loading/modules/semantics.test.ts` |
-| Promise.try | every | 1.123 | polyfilled | Added where it is missing | `src/es/functions/functions.test.ts` `src/commands/build/polyfills/polyfills.test.ts` |
-| RegExp Modifiers | every | 1.123 | needs 1.123 | In an older remote host, and on vscode.dev in Safari before 26, only the use of such a pattern throws, not the whole extension, and `build` names the file | `src/commands/build/syntax/regexp-literals.test.ts` |
-| Duplicate named capture groups | every | 1.123 | needs 1.123 | In an older remote host only the use of such a pattern throws, not the whole extension, and `build` names the file | `src/commands/build/syntax/regexp-literals.test.ts` |
+| Feature                                         | Window | Remote host | Answer      | How                                                                                                                                                        | Proven by                                                                                                                                 |
+| ----------------------------------------------- | ------ | ----------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| RegExp.escape                                   | every  | 1.123       | polyfilled  | Added where it is missing                                                                                                                                  | `src/es/functions/functions.test.ts` `src/commands/build/polyfills/polyfills.test.ts`                                                     |
+| Float16 on TypedArrays, DataView, Math.f16round | every  | 1.123       | polyfilled  | A module that names `Float16Array` gets it, and no global is made. `Math.f16round` and the methods of `DataView` are added                                 | `src/es/numbers/numbers.test.ts` `src/commands/build/polyfills/polyfills.test.ts` `src/testing/runtime/loading/modules/semantics.test.ts` |
+| Promise.try                                     | every  | 1.123       | polyfilled  | Added where it is missing                                                                                                                                  | `src/es/functions/functions.test.ts` `src/commands/build/polyfills/polyfills.test.ts`                                                     |
+| RegExp Modifiers                                | every  | 1.123       | needs 1.123 | In an older remote host, and on vscode.dev in Safari before 26, only the use of such a pattern throws, not the whole extension, and `build` names the file | `src/commands/build/syntax/regexp-literals.test.ts`                                                                                       |
+| Duplicate named capture groups                  | every  | 1.123       | needs 1.123 | In an older remote host only the use of such a pattern throws, not the whole extension, and `build` names the file                                         | `src/commands/build/syntax/regexp-literals.test.ts`                                                                                       |
 
 Native in every VS Code from 1.105 (64): JSON.parse source text access, Array.fromAsync, Redeclarable global eval-introduced vars, Sync Iterator helpers, JSON Modules, Import Attributes, New Set methods, ArrayBuffer transfer, Promise.withResolvers, Array Grouping, Resizable and growable ArrayBuffers, RegExp v flag with set notation + properties of strings, Atomics.waitAsync, Well-Formed Unicode Strings, Change Array by Copy, Symbols as WeakMap keys, Hashbang Grammar, Array find from last, Error Cause, Class Static Block, Accessible Object.prototype.hasOwnProperty, .at(), Ergonomic brand checks for Private Fields, Top-level await, RegExp Match Indices, Class fields, Private methods, and Static class features, Numeric separators, Logical Assignment Operators, WeakRefs, Promise.any, String.prototype.replaceAll, import.meta, Nullish coalescing Operator, Optional Chaining, for-in mechanics, globalThis, Promise.allSettled, BigInt, import(), String.prototype.matchAll, Array.prototype.{flat,flatMap}, String.prototype.{trimStart,trimEnd}, Well-formed JSON.stringify, Object.fromEntries, Function.prototype.toString revision, Symbol.prototype.description, JSON superset, Optional catch binding, Asynchronous Iteration, Promise.prototype.finally, RegExp Unicode Property Escapes, RegExp Lookbehind Assertions, Rest/Spread Properties, RegExp named capture groups, s (dotAll) flag for regular expressions, Lifting template literal restriction, Shared memory and atomics, Async functions, Trailing commas in function parameter lists and calls, Object.getOwnPropertyDescriptors, String padding, Object.values/Object.entries, Exponentiation operator, Array.prototype.includes
 
 ### The rest
 
-| Feature | Window | Remote host | Answer | How | Proven by |
-| --- | --- | --- | --- | --- | --- |
-| BigInt math methods | none yet | none yet | not supported | The methods are missing: write them as functions of your own |  |
-| import defer | none yet | none yet | not supported | `build` warns and runs the module at once, as a plain import does |  |
-| Intl.DurationFormat | every | 1.123 | needs 1.123 | It is missing in an older remote host, and `build` warns: test for it, or list only `ui` in `extensionKind` | `src/commands/build/polyfills/polyfills.test.ts` |
-| Intl.Locale info | every | 1.123 | needs 1.123 | It is missing in an older remote host, and `build` warns: test for it, or list only `ui` in `extensionKind` | `src/commands/build/polyfills/polyfills.test.ts` |
-| Retriable module loading | none yet | none yet | not supported | A page cannot load a module that failed once until it is loaded anew. A built host bundle holds its modules |  |
+| Feature                  | Window   | Remote host | Answer        | How                                                                                                         | Proven by                                        |
+| ------------------------ | -------- | ----------- | ------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| BigInt math methods      | none yet | none yet    | not supported | The methods are missing: write them as functions of your own                                                |                                                  |
+| import defer             | none yet | none yet    | not supported | `build` warns and runs the module at once, as a plain import does                                           |                                                  |
+| Intl.DurationFormat      | every    | 1.123       | needs 1.123   | It is missing in an older remote host, and `build` warns: test for it, or list only `ui` in `extensionKind` | `src/commands/build/polyfills/polyfills.test.ts` |
+| Intl.Locale info         | every    | 1.123       | needs 1.123   | It is missing in an older remote host, and `build` warns: test for it, or list only `ui` in `extensionKind` | `src/commands/build/polyfills/polyfills.test.ts` |
+| Retriable module loading | none yet | none yet    | not supported | A page cannot load a module that failed once until it is loaded anew. A built host bundle holds its modules |                                                  |
 
 Native in every VS Code from 1.105 (70): Accessor methods, arguments.callee, Array (initial support), Array copyWithin(), Array fill(), Array find() and findIndex(), Array.from(), Array.isArray(), Array iteration methods, Array iterators, Array.of(), Array splice(), Async generators, BigInt64Array, Classes, CSS import attributes, Date, getYear() and setYear(), toGMTString(), Destructuring, escape() and unescape(), Functions, Function caller and arguments, Generators, HTML wrapper methods, Intl, Intl.DisplayNames, Intl.ListFormat, Intl.Locale, Intl.PluralRules, Intl.RelativeTimeFormat, Intl.Segmenter, Iterators and the for...of loop, JavaScript (initial core language support), JavaScript modules, JavaScript modules in service workers, JavaScript modules in workers, JSON, Let and const, Map (initial support), Math and numbers, Object, Promise (initial support), \_\_proto\_\_, Proxy and Reflect, Regular expressions, RegExp compile(), RegExp static properties, Serializable errors, Set (initial support), Stable array sort, String at(), String codePointAt() and fromCodePoint(), String includes(), String normalize(), String raw(), String repeat(), String startsWith() and endsWith(), String substr(), String trimLeft() and trimRight(), String (initial support), Symbol, Template literals, Typed array iteration methods, Typed array iterators, Typed arrays (initial support), Unicode point escapes, WeakMap, WeakSet, with
 
@@ -81,108 +81,108 @@ A page's CSS reaches the browser as you wrote it, but for the addresses in `url(
 
 ### Newer than 1.105
 
-| Feature | Answer | Complete in 1.105 | Where it is missing |
-| --- | --- | --- | --- |
-| corner-shape | needs 1.107 | 0 of 128 | The declaration is skipped |
-| @function | needs 1.107 | 0 of 4 | The block and each declaration that calls the function are skipped |
-| Scroll marker target pseudo-classes | in part, all of it needs 1.107 | 1 of 3 | `:target-current` works, a rule with `:target-before` or `:target-after` is skipped |
-| scroll-target-group | needs 1.107 | 0 of 3 | The declaration is skipped |
-| Range syntax for style queries | needs 1.107 | 0 of 2 | The query is never true, with `not` neither |
-| Anchor positioning transforms | needs 1.123 | 0 of 1 | The place of the anchor before its transform counts |
-| border-shape | needs 1.123 | 0 of 2 | The declaration is skipped |
-| caret-shape | needs 1.123 | 0 of 5 | The declaration is skipped |
-| column-wrap | needs 1.123 | 0 of 3 | The declaration is skipped |
-| Anchor position container queries | needs 1.123 | 0 of 4 | The query is never true, with `not` neither |
-| Name-only container queries | needs 1.123 | 0 of 1 | The block is skipped. `@container name (width > 0)` says the same |
-| Container scroll-state queries | in part, all of it needs 1.123 | 5 of 6 | `stuck`, `snapped` and `scrollable` work, a query for `scrolled` is never true |
-| contrast-color() | needs 1.123 | 0 of 1 | The declaration is skipped |
-| crisp-edges | needs 1.123 | 0 of 1 | The declaration is skipped |
-| font-language-override | needs 1.123 | 0 of 1 | The declaration is skipped |
-| overscroll-behavior | in part, all of it needs 1.123 | 0 of 20 | It works, but not on an element that has nothing to scroll |
-| revert-rule | needs 1.123 | 0 of 1 | The declaration is skipped |
-| @scope | in part, all of it needs 1.123 | 1 of 2 | `@scope` works, but a `&` right inside it has the specificity of the scope's selector, not none |
-| Scroll-triggered animations | needs 1.123 | 0 of 29 | The declaration is skipped |
-| at-rule() | needs 1.123 | 0 of 1 | The query is never true, with `not` neither |
-| text-decoration-skip-ink: all | needs 1.123 | 0 of 1 | The declaration is skipped |
-| text-indent: each-line | needs 1.123 | 0 of 1 | The declaration is skipped |
-| text-indent: hanging | needs 1.123 | 0 of 1 | The declaration is skipped |
-| text-justify | needs 1.123 | 0 of 5 | The declaration is skipped |
-| Element-scoped view transitions | needs 1.123 | 0 of 3 | The declaration is skipped |
-| background-clip: border-area | needs 1.139 | 0 of 1 | The declaration is skipped |
-| flex-wrap: balance | needs 1.139 | 0 of 1 | The declaration is skipped |
-| Gap decorations | needs 1.139 | 0 of 146 | The declaration is skipped |
-| Interest invokers | needs 1.139 | 0 of 9 | 1.107 has all of it but `:interest-button`. Before, the `interestfor` attribute does nothing, and its delays are skipped |
-| light-dark() image values | needs 1.139 | 0 of 1 | The declaration is skipped |
-| polygon() round keyword | needs 1.139 | 0 of 1 | The declaration is skipped |
-| named-feature() | needs 1.139 | 0 of 1 | The query is never true, with `not` neither |
-| AccentColor and AccentColorText | needs 1.139 | 0 of 2 | The declaration is skipped |
-| text-fit | needs 1.139 | 0 of 4 | The declaration is skipped |
-| cross-origin() for url() | needs 1.139 | 0 of 1 | The declaration is skipped. `build` ships the file all the same |
-| integrity() for url() | needs 1.139 | 0 of 1 | The declaration is skipped. `build` ships the file all the same |
-| referrer-policy() for url() | needs 1.139 | 0 of 1 | The declaration is skipped. `build` ships the file all the same |
+| Feature                             | Answer                         | Complete in 1.105 | Where it is missing                                                                                                      |
+| ----------------------------------- | ------------------------------ | ----------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| corner-shape                        | needs 1.107                    | 0 of 128          | The declaration is skipped                                                                                               |
+| @function                           | needs 1.107                    | 0 of 4            | The block and each declaration that calls the function are skipped                                                       |
+| Scroll marker target pseudo-classes | in part, all of it needs 1.107 | 1 of 3            | `:target-current` works, a rule with `:target-before` or `:target-after` is skipped                                      |
+| scroll-target-group                 | needs 1.107                    | 0 of 3            | The declaration is skipped                                                                                               |
+| Range syntax for style queries      | needs 1.107                    | 0 of 2            | The query is never true, with `not` neither                                                                              |
+| Anchor positioning transforms       | needs 1.123                    | 0 of 1            | The place of the anchor before its transform counts                                                                      |
+| border-shape                        | needs 1.123                    | 0 of 2            | The declaration is skipped                                                                                               |
+| caret-shape                         | needs 1.123                    | 0 of 5            | The declaration is skipped                                                                                               |
+| column-wrap                         | needs 1.123                    | 0 of 3            | The declaration is skipped                                                                                               |
+| Anchor position container queries   | needs 1.123                    | 0 of 4            | The query is never true, with `not` neither                                                                              |
+| Name-only container queries         | needs 1.123                    | 0 of 1            | The block is skipped. `@container name (width > 0)` says the same                                                        |
+| Container scroll-state queries      | in part, all of it needs 1.123 | 5 of 6            | `stuck`, `snapped` and `scrollable` work, a query for `scrolled` is never true                                           |
+| contrast-color()                    | needs 1.123                    | 0 of 1            | The declaration is skipped                                                                                               |
+| crisp-edges                         | needs 1.123                    | 0 of 1            | The declaration is skipped                                                                                               |
+| font-language-override              | needs 1.123                    | 0 of 1            | The declaration is skipped                                                                                               |
+| overscroll-behavior                 | in part, all of it needs 1.123 | 0 of 20           | It works, but not on an element that has nothing to scroll                                                               |
+| revert-rule                         | needs 1.123                    | 0 of 1            | The declaration is skipped                                                                                               |
+| @scope                              | in part, all of it needs 1.123 | 1 of 2            | `@scope` works, but a `&` right inside it has the specificity of the scope's selector, not none                          |
+| Scroll-triggered animations         | needs 1.123                    | 0 of 29           | The declaration is skipped                                                                                               |
+| at-rule()                           | needs 1.123                    | 0 of 1            | The query is never true, with `not` neither                                                                              |
+| text-decoration-skip-ink: all       | needs 1.123                    | 0 of 1            | The declaration is skipped                                                                                               |
+| text-indent: each-line              | needs 1.123                    | 0 of 1            | The declaration is skipped                                                                                               |
+| text-indent: hanging                | needs 1.123                    | 0 of 1            | The declaration is skipped                                                                                               |
+| text-justify                        | needs 1.123                    | 0 of 5            | The declaration is skipped                                                                                               |
+| Element-scoped view transitions     | needs 1.123                    | 0 of 3            | The declaration is skipped                                                                                               |
+| background-clip: border-area        | needs 1.139                    | 0 of 1            | The declaration is skipped                                                                                               |
+| flex-wrap: balance                  | needs 1.139                    | 0 of 1            | The declaration is skipped                                                                                               |
+| Gap decorations                     | needs 1.139                    | 0 of 146          | The declaration is skipped                                                                                               |
+| Interest invokers                   | needs 1.139                    | 0 of 9            | 1.107 has all of it but `:interest-button`. Before, the `interestfor` attribute does nothing, and its delays are skipped |
+| light-dark() image values           | needs 1.139                    | 0 of 1            | The declaration is skipped                                                                                               |
+| polygon() round keyword             | needs 1.139                    | 0 of 1            | The declaration is skipped                                                                                               |
+| named-feature()                     | needs 1.139                    | 0 of 1            | The query is never true, with `not` neither                                                                              |
+| AccentColor and AccentColorText     | needs 1.139                    | 0 of 2            | The declaration is skipped                                                                                               |
+| text-fit                            | needs 1.139                    | 0 of 4            | The declaration is skipped                                                                                               |
+| cross-origin() for url()            | needs 1.139                    | 0 of 1            | The declaration is skipped. `build` ships the file all the same                                                          |
+| integrity() for url()               | needs 1.139                    | 0 of 1            | The declaration is skipped. `build` ships the file all the same                                                          |
+| referrer-policy() for url()         | needs 1.139                    | 0 of 1            | The declaration is skipped. `build` ships the file all the same                                                          |
 
 ### In no VS Code yet
 
-| Feature | Answer | Complete in 1.105 | Where it is missing |
-| --- | --- | --- | --- |
-| alpha() | not supported | 0 of 1 | The declaration is skipped |
-| Anchor positioning | in part | 188 of 243 | It works, and a declaration with a newer part of it is skipped |
-| Case-sensitive attribute selector | not supported | 0 of 1 | The whole rule is skipped, with every other selector of its list |
-| color-mix() with three or more colors | not supported | 0 of 1 | The declaration is skipped |
-| corner | not supported | 0 of 119 | The declaration is skipped |
-| Reversed counter-reset | not supported | 0 of 1 | The declaration is skipped |
-| cross-fade() | not supported | 0 of 1 | The declaration is skipped |
-| Custom ellipses | not supported | 0 of 1 | The declaration is skipped |
-| Custom media queries | not supported | 0 of 1 | The block is skipped |
-| display: contents | in part | 2 of 3 | It works, but such an element takes no focus |
-| display: ruby | in part | 2 of 6 | `ruby` and `ruby-text` work, the other values are skipped |
-| display-state media query | not supported | 0 of 1 | The query is never true, with `not` neither |
-| element() | not supported | 0 of 2 | The declaration is skipped |
-| ::field-content | not supported | 0 of 1 | The whole rule is skipped, with every other selector of its list |
-| filter() | not supported | 0 of 1 | The declaration is skipped |
-| fit-content() | not supported | 0 of 12 | The declaration is skipped |
-| flow-start and flow-end | not supported | 0 of 18 | The declaration is skipped |
-| UI fonts | not supported | 0 of 4 | The name is skipped, so the next family of the list applies |
-| font-synthesis-position | not supported | 0 of 3 | The declaration is skipped |
-| font-variant-position | in part | 2 of 4 | It works with a font that has such glyphs, and no others are made up |
-| font-width | not supported | 0 of 11 | The declaration is skipped |
-| Responsive iframes | not supported | 0 of 6 | The declaration is skipped |
-| Grid lanes | not supported | 0 of 5 | The declaration is skipped |
-| Hanging punctuation | not supported | 0 of 6 | The declaration is skipped |
-| :has-slotted | not supported | 0 of 1 | The whole rule is skipped, with every other selector of its list |
-| Heading pseudo-classes | not supported | 0 of 2 | The whole rule is skipped, with every other selector of its list |
-| hyphenate-limit-lines | not supported | 0 of 2 | The declaration is skipped |
-| ident() | not supported | 0 of 1 | The declaration is skipped |
-| inverted-colors media query | not supported | 0 of 1 | The query is never true, with `not` neither |
-| line-clamp | not supported | 0 of 2 | The declaration is skipped |
-| Link parameters | not supported | 0 of 2 | The declaration is skipped |
-| margin-trim | not supported | 0 of 5 | The declaration is skipped |
-| mask-border | not supported | 0 of 17 | The declaration is skipped |
-| Media element pseudo-classes | not supported | 0 of 7 | The whole rule is skipped, with every other selector of its list |
-| @mixin | not supported | 0 of 4 | The block is skipped |
-| :navigation-source | not supported | 0 of 1 | The whole rule is skipped, with every other selector of its list |
-| overflow-clip-margin | in part | 0 of 4 | It works when both axes have `overflow: clip` |
-| prefers-reduced-data media query | not supported | 0 of 1 | The query is never true, with `not` neither |
-| random() | not supported | 0 of 7 | The declaration is skipped |
-| random-item() | not supported | 0 of 1 | The declaration is skipped |
-| resizable media query | not supported | 0 of 1 | The query is never true, with `not` neither |
-| ruby-overhang | not supported | 0 of 3 | The declaration is skipped |
-| scroll-axis-lock | not supported | 0 of 3 | The declaration is skipped |
-| scroll-snap-type: pair | not supported | 0 of 1 | The declaration is skipped |
-| image-rendering: smooth | not supported | 0 of 1 | The declaration is skipped |
-| speak | in part | 0 of 1 | It is taken, but does not do what the standard says |
-| speak-as | not supported | 0 of 6 | The declaration is skipped |
-| symbols() | not supported | 0 of 2 | The declaration is skipped |
-| text-autospace | not supported | 0 of 7 | The declaration is skipped. From 1.107 it is taken, but the initial value is `no-autospace` |
-| text-decoration-inset | not supported | 0 of 2 | The declaration is skipped |
-| text-decoration-skip-spaces | not supported | 0 of 5 | The declaration is skipped |
-| video-dynamic-range media query | not supported | 0 of 1 | The query is never true, with `not` neither |
-| white-space-trim | not supported | 0 of 5 | The declaration is skipped |
-| window-drag | not supported | 0 of 3 | The declaration is skipped |
-| wrap-inside | not supported | 0 of 3 | The declaration is skipped |
+| Feature                               | Answer        | Complete in 1.105 | Where it is missing                                                                         |
+| ------------------------------------- | ------------- | ----------------- | ------------------------------------------------------------------------------------------- |
+| alpha()                               | not supported | 0 of 1            | The declaration is skipped                                                                  |
+| Anchor positioning                    | in part       | 188 of 243        | It works, and a declaration with a newer part of it is skipped                              |
+| Case-sensitive attribute selector     | not supported | 0 of 1            | The whole rule is skipped, with every other selector of its list                            |
+| color-mix() with three or more colors | not supported | 0 of 1            | The declaration is skipped                                                                  |
+| corner                                | not supported | 0 of 119          | The declaration is skipped                                                                  |
+| Reversed counter-reset                | not supported | 0 of 1            | The declaration is skipped                                                                  |
+| cross-fade()                          | not supported | 0 of 1            | The declaration is skipped                                                                  |
+| Custom ellipses                       | not supported | 0 of 1            | The declaration is skipped                                                                  |
+| Custom media queries                  | not supported | 0 of 1            | The block is skipped                                                                        |
+| display: contents                     | in part       | 2 of 3            | It works, but such an element takes no focus                                                |
+| display: ruby                         | in part       | 2 of 6            | `ruby` and `ruby-text` work, the other values are skipped                                   |
+| display-state media query             | not supported | 0 of 1            | The query is never true, with `not` neither                                                 |
+| element()                             | not supported | 0 of 2            | The declaration is skipped                                                                  |
+| ::field-content                       | not supported | 0 of 1            | The whole rule is skipped, with every other selector of its list                            |
+| filter()                              | not supported | 0 of 1            | The declaration is skipped                                                                  |
+| fit-content()                         | not supported | 0 of 12           | The declaration is skipped                                                                  |
+| flow-start and flow-end               | not supported | 0 of 18           | The declaration is skipped                                                                  |
+| UI fonts                              | not supported | 0 of 4            | The name is skipped, so the next family of the list applies                                 |
+| font-synthesis-position               | not supported | 0 of 3            | The declaration is skipped                                                                  |
+| font-variant-position                 | in part       | 2 of 4            | It works with a font that has such glyphs, and no others are made up                        |
+| font-width                            | not supported | 0 of 11           | The declaration is skipped                                                                  |
+| Responsive iframes                    | not supported | 0 of 6            | The declaration is skipped                                                                  |
+| Grid lanes                            | not supported | 0 of 5            | The declaration is skipped                                                                  |
+| Hanging punctuation                   | not supported | 0 of 6            | The declaration is skipped                                                                  |
+| :has-slotted                          | not supported | 0 of 1            | The whole rule is skipped, with every other selector of its list                            |
+| Heading pseudo-classes                | not supported | 0 of 2            | The whole rule is skipped, with every other selector of its list                            |
+| hyphenate-limit-lines                 | not supported | 0 of 2            | The declaration is skipped                                                                  |
+| ident()                               | not supported | 0 of 1            | The declaration is skipped                                                                  |
+| inverted-colors media query           | not supported | 0 of 1            | The query is never true, with `not` neither                                                 |
+| line-clamp                            | not supported | 0 of 2            | The declaration is skipped                                                                  |
+| Link parameters                       | not supported | 0 of 2            | The declaration is skipped                                                                  |
+| margin-trim                           | not supported | 0 of 5            | The declaration is skipped                                                                  |
+| mask-border                           | not supported | 0 of 17           | The declaration is skipped                                                                  |
+| Media element pseudo-classes          | not supported | 0 of 7            | The whole rule is skipped, with every other selector of its list                            |
+| @mixin                                | not supported | 0 of 4            | The block is skipped                                                                        |
+| :navigation-source                    | not supported | 0 of 1            | The whole rule is skipped, with every other selector of its list                            |
+| overflow-clip-margin                  | in part       | 0 of 4            | It works when both axes have `overflow: clip`                                               |
+| prefers-reduced-data media query      | not supported | 0 of 1            | The query is never true, with `not` neither                                                 |
+| random()                              | not supported | 0 of 7            | The declaration is skipped                                                                  |
+| random-item()                         | not supported | 0 of 1            | The declaration is skipped                                                                  |
+| resizable media query                 | not supported | 0 of 1            | The query is never true, with `not` neither                                                 |
+| ruby-overhang                         | not supported | 0 of 3            | The declaration is skipped                                                                  |
+| scroll-axis-lock                      | not supported | 0 of 3            | The declaration is skipped                                                                  |
+| scroll-snap-type: pair                | not supported | 0 of 1            | The declaration is skipped                                                                  |
+| image-rendering: smooth               | not supported | 0 of 1            | The declaration is skipped                                                                  |
+| speak                                 | in part       | 0 of 1            | It is taken, but does not do what the standard says                                         |
+| speak-as                              | not supported | 0 of 6            | The declaration is skipped                                                                  |
+| symbols()                             | not supported | 0 of 2            | The declaration is skipped                                                                  |
+| text-autospace                        | not supported | 0 of 7            | The declaration is skipped. From 1.107 it is taken, but the initial value is `no-autospace` |
+| text-decoration-inset                 | not supported | 0 of 2            | The declaration is skipped                                                                  |
+| text-decoration-skip-spaces           | not supported | 0 of 5            | The declaration is skipped                                                                  |
+| video-dynamic-range media query       | not supported | 0 of 1            | The query is never true, with `not` neither                                                 |
+| white-space-trim                      | not supported | 0 of 5            | The declaration is skipped                                                                  |
+| window-drag                           | not supported | 0 of 3            | The declaration is skipped                                                                  |
+| wrap-inside                           | not supported | 0 of 3            | The declaration is skipped                                                                  |
 
 Not listed, as the standard dropped them: anchors-valid and anchors-visible, color-adjust, glyph-orientation-vertical, ime-mode, Import assertions, SVG 1.1
 
 ### Native in every VS Code from 1.105
 
-370 features: abs() and sign(), Absolute positioning, accent-color, Active view transition, align-content in block layouts, alignment-baseline, all, Alt text for generated content, Anchor positioning animations and transitions, animation-composition, Animations (CSS), appearance, aspect-ratio, attr(), attr() (content only), :autofill, Autonomous custom elements, ::backdrop, backdrop-filter, background, background-attachment, background-blend-mode, background-clip, background-clip: text, background-color, background-image, background-origin, background-position, background-repeat, background-size, baseline-shift, baseline-source, ::before and ::after, Border images, border-radius, Borders, box-decoration-break, box-shadow, box-sizing, calc(), calc() keywords, calc-size(), cap unit, caret-color, Cascade layers, Case-insensitive attribute selector, ch unit, @charset, clip, clip-path, Animatable clipping paths, Clip path boxes, Color, color(), color-gamut media query, color-mix(), color-scheme, COLRv0, COLRv1, Column breaks, column-fill, ::column, column-span, Conic gradients, contain, Inline-size containment, contain-intrinsic-size, Layout containment, Paint containment, Size containment, Style containment, Container queries (size), Container style queries, Content, content-visibility, counter-set, @counter-style, Counters (CSS), Cross-document view transitions, cubic-bezier() easing, currentColor, Cursor styles, Custom properties, Customizable \<select>, :default, ::details-content, Device posture, Device media queries, :dir(), Display, display animation, display: flow-root, display: list-item, display-mode media query, display: table, dominant-baseline, dynamic-range media query, dynamic-range-limit, em unit, :empty, ex unit, Exponential functions (CSS), field-sizing, ::file-selector-button, filter, ::first-letter, ::first-line, fit-content, Fixed positioning, Flexbox, Flexbox gap, float and clear, :focus-visible, :focus-within, font-display, @font-face, font-family, Math font family, System font, font-feature-settings, font-kerning, Font metric overrides, font-optical-sizing, font-palette, font-palette animation, Font shorthand, font-size, font-size-adjust, font-stretch, font-style, font-synthesis, font-synthesis-small-caps, font-synthesis-style, font-synthesis-weight, font-variant, font-variant-alternates, font-variant-caps, font-variant-east-asian, font-variant-emoji, font-variant-ligatures, font-variant-numeric, font-variation-settings, font-weight, Forced colors, Form validity pseudo-classes, Fullscreen API, Gradient interpolation, Gradients, Grid, Grid animation, :has(), Custom highlights, Host, :host-context(), HSL, HWB, Hyphenate character, Hyphenate limit chars, Hyphenation, ic unit, if(), image-orientation, image-rendering, image-set(), @import, :indeterminate, Individual transform properties, inherit, initial-letter, initial, Input selectors, Interaction media queries, interactivity, interpolate-size, :is(), isolation, justify-self in block layouts, Lab and LCH, :lang(), Layout direction override, letter-spacing, lh unit, light-dark(), line-break, line-height, linear() easing, Link selectors, List style, Logical properties, margin, ::marker, mask-type, Masks, MathML, Media queries, Media query range syntax, min(), max(), and clamp(), min-content and max-content, Min and max width and height, mix-blend-mode, :modal, Motion path, Multi-column layout, Named colors, @namespace, Nesting, :not(), :nth-child(), :nth-child() of \<selector>, :nth-of-type() pseudo-classes, object-fit, object-position, object-view-box, Oklab and OkLCh, opacity, Opacity (SVG), :open, outline, Outlines, Overflow media queries, overflow-anchor, overflow: clip, overflow: overlay, overflow, overflow-wrap, overlay, padding, Page break aliases, Page breaks, page-orientation, Page selectors, Page setup, paint(), paint-order, path(), Physical properties, Picture-in-picture (video), ::placeholder, :placeholder-shown, pointer-events, Popover, Position, prefers-color-scheme media query, prefers-contrast media query, prefers-reduced-motion media query, prefers-reduced-transparency media query, print-color-adjust, progress(), Q unit, Quotes, rcap unit, rch unit, :read-only and :read-write, reading-flow, rect() and xywh(), Registered custom properties, Relative colors, Relative positioning, rem, resize (CSS property), resolution media query, resolution media query (compatibility prefixes), revert, rex unit, RGB, ric unit, rlh unit, :root, round(), mod(), and rem(), ruby-align, ruby-position, Safe area inset environment variables, :scope (pseudo-class), scripting media query, scroll-behavior, ::scroll-button, Scroll-driven animations, scroll-initial-target, Scroll markers, Scroll snap, scrollbar-color, scrollbar-gutter, scrollbar-width, ::selection, Selectors (core), Shadow parts, shape(), shape-outside, shapes, sibling-count() and sibling-index(), \<slot>, ::spelling-error and ::grammar-error, @starting-style, :state(), Static positioning, steps() easing, Sticky positioning, stretch, Subgrid, @supports, @supports (compatibility prefix), SVG, SVG filters, System colors, tab-size, Tables, :target, ::target-text, text-align, text-align-last, text-box, text-combine-upright, text-decoration, text-decoration-line: blink, text-decoration in ::selection, text-decoration-skip-ink, Spelling and grammar text decorations, text-emphasis, text-indent, text-orientation, Text overflow, text-shadow, text-size-adjust, text-spacing-trim, Text stroke and fill  (compatibility prefixes), text-transform, text-underline-offset, text-underline-position, text-wrap, text-wrap: balance, text-wrap: pretty, Time-relative pseudo-selectors, touch-action, transform-box, 2D transforms, 3D transforms, transition-behavior, Transitions (CSS), Trigonometric functions (CSS), Two-value display property, unset, Update frequency media query, User action pseudo-classes, :user-valid and :user-invalid, user-select, vertical-align, Vertical form controls, view-transition-class, View transitions, Viewport segments, Small, large, and dynamic viewport units, Viewport units, visibility, WebVTT, DOM overlays for WebXR, :where(), white-space, white-space-collapse, Widows and orphans, Width and height, will-change, Window Controls Overlay, word-break, word-break: auto-phrase, word-break: break-word, word-spacing, writing-mode, writing-mode SVG 1.1 values, z-index, zoom
+370 features: abs() and sign(), Absolute positioning, accent-color, Active view transition, align-content in block layouts, alignment-baseline, all, Alt text for generated content, Anchor positioning animations and transitions, animation-composition, Animations (CSS), appearance, aspect-ratio, attr(), attr() (content only), :autofill, Autonomous custom elements, ::backdrop, backdrop-filter, background, background-attachment, background-blend-mode, background-clip, background-clip: text, background-color, background-image, background-origin, background-position, background-repeat, background-size, baseline-shift, baseline-source, ::before and ::after, Border images, border-radius, Borders, box-decoration-break, box-shadow, box-sizing, calc(), calc() keywords, calc-size(), cap unit, caret-color, Cascade layers, Case-insensitive attribute selector, ch unit, @charset, clip, clip-path, Animatable clipping paths, Clip path boxes, Color, color(), color-gamut media query, color-mix(), color-scheme, COLRv0, COLRv1, Column breaks, column-fill, ::column, column-span, Conic gradients, contain, Inline-size containment, contain-intrinsic-size, Layout containment, Paint containment, Size containment, Style containment, Container queries (size), Container style queries, Content, content-visibility, counter-set, @counter-style, Counters (CSS), Cross-document view transitions, cubic-bezier() easing, currentColor, Cursor styles, Custom properties, Customizable \<select>, :default, ::details-content, Device posture, Device media queries, :dir(), Display, display animation, display: flow-root, display: list-item, display-mode media query, display: table, dominant-baseline, dynamic-range media query, dynamic-range-limit, em unit, :empty, ex unit, Exponential functions (CSS), field-sizing, ::file-selector-button, filter, ::first-letter, ::first-line, fit-content, Fixed positioning, Flexbox, Flexbox gap, float and clear, :focus-visible, :focus-within, font-display, @font-face, font-family, Math font family, System font, font-feature-settings, font-kerning, Font metric overrides, font-optical-sizing, font-palette, font-palette animation, Font shorthand, font-size, font-size-adjust, font-stretch, font-style, font-synthesis, font-synthesis-small-caps, font-synthesis-style, font-synthesis-weight, font-variant, font-variant-alternates, font-variant-caps, font-variant-east-asian, font-variant-emoji, font-variant-ligatures, font-variant-numeric, font-variation-settings, font-weight, Forced colors, Form validity pseudo-classes, Fullscreen API, Gradient interpolation, Gradients, Grid, Grid animation, :has(), Custom highlights, Host, :host-context(), HSL, HWB, Hyphenate character, Hyphenate limit chars, Hyphenation, ic unit, if(), image-orientation, image-rendering, image-set(), @import, :indeterminate, Individual transform properties, inherit, initial-letter, initial, Input selectors, Interaction media queries, interactivity, interpolate-size, :is(), isolation, justify-self in block layouts, Lab and LCH, :lang(), Layout direction override, letter-spacing, lh unit, light-dark(), line-break, line-height, linear() easing, Link selectors, List style, Logical properties, margin, ::marker, mask-type, Masks, MathML, Media queries, Media query range syntax, min(), max(), and clamp(), min-content and max-content, Min and max width and height, mix-blend-mode, :modal, Motion path, Multi-column layout, Named colors, @namespace, Nesting, :not(), :nth-child(), :nth-child() of \<selector>, :nth-of-type() pseudo-classes, object-fit, object-position, object-view-box, Oklab and OkLCh, opacity, Opacity (SVG), :open, outline, Outlines, Overflow media queries, overflow-anchor, overflow: clip, overflow: overlay, overflow, overflow-wrap, overlay, padding, Page break aliases, Page breaks, page-orientation, Page selectors, Page setup, paint(), paint-order, path(), Physical properties, Picture-in-picture (video), ::placeholder, :placeholder-shown, pointer-events, Popover, Position, prefers-color-scheme media query, prefers-contrast media query, prefers-reduced-motion media query, prefers-reduced-transparency media query, print-color-adjust, progress(), Q unit, Quotes, rcap unit, rch unit, :read-only and :read-write, reading-flow, rect() and xywh(), Registered custom properties, Relative colors, Relative positioning, rem, resize (CSS property), resolution media query, resolution media query (compatibility prefixes), revert, rex unit, RGB, ric unit, rlh unit, :root, round(), mod(), and rem(), ruby-align, ruby-position, Safe area inset environment variables, :scope (pseudo-class), scripting media query, scroll-behavior, ::scroll-button, Scroll-driven animations, scroll-initial-target, Scroll markers, Scroll snap, scrollbar-color, scrollbar-gutter, scrollbar-width, ::selection, Selectors (core), Shadow parts, shape(), shape-outside, shapes, sibling-count() and sibling-index(), \<slot>, ::spelling-error and ::grammar-error, @starting-style, :state(), Static positioning, steps() easing, Sticky positioning, stretch, Subgrid, @supports, @supports (compatibility prefix), SVG, SVG filters, System colors, tab-size, Tables, :target, ::target-text, text-align, text-align-last, text-box, text-combine-upright, text-decoration, text-decoration-line: blink, text-decoration in ::selection, text-decoration-skip-ink, Spelling and grammar text decorations, text-emphasis, text-indent, text-orientation, Text overflow, text-shadow, text-size-adjust, text-spacing-trim, Text stroke and fill (compatibility prefixes), text-transform, text-underline-offset, text-underline-position, text-wrap, text-wrap: balance, text-wrap: pretty, Time-relative pseudo-selectors, touch-action, transform-box, 2D transforms, 3D transforms, transition-behavior, Transitions (CSS), Trigonometric functions (CSS), Two-value display property, unset, Update frequency media query, User action pseudo-classes, :user-valid and :user-invalid, user-select, vertical-align, Vertical form controls, view-transition-class, View transitions, Viewport segments, Small, large, and dynamic viewport units, Viewport units, visibility, WebVTT, DOM overlays for WebXR, :where(), white-space, white-space-collapse, Widows and orphans, Width and height, will-change, Window Controls Overlay, word-break, word-break: auto-phrase, word-break: break-word, word-spacing, writing-mode, writing-mode SVG 1.1 values, z-index, zoom

@@ -29,7 +29,8 @@ const HELD = [
   "import source from './source.js'; show(source.keys());",
   "class List { *[Symbol.iterator]() { yield 1; } } show(new List()[Symbol.iterator]().join());",
   "class List { static *rows() { yield 1; } } show(List.rows().join());",
-  "const { keys } = Map.prototype; show(keys.call(map).join());"
+  "const { keys } = Map.prototype; show(keys.call(map).join());",
+  "class Tree {\n//! walks the tree\n// @license\n*walk() { yield 1; } } show(new Tree().walk().join());"
 ];
 /** In these every iterator ends where it is made, or there is none. */
 const FREE = [

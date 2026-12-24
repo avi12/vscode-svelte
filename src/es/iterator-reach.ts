@@ -41,7 +41,7 @@ const MAKER = new RegExp(
     String.raw`\bSymbol\s*\.\s*(?:iterator|matchAll)\b(?!\s*\]\s*\([^)]*\)\s*\{)`,
     // A generator, as a function and as a method
     String.raw`(?<!\basync\s+)\bfunction\s*\*`,
-    String.raw`(?:[{};,]|\*\/|\bstatic\b)\s*\*\s*(?!\[\s*Symbol\s*\.\s*iterator\b)(?:\[|["'\x60]|#?[\w$]+\s*\()`,
+    String.raw`(?:[{};,]|\*\/|\bstatic\b)(?:\s|\/\/[^\n]*\n)*\*\s*(?!\[\s*Symbol\s*\.\s*iterator\b)(?:\[|["'\x60]|#?[\w$]+\s*\()`,
     String.raw`(?<!\bObject\s*\.\s*)\b${SOURCE_NAME}\b["'\x60]?\s*\]?\s*(?:\?\.\s*)?(?:\(|\.\s*(?:apply|bind|call)\b)`,
     String.raw`${PROTOTYPE}(?:\.|\[\s*["'\x60])\s*${SOURCE_NAME}\b|\}\s*=[^;]*${PROTOTYPE}`
   ].join("|"),

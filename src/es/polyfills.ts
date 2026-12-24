@@ -236,10 +236,11 @@ export const POLYFILLS: readonly Polyfill[] = [
     chrome: 134,
     module: fileOf("./disposal/async-iterators.ts"),
     size: 480,
-    // Without an asynchronous iterator, which an async generator makes or an object has under the symbol, none needs it
+    // Without an asynchronous iterator none needs it: an async generator makes one, an object has one under the symbol,
+    // and these modules of Node give some
     signs: [
       ...signsOfDisposal("asyncDispose"),
-      /\basync(?:\s+function)?\s*\*|\basyncIterator\b/u
+      /\basync(?:\s+function)?\s*\*|\basyncIterator\b|["'`](?:node:)?(?:events|fs|fs\/promises|readline|readline\/promises|stream|timers\/promises)["'`]/u
     ]
   },
   {

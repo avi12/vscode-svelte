@@ -45,7 +45,8 @@ export function polyfillsFor({ code, modules, engine, realm, isNode = false }: F
         standIn,
         engine,
         realm
-      }) && standIn.signs.every(sign => chunks.some(chunk => sign.test(chunk)))
+      }) &&
+      standIn.signs.every(sign => chunks.some(chunk => sign.test(chunk)))
   );
   const isIteratorDue = candidates.some(({ isIteratorMethod }) => isIteratorMethod);
   const hasIterator = isIteratorDue && (modules ?? chunks).some(mayHoldIterator);
@@ -89,9 +90,6 @@ export function namesIn({ names, code }: { names: readonly string[]; code: strin
 /** The source of a module that installs the polyfills. It must run before any other code of the bundle. */
 export function installerOf(polyfills: readonly Polyfill[]) {
   return polyfills
-    .flatMap(({ module }, i) => [
-      `import { install as install${i} } from ${JSON.stringify(module)};`,
-      `install${i}();`
-    ])
+    .flatMap(({ module }, i) => [`import { install as install${i} } from ${JSON.stringify(module)};`, `install${i}();`])
     .join("\n");
 }

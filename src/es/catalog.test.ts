@@ -217,6 +217,27 @@ test("ordinary code gets no polyfill", async () => {
   );
 });
 
+test("the asynchronous iterators of Node's modules are disposable, and none is where there are none", () => {
+  const disposal = "await using changes = watch('.'); show(Symbol.asyncDispose);";
+  for (const [ahead, isDue] of [
+    ['const { watch } = require("node:fs/promises");', true],
+    ["const { watch } = require(`events`);", true],
+    ['const { watch } = require("./files.cjs");', false]
+  ] as const) {
+    const found = polyfillsFor({
+      code: ahead + disposal,
+      engine: OLDEST_REMOTE,
+      realm: Realm.HOST,
+      isNode: true
+    });
+    assert.equal(
+      found.some(({ names }) => names.includes("AsyncIterator.prototype[Symbol.asyncDispose]")),
+      isDue,
+      ahead
+    );
+  }
+});
+
 test("an iterator of one chunk is joined in another", () => {
   const code = ["export function* rows() { yield 1; }", "show(rows().join());"];
   const [join] = polyfillsFor({
