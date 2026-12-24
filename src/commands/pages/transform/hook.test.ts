@@ -87,7 +87,8 @@ test("takes the types off a script and keeps its source map; leaves the rest to 
 });
 
 test("a deferred import is a plain one, as a build makes it, with the rest in its place", async () => {
-  const source = '// import defer * as no from "./no.js"\nimport defer * as late from "./late.js";\nexport { late };';
+  const source =
+    '// import defer * as no from "./no.js"\nimport defer * as late from "./late.js";\nexport { late };\nexport const later = import.defer("./later.js");';
   assert.equal(
     codeOf(
       await made({
@@ -95,7 +96,9 @@ test("a deferred import is a plain one, as a build makes it, with the rest in it
         source
       })
     ),
-    source.replace("import defer * as late", "import       * as late")
+    source
+      .replace("import defer * as late", "import       * as late")
+      .replace('import.defer("./later.js")', 'import      ("./later.js")')
   );
   assert.match(
     codeOf(
