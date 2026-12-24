@@ -118,20 +118,54 @@ fn create(parent: &Path, name: &str, version: &str) -> Result<PathBuf> {
 
 #[cfg(test)]
 mod tests {
+    use std::path::Path;
+
+    use serde_json::Value;
+
     use crate::create::{create, TEMPLATES};
+
+    fn json(file: &Path) -> Value {
+        serde_json::from_str(&std::fs::read_to_string(file).unwrap()).unwrap()
+    }
 
     #[test]
     fn scaffolds_the_minimal_extension_with_its_names_filled_in() {
         let parent = tempfile::tempdir().unwrap();
         let root = create(parent.path(), "my-first-ext", "1.2.3").unwrap();
         let text = std::fs::read_to_string(root.join("package.json")).unwrap();
-        let manifest: serde_json::Value = serde_json::from_str(&text).unwrap();
+        let manifest: Value = serde_json::from_str(&text).unwrap();
         assert_eq!(manifest.get("name").unwrap(), "my-first-ext");
         assert!(text.contains("\"myFirstExt.hello\""));
         assert!(text.contains("\"vscode-svelte\": \"^1.2.3\""));
         for (output, _) in TEMPLATES {
             let written = std::fs::read_to_string(root.join(output)).unwrap();
             assert!(!written.contains("__NAME__") && !written.contains("__ID__"));
+        }
+    }
+
+    /// CI type-checks and builds the examples, so what they are made with is what a new extension is.
+    #[test]
+    fn a_new_extension_is_made_with_what_the_examples_are() {
+        let parent = tempfile::tempdir().unwrap();
+        let made = create(parent.path(), "same-tools", "1.0.0").unwrap();
+        let example = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../examples/counter-view");
+        let both = |file: &str, pointer: &str| {
+            [&made, &example].map(|root| json(&root.join(file)).pointer(pointer).unwrap().clone())
+        };
+        let [mut packages, mut packages_of_example] = both("package.json", "/devDependencies");
+        for found in [&mut packages, &mut packages_of_example] {
+            // The example takes it from this repository
+            found.as_object_mut().unwrap().remove("vscode-svelte");
+        }
+        assert_eq!(packages, packages_of_example);
+        for (file, pointer) in [
+            ("package.json", "/scripts/check"),
+            ("package.json", "/engines"),
+            ("tsconfig.json", "/compilerOptions/types"),
+            ("entrypoints/tsconfig.json", "/compilerOptions/types"),
+        ] {
+            let [new, old] = both(file, pointer);
+            assert_eq!(new, old, "{file} {pointer}");
         }
     }
 

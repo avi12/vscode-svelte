@@ -15,8 +15,8 @@
     "noUnusedParameters": true,
     "skipLibCheck": true,
     "lib": ["ESNext"],
-    "types": ["node", "vscode"],
+    "types": ["node", "vscode", "vscode-svelte/es"],
     "paths": { "@/*": ["./*"] }
   },
-  "include": ["entrypoints/*/index.ts", "vscode-svelte.config.ts", "vite.config.ts"]
+  "include": ["entrypoints/*.ts", "entrypoints/*/index.ts", "vscode-svelte.config.ts", "vite.config.ts"]
 }
