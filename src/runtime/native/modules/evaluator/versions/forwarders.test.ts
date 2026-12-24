@@ -1,0 +1,148 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { createForwarders } from "./forwarders.ts";
+
+const MODULE_ID = "/panel.ts";
+
+/** Forwards one version of a function of the module, as the first line of its code does. */
+function forwarding() {
+  const forwarders = createForwarders();
+  return {
+    settle: forwarders.settle,
+    version: (latest: Parameters<typeof forwarders.forward>[0]["latest"]) =>
+      forwarders.forward({
+        id: MODULE_ID,
+        name: latest.name,
+        latest
+      })
+  };
+}
+
+/** `new made(...args)`, of a function that is no class to the types. */
+function construct({ made, args = [] }: { made: unknown; args?: unknown[] }) {
+  assert.ok(made instanceof Function);
+  const constructible = Object(made);
+  const instance: unknown = new constructible(...args);
+  return instance;
+}
+
+test("a call reaches the newest version once its swap has settled, with its own `this`", () => {
+  const { version, settle } = forwarding();
+  const first = version(function read() {
+    return ["one", this];
+  });
+  const receiver = {};
+  assert.deepEqual(first.call(receiver), ["one", receiver]);
+  settle({ isApplied: true });
+  version(function read() {
+    return ["two", this];
+  });
+  assert.deepEqual(first.call(receiver), ["one", receiver]);
+  settle({ isApplied: true });
+  assert.deepEqual(first.call(receiver), ["two", receiver]);
+});
+
+test("a swap that failed leaves the calls with the version that runs", () => {
+  const { version, settle } = forwarding();
+  const first = version(function read() {
+    return "one";
+  });
+  settle({ isApplied: true });
+  version(function read() {
+    return "two";
+  });
+  settle({ isApplied: false });
+  assert.equal(first(), "one");
+});
+
+test("a function is a constructor: new, instanceof, new.target, prototype and its constructor", () => {
+  const { version } = forwarding();
+  let target: unknown;
+  const panelType = version(function Panel(title) {
+    target = new.target;
+    Object.assign(Object(this), { title });
+  });
+  Object(panelType.prototype).describe = function describe() {
+    return `panel ${this.title}`;
+  };
+  const panel = construct({
+    made: panelType,
+    args: ["a"]
+  });
+  assert.equal(Object(panel).describe(), "panel a");
+  assert.ok(panel instanceof panelType);
+  assert.equal(target, panelType);
+  assert.equal(Object(panel).constructor, panelType);
+
+  const wideType = class extends Object(panelType) {
+    isWide = true;
+  };
+  const wide = construct({
+    made: wideType,
+    args: ["b"]
+  });
+  assert.equal(Object(wide).describe(), "panel b");
+  assert.equal(Object(wide).isWide, true);
+  assert.ok(wide instanceof panelType);
+  assert.equal(target, wideType);
+});
+
+test("a prototype that is replaced is the one instances get", () => {
+  const { version } = forwarding();
+  const panelType = version(function Panel() {});
+  panelType.prototype = {
+    describe: () => "replaced"
+  };
+  const panel = construct({ made: panelType });
+  assert.equal(Object(panel).describe(), "replaced");
+  assert.ok(panel instanceof panelType);
+});
+
+test("code of an older version goes on making its own instances", () => {
+  const { version, settle } = forwarding();
+  const first = version(function Panel() {
+    Object.assign(Object(this), { made: "one" });
+  });
+  settle({ isApplied: true });
+  const second = version(function Panel() {
+    Object.assign(Object(this), { made: "two" });
+  });
+  settle({ isApplied: true });
+  const old = construct({ made: first });
+  assert.equal(Object(old).made, "one");
+  assert.ok(old instanceof first);
+  assert.ok(construct({ made: second }) instanceof second);
+});
+
+test("an async function and a generator stay what they are, and refuse new", async () => {
+  const { version } = forwarding();
+  const load = version(async function load() {
+    return 1;
+  });
+  assert.equal(load.constructor.name, "AsyncFunction");
+  assert.ok(!Object.hasOwn(load, "prototype"));
+  assert.equal(await load(), 1);
+  assert.throws(() => construct({ made: load }), TypeError);
+
+  const count = version(function* count() {
+    yield 1;
+  });
+  Object(count.prototype).extra = "kept";
+  const counting = count();
+  assert.ok(counting instanceof count);
+  assert.equal(Object(counting).extra, "kept");
+  assert.equal(Object.getPrototypeOf(count).constructor.name, "GeneratorFunction");
+  assert.throws(() => construct({ made: count }), TypeError);
+});
+
+test("a function keeps its name, its length and its text, and none of what is added shows", () => {
+  const { version } = forwarding();
+  const sum = version(function sum(first, second) {
+    return [first, second];
+  });
+  assert.equal(sum.name, "sum");
+  assert.equal(sum.length, 2);
+  assert.match(String(sum), /^function sum\(first, second\)/u);
+  assert.deepEqual(Object.keys(sum), []);
+});
