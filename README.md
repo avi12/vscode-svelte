@@ -126,6 +126,7 @@ The rest each teach one thing; all sixteen are listed in [examples/](examples/RE
 | Guide                                                           | Covers                                                                       |
 | --------------------------------------------------------------- | ---------------------------------------------------------------------------- |
 | [Getting started](docs/guide/getting-started.md)                | `dev` in detail, creating an extension, the commands                         |
+| [Language support](docs/guide/language-support.md)              | which JavaScript and CSS you can use, and what an older VS Code gets instead |
 | [Manifest and publishing](docs/guide/manifest.md)               | contributions, the manifest, integration tests, publishing, public API       |
 | [Publishing](docs/guide/publishing.md)                          | Marketplace and Open VSX, one package per target, `web`                      |
 | [Web APIs and hot swaps](docs/guide/web-apis.md)                | renderers, page loading, state, graphics, requests, timers across swaps      |

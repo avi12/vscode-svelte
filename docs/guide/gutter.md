@@ -24,6 +24,11 @@ newer one was asked for is dropped, so a slow `run` never paints over a newer on
 | `{ glyph: { fontFamily, codePoint, color?, size? } }` | the character in an SVG square; the font must be installed |
 | `"$(bug)"`, `{ codicon: "bug", color? }`              | a dot in the gutter, the codicon in the popup (see below)  |
 
+## The text column
+
+The `color` and `background` of a `defineGutterText` line take any CSS color, such as `tomato`,
+`var(--vscode-charts-red)` or `color-mix(in oklab, red, blue)`, or the id of a theme color, such as `charts.red`.
+
 ## Clicks, popups and menus
 
 VS Code gives extensions no click on the gutter, so a marker's `onClick`, `target` and `menu` are reached three ways,

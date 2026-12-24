@@ -82,6 +82,10 @@ padding, border, line height, `::placeholder`, `::selection`
 An element rule of yours reaches the components too, and beats their theme look. To keep a reset off them, write
 `button:where(:not(.vscode-svelte-control))`, or put it in a layer declared before `vscode-svelte`
 
+The page's `color-scheme` follows VS Code's theme, so `light-dark(#fff, #222)`, system colors such as `Canvas` and the
+browser's own controls do too. It is set on `body`. Leave `:root` without a dark scheme: a dark root paints the page
+opaque, and a view in the side bar loses VS Code's background
+
 ### Accessibility
 
 Every control has an accessible name and the keyboard behaviour of its pattern in the
