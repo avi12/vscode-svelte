@@ -173,14 +173,15 @@ function describe() { return "${version}"; }
 export class Panel { text() { return "${version}/" + describe(); } }
 ${last}`,
         "main.ts": `export function activate(kept) {
-  kept.look = () => [kept.made?.text(), kept.read?.()];
+  kept.failures ??= 0;
+  kept.look = () => [kept.made?.text(), kept.read?.(), kept.failures];
   import("./panel.ts").then(({ Panel, read }) => {
     kept.made ??= new Panel();
     kept.read ??= read;
-  }, () => {});
+  }, () => { kept.failures += 1; });
 }`
       },
-      seen: version === "three" ? ["three/three", "three"] : ["one/one", "one"]
+      seen: version === "three" ? ["three/three", "three", 1] : ["one/one", "one", version === "one" ? 0 : 1]
     }))
   },
   json: {
