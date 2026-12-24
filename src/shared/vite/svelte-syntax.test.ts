@@ -121,14 +121,18 @@ for (const [kind, { compile, compileModule }] of compilers) {
   });
 
   test(`Svelte ${kind}: using at the top level of an instance script says what to do, where it stands`, () => {
-    for (const opening of ["using file = make()", "await using file = make()"]) {
+    for (const kindOfOpening of ["using", "await using"]) {
+      const opening = `${kindOfOpening} file = make()`;
       const source = `\uFEFF<p>hi</p>\n<script lang="ts">\n\tconst n: number = 1;\n\t${opening};\n</script>\n`;
       assert.throws(
         () => compile(source, { filename: "App.svelte" }),
         (error: unknown) => {
           const { name, code, message, start, frame } = z.parse(errorSchema, error);
           assert.deepEqual([name, code, start.line, start.column], ["CompileError", "using_at_top_level", 4, 1]);
-          assert.match(message, /\$effect that returns its cleanup/u);
+          assert.equal(
+            message,
+            `\`${kindOfOpening}\` at the top level of a component is disposed as soon as the component is set up (line 4): make the resource in an $effect that returns its cleanup, or write \`${kindOfOpening}\` inside the function that needs it`
+          );
           assert.match(frame, /^4: \tusing|^4: \tawait using/mu);
           return true;
         }

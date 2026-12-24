@@ -26,7 +26,6 @@ const COMPILING = ["compile", "compileModule"];
 /** Where Svelte's module finds what checks its compiler, as it cannot import from here. */
 const CHECKED = "vscode-svelte.checkedCompiler";
 const USING_WORD = /\busing\b/u;
-const REQUEST = "https://github.com/sveltejs/svelte/issues/16192";
 /** How many lines an error quotes on each side of its own. */
 const QUOTED_LINES = 2;
 
@@ -108,10 +107,11 @@ function refuseTopLevelUsing({
     source: text,
     character: opened.start
   });
+  // winui-svelte's words, so that an author reads one thing in both
   const message = [
-    `\`${opened.kind}\` at the top level of a component's script closes its resource once the component is set up, not`,
-    "when it goes away. Open it in an $effect that returns its cleanup, or use it inside a function",
-    `(${REQUEST})`
+    `\`${opened.kind}\` at the top level of a component is disposed as soon as the component is set up`,
+    `(line ${start.line}): make the resource in an $effect that returns its cleanup, or write \`${opened.kind}\` inside`,
+    "the function that needs it"
   ].join(" ");
   throw Object.assign(new Error(message), {
     name: "CompileError",
