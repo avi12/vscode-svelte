@@ -54,6 +54,24 @@ test("a page's worker brings them inside, so it misses no message while it would
   assert.ok(names.every(name => !name.startsWith("vscode-svelte-")));
 });
 
+test("a worker's script without an import has one copy of Temporal, whichever way it is reached", async context => {
+  const { names, read } = await builtPages({
+    context,
+    files: {
+      "entrypoints/clock/main.ts": 'new Worker(new URL("./job.ts", import.meta.url));\n',
+      "entrypoints/clock/job.ts": "postMessage(new Date(0).toTemporalInstant() instanceof Temporal.Instant);\n"
+    }
+  });
+  const worker = read(names.find(name => name.startsWith("job-")) ?? "");
+  assert.equal(worker.split("Cannot convert bigint").length, 2);
+  const answers: unknown[] = [];
+  const scope = createContext({
+    postMessage: (answer: unknown) => answers.push(answer)
+  });
+  runInContext(`delete globalThis.Temporal; delete Date.prototype.toTemporalInstant;${worker}`, scope);
+  assert.deepEqual(answers, [true]);
+});
+
 test("pages that need nothing get no file more", async context => {
   const { names, read } = await builtPages({
     context,

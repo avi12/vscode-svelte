@@ -8,8 +8,9 @@ import { POLYFILL_PACKAGE } from "#es/polyfills.ts";
 
 const MEMBER = "toTemporalInstant";
 const USE = /\btoTemporalInstant\b/u;
-/** An `import` would turn a CommonJS module into another kind; for one, {@link polyfillsFor} is asked at the end. */
 const MODULE_SYNTAX = /^\s*(?:import|export)\b/mu;
+/** An `import` would turn a CommonJS module into another kind; for one, {@link polyfillsFor} is asked at the end. */
+const COMMONJS = /\b(?:module|exports|require)\b/u;
 
 /** The row of the catalog for it, or `undefined` where the engine has it. */
 export function instantPolyfill(target: { engine: number; realm: Realm }) {
@@ -32,7 +33,9 @@ export function instantTransform(polyfill: ReturnType<typeof instantPolyfill>) {
       }
     },
     handler(code, id) {
-      const isDue = file !== undefined && id !== file && MODULE_SYNTAX.test(code);
+      // A worker's script may have neither
+      const isModule = MODULE_SYNTAX.test(code) || !COMMONJS.test(code);
+      const isDue = file !== undefined && id !== file && isModule;
       return isDue
         ? {
             code: `import{install as installToTemporalInstant}from${JSON.stringify(file)};installToTemporalInstant();${code}`,
