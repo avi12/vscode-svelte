@@ -4,6 +4,7 @@
 // it is made of is an input, so an edit of any makes it anew. The JavaScript it uses that the oldest VS Code of the
 // extension lacks goes ahead of it, as in a build, and each part asks first whether the window has it.
 import { existsSync } from "node:fs";
+import path from "node:path";
 
 import type { Alias, ESTree, Plugin } from "vite";
 
@@ -15,6 +16,8 @@ import { importAttributes, importedFileOf } from "#shared/vite/import-attributes
 import { importOwnVite } from "#shared/vite/own-vite.ts";
 import type { Vite } from "#shared/vite/own-vite.ts";
 import { WORKER_BASE_NAME, workerUrlCode } from "#shared/vite/worker-urls.ts";
+
+import { WORKER_ADDRESS } from "./worker-starts.ts";
 
 /** Where `vscode-web` serves every file of the project, by its path. */
 const SERVED_FILES = "/@file/";
@@ -168,45 +171,63 @@ async function bundle({ vite, file, root, folder, configFile, aliases, polyfills
   return chunk.code;
 }
 
+/** The module of `?worker` or `?sharedworker`, or with `&url` one that asks for the URL in another way. */
+function moduleOfUrl({ file, parameters }: { file: string; parameters: URLSearchParams }) {
+  const address = JSON.stringify(`./${path.posix.basename(file)}${WORKER_ADDRESS}`);
+  if (parameters.has("url")) {
+    return `export { default } from ${address};`;
+  }
+
+  const kind = parameters.has("sharedworker") ? "SharedWorker" : "Worker";
+  return [
+    `import url from ${address};`,
+    `export default function (options) { return new ${kind}(url, { ...options, type: "module" }); }`
+  ].join("\n");
+}
+
 /**
  * The module of a `?worker` or `?sharedworker` import, or why there is none, and the files it was made from;
- * `undefined` for any other module.
+ * `undefined` for any other module. Every import of a worker ends at the one that holds its URL, by which a page finds
+ * a shared worker again.
  */
 export async function workerModule({ id, ...parts }: Asked) {
   const [file, query] = splitQuery(id);
   const parameters = new URLSearchParams(query);
-  const isShared = parameters.has("sharedworker");
-  const isWorker = isShared || parameters.has("worker");
+  const isWorker = parameters.has("sharedworker") || parameters.has("worker");
   if (!isWorker) {
     return undefined;
   }
 
+  if (id !== file + WORKER_ADDRESS) {
+    return {
+      code: moduleOfUrl({
+        file: slashed(file),
+        parameters
+      }),
+      inputs: []
+    };
+  }
+
   const inputs = new Set<string>();
-  let code: string;
   try {
-    code = await bundle({
+    const code = await bundle({
       ...parts,
       vite: await importOwnVite(parts.root),
       file,
       record: input => inputs.add(input)
     });
+    const url = workerUrlCode({
+      base: `new URL("${SERVED_FILES}", import.meta.url).href`,
+      script: JSON.stringify(code)
+    });
+    return {
+      code: `export default ${url};`,
+      inputs: [...inputs]
+    };
   } catch (error) {
     return {
       error: error instanceof Error ? error.message : String(error),
       inputs: [...inputs]
     };
   }
-
-  const kind = isShared ? "SharedWorker" : "Worker";
-  const made = parameters.has("url")
-    ? "export default url;"
-    : `export default function (options) { return new ${kind}(url, { ...options, type: "module" }); }`;
-  const url = workerUrlCode({
-    base: `new URL("${SERVED_FILES}", import.meta.url).href`,
-    script: JSON.stringify(code)
-  });
-  return {
-    code: [`const url = ${url};`, made].join("\n"),
-    inputs: [...inputs]
-  };
 }

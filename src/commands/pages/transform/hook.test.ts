@@ -136,6 +136,21 @@ test("a script that starts a worker by its neighbour's address imports the bundl
   );
 });
 
+test("every import of a worker starts it from the one module that holds its URL", async () => {
+  const made: Record<string, string> = {};
+  for (const query of ["?worker", "?sharedworker", "?sharedworker&url="]) {
+    made[query] = codeOf(
+      await transform({
+        id: `${FOLDER}/echo.ts${query}`,
+        source: ""
+      })
+    );
+    assert.match(made[query], /from "\.\/echo\.ts\?worker&url=";/u);
+  }
+  assert.match(made["?worker"] ?? "", /new Worker\(url, .*type: "module"/u);
+  assert.match(made["?sharedworker"] ?? "", /new SharedWorker\(url, .*type: "module"/u);
+});
+
 test("a worker is one module, whose sources each know their own address, and all of them are its inputs", async () => {
   await mkdir(`${FOLDER}/parts`);
   await writeFile(`${FOLDER}/parts/late.ts`, "export const late: string = import.meta.url;");
@@ -143,7 +158,7 @@ test("a worker is one module, whose sources each know their own address, and all
   await writeFile(`${FOLDER}/parts/note.txt`, "from text");
   const result = await made({
     file: "ping.ts",
-    query: "?sharedworker&url=",
+    query: "?worker&url=",
     source: [
       'import data from "@/entrypoints/parts/data.json";',
       'import note from "./parts/note.txt" with { type: "text" };',
@@ -153,7 +168,6 @@ test("a worker is one module, whose sources each know their own address, and all
     ].join("\n")
   });
   const code = codeOf(result);
-  assert.match(code, /export default url;$/u);
   assert.match(code, /from json[^]*from text/u);
   assert.ok(code.includes(`\\"${FOLDER}/parts/late.ts\\"`));
   assert.doesNotMatch(code, /import\(|: string/u);
@@ -179,7 +193,7 @@ test("a worker's own workers are text in its script, and their files its inputs 
   );
   const result = await made({
     file: "outer.ts",
-    query: "?worker",
+    query: "?worker&url=",
     source: [
       'import Inner from "./nested/inner.ts?worker";',
       "new Inner();",

@@ -16,7 +16,7 @@ const STARTER = "Worker";
  * Asks for the URL of a bundled worker. The server answers any import whose query has a part `url` with the address of
  * the file itself, so here that part has an empty value.
  */
-const WORKER_ADDRESS = "?worker&url=";
+export const WORKER_ADDRESS = "?worker&url=";
 /** The same import as an author writes it, up to the quote. */
 const WRITTEN_ADDRESS = /\?(?<kind>(?:shared)?worker)&url(?=["'`])/gu;
 

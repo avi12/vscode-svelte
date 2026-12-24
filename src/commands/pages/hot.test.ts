@@ -296,7 +296,8 @@ test("serves what the Vite config and installed packages add, and swaps each edi
     "card.module.css": /red/u,
     "inline.css?inline": /export default "i \{ color: red[^]*panel\/parts\/part\.svg[^]*import\.meta\.url/u,
     "empty.wasm?init": /WebAssembly\.instantiate/u,
-    "ping.js?worker": /pong one[^]*await [^]*type: "module"/u,
+    "ping.js?worker": /ping\.js\?[^"]*url[^]*type: "module"/u,
+    "ping.js?worker&url=": /pong one[^]*await /u,
     "tock.ts?worker&url=": /tock one/u,
     "App.svelte": /using held = [^]*tock\.ts\?[^"]*worker/u,
     "said.ts": /HEY[^]*tock\.ts\?[^"]*worker/u,
@@ -342,19 +343,19 @@ test("serves what the Vite config and installed packages add, and swaps each edi
     {
       file: "entrypoints/panel/pong.js",
       content: "export const pong = ;",
-      module: "ping.js?worker",
+      module: "ping.js?worker&url=",
       expected: /throw new Error\(".*pong\.js:1:21/u
     },
     {
       file: "entrypoints/panel/pong.js",
       content: `export const pong = "pong two";`,
-      module: "ping.js?worker",
+      module: "ping.js?worker&url=",
       expected: /pong two/u
     },
     {
       file: "entrypoints/panel/late.ts",
       content: `export const late: string = "late two";`,
-      module: "ping.js?worker",
+      module: "ping.js?worker&url=",
       expected: /late two/u
     },
     {
