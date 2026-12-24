@@ -1,6 +1,8 @@
 // The Vite plugins of the bundles beside the host modules and pages
 import { createHash } from "node:crypto";
+import { statSync } from "node:fs";
 import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 import type { Plugin } from "vite";
 
@@ -11,6 +13,8 @@ const VSCODE_MODULE = "vscode";
 const HASH_LENGTH = 16;
 /** What Vite wraps each `import()` of a page in: it loads the chunk's stylesheets first, and needs a `window`. */
 const PRELOAD_HELPER = "\0vite/preload-helper.js";
+/** A name in a comment counts too, which does no harm where the files of a build are only watched. */
+const NAMED_FILE = /\b(?:URL|resolve)\(\s*(?<quote>["'`])(?<name>[^"'`$\n]+)\k<quote>/gu;
 
 /** Names a version of a file by its contents. */
 export function hashOf(content: string) {
@@ -24,11 +28,37 @@ export interface BuildRecord {
   outputs: Set<string>;
 }
 
+/** The files that a module names from its own place, by `new URL("./file", import.meta.url)` or `import.meta.resolve`. */
+function namedFilesIn({ code, own }: { code: string; own: string }) {
+  return Array.from(code.matchAll(NAMED_FILE), ({ groups }) => {
+    const url = URL.parse(groups?.["name"] ?? "", pathToFileURL(own));
+    return url?.protocol === "file:" ? fileURLToPath(url) : "";
+  }).filter(file => statSync(file, { throwIfNoEntry: false })?.isFile());
+}
+
 /** Notes each source file and each written file of a build whose output folder is `folder`. */
 export function recordPlugin({ record, folder }: { record: BuildRecord; folder: string }) {
   return {
     name: "vscode-svelte:record",
     enforce: "post",
+    transform: {
+      // As it is written: what such a name becomes says nothing of the file, which is no module
+      order: "pre",
+      filter: {
+        code: /\bimport\.meta\b/u
+      },
+      handler(code, id) {
+        const [own = ""] = id.split("?");
+        if (path.isAbsolute(own)) {
+          for (const file of namedFilesIn({
+            code,
+            own
+          })) {
+            record.inputs.add(file);
+          }
+        }
+      }
+    },
     buildEnd() {
       for (const id of this.getModuleIds()) {
         const [file = ""] = importedFileOf(id).split("?");
