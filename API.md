@@ -51,7 +51,7 @@ export default defineConfig({
 Keys, all optional: `dev.server.port` (5173, up to 65535), `vite.pages`, `vite.host`, `rootAlias` (`true`),
 `shippedDependencies` (`[]`), `remote` (off), `lazyActivation` (`false`: `dev` activates by the extension's events, as
 the published one does, rather than in every window), `polyfills` (`true`: `dev` and `build` add what
-JavaScript an older VS Code lacks, see [The latest JavaScript](#the-latest-javascript-vscode-sveltees)); an unknown key is an error. The export is the named `config`
+JavaScript an older VS Code lacks, see [The latest JavaScript](#the-latest-javascript-vscode-sveltees)); an unknown key is an error. The default export is the config: `export default defineConfig({ ... })`
 
 ### Remote access to the dev servers
 
@@ -1680,7 +1680,7 @@ never reloads an open page. Vite only builds, and runs the pages' plugins for `v
 - `import.meta.hot` works in host modules: `accept` (own updates and dependencies'), `dispose`, `data`, `invalidate`,
   `on`/`off`/`send` to and from the plugins; `prune` and `decline` do nothing. An accepted update restarts no
   entrypoint, so dispose what the old version registered. Not in `dev --web`
-- Host modules import TypeScript, TSX, JavaScript, JSON, assets (their path on disk, as `?url` gives), `?raw`,
+- Host modules import TypeScript, TSX, JavaScript, CommonJS (`.cjs`), JSON, assets (their path on disk, as `?url` gives), `?raw`,
   `?inline` and `?init` (WebAssembly). A worker is a `<name>.worker.ts` entrypoint, not `?worker`
 - An import takes `with { type: "text" }` or `with { type: "json" }`, for a file of any extension and in an `import()`
   too, computed or not; another type is an error that names the importer. The config file takes both as well
@@ -1688,6 +1688,9 @@ never reloads an open page. Vite only builds, and runs the pages' plugins for `v
   a save brings the name. Import a type with `import type`
 - Node loads dependencies as published and strips no types under `node_modules`, so an installed package that ships
   TypeScript (`vscode-svelte` itself) is compiled from a copy in the temporary folder that a lockfile change refreshes
+- So a dependency under `dev` gets the small APIs that an older VS Code lacks, but, unlike in `build`, not `Temporal` or
+  `Float16Array`, no syntax that VS Code's Node lacks (`using` before VS Code 1.123 in a remote window), and no file
+  imported as text
 - Edits are watched in the extension folder, `vscode-svelte/src` and the linked sibling packages the extension's
   `package.json` depends on; a dependency added while `dev` runs is watched after a lockfile or settings change
 - The tsconfig chain is followed through `extends` by path and by package (`@scope/pkg/tsconfig.json`, the package's
@@ -1703,10 +1706,13 @@ never reloads an open page. Vite only builds, and runs the pages' plugins for `v
 - After a change of `port`, the server of the old port stays until `dev` ends, so open pages keep taking updates
 - The Rust sources of the servers rebuild them, as do `.cargo/config.toml`, `.cargo/config`, `rust-toolchain` and
   `rust-toolchain.toml` of each workspace and of the folders above it up to its repository's root
-- `import()` of a computed path bypasses the server
+- `import()` of a computed relative path goes through the server, so what it gives swaps; one of a package, a `file:` URL,
+  or a `.node` or `.wasm` file is Node's own
 - The host modules start anew when the contents of the extension folder's `tsconfig*.json` or `.env*` differ, or of a
   file its `tsconfig.json` extends
-- Every replaced module version stays in memory until the extension host ends
+- With `VSCODE_SVELTE_MODULE_FORMAT=native` every replaced module version stays in memory until the extension host ends
+- A top-level function is called through a stand-in that reaches its newest version, so one that calls itself overflows
+  the stack at less than half the depth it reaches once built
 - Stack traces of host modules name the source file, line and column, from the source maps in the code
 
 ## Video thumbnails (`vscode-svelte/video`)

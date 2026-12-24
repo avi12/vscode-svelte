@@ -46,6 +46,10 @@ if (result?.status === PadeSendStatus.FAILED) window.showWarningMessage(result.m
   history made before the swap. Without that, the new provider opens the backup `backupCustomDocument` writes, and the
   old document stays behind it for its undo history. With neither, or with differing versions, the document keeps the
   code that opened it until you close it, and `dev` says so
+- A live instance of a module's top-level class moves to the class's new version, and gets the public fields it lacks,
+  once the old code has stopped, what it registered is disposed and the new `activate` has run. It keeps the version that
+  made it when it is frozen, when either version of the class has `#private` members, or when the class had more than
+  10,000 instances at once, which the extension host's log says at the first edit
 - What the new code does not create again in `activate` is disposed, except terminals. Your own `dispose()` on a kept
   resource applies a moment later
 - A box opened without `define*` finishes with the old code. A command waiting on `showQuickPick` or `showInputBox` is
@@ -73,7 +77,7 @@ if (result?.status === PadeSendStatus.FAILED) window.showWarningMessage(result.m
   the same name with `.cjs`
 - To go back, install the packaged `.vsix` again
 
-`vscode-svelte.config.ts` in the extension folder is optional. It exports `config` (see `src/shared/config.ts`), every
+`vscode-svelte.config.ts` in the extension folder is optional. Its default export is the config (see `src/shared/config.ts`), every
 key optional: `vite.host`, a Vite config of the host modules (`dev` takes its `resolve.alias` and `define`, and refuses plugins; an edit applies without a window reload); `vite.pages`, the webviews' Vite config
 (`vite.config.ts` when there is one); `rootAlias` (`true`); `cssKeywords` and `htmlAttributes` (`true`: a built extension documents CSS keywords and HTML attributes by itself, not yet under `dev`); `lazyActivation` (`false`, see [Manifest](./manifest.md#manifest)); and `port` (5173), which each extension developed at the same time needs its own.
 vscode-svelte sets the pages' Vite `root` to `entrypoints`
