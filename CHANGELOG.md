@@ -11,9 +11,13 @@ All notable changes to this project are documented here. The format follows
 - `chrome.management.onInstalled`, `onUninstalled`, `onEnabled` and `onDisabled`, found by comparing `extensions.all` on each change; `ExtensionInfo` gains `installType` and `vendor`
 - `vscode-svelte dev --sandbox [--vscode-version <version>]` runs the dev loop in a VS Code of its own, opened on the extension, whose user data and extensions are under `.vscode-svelte/sandbox/` (git-ignored), so the real profile is never touched; it is started and closed by its process id only
 - A build error in a hot swap shows as a notification that closes itself on the next good swap, and is written to `.vscode-svelte/dev/problems.jsonl` in the shape of intellij-svelte's problem feed (`raised`, then `recovered`); each good swap prints `applied host: ...` and updates `last-applied.json` and `recent-applied.json` beside it
+- `SymbolKind` has `CSS_FUNCTION`, `CSS_AT_RULE`, `CSS_PSEUDO` and `CSS_UNIT`, and the CSS documentation has a sentence and a link for each function, at-rule, pseudo-class, pseudo-element and unit, beside about 1,280 more keywords
+- The CSS value pictures read what the standards have now: colors of every space, `color-mix()` and relative colors, gradients in any color space, `linear()`, `shape()`, `corner-shape`, the `translate`, `rotate` and `scale` properties, and `calc()` and container units
 
 ### Changed
 
+- A gradient or a transform that holds a `var()` or `currentcolor` has no picture, where it had one in wrong colors
+- A function or a number with a unit in CSS is a `CSS_FUNCTION` or `CSS_UNIT` symbol, no longer a `CSS_VALUE`; a doc written for it as a `CSS_VALUE` is still found
 - After a swap, work still running from the old code (a fetch, a stream, a timer) calls what its imports export now, not the old versions: the old instance's exports are pointed at the new one's
 - `chrome.runtime.onSuspend` fires once, when the extension really stops, and waits up to 1.5 s for listeners that return a promise; a dev hot swap no longer fires it
 - An import with `{ type: "json" }` gives the value as the default export alone, as the standard has it, so `build` refuses `import { version } from "./data.json" with { type: "json" }`: write `import data from` with the attribute, or leave the attribute out
