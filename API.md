@@ -1221,7 +1221,7 @@ compressed. It counts for that page alone, as each one has globals of its own.
 
 Its types tell TypeScript 5.9, 6.0 and 7.1 what each of them does not declare yet: all of the above, `JSON.rawJSON`, for
 5.9 `Temporal`, and a text file imported as text (`import note from "./note.md" with { type: "text" }`: `*.txt`,
-`*.md`, `*.html` and `*.sql`). For the types alone, without the import, list it in `tsconfig.json`:
+`*.md`, `*.html`, `*.sql`, `*.yaml` and the like). For the types alone, without the import, list it in `tsconfig.json`:
 `"types": ["node", "vscode", "vscode-svelte/es"]`; beside `vite/client` that needs `skipLibCheck`, since both declare
 `*.txt`. TypeScript goes by the name of a file only, so a `.ts`, `.js`, `.css` or `.json` that is imported as text
 keeps its own type: in a page, `?raw` is typed as text by `vite/client`.

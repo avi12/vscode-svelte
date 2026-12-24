@@ -24,17 +24,19 @@ that runs your code. For `^1.105.0`:
 
 ## What the framework does
 
-| Feature                                    | In `dev` and after `build`                                                                                                                                                                 |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `using`, `await using`                     | `build` compiles them, and so does `dev` in a remote window before 1.123. Every other VS Code has them                                                                                     |
-| `import … with { type: "text" }`           | Compiled, in hosts, pages, workers and `vscode-svelte.config.ts`                                                                                                                           |
-| Missing APIs: `Temporal`, `Iterator.zip` … | [Polyfilled](../../API.md#the-latest-javascript-vscode-sveltees), only those your code uses and an engine lacks                                                                            |
-| Top-level `await`, `import.meta`           | Work in every bundle but a TypeScript server plugin, see [ES module extensions](extension-kinds.md)                                                                                        |
-| `/(?i:a)/`, `/(?<year>…)\|(?<year>…)/`     | As you wrote them. A remote window before 1.123 throws where one is used, and Safari before 26 (vscode.dev) where the first is: `build` names each, and `dev` does in such a remote window |
-| `Intl.DurationFormat`, `getWeekInfo()` …   | As you wrote them. A remote window before 1.123 lacks them, and `build` warns                                                                                                              |
-| `import defer`                             | A page runs the module at once, as a plain `import` does, and so does `build`, which warns. A component refuses it                                                                         |
-| Decorators: `@logged run() { … }`          | As you wrote them, and no engine takes them yet: the script does not parse, and `build` does not say so. TypeScript's older ones compile with `experimentalDecorators` in `tsconfig.json`  |
-| CSS                                        | As you wrote it, so a feature works from the first VS Code that has it. Wrap a newer one in `@supports`                                                                                    |
+| Feature                                    | In `dev` and after `build`                                                                                                                                                                                |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `using`, `await using`                     | `build` compiles them, and so does `dev` in a remote window before 1.123. Every other VS Code has them                                                                                                    |
+| `import … with { type: "text" }`           | Compiled, in hosts, pages, workers and `vscode-svelte.config.ts`                                                                                                                                          |
+| Missing APIs: `Temporal`, `Iterator.zip` … | [Polyfilled](../../API.md#the-latest-javascript-vscode-sveltees), only those your code uses and an engine lacks                                                                                           |
+| Top-level `await`, `import.meta`           | Work in every bundle but a TypeScript server plugin, see [ES module extensions](extension-kinds.md)                                                                                                       |
+| `/(?i:a)/`, `/(?<year>…)\|(?<year>…)/`     | As you wrote them. A remote window before 1.123 throws where one is used, and Safari before 26 (vscode.dev) where the first is: `build` names each, and `dev` does in such a remote window                |
+| `Intl.DurationFormat`, `getWeekInfo()` …   | As you wrote them. A remote window before 1.123 lacks them, and `build` warns                                                                                                                             |
+| The `name` of a class or function          | `build` keeps it in every bundle, minified or not, so `error.name` and a registry by class name read as in `dev`. `output.keepNames: false` in your Vite config gives it up, for bundles 2 to 3 % smaller |
+| `SharedArrayBuffer`                        | The extension host has it. A page has none, as VS Code does not isolate webviews from other origins: post an `ArrayBuffer`, which can be transferred                                                      |
+| `import defer`                             | A page runs the module at once, as a plain `import` does, and so does `build`, which warns. A component refuses it                                                                                        |
+| Decorators: `@logged run() { … }`          | As you wrote them, and no engine takes them yet: the script does not parse, and `build` does not say so. TypeScript's older ones compile with `experimentalDecorators` in `tsconfig.json`                 |
+| CSS                                        | As you wrote it, so a feature works from the first VS Code that has it. Wrap a newer one in `@supports`                                                                                                   |
 
 ### `using` in a component
 
@@ -68,13 +70,16 @@ export default defineConfig({
 
 A project of `vscode-svelte init` has these. In an older one:
 
-| What to set                                                                 | Why                                                                                                      |
-| --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `"typescript": "^6.0.3"`                                                    | 5.9 knows neither `Temporal` nor `getOrInsert`                                                           |
-| `"vscode-svelte/es"` in `types`, of the hosts and of the pages              | The types of the newest APIs, and of `.txt`, `.md`, `.html` and `.sql` files imported as text            |
-| `"vite/client"` in the `types` of the pages                                 | The types of `import "./page.css"`, `?inline`, `?url` and `.module.css`                                  |
-| `svelte-check --diagnostic-sources "js,svelte"`                             | Its CSS parser is behind Chromium: it refuses `attr(data-c type(<color>))` and does not know `@function` |
-| `"@types/node": "^22"` while `engines.vscode` allows a VS Code before 1.123 | An API of a newer Node passes the type check and throws there. `build` and `dev` warn of newer types     |
+| What to set                                                                 | Why                                                                                                                                                                      |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `"typescript": "^6.0.3"`                                                    | 5.9 knows neither `Temporal` nor `getOrInsert`                                                                                                                           |
+| `"vscode-svelte/es"` in `types`, of the hosts and of the pages              | The types of the newest APIs, and of files imported as text: `.txt`, `.md`, `.html`, `.sql`, `.csv`, `.yaml`, `.toml`, `.xml`, `.graphql`, `.glsl`, `.wgsl` and the like |
+| `"vite/client"` in the `types` of the pages                                 | The types of `import "./page.css"`, `?inline`, `?url` and `.module.css`                                                                                                  |
+| `svelte-check --diagnostic-sources "js,svelte"`                             | Its CSS parser is behind Chromium: it refuses `attr(data-c type(<color>))` and does not know `@function`                                                                 |
+| `"@types/node": "^22"` while `engines.vscode` allows a VS Code before 1.123 | An API of a newer Node passes the type check and throws there. `build` and `dev` warn of newer types                                                                     |
+
+TypeScript refuses `this.#next?.#name` (TS18030), which runs everywhere: test the object first. It types `import text
+from "./data.json" with { type: "text" }` as the module, too: import `./data.json?raw`, which means the same.
 
 `import sheet from "./page.css" with { type: "css" }` gives a `CSSStyleSheet`, but TypeScript types an import by its file
 name alone, so write `sheet as CSSStyleSheet`.
