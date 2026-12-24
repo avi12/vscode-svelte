@@ -32,6 +32,10 @@
 - `src/es/` holds the polyfills and `catalog.ts`, which says what a finished bundle needs; `src/commands/build/polyfills/` adds
   that to what `build` writes. The runtime of `dev` has no bundler, so `bun run gen:es` writes them as text to
   `src/runtime/native/polyfills/scripts.generated.ts` (`gen:es:check`, part of `check`, fails on drift): run it after a change there
+- `src/shared/engines/` answers which Chromium, Node and V8 the oldest VS Code of `engines.vscode` has: read an engine there, never
+  write one down (`bun run gen:engines` updates the table). `bun run support` (crate `vscode-support`) writes
+  `docs/guide/language-support-table.md` from it, `web-features` and `scripts/support/map/`: a feature the oldest VS Code lacks needs
+  a row in `rows.json`, with the test that proves it, else `cargo test` and `bun run check` fail
 - `src/runtime/` is TypeScript that `vscode-dev install` compiles to CommonJS (its contract is at the top of
   `tooling/crates/vscode-dev/src/install/transpile.rs`); it imports through `#runtime/*`
 - `src/runtime/loader.ts` is a bootstrap that only a window reload replaces, so keep logic out of it and in the modules
