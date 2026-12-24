@@ -90,18 +90,32 @@ works.
 | `@scope (.card) { & p { … } }` or `{ > p { … } }`                | An error                                            | `:scope p` or `:scope > p`                |
 | `--theme: { a: b }`, `--list({1px, 2px})`                        | An error                                            | The rule in a `.css` file                 |
 | `width: if(style(--wide: 1): 9px;)`                              | An error                                            | No `;` before the closing parenthesis     |
+| `:lang("en")`                                                    | An error                                            | `:lang(en)`                               |
 | `@keyframes spin` that only `var()`, `if()` or `@function` names | Svelte renames the keyframes only, so nothing moves | `@keyframes -global-spin`, used as `spin` |
 
 ### CSS files
 
-| You write                                 | What happens                                           | Write instead                            |
-| ----------------------------------------- | ------------------------------------------------------ | ---------------------------------------- |
-| `@import "./card.css" scope((.card))`     | The rules never match                                  | `@scope (.card) { … }` inside `card.css` |
-| `@import url("https://…")`                | A webview never loads it, and `build` says so          | The file in your extension               |
-| `background: URL("./a.svg")`, in capitals | The address stays as it is, and the file does not ship | `url("./a.svg")`                         |
+| You write                                                          | What happens                                                                           | Write instead                                     |
+| ------------------------------------------------------------------ | -------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| `@import "./card.css" scope((.card))`                              | The rules never match                                                                  | `@scope (.card) { … }` inside `card.css`          |
+| `@import url("https://…")`                                         | A webview never loads it, and `build` says so                                          | The file in your extension                        |
+| `background: URL("./a.svg")`, in capitals                          | The address stays as it is, and the file does not ship                                 | `url("./a.svg")`                                  |
+| `url("./it\'s.svg")`, `url(./a\(1\).svg)`: an escape in an address | The file does not ship, or the rule is lost                                            | `url("./it's.svg")`, or another name for the file |
+| `@import "./a.css"` in two places                                  | It counts at the first, where a browser takes the last                                 | One import, at the last place                     |
+| `@import "./empty.css" layer(first)` of an empty file              | The layer `first` gets no place                                                        | `@layer first;` ahead of the imports              |
+| `import href from "./a.css?url"`                                   | `dev` serves the file as it is, so `url("@/a.svg")` and a package's file are not found | `url("./a.svg")` in that file                     |
 
 VS Code's own CSS editor underlines `attr(data-w type(<length>))`, `url("a.svg" cross-origin(anonymous))` and
 `:heading(1, 2)`. Its parser does not know them yet; a page takes each from the VS Code that the table names.
+
+### CSS modules (`.module.css`)
+
+`dev` takes these. After `build` they fail, as plugins inside Vite misread them.
+
+| You write                                                           | What happens                                                        | Write instead                                      |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------- | -------------------------------------------------- |
+| `@font-palette-values --p { … }`, `@font-feature-values Mine { … }` | The rule is gone, and `--p` and `Mine` are blanks in the whole file | That rule in a `.css` file                         |
+| `animation: spin auto linear`                                       | `auto` is taken for the name of keyframes, so nothing moves         | `animation: spin linear; animation-duration: auto` |
 
 ### Config files
 
