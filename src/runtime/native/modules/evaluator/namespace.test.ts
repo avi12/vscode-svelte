@@ -78,3 +78,30 @@ test("a binding that an import cycle has not filled yet is no conflict", () => {
   exportAll({ late: 1 });
   assert.deepEqual(Object.keys(exports), ["late"]);
 });
+
+test("modules that export all of each other get the names that come later, and are final once all ran", () => {
+  const index = createNamespace();
+  const other = createNamespace();
+  other.define({
+    name: "own",
+    get: () => 1
+  });
+  other.exportAll(index.exports);
+  other.complete();
+  assert.equal(other.absenceOf("late"), undefined);
+  assert.ok(Object.isExtensible(other.exports));
+
+  index.exportAll(other.exports);
+  index.define({
+    name: "late",
+    get: () => 2
+  });
+  assert.equal(other.exports["late"], 2);
+  assert.equal(index.exports["own"], 1);
+
+  index.complete();
+  assert.deepEqual(Object.keys(other.exports), ["late", "own"]);
+  assert.equal(other.absenceOf("none"), Absence.MISSING);
+  assert.equal(index.absenceOf("none"), Absence.MISSING);
+  assert.ok(!Object.isExtensible(other.exports) && !Object.isExtensible(index.exports));
+});

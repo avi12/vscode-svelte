@@ -140,6 +140,44 @@ const CASES: Record<string, Case> = {
       }
     ]
   },
+  inherited: {
+    title: "an instance of a subclass in another module gets the fields that its base class gains",
+    steps: [
+      {
+        files: {
+          "base.ts": `export class Base { size() { return 0; } }`,
+          "main.ts": `import { Base } from "./base.ts";
+class Wide extends Base { own = "own"; }
+${activating({
+  made: "new Wide()",
+  look: "[kept.made.own, kept.made.size()]"
+})}`
+        },
+        seen: ["own", 0]
+      },
+      {
+        files: {
+          "base.ts": `export class Base { items = [1, 2]; size() { return this.items.length; } }`
+        },
+        seen: ["own", 2]
+      }
+    ]
+  },
+  cycle: {
+    title: "modules that export all of each other, and import what the other gets later, run",
+    steps: [
+      {
+        files: {
+          "a.ts": `import { C } from "./other.ts";\nexport const A1 = "a" + C;`,
+          "b.ts": `import { A1, C } from "./other.ts";\nexport const B1 = A1 + C;`,
+          "index.ts": `export * from "./a.ts";\nexport * from "./b.ts";`,
+          "other.ts": `export * from "./index.ts";\nexport const C = 1;`,
+          "main.ts": `import { B1 } from "./index.ts";${activating({ look: "B1" })}`
+        },
+        seen: "a11"
+      }
+    ]
+  },
   disposed: {
     title: "an instance that is disposed as its generation stops is still what that generation made",
     steps: ["save", "change"].map(event => ({
