@@ -4,7 +4,7 @@ import path from "node:path";
 
 import type { ESTree, Plugin } from "vite";
 
-import table from "#shared/engines/engines.generated.json" with { type: "json" };
+import { firstVersionWith } from "#commands/build/polyfills/report.ts";
 import { oldestEnginesOf } from "#shared/engines/oldest-engines.ts";
 import type { Vite } from "#shared/vite/own-vite.ts";
 
@@ -105,7 +105,10 @@ export function regexpLiterals({ vite, root }: RegexpLiterals) {
     return null;
   }
 
-  const since = table.find(({ remoteV8 }) => remoteV8 >= FIRST_V8)?.vscode;
+  const since = firstVersionWith({
+    chrome: FIRST_V8,
+    engine: "remoteV8"
+  });
   return {
     name: "vscode-svelte:regexp-literals",
     transform: {
