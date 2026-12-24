@@ -72,6 +72,31 @@ test("a worker's script without an import has one copy of Temporal, whichever wa
   assert.deepEqual(answers, [true]);
 });
 
+test("a page keeps the polyfills of its own code when another one imports all of them", async context => {
+  const files = {
+    "entrypoints/first/main.ts": 'document.title = String(new Map([["a", 1]]).getOrInsert("a", 2));\n',
+    "entrypoints/second/main.ts": 'import "vscode-svelte/es";\ndocument.title = "second";\n'
+  };
+  const { read } = await builtPages({
+    context,
+    files
+  });
+  assert.ok(read("first.js").startsWith(SMALL));
+  assert.match(read("second.js"), /getOrInsert/u);
+
+  const refusing = await builtPages({
+    context,
+    files: {
+      ...files,
+      "vscode-svelte.config.ts": "export default { polyfills: false };\n"
+    }
+  });
+  assert.deepEqual(
+    refusing.missing.map(({ files: users, names }) => [users, names]),
+    [[["entrypoints/first/main.ts"], ["Map.prototype.getOrInsert", "WeakMap.prototype.getOrInsert"]]]
+  );
+});
+
 test("pages that need nothing get no file more", async context => {
   const { names, read } = await builtPages({
     context,

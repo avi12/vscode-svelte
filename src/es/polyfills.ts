@@ -33,6 +33,8 @@ export interface Polyfill extends StandIn {
   signs: readonly RegExp[];
   /** Set for the methods of iterators whose names much else has too: code without a lasting iterator uses none. */
   isIteratorMethod?: boolean;
+  /** Set for what Node has in every supported VS Code, though its V8 lacks it. */
+  isInNode?: boolean;
   /** The only realm it is for, if not for both. */
   realm?: Realm;
   /** Whether `install` is asynchronous. Such a one is for ES modules, which can wait for it. */
@@ -57,8 +59,16 @@ export interface Unavailable {
   signs: readonly RegExp[];
 }
 
-/** The packages that the large ones are made of, by the id of a module. Their code names some of these APIs too. */
-export const POLYFILL_PACKAGE = /[\\/]node_modules[\\/](?:temporal-polyfill|@petamoriken[\\/]float16)[\\/]/u;
+/** The packages that the large ones are made of, by the id of a module. */
+export const POLYFILL_PACKAGE =
+  /[\\/]node_modules[\\/](?:temporal-polyfill|temporal-utils|@petamoriken[\\/]float16)[\\/]/u;
+/** The folder of the polyfills, as the id of a module has it. */
+const FOLDER = fileURLToPath(new URL(".", import.meta.url)).replaceAll("\\", "/");
+
+/** Whether a module, by its id, is of a polyfill. Its code names APIs that nobody may use. */
+export function isPolyfillCode(id: string) {
+  return POLYFILL_PACKAGE.test(id) || id.replaceAll("\\", "/").startsWith(FOLDER);
+}
 
 function fileOf(module: string) {
   return fileURLToPath(new URL(module, import.meta.url));

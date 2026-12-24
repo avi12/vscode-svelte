@@ -27,6 +27,25 @@ function chunksOf(bundle: Rolldown.OutputBundle) {
   return Object.values(bundle).filter(output => output.type === "chunk");
 }
 
+/** The chunks of each page: its entry and all that this loads, at once or later. */
+function pagesOf(chunks: readonly Rolldown.OutputChunk[]) {
+  const byName = new Map(chunks.map(chunk => [chunk.fileName, chunk]));
+  return chunks
+    .filter(({ isEntry }) => isEntry)
+    .map(entry => {
+      const reached = new Set([entry]);
+      for (const { imports, dynamicImports } of reached) {
+        for (const name of [...imports, ...dynamicImports]) {
+          const chunk = byName.get(name);
+          if (chunk) {
+            reached.add(chunk);
+          }
+        }
+      }
+      return [...reached];
+    });
+}
+
 /** Puts the licences of what the chunks hold by import ahead of them. */
 function addNotices({ bundle, chunks }: { bundle: Rolldown.OutputBundle; chunks: readonly Rolldown.OutputChunk[] }) {
   for (const chunk of chunks) {
@@ -167,10 +186,7 @@ export function workerGlobals(bundle: BundlePolyfills) {
   } satisfies Plugin;
 }
 
-/**
- * For the pages, whose chunks share one realm that is all their own. What they use is in files that the chunks import,
- * `Temporal` in one that loads it only where the engine lacks it.
- */
+/** For the pages, each of which has a realm that is all its own. What they use is in files that the chunks import. */
 export function pagePolyfills(bundle: BundlePolyfills) {
   let target: BuildTarget = false;
   return {
@@ -190,7 +206,8 @@ export function pagePolyfills(bundle: BundlePolyfills) {
         const chunks = chunksOf(output);
         const due = takeStock({
           ...bundle,
-          chunks
+          chunks,
+          realms: pagesOf(chunks)
         });
         addNotices({
           bundle: output,

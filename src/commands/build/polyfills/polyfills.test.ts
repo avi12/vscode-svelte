@@ -5,6 +5,7 @@ import { SourceMap } from "node:module";
 import path from "node:path";
 import { test } from "node:test";
 import type { TestContext } from "node:test";
+import { fileURLToPath } from "node:url";
 
 import { bundleSideEntries } from "#commands/build/side/bundle.ts";
 import { POLYFILLS } from "#es/polyfills.ts";
@@ -161,6 +162,50 @@ test("a module that awaits at its top level has them too, and so has a server", 
     /Iterator\.zip.* \(every VS Code so far\); RegExp\.escape \(remote windows before 1\.123\.0\)/u
   );
   assert.match(read("out/servers/lint.cjs"), /Object\.hasOwn/u);
+});
+
+test("they are right where the project's own code has the names of globals", async context => {
+  const { root } = await build({
+    context,
+    config: {
+      vite: {
+        host: "vite.host.ts"
+      }
+    },
+    files: {
+      "vite.host.ts": "export default { build: { minify: false } };\n",
+      "utils/iterator.ts": "export class Iterator { value = [...new Map([[1, 2]]).keys()].length; }\n",
+      "entrypoints/main.ts": entrypoint({
+        before: 'import { Iterator } from "../utils/iterator.ts";\nvar WeakMap = globalThis.WeakMap;',
+        use: 'new WeakMap().getOrInsert({}, new Iterator().value + RegExp.escape("a"))'
+      })
+    }
+  });
+  removeNatives(["WeakMap.prototype.getOrInsert", "RegExp.escape"]);
+  assert.deepEqual(await activateInNode({ root }), {
+    value: String.raw`1\x61`,
+    errors: []
+  });
+});
+
+test("an entrypoint that imports all of them leaves the others theirs", async context => {
+  // What `vscode-svelte/es` is in an installed extension
+  const everything = fileURLToPath(import.meta.resolve("#es/es.ts")).replaceAll("\\", "/");
+  const { read } = await build({
+    context,
+    files: {
+      "entrypoints/first.ts": entrypoint({
+        before: 'const first = new Map().getOrInsert("a", 1);',
+        use: "first"
+      }),
+      "entrypoints/second.ts": entrypoint({
+        before: `import "${everything}";`,
+        use: "2"
+      })
+    }
+  });
+  // Ahead of the bundle, and not only where the second one is loaded
+  assert.match(read(NODE_BUNDLE).split("\n")[0] ?? "", /getOrInsert/u);
 });
 
 test("a server that `dev` bundles has them too", async context => {

@@ -47,12 +47,15 @@ export async function builtPages({ context, files }: PagesFixture) {
     root,
     config: await loadConfig(root)
   };
+  const polyfills = createPolyfills(extension);
   const { folder } = await buildPages({
     ...extension,
     entrypoints: entrypointsOf(root),
-    polyfills: createPolyfills(extension)
+    polyfills
   });
   return {
+    /** What the build found that no polyfill was added for. */
+    missing: polyfills.missing,
     /** The output folder, absolute. */
     folder,
     /** The names of the files in it. */

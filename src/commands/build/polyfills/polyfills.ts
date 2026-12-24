@@ -4,7 +4,7 @@ import type { Rolldown } from "vite";
 
 import { ANY_ENGINE, importedGlobalsFor, namesIn, polyfillsFor, Realm } from "#es/catalog.ts";
 import type { Polyfill } from "#es/catalog.ts";
-import { POLYFILL_PACKAGE } from "#es/polyfills.ts";
+import { isPolyfillCode } from "#es/polyfills.ts";
 import type { DevConfig } from "#shared/config.ts";
 import { oldestEnginesOf } from "#shared/engines/oldest-engines.ts";
 import type { OldestEngines } from "#shared/engines/oldest-engines.ts";
@@ -91,7 +91,8 @@ export function targetOf({ polyfills: { engines }, runtime, realm }: BundlePolyf
   }[runtime];
   return {
     engine,
-    realm
+    realm,
+    isNode: runtime === Runtime.NODE
   };
 }
 
@@ -107,36 +108,38 @@ export function injectedGlobals(bundle: BundlePolyfills) {
   return bundle.polyfills.isEnabled ? globalsFor(targetOf(bundle)) : {};
 }
 
-/** Tells whether code that is of no polyfill names an API, as the code of some of them names others. */
-function namedOutside(chunks: readonly Rolldown.OutputChunk[]) {
-  const modules = chunks
-    .flatMap(chunk => Object.entries(chunk.modules))
-    .filter(([id]) => !POLYFILL_PACKAGE.test(id))
-    .map(([, { code }]) => code ?? "");
-  return ({ signs }: Polyfill) => signs.every(sign => modules.some(code => sign.test(code)));
+/** Tells whether the chunks have the module of a polyfill: one of the project's imports it, or the bundler for it. */
+function broughtIn(chunks: readonly Rolldown.OutputChunk[]) {
+  const modules = new Set(chunks.flatMap(({ moduleIds }) => moduleIds));
+  return ({ module }: { module: string }) => modules.has(module.replaceAll("\\", "/"));
 }
 
-/** What the finished chunks of one realm use that their engine lacks: notes it, and returns what to install. */
-export function takeStock({ chunks, ...bundle }: BundlePolyfills & { chunks: Rolldown.OutputChunk[] }) {
-  const { polyfills, runtime, realm } = bundle;
-  const { root, engines, isEnabled } = polyfills;
-  // What a module of the project has imported by itself, or the bundler for it
-  const modules = new Set(chunks.flatMap(({ moduleIds }) => moduleIds));
-  function isBrought({ module }: { module: string }) {
-    return modules.has(module.replaceAll("\\", "/"));
-  }
+/** What a finished bundle is looked through for. */
+interface Stock extends BundlePolyfills {
+  chunks: readonly Rolldown.OutputChunk[];
+  /** The chunks by the realm they run in, where that is not one for all of them. A chunk may be in several. */
+  realms?: readonly (readonly Rolldown.OutputChunk[])[];
+}
 
-  polyfills.missing.push(
-    ...missingIn({
+/** What the finished chunks use that their engine lacks: notes it, and returns what to install. */
+export function takeStock({ chunks, realms = [chunks], ...bundle }: Stock) {
+  const { polyfills, runtime } = bundle;
+  const { root, engines, isEnabled } = polyfills;
+  const target = targetOf(bundle);
+  const missing = realms.flatMap(realm =>
+    missingIn({
       root,
-      chunks,
-      realm,
+      chunks: realm,
+      ...target,
       // The oldest of VS Code's own, as a warning can name no version of another browser
       engine: runtime === Runtime.NODE ? engines.nodeV8 : engines.chromium,
       isRefusing: !isEnabled,
-      isBrought
-    }).map(missing => ({
-      ...missing,
+      isBrought: broughtIn(realm)
+    })
+  );
+  polyfills.missing.push(
+    ...missing.map(api => ({
+      ...api,
       runtime
     }))
   );
@@ -145,17 +148,25 @@ export function takeStock({ chunks, ...bundle }: BundlePolyfills & { chunks: Rol
     return [];
   }
 
-  const target = targetOf(bundle);
-  // The bundler was told to take these in where the code names them
-  const taken = [...importedGlobalsFor(target), instantPolyfill(target)].filter(row => row !== undefined);
+  // The bundler was told to take these in where the code names them, so they are there before it runs
+  const instant = instantPolyfill(target);
+  const taken = [...importedGlobalsFor(target), instant].filter(row => row !== undefined).filter(broughtIn(chunks));
   const code = chunks.map(chunk => chunk.code);
-  const isNamed = namedOutside(chunks);
+  // The code of some polyfills names others
+  const modules = chunks
+    .flatMap(chunk => Object.entries(chunk.modules))
+    .filter(([id]) => !isPolyfillCode(id))
+    .map(([, module]) => module.code ?? "");
+  // One that the project imports by itself is among them: that import may be of another page, or run too late
   const due = polyfillsFor({
     code,
+    modules,
     ...target
-  }).filter(polyfill => !isBrought(polyfill) && isNamed(polyfill));
+  }).filter(
+    polyfill => !taken.includes(polyfill) && polyfill.signs.every(sign => modules.some(part => sign.test(part)))
+  );
   polyfills.added.push(
-    ...[...taken.filter(isBrought), ...due].map(({ names, chrome }) => ({
+    ...[...taken, ...due].map(({ names, chrome }) => ({
       names: namesIn({
         names,
         code: code.join("\n")

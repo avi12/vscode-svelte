@@ -4,7 +4,7 @@ import type { Rolldown } from "vite";
 
 import { importedGlobalsIn, namesIn, polyfillsFor, unavailableIn } from "#es/catalog.ts";
 import type { Realm } from "#es/catalog.ts";
-import { POLYFILL_PACKAGE } from "#es/polyfills.ts";
+import { isPolyfillCode } from "#es/polyfills.ts";
 import { projectFile } from "#shared/vite/project-files.ts";
 
 /** What {@link lackedIn} goes by. */
@@ -40,7 +40,7 @@ function lackedIn({ code, isRefusing, ...target }: Engine & { code: string }) {
 function modulesOf({ root, chunks }: Pick<Finished, "chunks" | "root">) {
   return chunks
     .flatMap(({ modules }) => Object.entries(modules))
-    .filter(([id]) => !id.startsWith("\0") && !POLYFILL_PACKAGE.test(id))
+    .filter(([id]) => !id.startsWith("\0") && !isPolyfillCode(id))
     .map(([id, { code }]) => ({
       file: projectFile({
         root,

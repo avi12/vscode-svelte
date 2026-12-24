@@ -17,6 +17,8 @@ interface Target {
   /** The oldest engine, as a Chrome version. */
   engine: number;
   realm: Realm;
+  /** Whether that engine is Node's, which has more than its V8. */
+  isNode?: boolean;
 }
 
 /** Whether a target needs a stand-in, by what is known without looking at the code. */
@@ -25,14 +27,20 @@ function isLacked({ standIn, engine, realm }: Target & { standIn: ImportedGlobal
   return chrome > engine && (standIn.realm ?? realm) === realm;
 }
 
-/**
- * The polyfills that finished code needs. Give it every chunk that runs in one realm: one of them may make the iterator
- * that another one joins.
- */
-export function polyfillsFor({ code, engine, realm }: Target & { code: string | readonly string[] }) {
+/** What {@link polyfillsFor} looks through. */
+interface Finished extends Target {
+  /** Every chunk that runs in one realm: one of them may make the iterator that another one joins. */
+  code: string | readonly string[];
+  /** The same code in the parts it was made of, which are quicker to look through for iterators. */
+  modules?: readonly string[];
+}
+
+/** The polyfills that finished code needs. */
+export function polyfillsFor({ code, modules, engine, realm, isNode = false }: Finished) {
   const chunks = [code].flat();
   const candidates = POLYFILLS.filter(
     standIn =>
+      !(isNode && standIn.isInNode) &&
       isLacked({
         standIn,
         engine,
@@ -40,7 +48,7 @@ export function polyfillsFor({ code, engine, realm }: Target & { code: string | 
       }) && standIn.signs.every(sign => chunks.some(chunk => sign.test(chunk)))
   );
   const isIteratorDue = candidates.some(({ isIteratorMethod }) => isIteratorMethod);
-  const hasIterator = isIteratorDue && chunks.some(mayHoldIterator);
+  const hasIterator = isIteratorDue && (modules ?? chunks).some(mayHoldIterator);
   return candidates.filter(({ isIteratorMethod: isMethod = false }) => !isMethod || hasIterator);
 }
 
