@@ -60,13 +60,15 @@ jobs:
         working-directory: vscode-svelte
       - run: bun run pack
         working-directory: vscode-svelte
-      - name: Type-check every example
+      # A build writes what the entrypoints declare into the manifest, which is committed
+      - name: Type-check and build every example
         shell: bash
         working-directory: vscode-svelte
         run: |
           for example in examples/*/; do
-            (cd "$example" && bun run check) || exit 1
+            (cd "$example" && bun run check && bun run build) || exit 1
           done
+          git diff --exit-code -- examples
 
   secrets:
     runs-on: ubuntu-latest
