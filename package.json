@@ -45,6 +45,7 @@
     "./src/register-typescript.ts",
     "./src/commands/pages/runes/compiler-hook.ts",
     "./src/cli.ts",
+    "./src/es/es.ts",
     "./scripts/start.ts",
     "./src/commands/tasks/dev-task.ts",
     "./scripts/hot-matrix/main.ts",
@@ -78,6 +79,12 @@
     "./page": "./src/webview/page.ts",
     "./typescript-plugin": "./src/entrypoint/typescript-plugin.ts",
     "./guard": "./src/lib/zod-guard.ts",
+    "./es": {
+      "types@>=7.1": "./src/es/types/typescript-7.d.ts",
+      "types@>=6.0": "./src/es/types/typescript-6.d.ts",
+      "types": "./src/es/types/typescript-5.d.ts",
+      "default": "./src/es/es.ts"
+    },
     "./markdown": "./src/lib/markdown/markdown.ts",
     "./css-values": "./src/lib/css-values/index.ts",
     "./css-data": "./src/lib/css-data/css-data.ts",
