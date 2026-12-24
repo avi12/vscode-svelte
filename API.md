@@ -864,10 +864,11 @@ Types: `Keeping<T>` (what `keep` takes), `Looping` (what `renderLoop` takes)
   needs goes in `worker.plugins` of the pages' Vite config. An edit of it swaps the module that starts it; a worker in
   `keep` goes on until `release`
 - A worker is one script that the page starts from its text, dynamic imports included, since a worker's requests for the
-  extension's files reach nothing in VS Code 1.149 and later. What a worker imports with `?url`, and after `build` what
-  it names by `new URL("./model.bin", import.meta.url)`, is therefore in it as a `data:` URL: to `fetch` that, say
-  `csp: { connect: ["data:"] }`. `?init` needs nothing. It cannot load the public files itself: `fetch` them in the page
+  extension's files reach nothing in VS Code 1.149 and later. What a worker imports with `?url`, or names by
+  `new URL("./model.bin", import.meta.url)`, is therefore in it as a `data:` URL, which it may `fetch`. It cannot load the public files itself: `fetch` them in the page
   and post them. Set `onmessage` before the first top-level `await`, as no browser keeps the messages that come sooner
+- A worker that a package of `node_modules` starts by itself works after `build` only: under `dev` the package's script
+  is served as it is, and the webview refuses the worker
 - A `SharedWorker` is one for the page that starts it, however often; two views, or two panels of a page, each have
   their own. Share through the extension host instead
 - Shaders: `import source from "./a.frag?raw"`; textures, models and `.wasm`: `?url`. The page policy allows
@@ -1529,8 +1530,8 @@ what runs to the new one (an edit of the bootstrap itself is pending until you r
   over 8 MiB
 - What code registers after an `await` belongs to its entrypoint, also from modules several entrypoints share: the dev
   server carries the scope over each `await`, `for await` and disposal. After a `yield`, a generator runs in the scope
-  of whoever called `next()`, as in Node; the `finally` that `return()` runs in an async generator, and what follows
-  its `yield*`, are in the scope of an earlier caller
+  of whoever called `next()`, as in Node; the `finally` that `return()` runs in an async generator, the `catch` that
+  `throw()` runs, and what follows its `yield*`, are in the scope of an earlier caller
 
 Not there, as `dev --web` says when it starts:
 
@@ -1692,6 +1693,9 @@ never reloads an open page. Vite only builds, and runs the pages' plugins for `v
   entrypoint, so dispose what the old version registered. Not in `dev --web`
 - Host modules import TypeScript, TSX, JavaScript, CommonJS (`.cjs`), JSON, assets (their path on disk, as `?url` gives), `?raw`,
   `?inline` and `?init` (WebAssembly). A worker is a `<name>.worker.ts` entrypoint, not `?worker`
+- Under `dev` an edit of a `.cjs` file swaps it, but a second `.cjs` file that the first one `require`s keeps the version
+  that ran first until the window reloads: import it from a module. The default import of a `.cjs` file is its
+  `module.exports` as a whole, also where `build` takes the `default` of one that sets `__esModule`
 - An import takes `with { type: "text" }` or `with { type: "json" }`, for a file of any extension and in an `import()`
   too, computed or not; another type is an error that names the importer. The config file takes both as well. The value
   is the default export, and the only one. `build` reads the attributes where they are written, so

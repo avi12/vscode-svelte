@@ -49,7 +49,7 @@ if (result?.status === PadeSendStatus.FAILED) window.showWarningMessage(result.m
 - A live instance of a module's top-level class moves to the class's new version, and gets the public fields it lacks,
   once the old code has stopped, what it registered is disposed and the new `activate` has run; the initializer of
   such a field runs when it is first read. The instance keeps the version that made it when it is frozen, when either
-  version of the class has `#private` members, or when the class had more than 10,000 instances at once, which the
+  version of the class has `#private` members, or when the class had more than 10,000 instances at once or made so many in one go, which the
   extension host's log says at the first edit
 - What the new code does not create again in `activate` is disposed, except terminals. Your own `dispose()` on a kept
   resource applies a moment later
