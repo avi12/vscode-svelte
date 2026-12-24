@@ -2,10 +2,10 @@
 // could not add. The catalog of `src/es` knows what an engine lacks; this knows which engine runs which bundle
 import type { Rolldown } from "vite";
 
-import { ANY_ENGINE, importedGlobalsFor, namesIn, polyfillsFor } from "#es/catalog.ts";
-import type { Polyfill, Realm } from "#es/catalog.ts";
+import { ANY_ENGINE, importedGlobalsFor, namesIn, polyfillsFor, Realm } from "#es/catalog.ts";
+import type { Polyfill } from "#es/catalog.ts";
 import { POLYFILL_PACKAGE } from "#es/polyfills.ts";
-import type { ConfiguredExtension } from "#shared/config.ts";
+import type { DevConfig } from "#shared/config.ts";
 import { oldestEnginesOf } from "#shared/engines/oldest-engines.ts";
 import type { OldestEngines } from "#shared/engines/oldest-engines.ts";
 
@@ -48,7 +48,7 @@ export interface Polyfills {
 }
 
 /** Starts the record of one run of the build. */
-export function createPolyfills({ root, config }: ConfiguredExtension) {
+export function createPolyfills({ root, config }: { root: string; config: Pick<DevConfig, "polyfills"> }) {
   const polyfills: Polyfills = {
     root,
     engines: oldestEnginesOf(root),
@@ -65,6 +65,18 @@ export interface BundlePolyfills {
   runtime: Runtime;
   /** Whose globals it runs with. */
   realm: Realm;
+}
+
+/**
+ * The part of a page's worker, which takes `Temporal` by import too: one that waits for a module misses what the page
+ * posts to it until then.
+ */
+export function ofPageWorker(polyfills: Polyfills) {
+  return {
+    polyfills,
+    runtime: Runtime.PAGE,
+    realm: Realm.HOST
+  } satisfies BundlePolyfills;
 }
 
 /**

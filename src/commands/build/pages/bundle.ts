@@ -5,7 +5,7 @@ import { ModuleFormat } from "#commands/build/format.ts";
 import type { Entrypoints } from "#commands/build/host-bundle.ts";
 import { pageStylesPlugin } from "#commands/build/page-styles.ts";
 import { pagePolyfills, scriptPolyfills, workerGlobals } from "#commands/build/polyfills/plugin.ts";
-import { Runtime } from "#commands/build/polyfills/polyfills.ts";
+import { ofPageWorker, Runtime } from "#commands/build/polyfills/polyfills.ts";
 import type { Polyfills } from "#commands/build/polyfills/polyfills.ts";
 import { Realm } from "#es/catalog.ts";
 import { pagesConfigFile } from "#shared/config.ts";
@@ -47,12 +47,7 @@ export async function buildPages({ root, config, entrypoints, polyfills }: Pages
   const minifier = minifierErrors(root);
   // The extension's Vite may be older than the one that has the visitor of a syntax tree
   const hostVite = await importHostVite();
-  // By import, `Temporal` too: a worker that waits for a module misses what the page posts to it until then
-  const workerPolyfills = {
-    polyfills,
-    runtime: Runtime.PAGE,
-    realm: Realm.HOST
-  };
+  const workerPolyfills = ofPageWorker(polyfills);
   try {
     await vite.build({
       ...pagesViteOptions({

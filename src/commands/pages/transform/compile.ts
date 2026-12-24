@@ -109,7 +109,7 @@ function failing({ reason, isStylesheet = false }: { reason: string; isStyleshee
 
 /** The module made of a file, and the other files it was made from; `undefined` for one the config leaves alone. */
 export async function compileWithVite({ id, source }: { id: string; source: string }) {
-  const { root, folder, configFile, isRootAliased } = settings();
+  const { root, folder, configFile, isRootAliased, polyfills } = settings();
   const read = configs();
   const configFiles = read.map(config => config.file);
   const worker = await workerModule({
@@ -117,6 +117,7 @@ export async function compileWithVite({ id, source }: { id: string; source: stri
     root,
     folder,
     configFile,
+    polyfills,
     aliases: rootAliases({
       root,
       isEnabled: isRootAliased

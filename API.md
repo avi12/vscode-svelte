@@ -1172,12 +1172,13 @@ VS Code 1.105 has the V8 of Chrome 138, its remote server that of Chrome 124. Wr
   code uses and the oldest engine of `engines.vscode` lacks. A bundle that needs nothing stays as it was. One line says
   what was added and which VS Code needs it: `Polyfills added for what lacks them: RegExp.escape (remote windows before
   1.123.0)`. The web extension host's bundle gets it for Firefox and Safari too, where vscode.dev may be open.
-- `dev` has it there before any module of the extension runs, in the Node host, the web host and the pages.
+- `dev` has it there before any module of the extension runs, in the Node host, the web host and the pages. A page's
+  worker gets what it uses, as in a build.
 - What needs the engine's own language data cannot be added: `Intl.DurationFormat` and the `get…` methods of
   `Intl.Locale`. A build warns of a use of these, with the file and the first VS Code version that has them.
 
 `polyfills: false` in `vscode-svelte.config.ts` has `build` add nothing; each use is a warning of that kind instead.
-Under `dev` the hosts and pages have the polyfills either way, and a page's worker has none: only a build adds them there.
+Under `dev` a page's worker then has none either; the hosts and pages have the polyfills either way.
 
 What an engine has is never replaced. This is what is added:
 

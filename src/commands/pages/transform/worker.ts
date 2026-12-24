@@ -1,11 +1,14 @@
 // A worker of a page in development: `import Ping from "./ping.ts?worker"`, `?sharedworker`, and with `&url` its URL.
 // `vscode-web` serves modules for a page's hot swaps, which a worker has none of, so the worker is bundled into one
 // module, with its dynamic imports, and started from a `blob:` URL: the server's origin is not the page's. Everything
-// it is made of is an input, so an edit of any makes it anew.
+// it is made of is an input, so an edit of any makes it anew. The JavaScript it uses that the oldest VS Code of the
+// extension lacks goes ahead of it, as in a build, and each part asks first whether the window has it.
 import { existsSync } from "node:fs";
 
 import type { Alias, ESTree, Plugin } from "vite";
 
+import { scriptPolyfills } from "#commands/build/polyfills/plugin.ts";
+import { createPolyfills, ofPageWorker } from "#commands/build/polyfills/polyfills.ts";
 import { slashed, splitQuery } from "#runtime/native/plugins/compile-parts/module-ids.ts";
 import { importAttributes, importedFileOf } from "#shared/vite/import-attributes.ts";
 import { importOwnVite } from "#shared/vite/own-vite.ts";
@@ -81,16 +84,24 @@ interface Asked {
   folder: string;
   configFile: string | undefined;
   aliases: readonly Alias[];
+  /** Whether the project wants any. */
+  polyfills: boolean;
 }
 
-interface Bundling extends Pick<Asked, "folder" | "configFile" | "aliases"> {
+interface Bundling extends Omit<Asked, "id"> {
   vite: Vite;
   file: string;
   record: FileRecorder;
 }
 
 /** The worker as one script. */
-async function bundle({ vite, file, folder, configFile, aliases, record }: Bundling) {
+async function bundle({ vite, file, root, folder, configFile, aliases, polyfills, record }: Bundling) {
+  const lacked = createPolyfills({
+    root,
+    config: {
+      polyfills
+    }
+  });
   const built = await vite.build({
     root: folder,
     configFile: configFile ?? false,
@@ -102,7 +113,12 @@ async function bundle({ vite, file, folder, configFile, aliases, record }: Bundl
     resolve: {
       alias: [...aliases]
     },
-    plugins: [recordFiles(record), importAttributes({ isPage: false }), ownUrls(vite)],
+    plugins: [
+      recordFiles(record),
+      importAttributes({ isPage: false }),
+      ownUrls(vite),
+      scriptPolyfills(ofPageWorker(lacked))
+    ],
     build: {
       write: false,
       minify: false,
@@ -134,7 +150,7 @@ async function bundle({ vite, file, folder, configFile, aliases, record }: Bundl
  * The module of a `?worker` or `?sharedworker` import, or why there is none, and the files it was made from;
  * `undefined` for any other module.
  */
-export async function workerModule({ id, root, ...parts }: Asked) {
+export async function workerModule({ id, ...parts }: Asked) {
   const [file, query] = splitQuery(id);
   const parameters = new URLSearchParams(query);
   const isShared = parameters.has("sharedworker");
@@ -148,7 +164,7 @@ export async function workerModule({ id, root, ...parts }: Asked) {
   try {
     code = await bundle({
       ...parts,
-      vite: await importOwnVite(root),
+      vite: await importOwnVite(parts.root),
       file,
       record: input => inputs.add(input)
     });

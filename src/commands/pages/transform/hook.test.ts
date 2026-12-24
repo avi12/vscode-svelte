@@ -5,6 +5,9 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { createContext, runInContext } from "node:vm";
+
+import * as z from "zod/mini";
 
 import { transform } from "./hook.ts";
 import { PAGES_SETTINGS } from "./settings.ts";
@@ -26,7 +29,7 @@ after(async () => {
     maxRetries: 10
   });
 });
-process.env[PAGES_SETTINGS] = JSON.stringify({
+const SETTINGS = {
   root,
   folder: FOLDER,
   packageFolder: PACKAGE_FOLDER,
@@ -34,8 +37,10 @@ process.env[PAGES_SETTINGS] = JSON.stringify({
   defines: {
     SHOUT: '"loud"'
   },
+  polyfills: true,
   isRootAliased: true
-});
+};
+process.env[PAGES_SETTINGS] = JSON.stringify(SETTINGS);
 
 /** What the transform makes of a file, which is written first. */
 async function made({ file, source, query = "" }: { file: string; source: string; query?: string }) {
@@ -134,4 +139,41 @@ test("a worker is one module, whose sources each know their own address, and all
     result.inputs.toSorted(),
     names.map(name => `${FOLDER}/${name}`)
   );
+});
+
+/** The script of a worker's module, which that has as a string. */
+function scriptOf(moduleCode: string) {
+  const [, script = ""] = /^const parts = \[`[^`]*`, (?<script>".*")\];$/mu.exec(moduleCode) ?? [];
+  return z.string().parse(JSON.parse(script));
+}
+
+test("a worker has ahead of it what it uses and the oldest window lacks, unless the project wants no polyfill", async () => {
+  const worker = {
+    file: "sum.ts",
+    query: "?worker&url=",
+    source:
+      "self.sums = [Math.sumPrecise([1e20, 0.1, -1e20]), String(Temporal.PlainDate.from('2026-12-24'))] as unknown[];"
+  };
+  const script = scriptOf(codeOf(await made(worker)));
+  const scope = {
+    sums: []
+  };
+  const window = createContext({
+    self: scope
+  });
+  runInContext(`delete Math.sumPrecise; delete globalThis.Temporal;${script}`, window);
+  assert.deepEqual([...scope.sums], [0.1, "2026-12-24"]);
+  // The source is one line down, and its map says so
+  assert.match(script, /^\(\(\)=>\{[^\n]*\n/u);
+
+  process.env[PAGES_SETTINGS] = JSON.stringify({
+    ...SETTINGS,
+    polyfills: false
+  });
+  try {
+    const refused = scriptOf(codeOf(await made(worker)));
+    assert.doesNotMatch(refused, /PlainDateTime|defineProperty/u);
+  } finally {
+    process.env[PAGES_SETTINGS] = JSON.stringify(SETTINGS);
+  }
 });

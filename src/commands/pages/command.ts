@@ -83,6 +83,7 @@ export async function pagesCommand({ root, config }: ConfiguredExtension) {
         configFile: file,
         hasPlugins,
         defines: Object.fromEntries(defines),
+        polyfills: config.polyfills,
         isRootAliased: config.rootAlias
       })
     },

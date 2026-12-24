@@ -17,6 +17,8 @@ const settingsSchema = z.object({
   hasPlugins: z.boolean(),
   /** What it defines, as expressions. */
   defines: z.record(z.string(), z.string()),
+  /** Whether the project wants what an older VS Code lacks of JavaScript added. */
+  polyfills: z.boolean(),
   /** Whether `@/` is the extension folder in every module, as `build` has it. */
   isRootAliased: z.boolean()
 });
