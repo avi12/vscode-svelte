@@ -82,6 +82,7 @@ async function outputs() {
 
 const written = await outputs();
 runGenerator({
+  command: "gen:es",
   name: "es",
   source: SOURCE,
   outputs: () => written

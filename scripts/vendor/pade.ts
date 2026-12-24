@@ -28,6 +28,7 @@ function outputs() {
 }
 
 runGenerator({
+  command: "gen:vendor",
   name: "vendor",
   source: SOURCE,
   outputs

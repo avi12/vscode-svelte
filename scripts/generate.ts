@@ -20,15 +20,18 @@ export function headerOf({ command, source }: { command: string; source: string 
  * Writes the files a generator makes, or with `--check` fails when one differs.
  *
  * @example
- *   runGenerator({ name: "css-data", source, outputs: () => new Map([[file, text]]) });
+ *   runGenerator({ command: "gen:mirror", name: "css-data", source, outputs: () => new Map([[file, text]]) });
  */
 export function runGenerator({
+  command,
   name,
   source,
   outputs,
   leftovers = () => []
 }: {
-  /** The mirror's name. */
+  /** The script of `package.json` that writes the files. */
+  command: string;
+  /** What the files hold, for a message. */
   name: string;
   /** The file or folder, or each of several, the data comes from; it is a failure when one is not here. */
   source: string | readonly string[];
@@ -61,7 +64,7 @@ export function runGenerator({
     ...leftovers()
   ];
   if (stale.length > 0) {
-    console.error(`${name} is out of date: ${stale.join(", ")}; run bun run gen:mirror`);
+    console.error(`${name} is out of date: ${stale.join(", ")}; run bun run ${command}`);
     process.exitCode = 1;
   }
 }

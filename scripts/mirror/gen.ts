@@ -5,5 +5,8 @@ import { runGenerator } from "#generate";
 import { MIRRORS } from "./rows.ts";
 
 for (const mirror of MIRRORS) {
-  runGenerator(mirror);
+  runGenerator({
+    command: "gen:mirror",
+    ...mirror
+  });
 }
