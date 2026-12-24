@@ -4,6 +4,7 @@ import path from "node:path";
 import { ModuleFormat } from "#commands/build/format.ts";
 import type { Entrypoints } from "#commands/build/host-bundle.ts";
 import { pageStylesPlugin } from "#commands/build/page-styles.ts";
+import { keepNamesByDefault } from "#commands/build/keep-names.ts";
 import { pagePolyfills, scriptPolyfills, workerGlobals } from "#commands/build/polyfills/plugin.ts";
 import { ofPageWorker, Runtime } from "#commands/build/polyfills/polyfills.ts";
 import type { Polyfills } from "#commands/build/polyfills/polyfills.ts";
@@ -94,6 +95,7 @@ export async function buildPages({ root, config, entrypoints, polyfills }: Pages
           pagesFolder
         }),
         pageDefaults(polyfills.engines),
+        keepNamesByDefault(),
         importAttributes(),
         ownEffects(root),
         pageWorkers({ vite: hostVite }),

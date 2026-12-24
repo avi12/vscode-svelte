@@ -6,6 +6,7 @@ import type { InlineConfig, PluginOption } from "vite";
 
 import type { Shipment } from "#commands/build/externals/shipment.ts";
 import { ModuleFormat } from "#commands/build/format.ts";
+import { keepNamesByDefault } from "#commands/build/keep-names.ts";
 import { minifyByDefault } from "#commands/build/minify.ts";
 import { pageDefaults } from "#commands/build/pages/defaults.ts";
 import { scriptPolyfills } from "#commands/build/polyfills/plugin.ts";
@@ -201,6 +202,7 @@ export async function buildFile(build: FileBuild) {
           realm: Realm.HOST
         }),
         ...(isDev ? [] : [minifyByDefault()]),
+        keepNamesByDefault(),
         ...plugins,
         recordPlugin({
           record,

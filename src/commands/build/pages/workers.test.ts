@@ -149,8 +149,14 @@ test("a worker is one script: its dynamic imports, assets and own workers are in
   const { folder, names } = await builtPages({
     context,
     files: {
-      "vite.config.ts":
-        'export default { build: { rollupOptions: { output: { chunkFileNames: "parts/[name].js" } } } };\n',
+      // This process has no `document` to preload the chunks of a page in
+      "vite.config.ts": [
+        "export default { build: {",
+        "  modulePreload: false,",
+        '  rollupOptions: { output: { chunkFileNames: "parts/[name].js" } }',
+        "} };",
+        ""
+      ].join("\n"),
       "entrypoints/panel/main.ts": 'const { start } = await import("./late.ts");\nstart();\n',
       "entrypoints/panel/late.ts": 'import Outer from "./outer.ts?worker";\nexport const start = () => new Outer();\n',
       "entrypoints/panel/outer.ts": [

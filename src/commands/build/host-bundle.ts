@@ -21,6 +21,7 @@ import { externalsPlugin } from "./externals/plugin.ts";
 import type { Shipment } from "./externals/shipment.ts";
 import { ModuleFormat, nodeFormatOf } from "./format.ts";
 import { HOST_ENTRY_ID, hostEntryPlugin } from "./host-entry.ts";
+import { keepNamesByDefault } from "./keep-names.ts";
 import { minifyByDefault } from "./minify.ts";
 import { nodeBuiltinsPlugin } from "./node-builtins.ts";
 import { scriptPolyfills } from "./polyfills/plugin.ts";
@@ -145,6 +146,7 @@ async function bundleHost({ vite, root, config, entrypoints, shipment, polyfills
       },
       plugins: [
         minifyByDefault(),
+        keepNamesByDefault(),
         targetByDefault(isNode ? targets.node : targets.web),
         importAttributes({ isPage: false }),
         ownEffects(root),
