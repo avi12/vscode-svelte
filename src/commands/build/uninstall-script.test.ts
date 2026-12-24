@@ -25,7 +25,7 @@ test("writes the script only for an extension that runs it as vscode:uninstall",
   const asked = extension({
     name: "asked",
     scripts: {
-       "vscode:uninstall": "node ./out/uninstall-url.cjs" 
+      "vscode:uninstall": "node ./out/uninstall-url.cjs"
     }
   });
   const file = writeUninstallScript(asked);
@@ -33,7 +33,7 @@ test("writes the script only for an extension that runs it as vscode:uninstall",
   const other = extension({
     name: "other",
     scripts: {
-       build: "x" 
+      build: "x"
     }
   });
   assert.equal(writeUninstallScript(other), undefined);
