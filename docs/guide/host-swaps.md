@@ -90,7 +90,8 @@ vscode-svelte sets the pages' Vite `root` to `entrypoints`
 | The manifest's `main` | The host entrypoints, with `vite.host` | One minified file, CommonJS or an ES module; dependencies bundled, `vscode` kept |
 | `out/pages`           | Each `entrypoints/<page>/main.ts`      | `<page>.js` and, when it has styles, `<page>.css`; emptied first                 |
 
-- `<page>.css` gathers the page's styles with those of the modules it shares with other pages
+- `<page>.css` gathers the page's styles with those of the modules it shares with other pages, in the order the page
+  imports them. What Vite put into one file, the sheets that the same pages use, stays together
 - The built page runs under a strict policy: its script by a fresh nonce, images, fonts, media and `fetch` only from the extension,
   and styles from the extension or inline, which Svelte's `style:` directives and transitions write
 - A dependency that needs its own files (a native addon, `.wasm`, prebuilt binaries, or one named in
