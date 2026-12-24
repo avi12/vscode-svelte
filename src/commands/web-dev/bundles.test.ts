@@ -138,3 +138,25 @@ test("a CommonJS dependency answers its exports as the default too, whatever mar
   });
   assert.deepEqual(interop, [1, 2]);
 });
+
+test("a dependency has the large globals that the engine lacks", async context => {
+  const own = Object.getOwnPropertyDescriptor(globalThis, "Temporal");
+  delete Object(globalThis).Temporal;
+  context.after(() => own && Object.defineProperty(globalThis, "Temporal", own));
+  const day = '() => Temporal.PlainDate.from("2026-01-31").add({ months: 1 }).toString()';
+  write({
+    "dates.mjs": `export const day = ${day};`,
+    "dates.cjs": `exports.day = ${day};`
+  });
+  for (const file of ["dates.mjs", "dates.cjs"]) {
+    assert.equal(
+      await used({
+        file,
+        use: "() => dependency.day()"
+      }),
+      "2026-02-28"
+    );
+  }
+
+  assert.ok(!("Temporal" in globalThis));
+});

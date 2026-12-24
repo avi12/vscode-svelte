@@ -224,7 +224,8 @@ export function createWebRunner(parts: WebRunnerParts) {
     }
 
     await runCode({
-      code,
+      // Strict throughout, as the built extension is
+      code: `"use strict";${largeGlobalsPreamble(code)}${code}`,
       name: url,
       scope: {
         ...importHooks(async ({ specifier }) => required(specifier)),

@@ -114,8 +114,7 @@ export async function bundleDependency({ vite, root, file }: { vite: Vite; root:
   }
 
   return {
-    // Strict throughout, as the built extension is
-    code: `"use strict";${transformed.code}`,
+    code: transformed.code,
     isCommonJs
   } satisfies DependencyCode;
 }
