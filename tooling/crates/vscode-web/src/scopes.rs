@@ -158,7 +158,8 @@ impl Finder<'_> {
     /// Declares the guard if the code since suspends. After a declaration, which may lack its
     /// semicolon, or at the start of a block, where one does nothing.
     fn settle_guard(&mut self, awaited: &Awaited) {
-        if self.function.count > awaited.before {
+        let has_suspended = self.function.count > awaited.before;
+        if has_suspended {
             let guard = self.hooks.guard(awaited.position);
             self.edits.fill(awaited.slot, format!(";{guard}"));
         }
@@ -309,9 +310,9 @@ impl<'a> Visit<'a> for Finder<'_> {
     fn visit_statements(&mut self, it: &ArenaVec<'a, Statement<'a>>) {
         let outside = self.function.kept.len();
         let mut guards = Vec::new();
-        for (index, statement) in it.iter().enumerate() {
+        for (i, statement) in it.iter().enumerate() {
             self.visit_statement(statement);
-            let next = it.get(index.saturating_add(1)).and_then(resources_of);
+            let next = it.get(i.saturating_add(1)).and_then(resources_of);
             let is_guarded = next.is_some_and(|declared| declared.kind.is_await_using());
             if let Some(declared) = resources_of(statement).filter(|_| !is_guarded) {
                 let end = declared.span.end;
