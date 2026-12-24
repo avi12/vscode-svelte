@@ -1,5 +1,6 @@
-// The process that runs the host Vite config's plugins, so neither they nor Vite load into the extension host. It
-// answers each module as it is done, and says once the config or a file it imports differs
+// The process that runs the host Vite config's plugins, and compiles what an older V8 refuses, so neither they nor Vite
+// load into the extension host. It answers each module as it is done, and says once the config or a file it imports
+// differs
 
 import { readFileSync, watch } from "node:fs";
 import path from "node:path";
@@ -61,6 +62,8 @@ function runSidecar() {
   /** The plugins' own watcher requests: an edit of one starts the host modules anew, as one of the config does. */
   const compiling = createPluginCompiler({
     ...parts,
+    // This process runs on the extension host's own executable
+    v8Version: process.versions.v8,
     send: hot => send({ hot }),
     watch: file => watchFiles([path.resolve(parts.root, file)])
   });

@@ -5,6 +5,8 @@ import type { Log } from "#runtime/host/log.ts";
 import type { Handles } from "#runtime/live/handles/registry.ts";
 
 export const VSCODE_SPECIFIER = "vscode";
+/** A {@link LoaderOptions.pluginConfig} that has every module compiled, though no config has plugins. */
+export const NO_PLUGIN_CONFIG = "";
 
 /** What the installer writes into the extension's entry. */
 export interface LoaderOptions {
@@ -25,7 +27,7 @@ export interface LoaderOptions {
    * expression that replaces it.
    */
   defines?: readonly (readonly [string, string])[];
-  /** The host Vite config, when it has plugins, which then run over each host module. */
+  /** The host Vite config, when it has plugins, which then run over each host module; or {@link NO_PLUGIN_CONFIG}. */
   pluginConfig?: string;
   /** How long an operation of a swapped-out generation may run, in minutes. */
   maxOperationMinutes?: number;

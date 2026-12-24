@@ -202,6 +202,54 @@ ${activating({
       seen: [version, true, "no Panel"]
     }))
   },
+  // Older engines refuse this syntax: run the file with the Node of VS Code 1.105's remote server too
+  syntax: {
+    title: "resources in `using` and the newest regular expressions run, swap and name their line, whatever the engine",
+    steps: ["one", "two"].map(version => ({
+      files: {
+        "open.ts": `export const log: string[] = [];
+export const open = (name: string) => ({
+  name,
+  [Symbol.dispose]: () => void log.push("closed " + name),
+  [Symbol.asyncDispose]: async () => void log.push("closed late " + name)
+});`,
+        "top.ts": `import { open } from "./open.ts";
+using file = open("top");
+export const top = file.name;`,
+        "main.ts": `import { log, open } from "./open.ts";
+import { top } from "./top.ts";
+class Panel {
+  read() {
+    using file = open(this.version());
+    return file.name;
+  }
+  version() { return "${version}"; }
+}
+function names(text: string) {
+  try {
+    return /^(?i:a)$/.test(text) && /(?<year>\\d{4})-|-(?<year>\\d{4})/.exec("-2026")?.groups?.year === "2026";
+  } catch (error) {
+    // As in a build: the pattern is refused where it is used
+    return error instanceof SyntaxError;
+  }
+}
+function whereThrown() {
+  using file = open("thrown");
+  return new Error(file.name).stack?.match(/main\\.ts:\\d+:\\d+/)?.[0];
+}
+async function readLate() {
+  await using file = open("late");
+  return file.name;
+}
+const seen = [top, await readLate(), whereThrown(), names("A")];
+${activating({
+  made: "new Panel()",
+  look: "[log.slice(0, 3).join(), ...seen, kept.made.read(), kept.made instanceof Panel]"
+})}`
+      },
+      seen: ["closed top,closed late late,closed thrown", "top", "late", "main.ts:20:10", true, version, true]
+    }))
+  },
   functions: {
     title: "a call held by an older version reaches the newest function",
     steps: ["one", "two", "three"].map(version => ({

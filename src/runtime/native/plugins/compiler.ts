@@ -34,6 +34,7 @@ import { createDevServer } from "./dev-server.ts";
 import type { Compiled } from "./messages.ts";
 import type { SidecarParts } from "./messages.ts";
 import type { HotPayload } from "./messages.ts";
+import { lacksSyntax, olderEnginePlugins } from "./older-engine.ts";
 import { createPageModules, isStylesheet, STYLESHEET } from "./pages.ts";
 
 /** The files the server would run as they are; what else a plugin leaves alone is not its module. */
@@ -42,7 +43,7 @@ const SCRIPT = /\.m?[jt]s$/u;
 /**
  * Compiles modules with the plugins of the config: the host modules', or with `isPages` the pages', whose stylesheets
  * also go through Vite's CSS plugin. `viteFolder` is where Vite is installed, if not `packageFolder`, and `aliases` are
- * the pages' beside their config's.
+ * the pages' beside their config's. `v8Version` is that of the extension host that runs what comes out.
  */
 export async function createPluginCompiler({
   root,
@@ -54,7 +55,8 @@ export async function createPluginCompiler({
   isPages = false,
   viteFolder = packageFolder,
   sourceRoot = root,
-  aliases = []
+  aliases = [],
+  v8Version
 }: SidecarParts & {
   send?: (payload: HotPayload) => void;
   watch?: (file: string) => void;
@@ -62,6 +64,7 @@ export async function createPluginCompiler({
   viteFolder?: string;
   sourceRoot?: string;
   aliases?: readonly Alias[];
+  v8Version?: string;
 }) {
   loadZod(packageFolder);
   const vite: Vite = await importFromFolder({
@@ -92,15 +95,23 @@ export async function createPluginCompiler({
     root
   });
   const framework = isPages ? [servedByPages(aliases)] : [];
+  const isOlder = v8Version !== undefined && lacksSyntax(v8Version);
+  const lowering = isOlder
+    ? await olderEnginePlugins({
+        vite,
+        viteFolder,
+        v8Version
+      })
+    : [];
   const environmentName = isPages ? Environment.PAGES : Environment.HOST;
   const own = await pluginNames(written.plugins);
   const withPlugins = await openContainer({
     vite,
     config: {
       ...config,
-      plugins: [written.plugins, ...framework]
+      plugins: [written.plugins, ...framework, ...lowering]
     },
-    names: new Set([...VITE_PLUGINS, ...(isPages ? [CSS_PLUGIN] : []), ...own]),
+    names: new Set([...VITE_PLUGINS, ...(isPages ? [CSS_PLUGIN] : []), ...own, ...lowering.map(({ name }) => name)]),
     name: environmentName
   });
   // What an import leads to without the plugins, which tells the imports they answer

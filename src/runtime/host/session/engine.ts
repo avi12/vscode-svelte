@@ -8,7 +8,9 @@ import { createOwnerLookup } from "#runtime/host/module-graph.ts";
 import type { createReporter } from "#runtime/host/problems/reporter.ts";
 import { createSwapper } from "#runtime/host/swapper.ts";
 import type { createLiveApi } from "#runtime/live-api.ts";
+import { NO_PLUGIN_CONFIG } from "#runtime/native/options.ts";
 import type { LoaderOptions } from "#runtime/native/options.ts";
+import { lacksSyntax } from "#runtime/native/plugins/older-engine.ts";
 import type { GenerationClock } from "#runtime/relay/generation-clock.ts";
 
 import { nativeRunnerModule } from "./modules.ts";
@@ -56,7 +58,13 @@ export async function startEngine({
   function createRunner() {
     const { createNativeRunner } = nativeRunnerModule();
     return createNativeRunner({
-      options,
+      // An older V8 refuses some syntax, so there every module is compiled, as one is for the plugins of a config
+      options: lacksSyntax()
+        ? {
+            ...options,
+            pluginConfig: options.pluginConfig ?? NO_PLUGIN_CONFIG
+          }
+        : options,
       api: live.api,
       fetch: (...args) => relay().fetch(...args),
       handles: live.handles,
