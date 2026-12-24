@@ -10,6 +10,7 @@ function forwarding() {
   const forwarders = createForwarders();
   return {
     settle: forwarders.settle,
+    drop: forwarders.drop,
     version: (latest: Parameters<typeof forwarders.forward>[0]["latest"]) =>
       forwarders.forward({
         id: MODULE_ID,
@@ -34,26 +35,48 @@ test("a call reaches the newest version once its swap has settled, with its own 
   });
   const receiver = {};
   assert.deepEqual(first.call(receiver), ["one", receiver]);
-  settle({ isApplied: true });
+  settle();
   version(function read() {
     return ["two", this];
   });
   assert.deepEqual(first.call(receiver), ["one", receiver]);
-  settle({ isApplied: true });
+  settle();
   assert.deepEqual(first.call(receiver), ["two", receiver]);
 });
 
 test("a swap that failed leaves the calls with the version that runs", () => {
-  const { version, settle } = forwarding();
+  const { version, settle, drop } = forwarding();
   const first = version(function read() {
     return "one";
   });
-  settle({ isApplied: true });
+  settle();
   version(function read() {
     return "two";
   });
-  settle({ isApplied: false });
+  drop(MODULE_ID);
+  settle();
   assert.equal(first(), "one");
+});
+
+test("a version waits while something runs the one before it, and one that failed is gone for good", () => {
+  const { version, settle, drop } = forwarding();
+  const first = version(function read() {
+    return "one";
+  });
+  settle();
+  version(function read() {
+    return "two";
+  });
+  settle(new Set([MODULE_ID]));
+  assert.equal(first(), "one");
+  settle(new Set(["/other.ts"]));
+  assert.equal(first(), "two");
+  version(function read() {
+    return "three";
+  });
+  drop(MODULE_ID);
+  settle();
+  assert.equal(first(), "two");
 });
 
 test("a function is a constructor: new, instanceof, new.target, prototype and its constructor", () => {
@@ -104,11 +127,11 @@ test("code of an older version goes on making its own instances", () => {
   const first = version(function Panel() {
     Object.assign(Object(this), { made: "one" });
   });
-  settle({ isApplied: true });
+  settle();
   const second = version(function Panel() {
     Object.assign(Object(this), { made: "two" });
   });
-  settle({ isApplied: true });
+  settle();
   const old = construct({ made: first });
   assert.equal(Object(old).made, "one");
   assert.ok(old instanceof first);

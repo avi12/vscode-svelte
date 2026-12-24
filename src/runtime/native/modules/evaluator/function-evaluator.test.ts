@@ -393,7 +393,7 @@ __vite_ssr_exportName__("run", () => run);`;
     }),
     "v1"
   );
-  evaluator.settle({ isApplied: true });
+  evaluator.settle();
   // The version that was running when the swap landed
   assert.equal(
     callMember({

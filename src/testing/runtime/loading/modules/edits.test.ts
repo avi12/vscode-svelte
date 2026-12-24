@@ -1,16 +1,12 @@
 // Edits of host modules, through the loader and the real server: what an edit in progress leaves running, and what of
 // the running version goes over to the next one
-import assert from "node:assert/strict";
 import { after, describe, it } from "node:test";
-import { setTimeout } from "node:timers/promises";
 import { isDeepStrictEqual } from "node:util";
 
-import { setUpProject } from "./project.ts";
+import { setUpProject, until } from "./project.ts";
 import type { Files } from "./project.ts";
 
 const SEEN_GLOBAL = "hostEditsSeen";
-const WAIT_MILLISECONDS = 20_000;
-const POLL_MILLISECONDS = 25;
 
 /** Ends a case's module: `activate` keeps the first version's `made`, and `look` is asked for what it shows. */
 function activating({ made = "undefined", look }: { made?: string; look: string }) {
@@ -279,14 +275,6 @@ export default {
 /** The files as the project has them, in the folder of the case `name`. */
 function placed({ name, files }: { name: string; files: Files }) {
   return Object.fromEntries(Object.entries(files).map(([file, content]) => [`lib/${name}/${file}`, content]));
-}
-
-async function until({ isDone, describeWait }: { isDone: () => boolean; describeWait: () => string }) {
-  const deadline = performance.now() + WAIT_MILLISECONDS;
-  while (!isDone()) {
-    assert.ok(performance.now() < deadline, describeWait());
-    await setTimeout(POLL_MILLISECONDS);
-  }
 }
 
 describe("edits of host modules", () => {

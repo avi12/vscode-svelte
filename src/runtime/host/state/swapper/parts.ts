@@ -14,8 +14,11 @@ export interface ModuleRunner {
   evaluatedModules: HostModules & { invalidateModule(module: HostModule): void };
   /** Evaluates a module, or answers its instance. */
   import: (file: string) => Promise<unknown>;
-  /** A swap is over, whether it took: what forwards to the newest version of a function may now. */
-  settle?: ((outcome: { isApplied: boolean }) => void) | undefined;
+  /**
+   * A swap is over: what forwards to the newest version of a function may now, but for the modules in `held`, by id,
+   * which an entrypoint whose latest code failed still runs an older version of.
+   */
+  settle?: ((outcome: { held: ReadonlySet<string> }) => void) | undefined;
 }
 
 /** What a swapper is built from. */

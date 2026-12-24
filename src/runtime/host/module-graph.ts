@@ -47,6 +47,33 @@ export function collectStaleModules({ evaluatedModules, ids }: { evaluatedModule
   return staleModules;
 }
 
+/** The ids of the modules in `files` and of all that they import, through any other. */
+export function modulesReachedFrom({ evaluatedModules, files }: { evaluatedModules: HostModules; files: string[] }) {
+  const reached: Set<string> = new Set();
+  if (files.length === 0) {
+    return reached;
+  }
+
+  const imports: Map<string, string[]> = new Map();
+  const pending: string[] = [];
+  for (const { id, file, importers } of evaluatedModules.idToModuleMap.values()) {
+    if (files.includes(path.resolve(file))) {
+      pending.push(id);
+    }
+
+    for (const importer of importers) {
+      imports.set(importer, [...(imports.get(importer) ?? []), id]);
+    }
+  }
+  for (let id = pending.pop(); id !== undefined; id = pending.pop()) {
+    if (!reached.has(id)) {
+      reached.add(id);
+      pending.push(...(imports.get(id) ?? []));
+    }
+  }
+  return reached;
+}
+
 /**
  * Tells which entrypoint the running code serves, for a registration made outside any entrypoint's async context,
  * such as from a provider method VS Code calls: the nearest module on the stack that only one entrypoint imports.

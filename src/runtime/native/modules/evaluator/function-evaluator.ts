@@ -419,9 +419,21 @@ export function functionEvaluator(parts: EvaluatorParts) {
 
   return {
     importModule,
-    /** Whether a version ran through. When it did not, the live instances of its classes are those of the one before. */
-    ran: instances.settle,
-    /** A swap is over: the calls of each forwarded function turn over to the version it ran, unless it failed. */
+    /**
+     * Whether a version ran through. When it did not, the live instances of its classes are those of the one before,
+     * and so are the functions that calls reach.
+     */
+    ran({ id, isApplied }: { id: string; isApplied: boolean }) {
+      instances.settle({
+        id,
+        isApplied
+      });
+
+      if (!isApplied) {
+        forwarders.drop(id);
+      }
+    },
+    /** A swap is over: the calls of each forwarded function turn over to the version it ran. */
     settle: forwarders.settle,
     /** The version of each module that ran last, by id. */
     evaluatedUrls: () => new Map([...records].map(([id, record]) => [id, record.url]))

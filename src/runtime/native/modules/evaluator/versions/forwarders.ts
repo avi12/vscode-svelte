@@ -14,6 +14,8 @@ interface Version {
 
 /** The versions of one function: the newest that a finished swap has settled, and the one a swap ran. */
 interface Entry {
+  /** The module that declares it. */
+  id: string;
   settled: Version | undefined;
   pending: Version | undefined;
   count: number;
@@ -84,7 +86,7 @@ function disguise({ forwarder, fn, text }: { forwarder: Forwarded; fn: Forwarded
  * @example
  * const forwarders = createForwarders();
  * let run = forwarders.forward({ id: "/a.ts", name: "run", latest: runV1 });
- * forwarders.settle({ isApplied: true });
+ * forwarders.settle();
  */
 export function createForwarders() {
   const entries: Map<string, Entry> = new Map();
@@ -98,6 +100,7 @@ export function createForwarders() {
     forward({ id, name, latest }: { id: string; name: string; latest: Forwarded }) {
       const key = JSON.stringify([id, name]);
       const entry = entries.get(key) ?? {
+        id,
         settled: undefined,
         pending: undefined,
         count: 0
@@ -122,14 +125,25 @@ export function createForwarders() {
       });
       return forwarder;
     },
-    /** A swap is over: calls turn over to the version it ran, or, when it failed, stay with the one that was running. */
-    settle({ isApplied }: { isApplied: boolean }) {
+    /** A module did not run through: no call turns over to what that version of it declared. */
+    drop(id: string) {
       for (const entry of entries.values()) {
-        if (isApplied && entry.pending) {
-          entry.settled = entry.pending;
+        if (entry.id === id) {
+          entry.pending = undefined;
         }
-
-        entry.pending = undefined;
+      }
+    },
+    /**
+     * A swap is over: calls turn over to the version it ran. Those of the modules in `held`, which something still runs
+     * the version before of, wait for the swap that replaces that too.
+     */
+    settle(held: ReadonlySet<string> = new Set()) {
+      for (const entry of entries.values()) {
+        const isDue = entry.pending !== undefined && !held.has(entry.id);
+        if (isDue) {
+          entry.settled = entry.pending;
+          entry.pending = undefined;
+        }
       }
     }
   };

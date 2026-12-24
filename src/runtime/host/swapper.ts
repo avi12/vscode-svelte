@@ -9,7 +9,7 @@ import { modulesNaming, modulesReading } from "./changes/named-files.ts";
 import { isPlan, planSwap } from "./changes/plan.ts";
 import { forwardExports } from "./forward-exports.ts";
 import { describeError } from "./log.ts";
-import { collectStaleModules } from "./module-graph.ts";
+import { collectStaleModules, modulesReachedFrom } from "./module-graph.ts";
 import type { HostModule } from "./module-graph.ts";
 import { AppliedKind } from "./problems/feed.ts";
 import { fail, ok, Reason } from "./state/result.ts";
@@ -60,18 +60,17 @@ export function createSwapper({
   let queue = Promise.resolve();
   let isFlushQueued = false;
   let isClosed = false;
+  /** What each replaced version exported, which work still running holds, until it is pointed at what runs now. */
+  let replaced: Pick<HostModule, "id" | "exports">[] = [];
   /** What the running batch works on: the effects read it, as they are plain data. */
 
   let batch: {
     startedAt: number;
     staleModules: Set<HostModule>;
-    /** What each stale module exported before, which work still running holds. */
-    previousExports: Map<string, unknown>;
     entrypoints: Map<string, HostEntrypoint>;
   } = {
     startedAt: 0,
     staleModules: new Set(),
-    previousExports: new Map(),
     entrypoints: new Map()
   };
 
@@ -159,7 +158,10 @@ ${describeError(error)}`
         evaluatedModules,
         ids
       })) {
-        batch.previousExports.set(module.id, module.exports);
+        replaced.push({
+          id: module.id,
+          exports: module.exports
+        });
         evaluatedModules.invalidateModule(module);
       }
     },
@@ -192,7 +194,6 @@ ${describeError(error)}`
     batch = {
       startedAt,
       staleModules: new Set(),
-      previousExports: new Map(),
       entrypoints: new Map()
     };
   }
@@ -245,20 +246,33 @@ ${describeError(error)}`
       return;
     }
 
-    runner().settle?.({ isApplied: started.ok });
-    for (const [id, previous] of batch.previousExports) {
-      forwardExports({
-        previous,
-        next: runner().evaluatedModules.getModuleById(id)?.exports
-      });
-    }
-
+    settle();
     await send({
       type: SwapperEvent.SETTLED,
       ids,
       isStarted: started.ok,
       hasStale: batch.staleModules.size > 0
     });
+  }
+
+  /**
+   * Has the older versions still at work reach what runs now. What an entrypoint whose latest code failed goes on with
+   * stays together: neither it nor a module it imports turns over until that entrypoint runs its latest code.
+   */
+  function settle() {
+    const { evaluatedModules, settle: settleCalls } = runner();
+    const held = modulesReachedFrom({
+      evaluatedModules,
+      files: failedNames(state).flatMap(name => generations.fileOf(name) ?? [])
+    });
+    settleCalls?.({ held });
+    for (const { id, exports } of replaced.filter(({ id }) => !held.has(id))) {
+      forwardExports({
+        previous: exports,
+        next: evaluatedModules.getModuleById(id)?.exports
+      });
+    }
+    replaced = replaced.filter(({ id }) => held.has(id));
   }
 
   /**

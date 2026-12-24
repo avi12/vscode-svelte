@@ -138,6 +138,8 @@ export function createModuleGraph(parts: GraphParts) {
   const settled: WeakSet<Version> = new WeakSet();
   /** The versions that each load in progress fetched. */
   const loads: Set<Set<Version>> = new Set();
+  /** The modules that an entrypoint whose latest code failed still runs an older version of. */
+  let held: ReadonlySet<string> = new Set();
   let versionCount = 0;
 
   installPolyfills();
@@ -415,8 +417,11 @@ export function createModuleGraph(parts: GraphParts) {
 
   return {
     hooks,
-    /** A swap is over, whether it took. */
-    settle: ({ isApplied }: { isApplied: boolean }) => evaluator?.settle({ isApplied }),
+    /** A swap is over: calls reach the newest functions, but for those of the modules that are held back. */
+    settle(outcome: { held: ReadonlySet<string> }) {
+      ({ held } = outcome);
+      evaluator?.settle(held);
+    },
     /** The view the swapper and the owner lookup read, shaped like Vite's evaluated modules. */
     evaluatedModules: {
       idToModuleMap: versions,
@@ -455,7 +460,7 @@ export function createModuleGraph(parts: GraphParts) {
           await callback(updated);
         }
       }
-      evaluator?.settle({ isApplied: true });
+      evaluator?.settle(held);
     },
     /** Takes the code of a command, which spares fetching it. */
     supply(modules: PushedModule[]) {
