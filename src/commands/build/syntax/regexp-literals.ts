@@ -1,12 +1,12 @@
 // What a regular expression literal may hold that Node of VS Code's older remote hosts cannot parse. A literal it cannot
 // parse is a syntax error of the whole bundle, so the extension would not even start there
-import path from "node:path";
 
 import type { ESTree, Plugin } from "vite";
 
 import { firstVersionWith } from "#commands/build/polyfills/report.ts";
 import { oldestEnginesOf } from "#shared/engines/oldest-engines.ts";
 import type { Vite } from "#shared/vite/own-vite.ts";
+import { projectFile } from "#shared/vite/project-files.ts";
 
 /** The Chrome version whose V8 first had both `(?i:…)` and a name that several alternatives share. */
 const FIRST_V8 = 125;
@@ -122,7 +122,10 @@ export function regexpLiterals({ vite, root }: RegexpLiterals) {
           return undefined;
         }
 
-        const file = path.relative(root, id).replaceAll("\\", "/");
+        const file = projectFile({
+          root,
+          id
+        });
         const unknown = unknownIn({
           vite,
           program: ast

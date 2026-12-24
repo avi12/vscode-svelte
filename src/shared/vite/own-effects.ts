@@ -1,6 +1,6 @@
-import path from "node:path";
-
 import type { Plugin } from "vite";
+
+import { isInProject, projectFile } from "./project-files.ts";
 
 /** An import for its effect alone, at the start of a statement; one in a string is no file, or does no harm. */
 const BARE_IMPORT = /(?:^|;)\s*import\s*(?<quote>["'])(?<source>[^"'\n]+)\k<quote>/gmu;
@@ -13,9 +13,12 @@ const DEPENDENCY = /[\\/]node_modules[\\/]/u;
  * dependency, is shaken as the flag says.
  */
 export function ownEffects(root: string) {
-  function isOwn(file: string) {
-    const isInside = !path.relative(root, file).startsWith("..");
-    return isInside && !DEPENDENCY.test(file);
+  function isOwn(id: string) {
+    const file = projectFile({
+      root,
+      id
+    });
+    return isInProject(file) && !DEPENDENCY.test(id);
   }
 
   const kept = new Set<string>();

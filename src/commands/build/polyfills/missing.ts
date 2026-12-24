@@ -1,10 +1,10 @@
 // Which files of a finished bundle use what the engine lacks and nothing brings, for the warnings of a build
-import path from "node:path";
 
 import type { Rolldown } from "vite";
 
 import { importedGlobalsIn, namesIn, polyfillsFor, unavailableIn } from "#es/catalog.ts";
 import type { Realm } from "#es/catalog.ts";
+import { projectFile } from "#shared/vite/project-files.ts";
 
 /** The packages that the polyfills are made of, which ask for an API before they use it. */
 const OWN_PACKAGE = /[\\/]node_modules[\\/](?:temporal-polyfill|@petamoriken[\\/]float16)[\\/]/u;
@@ -44,7 +44,10 @@ function modulesOf({ root, chunks }: Pick<Finished, "chunks" | "root">) {
     .flatMap(({ modules }) => Object.entries(modules))
     .filter(([id]) => !id.startsWith("\0") && !OWN_PACKAGE.test(id))
     .map(([id, { code }]) => ({
-      file: path.relative(root, id.split("?")[0] ?? id).replaceAll("\\", "/"),
+      file: projectFile({
+        root,
+        id
+      }),
       code: code ?? ""
     }));
 }

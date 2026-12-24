@@ -1,9 +1,10 @@
 // Imports by attribute in every build: `with { type: "text" }`, `"json"` and `"css"`. Vite reads only the extension of a
 // file, so it would answer such an import with a data URL, the keys of a JSON object or an error
 import { readFileSync } from "node:fs";
-import path from "node:path";
 
 import type { Plugin } from "vite";
+
+import { projectFile } from "./project-files.ts";
 
 /** The kinds of module an import can ask for. */
 const ImportType = {
@@ -93,7 +94,12 @@ interface Destination {
 export function importAttributes({ isPage = true }: Destination = {}) {
   let root = "";
   function named(file: string | undefined) {
-    return file === undefined ? "the entry" : path.relative(root, file).replaceAll("\\", "/");
+    return file === undefined
+      ? "the entry"
+      : projectFile({
+          root,
+          id: file
+        });
   }
 
   // Without the option Rolldown gives a plugin no attributes, and one file imported in two ways is one module

@@ -9,6 +9,7 @@ import type { ESTree, Plugin } from "vite";
 import { MODULES_FOLDER } from "#commands/build/externals/packages.ts";
 import { ModuleFormat } from "#commands/build/format.ts";
 import type { Vite } from "#shared/vite/own-vite.ts";
+import { projectFile } from "#shared/vite/project-files.ts";
 
 const Meta = {
   URL: "url",
@@ -144,7 +145,10 @@ function fileOf(id: string) {
 
 /** A name for a file among the bundle's own: the same in every build, so the next one overwrites it. */
 function assetName({ root, file }: { root: string; file: string }) {
-  const from = path.relative(root, file).replaceAll("\\", "/");
+  const from = projectFile({
+    root,
+    id: file
+  });
   const hash = createHash("sha256").update(from).digest("hex").slice(0, HASH_LENGTH);
   const { name, ext } = path.parse(file);
   return `${ASSETS_FOLDER}/${name}-${hash}${ext}`;
@@ -261,7 +265,10 @@ export function importMetaInScript({ vite, root, url }: ScriptBundle) {
         });
         const used = uses.find(({ property }) => FILE_PROPERTIES.has(property));
         if (used !== undefined) {
-          const from = path.relative(root, file).replaceAll("\\", "/");
+          const from = projectFile({
+            root,
+            id: file
+          });
           this.error(
             `${from} reads import.meta.${used.property}, which only Node has: this bundle runs in a browser. Import ` +
               'the file itself, as text with { type: "text" } or by new URL("./file", import.meta.url), or let the ' +

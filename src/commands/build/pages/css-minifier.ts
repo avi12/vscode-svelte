@@ -1,7 +1,7 @@
-import path from "node:path";
-
 import type { Plugin } from "vite";
 import * as z from "zod";
+
+import { projectFile } from "#shared/vite/project-files.ts";
 
 import { fileOfModule, STYLESHEET } from "./stylesheet.ts";
 
@@ -51,7 +51,12 @@ export function minifierErrors(root: string) {
       const line = refusal.source.split("\n")[refusal.loc.line - 1]?.trim() ?? "";
       const files = [...sheets]
         .filter(([, code]) => code.includes(line))
-        .map(([id]) => path.relative(root, fileOfModule(id)).replaceAll("\\", "/"));
+        .map(([id]) =>
+          projectFile({
+            root,
+            id: fileOfModule(id)
+          })
+        );
       const [reason] = refusal.message.split("\n");
       return new Error(
         [

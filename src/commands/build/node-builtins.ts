@@ -6,6 +6,7 @@ import type { Plugin } from "vite";
 
 import { findDependency, packageNameOf } from "#commands/build/externals/packages.ts";
 import { WEB_BUILTINS } from "#runtime/web/builtins.ts";
+import { projectFile } from "#shared/vite/project-files.ts";
 
 /** How the id Vite gives an import it stubs for the browser starts. */
 const BROWSER_STUB = "__vite-browser-external";
@@ -51,7 +52,13 @@ export function nodeBuiltinsPlugin(root: string) {
         });
       }
 
-      const from = importer === undefined ? "the entry" : path.relative(root, importer).replaceAll("\\", "/");
+      const from =
+        importer === undefined
+          ? "the entry"
+          : projectFile({
+              root,
+              id: importer
+            });
       return this.error(
         `${from} imports the Node builtin "${source}", which the web extension host (a web worker) does not have. ` +
           `Either split the code: move what needs it to \`<name>.node.ts\` and give the web host a \`<name>.web.ts\` entrypoint with a fallback; ` +

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { rmSync, symlinkSync } from "node:fs";
 import { test } from "node:test";
 
 import { activateInNode, activateInWeb, buildFixture, extensionFixture } from "#testing/build/built-extension.ts";
@@ -33,4 +34,35 @@ test("a bare import of the project's own file keeps its effect, one of a depende
   };
   assert.deepEqual(await activateInNode({ root }), expected);
   assert.deepEqual(await activateInWeb(root), expected);
+});
+
+test("so does one of an extension folder that is opened by a link", async context => {
+  const folder = extensionFixture({
+    context,
+    manifest: {
+      sideEffects: false,
+      browser: undefined
+    },
+    files: {
+      "lib/polyfill.ts": 'Reflect.set(globalThis, "fixtureLinked", "kept");\n',
+      "entrypoints/main.ts": [
+        'import "../lib/polyfill.ts";',
+        'export default { kind: "extension", activate: () => Reflect.get(globalThis, "fixtureLinked") };',
+        ""
+      ].join("\n")
+    }
+  });
+  const root = `${folder}-link`;
+  symlinkSync(folder, root, "junction");
+  context.after(() =>
+    rmSync(root, {
+      recursive: true,
+      force: true
+    })
+  );
+  await buildFixture({ root });
+  assert.deepEqual(await activateInNode({ root }), {
+    value: "kept",
+    errors: []
+  });
 });
