@@ -38,14 +38,19 @@ test("a file outside the root keeps the shape its system's paths have", () => {
   );
 });
 
-test("the text of a sheet names its files on the server that sent it", async () => {
+test("the text of a sheet names its files, public ones too, on the server that sent it", async () => {
   const code = textModule({
-    css: `a { background: url("${FILE_ORIGIN}/panel/a b.svg") }`,
+    css: `a { background: url("${FILE_ORIGIN}/panel/a b.svg"), url(/icons/pub.svg), url('//example.com/x.svg') }`,
     root: ROOT
   });
-  const evaluated = code.replace("import.meta.url", '"http://localhost:1/@m/0/style.css"');
+  const evaluated = code.replaceAll("import.meta.url", '"http://localhost:1/@m/0/style.css"');
   const { default: text } = await import(`data:text/javascript,${encodeURIComponent(evaluated)}`);
-  assert.equal(text, 'a { background: url("http://localhost:1/@file/C:/ext/entrypoints/panel/a%20b.svg") }');
+  assert.equal(
+    text,
+    "a { background: " +
+      'url("http://localhost:1/@file/C:/ext/entrypoints/panel/a%20b.svg"), ' +
+      "url(http://localhost:1/icons/pub.svg), url('//example.com/x.svg') }"
+  );
   assert.equal(
     textModule({
       css: "a { color: red }",

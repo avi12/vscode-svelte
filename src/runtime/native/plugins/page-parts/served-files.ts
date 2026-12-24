@@ -9,6 +9,10 @@ import { slashed } from "#runtime/native/plugins/compile-parts/module-ids.ts";
 
 /** The origin that Vite's CSS plugin gives the files it resolved. */
 export const FILE_ORIGIN = "http://file.vscode-svelte.invalid";
+/** The same for the public files, which are at the root of the pages' server. */
+const PUBLIC_ORIGIN = "http://public.vscode-svelte.invalid";
+/** Ahead of the address of a public file, which Vite leaves as it is written. */
+const PUBLIC_ADDRESS = /(?<=(?<![\w-])url\(\s*["']?)(?=\/(?!\/))/giu;
 /** Starts the address of a file outside Vite's root. */
 const OUTSIDE_ROOT = "/@fs/";
 /** Where the pages' server has every file of the project, by its path. */
@@ -56,15 +60,18 @@ export function sheetOfServer({ css, root, servedAs }: { css: string; root: stri
 
 /** The module of a stylesheet's text, whose files are named in full, as the text says not where it is from. */
 export function textModule({ css, root }: { css: string; root: string }) {
-  const text = JSON.stringify(
-    withFilesNamed({
-      css,
-      root,
-      nameOf: file => `${FILE_ORIGIN}/${encodeURI(file)}`
-    })
-  );
-  const isPlain = !text.includes(FILE_ORIGIN);
-  return isPlain
-    ? `export default ${text};`
-    : `export default ${text}.replaceAll("${FILE_ORIGIN}/", new URL("${SERVED_FILES}", import.meta.url).href);`;
+  const named = withFilesNamed({
+    css,
+    root,
+    nameOf: file => `${FILE_ORIGIN}/${encodeURI(file)}`
+  });
+  const text = JSON.stringify(named.replace(PUBLIC_ADDRESS, PUBLIC_ORIGIN));
+  const folders = [
+    [FILE_ORIGIN, SERVED_FILES],
+    [PUBLIC_ORIGIN, "/"]
+  ] as const;
+  const served = folders
+    .filter(([origin]) => text.includes(origin))
+    .map(([origin, folder]) => `.replaceAll("${origin}/", new URL("${folder}", import.meta.url).href)`);
+  return `export default ${text}${served.join("")};`;
 }
