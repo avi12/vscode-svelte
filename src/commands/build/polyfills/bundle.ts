@@ -2,6 +2,7 @@
 import type { Plugin } from "vite";
 
 import { ModuleFormat } from "#commands/build/format.ts";
+import { POLYFILLS } from "#es/polyfills.ts";
 import { HOST_VITE_FOLDER, importHostVite } from "#shared/vite/own-vite.ts";
 
 import { noticeOf } from "./notices.ts";
@@ -15,12 +16,28 @@ const MADE = "made";
 /** What a bundle is compiled for, as a build's own settings have it. */
 export type BuildTarget = string | readonly string[] | false;
 
+/** The values that nothing can shadow at the top level of a script, and the object that all the others are read from. */
+const UNSHADOWED = new Set(["Infinity", "NaN", "globalThis", "undefined"]);
+
+/**
+ * Has code read each global off `globalThis`. A script goes ahead of a chunk, in the scope of its top level, where a
+ * class of the chunk may be called `Iterator` or a variable `WeakMap`: by its bare name the script would get that one.
+ */
+function globalsOffTheirObject() {
+  // The Node of a build may lack what a polyfill adds and another one reads
+  const added = POLYFILLS.flatMap(({ names }) => names.flatMap(name => name.split(".").slice(0, 1)));
+  const names = new Set([...Object.getOwnPropertyNames(globalThis), ...added]).difference(UNSHADOWED);
+  return Object.fromEntries(Array.from(names, name => [name, `globalThis.${name}`]));
+}
+
 /** What {@link bundlePolyfills} makes. */
 interface Bundled {
   /** The source of each entry module by its name, which names the entry's file. */
   entries: Readonly<Record<string, string>>;
   format: ModuleFormat;
   target: BuildTarget;
+  /** What names stand for, as the `define` of a bundler has them. */
+  define?: Readonly<Record<string, string>>;
 }
 
 /** Answers the entry modules, which are no files. */
@@ -40,7 +57,7 @@ interface PolyfillFile {
 }
 
 /** Each file that the entries become, minified, by its name: `<entry>.js`, and what they load. */
-export async function bundlePolyfills({ entries, format, target }: Bundled) {
+export async function bundlePolyfills({ entries, format, target, define = {} }: Bundled) {
   const vite = await importHostVite();
   const input = Object.fromEntries(Object.keys(entries).map(entry => [entry, ENTRY_PREFIX + entry]));
   const built = await vite.build({
@@ -63,6 +80,9 @@ export async function bundlePolyfills({ entries, format, target }: Bundled) {
       },
       rolldownOptions: {
         input,
+        transform: {
+          define
+        },
         output: {
           // Vite leaves the spaces and comments of a library that is an ES module
           minify: true,
@@ -104,7 +124,8 @@ export async function scriptFileOf({ source, target }: ScriptSource) {
       [SCRIPT_ENTRY]: source
     },
     format: ModuleFormat.IIFE,
-    target
+    target,
+    define: globalsOffTheirObject()
   });
   const { code = "", notice = "" } = files.get(`${SCRIPT_ENTRY}.js`) ?? {};
   return {
