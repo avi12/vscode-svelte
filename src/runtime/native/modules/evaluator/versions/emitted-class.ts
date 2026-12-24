@@ -10,13 +10,57 @@ const TRACKING = /__vite_ssr_track__\([^()]*,\s*(?<hasPrivate>true|false)\)/u;
 /** Gives an instance the fields it lacks. */
 type Fill = (instance: object) => void;
 
+/** What the server says of a class as it is declared: whether it has `#private` members, and what fills its fields. */
+interface Declared {
+  hasPrivate: boolean;
+  fill: Fill | undefined;
+}
+
+const declared: WeakMap<object, Declared> = new WeakMap();
+
+/** Notes what the server passed for a class; a server that passes no more than its name is read from the class's text. */
+export function declareClass({
+  type,
+  hasPrivate,
+  fill
+}: {
+  type: object;
+  hasPrivate?: boolean | undefined;
+  fill?: Fill | undefined;
+}) {
+  if (hasPrivate !== undefined) {
+    declared.set(type, {
+      hasPrivate,
+      fill
+    });
+  }
+}
+
 /** By instance, the fields it was given that nothing has read yet, with what gives each its value. */
 const unread: WeakMap<object, Map<PropertyKey, Fill>> = new WeakMap();
 
 /** Whether a class declares `#private` members, which only what it constructs holds. */
 export function hasPrivateMembers(type: Constructor) {
+  const known = declared.get(type);
+  if (known !== undefined) {
+    return known.hasPrivate;
+  }
+
   const text = Function.prototype.toString.call(type);
   return TRACKING.exec(text)?.groups?.["hasPrivate"] === "true";
+}
+
+/** The fill of a class from a server that writes it as a static method. */
+function staticFill({ next, method }: { next: Constructor; method: unknown }) {
+  if (typeof method !== "function") {
+    return undefined;
+  }
+
+  function fill(target: object) {
+    Object(next)[FIELDS_METHOD](target);
+  }
+
+  return fill;
 }
 
 /** The public fields that `fill` gives an instance: the ones it lacks, and the ones that nothing has read. */
@@ -44,15 +88,21 @@ function missingFields({ instance, fill }: { instance: object; fill: Fill }) {
  * initializer that throws costs it a field, not the swap.
  */
 export function fillFields({ instance, next }: { instance: object; next: Constructor }) {
+  const known = declared.get(next);
   const method: unknown = Object(next)[FIELDS_METHOD];
-  const isFillable = typeof method === "function" && Object.isExtensible(instance);
-  if (!isFillable) {
+  const fill =
+    known === undefined
+      ? staticFill({
+          next,
+          method
+        })
+      : known.fill;
+  const isFillable = fill !== undefined && Object.isExtensible(instance);
+  if (fill === undefined || !isFillable) {
     return;
   }
 
-  function fill(target: object) {
-    Object(next)[FIELDS_METHOD](target);
-  }
+  const apply: Fill = fill;
 
   const missing = missingFields({
     instance,
@@ -74,7 +124,7 @@ export function fillFields({ instance, next }: { instance: object; next: Constru
     }
 
     try {
-      fill(instance);
+      apply(instance);
     } catch (error) {
       console.error(`A live instance of ${next.name} lacks a field of the new version`, error);
     }

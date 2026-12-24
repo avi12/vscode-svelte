@@ -12,6 +12,7 @@ import { assertExports, createNamespace, namesOfPackage } from "./namespace.ts";
 import type { Exporter, Namespace } from "./namespace.ts";
 import { assertSupported, createJsonExporters, ImportType, sourceIdOf } from "./typed-imports.ts";
 import type { ImportAttributes } from "./typed-imports.ts";
+import { declareClass } from "./versions/emitted-class.ts";
 import { createForwarders } from "./versions/forwarders.ts";
 import { createInstanceTracker } from "./versions/instance-tracker.ts";
 import type { Constructor, MigrationReport } from "./versions/instance-tracker.ts";
@@ -196,8 +197,13 @@ export function functionEvaluator(parts: EvaluatorParts) {
           latest
         }),
       instances.trackerOf(version.id),
-      (name: string, declared: Constructor) => {
+      (name: string, declared: Constructor, hasPrivate?: boolean, fill?: (instance: object) => void) => {
         current.classes.set(name, declared);
+        declareClass({
+          type: declared,
+          hasPrivate,
+          fill
+        });
       }
     ];
 
