@@ -9,9 +9,10 @@ import { ANY_ENGINE, installerOf, Realm } from "#es/catalog.ts";
 import type { Polyfill } from "#es/catalog.ts";
 import { installPolyfills } from "#runtime/native/polyfills/polyfills.ts";
 
-import { bundlePolyfills, scriptOf } from "./bundle.ts";
+import { bundlePolyfills, scriptFileOf } from "./bundle.ts";
 import type { BuildTarget } from "./bundle.ts";
 import { instantPolyfill, instantTransform } from "./instant.ts";
+import { noticeOf } from "./notices.ts";
 import { globalsFor, injectedGlobals, takeStock, targetOf, usedBy } from "./polyfills.ts";
 import type { BundlePolyfills } from "./polyfills.ts";
 import { prepend } from "./prelude.ts";
@@ -24,6 +25,24 @@ const PageFile = {
 
 function chunksOf(bundle: Rolldown.OutputBundle) {
   return Object.values(bundle).filter(output => output.type === "chunk");
+}
+
+/** Puts the licences of what the chunks hold by import ahead of them. */
+function addNotices({ bundle, chunks }: { bundle: Rolldown.OutputBundle; chunks: readonly Rolldown.OutputChunk[] }) {
+  for (const chunk of chunks) {
+    const text = noticeOf(chunk.moduleIds);
+    if (text !== "") {
+      prepend({
+        bundle,
+        chunk,
+        text
+      });
+    }
+  }
+}
+
+function withNotice({ notice, code }: { notice: string; code: string }) {
+  return notice === "" ? code : `${notice}\n${code}`;
 }
 
 /** Globals to take by import, each by its name: the file that has it, and what that exports it as. */
@@ -104,20 +123,27 @@ export function scriptPolyfills(bundle: BundlePolyfills) {
           ...bundle,
           chunks
         });
+        addNotices({
+          bundle: output,
+          chunks
+        });
         for (const chunk of chunks) {
           const used = usedBy({
             chunk,
             due
           });
           if (used.length > 0) {
-            const script = await scriptOf({
+            const { code, notice } = await scriptFileOf({
               source: installerOf(used),
               target
             });
             prepend({
               bundle: output,
               chunk,
-              text: `${script};`
+              text: withNotice({
+                notice,
+                code: `${code};`
+              })
             });
           }
         }
@@ -166,6 +192,10 @@ export function pagePolyfills(bundle: BundlePolyfills) {
           ...bundle,
           chunks
         });
+        addNotices({
+          bundle: output,
+          chunks
+        });
         const files = Object.entries(Object.groupBy(due, fileOf));
         if (files.length === 0) {
           return;
@@ -176,11 +206,14 @@ export function pagePolyfills(bundle: BundlePolyfills) {
           format: ModuleFormat.ES,
           target
         });
-        for (const [fileName, source] of written) {
+        for (const [fileName, { code, notice }] of written) {
           this.emitFile({
             type: "asset",
             fileName,
-            source
+            source: withNotice({
+              notice,
+              code
+            })
           });
         }
 

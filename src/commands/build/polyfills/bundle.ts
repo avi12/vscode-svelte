@@ -4,6 +4,8 @@ import type { Plugin } from "vite";
 import { ModuleFormat } from "#commands/build/format.ts";
 import { HOST_VITE_FOLDER, importHostVite } from "#shared/vite/own-vite.ts";
 
+import { noticeOf } from "./notices.ts";
+
 const ENTRY_PREFIX = "virtual:vscode-svelte/polyfills/";
 /** The one entry of a script. */
 const SCRIPT_ENTRY = "script";
@@ -30,7 +32,14 @@ function entriesPlugin(entries: Bundled["entries"]) {
   } satisfies Plugin;
 }
 
-/** The code of each file that the entries become, minified, by its name: `<entry>.js`, and what they load. */
+/** A file of them. */
+interface PolyfillFile {
+  code: string;
+  /** The licences that go with its code, as a comment. */
+  notice: string;
+}
+
+/** Each file that the entries become, minified, by its name: `<entry>.js`, and what they load. */
 export async function bundlePolyfills({ entries, format, target }: Bundled) {
   const vite = await importHostVite();
   const input = Object.fromEntries(Object.keys(entries).map(entry => [entry, ENTRY_PREFIX + entry]));
@@ -64,11 +73,32 @@ export async function bundlePolyfills({ entries, format, target }: Bundled) {
   });
   const [result] = [built].flat();
   const output = result && "output" in result ? result.output : [];
-  return new Map(output.flatMap(file => (file.type === "chunk" ? [[file.fileName, file.code.trim()] as const] : [])));
+  const files = new Map<string, PolyfillFile>();
+  for (const file of output) {
+    if (file.type === "chunk") {
+      files.set(file.fileName, {
+        code: file.code.trim(),
+        notice: noticeOf(file.moduleIds)
+      });
+    }
+  }
+  return files;
+}
+
+/** What {@link scriptOf} makes a script of. */
+interface ScriptSource {
+  source: string;
+  target: BuildTarget;
 }
 
 /** A module as one script that touches no name around it: an expression, of what the module exports if it exports. */
-export async function scriptOf({ source, target }: { source: string; target: BuildTarget }) {
+export async function scriptOf(module: ScriptSource) {
+  const { code } = await scriptFileOf(module);
+  return code;
+}
+
+/** The same with its licences. */
+export async function scriptFileOf({ source, target }: ScriptSource) {
   const files = await bundlePolyfills({
     entries: {
       [SCRIPT_ENTRY]: source
@@ -76,7 +106,10 @@ export async function scriptOf({ source, target }: { source: string; target: Bui
     format: ModuleFormat.IIFE,
     target
   });
-  const code = files.get(`${SCRIPT_ENTRY}.js`) ?? "";
-  // The directive that the code starts with holds inside the function
-  return `(()=>{${code}${source.includes("export ") ? `return ${MADE}` : ""}})()`;
+  const { code = "", notice = "" } = files.get(`${SCRIPT_ENTRY}.js`) ?? {};
+  return {
+    // The directive that the code starts with holds inside the function
+    code: `(()=>{${code}${source.includes("export ") ? `return ${MADE}` : ""}})()`,
+    notice
+  } satisfies PolyfillFile;
 }

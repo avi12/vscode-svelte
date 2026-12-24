@@ -118,11 +118,11 @@ a built extension is right, but `dev` leaves it to your VS Code. Write it before
 
 ## Licenses of the polyfills
 
-A bundle that gets one of these holds its code, so name it in your extension's notices.
+A bundle that gets one of these holds its code. `build` puts the license ahead of it, as a comment that minifiers keep.
 
-| Polyfill       | Package                                                | License         |
-| -------------- | ------------------------------------------------------ | --------------- |
-| `Temporal`     | `temporal-polyfill`, `temporal-utils`, `temporal-spec` | MIT, Apache-2.0 |
-| `Float16Array` | `@petamoriken/float16`                                 | MIT             |
+| Polyfill       | Package                               | License |
+| -------------- | ------------------------------------- | ------- |
+| `Temporal`     | `temporal-polyfill`, `temporal-utils` | MIT     |
+| `Float16Array` | `@petamoriken/float16`                | MIT     |
 
 The others are vscode-svelte's own.
