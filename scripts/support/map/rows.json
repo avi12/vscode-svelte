@@ -197,7 +197,7 @@
   {
     "features": "interest-invokers",
     "answer": "asWritten",
-    "why": "The `interestfor` attribute does nothing, and its delays are skipped",
+    "why": "1.107 has all of it but `:interest-button`. Before, the `interestfor` attribute does nothing, and its delays are skipped",
     "proof": ["src/commands/build/pages/styles.test.ts"]
   },
   {

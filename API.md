@@ -1180,6 +1180,8 @@ VS Code 1.105 has the V8 of Chrome 138, its remote server that of Chrome 124. Wr
   code uses and the oldest engine of `engines.vscode` lacks. A bundle that needs nothing stays as it was. One line says
   what was added and which VS Code needs it: `Polyfills added for what lacks them: RegExp.escape (remote windows before
   1.123.0)`. The web extension host's bundle gets it for Firefox and Safari too, where vscode.dev may be open.
+- An iterator's `join` and `includes` are called as an array's are. A bundle with such a call gets them, about 2 KB, as
+  soon as its code has an iterator that lives on: any generator function, or `{#each rows.entries()}`.
 - `dev` has it there before any module of the extension runs, in the Node host, the web host and the pages. A page's
   worker gets what it uses, as in a build.
 - What needs the engine's own language data cannot be added: `Intl.DurationFormat` and the `get…` methods of
@@ -1205,11 +1207,13 @@ What an engine has is never replaced. This is what is added:
 
 `Temporal` (70 KB) and `Float16Array` (11 KB) are large, and a host shares its globals with every other extension. So
 there, and in workers, renderers and previews, the code that names one of them gets it, and no global is made:
-`globalThis.Temporal` stays `undefined`. In a page `Temporal` is a global, in a file that only a window without it loads.
+`globalThis.Temporal` stays `undefined`. `Intl.DateTimeFormat` is such a global too, so where `Temporal` is a polyfill it
+takes none of these objects: write `date.toLocaleString(locale, options)`. In a page `Temporal` is a global that `Intl`
+formats, in a file of its own that each page with the name loads, whatever the window has.
 
 A build sees names, so one that is put together at run time (`Math[name]`) is missed. `import "vscode-svelte/es";`, before
 any other import of an entrypoint or a page, adds all of the above but the large two, whatever the code uses: 18 KB, 7 KB
-compressed.
+compressed. It counts for that page alone, as each one has globals of its own.
 
 Its types tell TypeScript 5.9, 6.0 and 7.1 what each of them does not declare yet: all of the above, `JSON.rawJSON`, for
 5.9 `Temporal`, and a text file imported as text (`import note from "./note.md" with { type: "text" }`: `*.txt`,
@@ -1683,7 +1687,9 @@ never reloads an open page. Vite only builds, and runs the pages' plugins for `v
 - Host modules import TypeScript, TSX, JavaScript, CommonJS (`.cjs`), JSON, assets (their path on disk, as `?url` gives), `?raw`,
   `?inline` and `?init` (WebAssembly). A worker is a `<name>.worker.ts` entrypoint, not `?worker`
 - An import takes `with { type: "text" }` or `with { type: "json" }`, for a file of any extension and in an `import()`
-  too, computed or not; another type is an error that names the importer. The config file takes both as well
+  too, computed or not; another type is an error that names the importer. The config file takes both as well. The value
+  is the default export, and the only one. `build` reads the attributes where they are written, so
+  `import("./query.sql", options)` stops it
 - An import of a name that the module does not export fails in `dev` as in `build`, and keeps the running version until
   a save brings the name. Import a type with `import type`
 - Node loads dependencies as published and strips no types under `node_modules`, so an installed package that ships

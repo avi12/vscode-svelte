@@ -33,6 +33,7 @@ that runs your code. For `^1.105.0`:
 | `/(?i:a)/`, `/(?<year>…)\|(?<year>…)/`     | As you wrote them. A remote window before 1.123 throws where one is used, and Safari before 26 (vscode.dev) where the first is: `build` names each, and `dev` does in such a remote window |
 | `Intl.DurationFormat`, `getWeekInfo()` …   | As you wrote them. A remote window before 1.123 lacks them, and `build` warns                                                                                                              |
 | `import defer`                             | A page runs the module at once, as a plain `import` does, and so does `build`, which warns. A component refuses it                                                                         |
+| Decorators: `@logged run() { … }`          | As you wrote them, and no engine takes them yet: the script does not parse, and `build` does not say so. TypeScript's older ones compile with `experimentalDecorators` in `tsconfig.json`  |
 | CSS                                        | As you wrote it, so a feature works from the first VS Code that has it. Wrap a newer one in `@supports`                                                                                    |
 
 ### `using` in a component

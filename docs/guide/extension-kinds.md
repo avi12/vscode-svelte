@@ -86,13 +86,16 @@ Snippets, grammars, themes, icon themes, product icon themes, walkthroughs, keyb
 stays CommonJS. VS Code loads ES modules from 1.100, so set `engines.vscode` to `^1.100.0` or later
 
 - Top-level `await` works in `dev` and in `build`, under a `.cjs` `main` too, and in servers, workers, renderers and
-  Markdown preview scripts. Only a TypeScript server plugin refuses it, since tsserver takes a plugin at once
+  Markdown preview scripts. Only a TypeScript server plugin refuses it, since tsserver takes a plugin at once. In a host
+  or a script, modules that await run one after another, not side by side as in a browser: the start waits for all of
+  them in turn, and one that waits for what a later import does never ends
 - `import * as vscode from "vscode"` and `import vscode from "vscode"` work, in dependencies too
 - `dev` runs the host modules as ES modules whatever `main` is, so changing between `.cjs` and `.mjs` of the same name
   needs no window reload
 - The web extension host runs no ES modules: `browser` stays a CommonJS bundle, where top-level `await` works as well
 - `import note from "./note.txt" with { type: "text" }` gives a file's text and `with { type: "json" }` its value,
-  whatever the file is called; in a page, `with { type: "css" }` gives a `CSSStyleSheet`
+  whatever the file is called; in a page, `with { type: "css" }` gives a `CSSStyleSheet`. Each is the default export,
+  and the attributes must be written in the import
 - `new URL("./file", import.meta.url)` finds the file after `build`, which puts it beside a Node bundle and inside a web
   one. The web bundle has no `import.meta.dirname`, `filename` or `resolve`: `build` stops and names the module, and
   `dev --web` throws the same message where one is read
