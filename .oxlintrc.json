@@ -99,10 +99,25 @@
         "src/launch.ts",
         "src/register-typescript.ts",
         "src/commands/pages/runes/compiler-hook.ts",
+        "src/es/es.ts",
         "src/testing/runtime/module-globals.ts"
       ],
       "rules": {
         "house/tree-shaking": "off"
+      }
+    },
+    {
+      "files": ["src/es/shared/reflect.ts"],
+      "rules": {
+        "no-restricted-globals": "off"
+      }
+    },
+    {
+      "files": ["src/es/types/*.d.ts"],
+      "rules": {
+        "id-length": "off",
+        "no-restricted-exports": "off",
+        "typescript/no-explicit-any": "off"
       }
     }
   ]

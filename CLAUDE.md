@@ -50,8 +50,13 @@ Exemptions live in config with a reason, never as a disable comment:
   - `id-length` takes `winui-svelte`'s exceptions, which add `z`: zod is imported as `z` everywhere
   - The runtime modules it lists may `require`: they load a module only when they use it, or anew after an edit
   - `src/cli.ts`, `src/launch.ts`, `src/register-typescript.ts`, `src/commands/tasks/dev-task.ts`,
-    `src/commands/pages/runes/compiler-hook.ts` and `src/testing/runtime/module-globals.ts` turn `house/tree-shaking`
-    off: importing one runs it
+    `src/commands/pages/runes/compiler-hook.ts`, `src/es/es.ts` and `src/testing/runtime/module-globals.ts` turn
+    `house/tree-shaking` off: importing one runs it
+  - `src/es/shared/reflect.ts` turns `no-restricted-globals` off: a polyfill calls what it is given through `Reflect`, since
+    other extensions share the host's `Function.prototype`; every module of `src/es/` takes it from there
+  - `src/es/types/*.d.ts` turn `id-length`, `no-restricted-exports` and `typescript/no-explicit-any` off: they add to
+    TypeScript's own interfaces, whose type parameters (`K`, `V`) and `any` a second declaration must repeat, and a text
+    file is its default export
   - `src/runtime/native/modules/evaluator/versions/construct-as.ts` turns `house/house-syntax` and `no-restricted-globals`
     off: only `Reflect.construct` makes an instance for a `new.target` that is another function's
   - `src/testing/runtime/fake-vscode.ts` turns `house/positional-parameters` off: its fake `commands` namespace mirrors VS
