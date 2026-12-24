@@ -97,8 +97,9 @@ stays CommonJS. VS Code loads ES modules from 1.100, so set `engines.vscode` to 
   whatever the file is called; in a page, `with { type: "css" }` gives a `CSSStyleSheet`. Each is the default export,
   and the attributes must be written in the import
 - `new URL("./file", import.meta.url)` finds the file after `build`, which puts it beside a Node bundle and inside a web
-  one. The web bundle has no `import.meta.dirname`, `filename` or `resolve`: `build` stops and names the module, and
-  `dev --web` throws the same message where one is read
+  one, as a `data:` address. A web extension host cannot `fetch` that address, nor the `file:` one of `dev --web`: there,
+  import the file `with { type: "text" }` or `"json"`, which both read. The web bundle has no `import.meta.dirname`,
+  `filename` or `resolve`: `build` stops and names the module, and `dev --web` throws the same message where one is read
 - Every bundle runs in strict mode, as ES modules do. A CommonJS dependency that needs sloppy mode still runs in an
   extension host; in a Markdown preview script, which may not compile code, `build` warns of it
 - A regular expression with `(?i:…)`, or with one group name in several alternatives, throws where it is used in a
