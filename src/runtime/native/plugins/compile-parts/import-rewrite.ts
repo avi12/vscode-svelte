@@ -14,6 +14,8 @@ import { slashed, splitQuery } from "./module-ids.ts";
 
 /** The import queries the server answers itself. */
 const SERVER_QUERIES = new Set(["raw", "url"]);
+/** What the id of a module that is no file starts with. */
+const VIRTUAL = "\0";
 
 /** What rewrites a module's imports, with the container that runs the plugins and the one that runs without. */
 export function createImportRewriter({
@@ -60,8 +62,10 @@ export function createImportRewriter({
       return (await isAnswered(found.id)) ? stubOf(found.id) : undefined;
     }
 
-    // From a stub's folder nothing resolves, so each of its imports names its file
-    const isOurs = isStubbed || (await plain.resolveId(specifier, importer))?.id !== found.id;
+    // From a stub's folder nothing resolves, so each of its imports names its file. What Vite itself makes up, such as
+    // the helpers of compiled syntax, the server does not have
+    const isOurs =
+      isStubbed || found.id.startsWith(VIRTUAL) || (await plain.resolveId(specifier, importer))?.id !== found.id;
     if (!isOurs) {
       return undefined;
     }

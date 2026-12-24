@@ -70,6 +70,17 @@ test("transforms a script and sends an import a plugin answers to a stub, whose 
   assert.match((await compile(virtual)).code ?? "", /export default "two"/u);
 });
 
+test("sends the helper of a compiled decorator to a stub, as no package of it is installed", async context => {
+  const { root, compile } = await project(context);
+  await writeFile(`${root}/tsconfig.json`, '{ "compilerOptions": { "experimentalDecorators": true } }');
+  const made = await compile({
+    id: `${root}/main.ts`,
+    source: "const mark = (made: unknown) => made;\n@mark\nexport class Marked {}\n"
+  });
+  assert.doesNotMatch(made.code ?? "", /@oxc-project\/runtime/u);
+  assert.match(made.code ?? "", /from "[^"]+\.vite-virtual"/u);
+});
+
 test("leaves a file that is no script and that no plugin touches, and says why a module fails", async context => {
   const { root, compile } = await project(context);
   const json = await compile({
