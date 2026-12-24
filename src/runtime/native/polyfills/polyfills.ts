@@ -63,6 +63,21 @@ export function installPolyfills() {
   new ScriptFunction(SMALL_POLYFILLS)();
 }
 
+/** Makes `Temporal` a global where the engine lacks it: for a process that runs no other extension's code. */
+export function installTemporal() {
+  if (!isLacked("Temporal")) {
+    return;
+  }
+
+  const large = largeOne("Temporal");
+  Object.defineProperty(globalThis, "Temporal", {
+    value: large.Temporal,
+    writable: true,
+    configurable: true
+  });
+  large.installInstant();
+}
+
 /** What goes before a module's code, on its first line: the large ones that it names and the engine lacks. */
 export function largeGlobalsPreamble(code: string) {
   if (isTurnedOff()) {

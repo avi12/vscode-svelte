@@ -107,6 +107,8 @@ VS Code's own CSS editor underlines `attr(data-w type(<length>))`, `url("a.svg" 
 
 - Vite reads the Vite config of the pages and of the hosts, and imports only a `.txt` file as text there. Read another
   one with `readFileSync`
+- `vscode-svelte.config.ts` has every API that is polyfilled, `Temporal` among them, whatever Node you run the command
+  line on
 - `vscode-svelte.config.ts` is read by Node, which does not parse `using` in the head of a classic loop,
   `for (using file = open(); …; …)`. Write it before the loop, in a block
 
