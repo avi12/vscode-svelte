@@ -140,7 +140,7 @@ fn introduction(model: &Model) -> Vec<String> {
             &[
                 ["native", "Every VS Code of the range has it"],
                 ["compiled", "The framework writes what the older engine runs, so use it"],
-                ["polyfilled", "The framework has code that stands in for it"],
+                ["polyfilled", "`build` adds code that stands in for it to each bundle that uses it, and `dev` has it there, so use it"],
                 ["needs 1.123", "It is left as you wrote it, and works from that VS Code on"],
                 ["in part", "It is left as you wrote it, and every VS Code of the range has the part of it that the row names"],
                 ["not supported", "It is left as you wrote it, and no VS Code has it yet"],

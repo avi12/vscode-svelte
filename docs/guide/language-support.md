@@ -1,0 +1,115 @@
+# Which JavaScript and CSS you can use
+
+Write the newest JavaScript, with every finished proposal, and the newest CSS. What an older VS Code lacks is compiled
+or polyfilled where that is possible. The [support table](language-support-table.md) says for each feature which VS Code
+has it, and what the framework does for the others.
+
+## The oldest VS Code decides
+
+`engines.vscode` in `package.json` names the oldest VS Code that installs your extension, and with it the oldest engine
+that runs your code. For `^1.105.0`:
+
+| Code                                                          | Runs on                           | In VS Code 1.105                |
+| ------------------------------------------------------------- | --------------------------------- | ------------------------------- |
+| Pages and their CSS                                           | the Chromium of VS Code's window  | Chromium 138                    |
+| The extension host on the user's own machine                  | the same Chromium's V8, with Node | V8 of Chromium 138, Node 22.19  |
+| The extension host of a remote window (WSL, SSH, a container) | a plain Node, whose V8 is older   | V8 of Chrome 124, Node 22.19    |
+| The web extension host on vscode.dev                          | the browser that it is open in    | Chrome, Edge, Firefox or Safari |
+
+- A higher `engines.vscode` drops the oldest engines. From `^1.123.0` on, every host has Node 24
+- `"extensionKind": ["ui"]` keeps the extension on the user's own machine, so the older V8 of a remote window no longer
+  counts
+- `dev` runs in your own VS Code, which is likely newer than the oldest one. A feature that works there may be missing
+  for a user, so look in the table, and read what `build` prints
+
+## What the framework does
+
+| Feature                                    | In `dev` and after `build`                                                                                      |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| `using`, `await using`                     | `build` compiles them. `dev` leaves them to your VS Code: 1.105 has them, a remote window from 1.123 on         |
+| `import … with { type: "text" }`           | Compiled, in hosts, pages, workers and `vscode-svelte.config.ts`                                                |
+| Missing APIs: `Temporal`, `Iterator.zip` … | [Polyfilled](../../API.md#the-latest-javascript-vscode-sveltees), only those your code uses and an engine lacks |
+| Top-level `await`, `import.meta`           | Work in every bundle but a TypeScript server plugin, see [ES module extensions](extension-kinds.md)             |
+| `/(?i:a)/`, `/(?<year>…)\|(?<year>…)/`     | As you wrote them. A remote window before 1.123 throws where the pattern is used, and `build` names each one    |
+| `Intl.DurationFormat`, `getWeekInfo()` …   | As you wrote them. A remote window before 1.123 lacks them, and `build` warns                                   |
+| `import defer`                             | `build` warns and runs the module at once, as a plain `import` does. A component refuses it                     |
+| CSS                                        | As you wrote it, so a feature works from the first VS Code that has it. Wrap a newer one in `@supports`         |
+
+### `using` in a component
+
+`using` works in a component's functions and effects, in `<script module>` and in `.svelte.ts` modules. At the top level
+of a component's own `<script>` it is an error: the resource would be closed as soon as the component is set up, not when
+it goes away. Close it in an effect:
+
+```svelte
+<script lang="ts">
+  $effect(() => {
+    const watcher = openWatcher();
+    return () => watcher[Symbol.dispose]();
+  });
+</script>
+```
+
+## Types
+
+A project of `vscode-svelte init` has these. In an older one:
+
+| What to set                                                                 | Why                                                                                                      |
+| --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `"typescript": "^6.0.3"`                                                    | 5.9 knows neither `Temporal` nor `getOrInsert`                                                           |
+| `"vscode-svelte/es"` in `types`, of the hosts and of the pages              | The types of the newest APIs, and of `.txt`, `.md`, `.html` and `.sql` files imported as text            |
+| `"vite/client"` in the `types` of the pages                                 | The types of `import "./page.css"`, `?inline`, `?url` and `.module.css`                                  |
+| `svelte-check --diagnostic-sources "js,svelte"`                             | Its CSS parser is behind Chromium: it refuses `attr(data-c type(<color>))` and does not know `@function` |
+| `"@types/node": "^22"` while `engines.vscode` allows a VS Code before 1.123 | An API of a newer Node passes the type check and throws there. `build` and `dev` warn of newer types     |
+
+`import sheet from "./page.css" with { type: "css" }` gives a `CSSStyleSheet`, but TypeScript types an import by its file
+name alone, so write `sheet as CSSStyleSheet`.
+
+## Limits of other tools, and what to write instead
+
+### CSS in a component's `<style>`
+
+Svelte reads this CSS itself and does not know all of it. The same rule in a `.css` file that the component imports always
+works.
+
+| You write                                                        | What happens                                        | Write instead                             |
+| ---------------------------------------------------------------- | --------------------------------------------------- | ----------------------------------------- |
+| `@scope (.card) { & p { … } }` or `{ > p { … } }`                | An error                                            | `:scope p` or `:scope > p`                |
+| `--theme: { a: b }`, `--list({1px, 2px})`                        | An error                                            | The rule in a `.css` file                 |
+| `width: if(style(--wide: 1): 9px;)`                              | An error                                            | No `;` before the closing parenthesis     |
+| `@keyframes spin` that only `var()`, `if()` or `@function` names | Svelte renames the keyframes only, so nothing moves | `@keyframes -global-spin`, used as `spin` |
+
+### CSS files
+
+| You write                                 | What happens                                           | Write instead                            |
+| ----------------------------------------- | ------------------------------------------------------ | ---------------------------------------- |
+| `@import "./card.css" scope((.card))`     | The rules never match                                  | `@scope (.card) { … }` inside `card.css` |
+| `@import url("https://…")`                | A webview never loads it, and `build` says so          | The file in your extension               |
+| `background: URL("./a.svg")`, in capitals | The address stays as it is, and the file does not ship | `url("./a.svg")`                         |
+
+VS Code's own CSS editor underlines `attr(data-w type(<length>))`, `url("a.svg" cross-origin(anonymous))` and
+`:heading(1, 2)`. Its parser does not know them yet; a page takes each from the VS Code that the table names.
+
+### Config files
+
+- Vite reads the Vite config of the pages and of the hosts, and imports only a `.txt` file as text there. Read another
+  one with `readFileSync`
+- `vscode-svelte.config.ts` is read by Node, which does not parse `using` in the head of a classic loop,
+  `for (using file = open(); …; …)`. Write it before the loop, in a block
+
+### `using` in the head of a loop
+
+`for (using file = open(), …; …; …)` closes its resources after every turn, not once at the end, when a function inside
+the loop uses one of its variables. That is a mistake of V8, in Chrome 136, 138 and 146 alike. `build` compiles `using`, so
+a built extension is right, but `dev` leaves it to your VS Code. Write it before the loop, in a block.
+
+## Licenses of the polyfills
+
+A bundle that gets one of these holds its code, so name it in your extension's notices.
+
+| Polyfill       | Package                                                | License         |
+| -------------- | ------------------------------------------------------ | --------------- |
+| `Temporal`     | `temporal-polyfill`, `temporal-utils`, `temporal-spec` | MIT, Apache-2.0 |
+| `Float16Array` | `@petamoriken/float16`                                 | MIT             |
+
+The others are vscode-svelte's own.

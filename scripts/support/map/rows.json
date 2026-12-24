@@ -24,51 +24,51 @@
     "features": "getorinsert",
     "answer": "polyfilled",
     "why": "Also `getOrInsertComputed`, of `Map` and `WeakMap`",
-    "proof": ["src/es/collections/upsert.test.ts", "src/es/polyfills.test.ts"]
+    "proof": ["src/es/collections/upsert.test.ts", "src/commands/build/polyfills/polyfills.test.ts"]
   },
   {
     "features": "iterator-chunking",
     "answer": "polyfilled",
     "why": "`chunks` and `windows`",
-    "proof": ["src/es/iterators/iterators.test.ts", "src/es/polyfills.test.ts"]
+    "proof": ["src/es/iterators/iterators.test.ts", "src/commands/build/polyfills/polyfills.test.ts"]
   },
   {
     "features": "iterator-includes iterator-join iterator-concat",
     "answer": "polyfilled",
     "why": "A bundle gets it when its code can hold an iterator",
-    "proof": ["src/es/iterators/iterators.test.ts", "src/es/catalog.test.ts"]
+    "proof": ["src/es/iterators/iterators.test.ts", "src/commands/build/polyfills/polyfills.test.ts"]
   },
   {
     "features": "iterator-zip-zipkeyed",
     "answer": "polyfilled",
     "why": "`Iterator.zip` and `Iterator.zipKeyed`",
-    "proof": ["src/es/iterators/iterators.test.ts", "src/es/polyfills.test.ts"]
+    "proof": ["src/es/iterators/iterators.test.ts", "src/commands/build/polyfills/polyfills.test.ts"]
   },
   {
     "features": "math-sum-precise",
     "answer": "polyfilled",
     "why": "The sum is rounded once",
-    "proof": ["src/es/numbers/numbers.test.ts", "src/es/polyfills.test.ts"]
+    "proof": ["src/es/numbers/numbers.test.ts", "src/commands/build/polyfills/polyfills.test.ts"]
   },
   {
     "features": "uint8array-base64-hex",
     "answer": "polyfilled",
     "why": "`toBase64`, `fromBase64`, `setFromBase64` and the same for hex",
-    "proof": ["src/es/binary/binary.test.ts", "src/es/polyfills.test.ts"]
+    "proof": ["src/es/binary/binary.test.ts", "src/commands/build/polyfills/polyfills.test.ts"]
   },
   {
     "features": "temporal",
     "answer": "polyfilled",
-    "why": "A host module that names `Temporal` gets it, and the globals of the host stay as they are. In a page it is a global",
-    "proof": ["src/es/catalog.test.ts", "src/testing/runtime/loading/modules/semantics.test.ts"]
+    "why": "A host module that names `Temporal` gets it, and no global is made. In a page it is a global",
+    "proof": ["src/commands/build/polyfills/polyfills.test.ts", "src/testing/runtime/loading/modules/semantics.test.ts"]
   },
   {
     "features": "float16array",
     "answer": "polyfilled",
-    "why": "A host module that names `Float16Array` gets it. `Math.f16round` and the methods of `DataView` are added",
+    "why": "A module that names `Float16Array` gets it, and no global is made. `Math.f16round` and the methods of `DataView` are added",
     "proof": [
       "src/es/numbers/numbers.test.ts",
-      "src/es/catalog.test.ts",
+      "src/commands/build/polyfills/polyfills.test.ts",
       "src/testing/runtime/loading/modules/semantics.test.ts"
     ]
   },
@@ -76,13 +76,13 @@
     "features": "atomics-pause",
     "answer": "polyfilled",
     "why": "It does nothing, as the specification allows",
-    "proof": ["src/es/polyfills.test.ts"]
+    "proof": ["src/commands/build/polyfills/polyfills.test.ts"]
   },
   {
     "features": "is-error promise-try regexp-escape",
     "answer": "polyfilled",
     "why": "Added where it is missing",
-    "proof": ["src/es/functions/functions.test.ts", "src/es/polyfills.test.ts"]
+    "proof": ["src/es/functions/functions.test.ts", "src/commands/build/polyfills/polyfills.test.ts"]
   },
   {
     "features": "regexp-modifiers duplicate-named-groups",
@@ -98,7 +98,8 @@
   {
     "features": "intl-duration-format intl-locale-info",
     "answer": "asWritten",
-    "why": "It is missing in an older remote host: test for it, or list only `ui` in `extensionKind`"
+    "why": "It is missing in an older remote host, and `build` warns: test for it, or list only `ui` in `extensionKind`",
+    "proof": ["src/commands/build/polyfills/polyfills.test.ts"]
   },
   {
     "features": "bigint-math",
