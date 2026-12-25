@@ -30,7 +30,9 @@
   "files": [
     "src",
     "!src/**/*.test.ts",
-    "!src/testing",
+    "!src/**/testing",
+    "!src/**/fake-*.ts",
+    "!src/i18n/conformance",
     "scripts/install-binaries.mjs",
     "binaries.json",
     "README.md",
