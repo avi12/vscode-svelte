@@ -1,9 +1,9 @@
 import { spawnSync } from "node:child_process";
 // Fetches the prebuilt binaries of this machine's platform into `<package>/bin/<target>/` (else `~/.vscode-svelte/bin/
-// <version>/<target>/` when the package is read-only): run lazily by the runtime the first time a binary is needed, and
-// by `vscode-svelte fetch`. There is no install-time hook. Plain Node, no dependencies,
-// since it runs before anything else is installed. `binaries.json`, which the release writes into the package, names the
-// release asset of each target and its sha256; a clone of the repository has none, builds with Cargo and needs nothing here
+// <version>/<target>/` when the package is read-only, or too deep for Windows): run lazily by the runtime the first time
+// a binary is needed, and by `vscode-svelte fetch`. There is no install-time hook. Plain Node, no dependencies, since it
+// runs before anything else is installed. `binaries.json`, which the release writes into the package, names the release
+// asset of each target and its sha256; a clone of the repository has none, builds with Cargo and needs nothing here
 import { createHash } from "node:crypto";
 import { accessSync, constants } from "node:fs";
 import {
@@ -41,6 +41,10 @@ const MAX_REDIRECTS = 5;
 const HTTP_OK = 200;
 const HTTP_REDIRECT = 300;
 const HTTP_BAD_REQUEST = 400;
+/** The longest path that Windows starts a program from, or in, whatever its long path setting. */
+const WINDOWS_LONGEST_PATH = 259;
+/** What the name of a binary, or the process id of a folder it is unpacked in, may add to a target's folder. */
+const NAME_ROOM = 32;
 const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SUPPORTED = new Set(distribution.platforms.map(({ platform, arch }) => `${platform}-${arch}`));
 
@@ -95,7 +99,7 @@ function targetFolder({ root = PACKAGE_ROOT, target }) {
   return path.join(root, BINARY_FOLDER, target);
 }
 
-/** The folders that may hold a target's binaries, in order: the package's, then the user's cache for a read-only package. */
+/** The folders that may hold a target's binaries, in order: the package's, then the user's cache. */
 export function binaryFolders({ root = PACKAGE_ROOT, target, version, home = homedir() }) {
   return [
     targetFolder({
@@ -104,6 +108,11 @@ export function binaryFolders({ root = PACKAGE_ROOT, target, version, home = hom
     }),
     path.join(home, ".vscode-svelte", BINARY_FOLDER, version, target)
   ];
+}
+
+/** Whether a binary in `folder` can be started, which Windows refuses for a deep one, such as of a nested install. */
+function isStartable({ folder, platform }) {
+  return platform !== "win32" || folder.length + NAME_ROOM <= WINDOWS_LONGEST_PATH;
 }
 
 function isWritable(folder) {
@@ -270,7 +279,14 @@ export async function installBinaries({
       asset
     })
   );
-  const folder = installedFolder ?? candidates.find(candidate => isWritable(path.dirname(candidate))) ?? candidates[0];
+  const writableFolder = candidates.find(candidate => {
+    const isTakingPrograms = isStartable({
+      folder: candidate,
+      platform
+    });
+    return isTakingPrograms && isWritable(path.dirname(candidate));
+  });
+  const folder = installedFolder ?? writableFolder ?? candidates[0];
   if (
     isInstalled({
       folder,

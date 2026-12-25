@@ -265,3 +265,25 @@ test("parses --target as a repeat, a comma list or all, and names the valid ones
     { targets: [] }
   );
 });
+
+test("goes to the user's cache when Windows takes no path as long as the package's", async () => {
+  const { archive, sha256 } = makeArchive("deep");
+  const root = makePackage({
+    name: path.join("deep", ...Array.from({ length: 5 }, () => "d".repeat(50))),
+    sha256
+  });
+  const home = path.join(scratch, "home");
+  const { status, message, folder } = await installBinaries({
+    root,
+    ...MACHINE,
+    platform: "win32",
+    target: TARGET,
+    home,
+    env: {
+      [DIRECTORY_ENV]: archive
+    }
+  });
+  assert.equal(status, "installed", message);
+  assert.equal(folder, path.join(home, ".vscode-svelte", "bin", VERSION, TARGET));
+  assert.equal(readFileSync(path.join(folder ?? "", "vscode-hot"), "utf8"), "binary");
+});
