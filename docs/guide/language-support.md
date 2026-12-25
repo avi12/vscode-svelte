@@ -135,9 +135,10 @@ VS Code's own CSS editor underlines `attr(data-w type(<length>))`, `url("a.svg" 
 
 ### `using` in the head of a loop
 
-`for (using file = open(), …; …; …)` closes its resources after every turn, not once at the end, when a function inside
-the loop uses one of its variables. That is a mistake of V8, in Chrome 136, 138 and 146 alike. `build` compiles `using`, so
-a built extension is right, but `dev` leaves it to your VS Code. Write it before the loop, in a block.
+`for (using file = open(), …; …; …)` closes its resources after every turn, not once at the end, when a function is
+written anywhere in the loop, a `[Symbol.dispose]() { … }` in its head included. That is a mistake of V8, in Chrome 136,
+138 and 146 alike. `build` compiles `using`, so a built extension is right, but `dev` leaves it to your VS Code. Write it
+before the loop, in a block.
 
 ## Licenses of the polyfills
 

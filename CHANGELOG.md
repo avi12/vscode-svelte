@@ -30,6 +30,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Host modules of one import cycle that are imported at the same time no longer hang in `dev`
+- `build` no longer warns of an API a VS Code lacks when only a text of the module names it
+- On Windows, a package installed in a deep folder keeps its binaries in `~/.vscode-svelte/bin`, where Windows can start them
 - A class field with no value (`name;`) of a `.ts` file is there in a built extension and in the pages, and the others are defined, not assigned, also where `tsconfig.json` names no `target`
 - `pade-ide-bridge` was a dependency installed from GitHub, which pnpm refuses in a subdependency and npm cannot verify; its build now ships inside the package (`src/vendor/`)
 - `vscode-svelte pack` fails a tarball whose dependencies are `git:`, `github:`, `file:` or `link:` specifiers, naming the dependency
