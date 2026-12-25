@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { setImmediate } from "node:timers/promises";
+import { setTimeout } from "node:timers/promises";
 
 import { functionEvaluator } from "#runtime/native/modules/evaluator/function-evaluator.ts";
 
+/** How long the imports get before they count as hanging. */
+const PATIENCE_MILLISECONDS = 5000;
+const HANGING = Symbol("hanging");
 const SLOW = "await new Promise(resolve => setTimeout(resolve, 5));";
 
 interface Written {
@@ -36,16 +39,14 @@ async function runOrder({ modules, roots }: { modules: Record<string, Written>; 
     },
     hotOf: () => (id: string) => ran.push(id)
   });
-  let isOver = false;
-  const all = Promise.all(roots.map(importModule)).finally(() => {
-    isOver = true;
-  });
-  all.catch(() => {});
-  for (let turn = 0; turn < 1000 && !isOver; turn++) {
-    await setImmediate();
-  }
-  assert.ok(isOver, `They wait for each other, and only ${ran.join(" ")} ran`);
-  await all;
+  const all = Promise.all(roots.map(importModule));
+  const patience = new AbortController();
+  const outcome = await Promise.race([
+    all,
+    setTimeout(PATIENCE_MILLISECONDS, HANGING, { signal: patience.signal }).catch(() => undefined)
+  ]);
+  patience.abort();
+  assert.notEqual(outcome, HANGING, `They wait for each other, and only ${ran.join(" ")} ran`);
   return ran.join(" ");
 }
 
