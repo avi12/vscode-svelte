@@ -296,6 +296,20 @@ test("what no polyfill can bring is a warning, and what the polyfills themselves
   ]);
 });
 
+test("a text that names an API is no use of it, and a member named by one is", async context => {
+  const { warnings } = await build({
+    context,
+    files: {
+      "entrypoints/main.ts": entrypoint({
+        use: '[`Intl.DurationFormat, ${1} Intl.Locale getWeekInfo`, "see Intl.DurationFormat", table]'
+      }).replace(/^/u, 'import { table } from "../utils/table.ts";\n'),
+      "utils/table.ts": 'export const table = [Intl["DurationFormat"], "the DurationFormat"];\n'
+    }
+  });
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0] ?? "", /^utils\/table\.ts: `Intl\.DurationFormat`/u);
+});
+
 for (const sourcemap of ["true", '"inline"', '"hidden"']) {
   test(`a source map of the kind ${sourcemap} still names the lines of the sources`, async context => {
     const { root, read } = await build({

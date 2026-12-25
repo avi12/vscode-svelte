@@ -1,11 +1,17 @@
 // Which files of a finished bundle use what the engine lacks and nothing brings, for the warnings of a build
 
-import type { Rolldown } from "vite";
+import { createRequire } from "node:module";
+
+import type { ESTree, Rolldown } from "vite";
 
 import { importedGlobalsIn, namesIn, polyfillsFor, unavailableIn } from "#es/catalog.ts";
 import type { Realm } from "#es/catalog.ts";
 import { isPolyfillCode } from "#es/polyfills.ts";
+import type { Vite } from "#shared/vite/own-vite.ts";
 import { projectFile } from "#shared/vite/project-files.ts";
+
+/** A text that may name a member: `Intl["DurationFormat"]`. */
+const MEMBER_NAME = /^[\w$]+$/u;
 
 /** What {@link lackedIn} goes by. */
 interface Engine {
@@ -35,6 +41,44 @@ function lackedIn({ code, isRefusing, ...target }: Engine & { code: string }) {
     unavailable: unavailableIn(source),
     refused: isRefusing ? [...importedGlobalsIn(source), ...polyfillsFor(source)] : []
   };
+}
+
+/** The code without the texts it holds, such as a table of API names, but for one that may name a member. */
+function withoutTexts(code: string) {
+  // Loaded late, as few bundles come this far
+  const vite: Vite = createRequire(import.meta.url)("vite");
+  const { program, errors } = vite.parseSync("module.js", code);
+  if (errors.length > 0) {
+    return code;
+  }
+
+  const texts: Pick<ESTree.Node, "start" | "end">[] = [];
+  function visitLiteral(node: ESTree.Node) {
+    const isText = node.type === "Literal" && typeof node.value === "string" && !MEMBER_NAME.test(node.value);
+    if (isText) {
+      texts.push(node);
+    }
+  }
+
+  function visitTemplate(node: ESTree.TemplateElement) {
+    if (!MEMBER_NAME.test(node.value.raw)) {
+      texts.push(node);
+    }
+  }
+
+  new vite.Visitor({
+    Literal: visitLiteral,
+    TemplateElement: visitTemplate
+  }).visit(program);
+  let end = 0;
+  const kept = texts
+    .toSorted((one, other) => one.start - other.start)
+    .map(text => {
+      const before = code.slice(end, text.start);
+      ({ end } = text);
+      return before;
+    });
+  return [...kept, code.slice(end)].join(" ");
 }
 
 /** The modules that the chunks are made of, by the file from the extension folder. Polyfills ask before they use. */
@@ -72,10 +116,17 @@ export function missingIn({ root, chunks, isBrought, ...engine }: Finished) {
     root,
     chunks
   }).map(({ file, code }) => {
-    const { unavailable, refused } = lackedIn({
+    const { unavailable: named, refused } = lackedIn({
       code,
       ...engine
     });
+    const unavailable =
+      named.length === 0
+        ? []
+        : unavailableIn({
+            code: withoutTexts(code),
+            ...engine
+          });
     return {
       file,
       code,
