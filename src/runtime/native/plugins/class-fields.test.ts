@@ -68,6 +68,86 @@ test("a built extension defines class fields, in either extension host", async c
   }
 });
 
+const DECORATED = [
+  "const names: string[] = [];",
+  "function noted(_type: object, key: string) { names.push(key); }",
+  "class Marked { @noted run() {} }",
+  'export const answer = () => [new Marked(), ...names].slice(1).join(" ");',
+  ""
+].join("\n");
+/** Of no language but its plugin's. */
+const OTHER_LANGUAGE = "say hello";
+const TRANSLATOR =
+  'transform: (code, id) => id.endsWith(".said.ts") ? "export const answer = () => " + JSON.stringify(code) : undefined';
+
+for (const [title, { config, module, expected }] of Object.entries({
+  "a tsconfig that the Vite config names": {
+    config: '{ tsconfig: "tsconfig.old.json" }',
+    module: DECORATED,
+    expected: "run"
+  },
+  "a file that the Vite config excludes": {
+    config: `{ oxc: { exclude: /\\.said\\.ts$/ }, plugins: [{ name: "own", ${TRANSLATOR} }] }`,
+    module: OTHER_LANGUAGE,
+    expected: OTHER_LANGUAGE
+  },
+  "a plugin that turns Vite's step off": {
+    config: `{ plugins: [{ name: "own", config: () => ({ oxc: false }), ${TRANSLATOR} }] }`,
+    module: OTHER_LANGUAGE,
+    expected: OTHER_LANGUAGE
+  }
+})) {
+  test(`a build follows ${title}`, async context => {
+    const root = extensionFixture({
+      context,
+      manifest: {
+        browser: undefined
+      },
+      files: {
+        "tsconfig.json": NO_TARGET,
+        "tsconfig.old.json": JSON.stringify({
+          compilerOptions: {
+            experimentalDecorators: true
+          }
+        }),
+        "vite.host.ts": `export default ${config};\n`,
+        "lib/words.said.ts": module,
+        "entrypoints/main.ts":
+          'import { answer } from "../lib/words.said.ts";\nexport default { kind: "extension", activate: () => answer() };\n'
+      }
+    });
+    await buildFixture({
+      root,
+      config: {
+        vite: {
+          host: "vite.host.ts"
+        }
+      }
+    });
+    assert.deepEqual(await activateInNode({ root }), {
+      value: expected,
+      errors: []
+    });
+  });
+}
+
+test("the server takes the types off by itself where the tsconfig cannot be read", context => {
+  for (const tsconfig of ["{ broken", JSON.stringify({ extends: "not-installed/tsconfig.json" })]) {
+    const root = folderWith({
+      context,
+      tsconfig
+    });
+    assert.equal(
+      withoutTypes({
+        file: `${root}/held.ts`,
+        source: PLAIN,
+        defines: {}
+      }),
+      undefined
+    );
+  }
+});
+
 /** What a page's script or a worker's answers. */
 function answerOf(script: string) {
   const answers: string[] = [];

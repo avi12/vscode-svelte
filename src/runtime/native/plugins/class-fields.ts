@@ -23,10 +23,16 @@ interface CompilerOptions {
   useDefineForClassFields?: boolean;
 }
 
+/** Has every file follow the one `tsconfig.json` at a path, which it reads once. */
+type TsconfigCache = new (tsconfigFile: string) => object;
+
 /** What is used of `rolldown/experimental`, a package of Vite's own. */
-export interface TsconfigReader {
+export interface TsconfigReader extends Record<"TsconfigCache", TsconfigCache> {
   /** The `tsconfig.json` that applies to a file, with what it extends. */
-  resolveTsconfig: (file: string) => {
+  resolveTsconfig: (
+    file: string,
+    cache?: object
+  ) => {
     tsconfig: {
       compilerOptions?: CompilerOptions;
     };
@@ -38,10 +44,21 @@ export const TSCONFIG_READER = "rolldown/experimental";
 
 /**
  * The `tsconfig` option of a transform of `file`. A `target` or `useDefineForClassFields` that the project wrote counts
- * as it does for TypeScript.
+ * as it does for TypeScript. `configured` is the `tsconfig` of the Vite config, which stands for the nearest one.
  */
-export function tsconfigOf({ reader, file }: { reader: TsconfigReader; file: string }) {
-  const found = reader.resolveTsconfig(file);
+export function tsconfigOf({
+  reader,
+  file,
+  configured
+}: {
+  reader: TsconfigReader;
+  file: string;
+  configured?: string | undefined;
+}) {
+  const found = reader.resolveTsconfig(
+    file,
+    configured === undefined ? undefined : new reader.TsconfigCache(configured)
+  );
   if (!found) {
     return false;
   }
@@ -74,15 +91,16 @@ export async function tsconfigReader(folder: string) {
  */
 export function classFields({ vite, viteFolder }: { vite: Vite; viteFolder: string }) {
   let options: Parameters<Vite["transformWithOxc"]>[2] = {};
-  let isOff = false;
+  let configured: string | undefined;
+  /** Whether Vite's step would take the types off a module. */
+  let isTaken: ReturnType<Vite["createFilter"]> | undefined;
   let reading: ReturnType<typeof tsconfigReader> | undefined;
   return {
     name: "vscode-svelte:class-fields",
     enforce: "pre",
     config({ oxc }) {
       // Whoever turns the step off has another one
-      isOff = oxc === false;
-      return isOff
+      return oxc === false
         ? null
         : {
             oxc: {
@@ -90,26 +108,40 @@ export function classFields({ vite, viteFolder }: { vite: Vite; viteFolder: stri
             }
           };
     },
-    configResolved({ oxc }) {
-      options = Object.fromEntries(Object.entries(oxc || {}).filter(([name]) => !STEP_OPTIONS.has(name)));
+    configResolved({ oxc, tsconfig }) {
+      configured = tsconfig;
+
+      // A plugin that comes later may have turned it off too
+      if (oxc === false) {
+        isTaken = undefined;
+        return;
+      }
+
+      isTaken = vite.createFilter(
+        oxc.include,
+        [oxc.exclude ?? []].flat().filter(pattern => pattern !== TYPESCRIPT)
+      );
+      options = Object.fromEntries(Object.entries(oxc).filter(([name]) => !STEP_OPTIONS.has(name)));
     },
     transform: {
       filter: {
         id: TYPESCRIPT
       },
       async handler(code, id) {
-        if (isOff) {
+        const [file = id] = splitQuery(id);
+        const isLeft = !isTaken?.(id) && !isTaken?.(file);
+        if (isLeft) {
           return undefined;
         }
 
         reading ??= tsconfigReader(viteFolder);
-        const [file = id] = splitQuery(id);
         const { code: compiled, map } = await vite.transformWithOxc(code, id, {
           ...options,
           sourcemap: true,
           tsconfig: tsconfigOf({
             reader: await reading,
-            file: slashed(file)
+            file: slashed(file),
+            configured
           })
         });
         return {

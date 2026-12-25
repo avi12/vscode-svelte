@@ -32,7 +32,22 @@ const ofVite = createRequire(own.resolve("vite"));
 const { transformSync }: RolldownUtils = ofVite("rolldown/utils");
 const reader: TsconfigReader = ofVite(TSCONFIG_READER);
 
-/** The JavaScript of a TypeScript module, with its source map in it; `undefined` for one that does not parse. */
+/** The `tsconfig` option for a file; `undefined` where its `tsconfig.json`, or one that it extends, cannot be read. */
+function readableTsconfigOf(file: string) {
+  try {
+    return tsconfigOf({
+      reader,
+      file
+    });
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The JavaScript of a TypeScript module, with its source map in it; `undefined` for one that does not parse, or whose
+ * `tsconfig.json` does not.
+ */
 export function withoutTypes({
   file,
   source,
@@ -42,14 +57,16 @@ export function withoutTypes({
   source: string;
   defines: Record<string, string>;
 }) {
+  const tsconfig = readableTsconfigOf(file);
+  if (tsconfig === undefined) {
+    return undefined;
+  }
+
   const { code, map, errors } = transformSync(file, source, {
     target: "esnext",
     sourcemap: true,
     define: defines,
-    tsconfig: tsconfigOf({
-      reader,
-      file
-    })
+    tsconfig
   });
   if (errors.length > 0) {
     return undefined;
