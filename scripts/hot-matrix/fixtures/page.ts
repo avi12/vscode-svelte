@@ -7,6 +7,9 @@ export function svg(fill: string) {
 }
 
 export const pageFiles: Record<string, string> = {
+  // The page writes there as in a workspace. Shipped with the extension, a write would swap the host module that names
+  // the folder, which rejects the calls the next cases have in flight
+  ".vscodeignore": "bridge/**\n",
   "entrypoints/page/index.ts": `import { defineWebviewViewProvider } from "vscode-svelte/entrypoints";
 import { commands } from "vscode";
 import { createWeb } from "vscode-svelte/web";
