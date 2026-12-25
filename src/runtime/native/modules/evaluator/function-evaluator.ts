@@ -14,6 +14,8 @@ import { assertSupported, createJsonExporters, ImportType, sourceIdOf } from "./
 import type { ImportAttributes } from "./typed-imports.ts";
 import { declareClass } from "./versions/emitted-class.ts";
 import { createForwarders } from "./versions/forwarders.ts";
+import { waitFor } from "./versions/import-waits.ts";
+import type { Waiter } from "./versions/import-waits.ts";
 import { createInstanceTracker } from "./versions/instance-tracker.ts";
 import type { Constructor, MigrationReport } from "./versions/instance-tracker.ts";
 import { createModuleRuns } from "./versions/module-runs.ts";
@@ -56,21 +58,23 @@ export const FUNCTION_PROLOGUE = '"use strict";return (async()=>{';
 /** After a module's code, on a line of its own, so a closing line comment ends before it. */
 export const FUNCTION_EPILOGUE = "\n})();";
 
-type ModuleRecord = Exporter & {
-  url: string;
-  done: Promise<unknown>;
-  /** Whether its code ran to the end. */
-  isRun: boolean;
-  waiting: ReturnType<typeof createWaiting>;
-};
+type ModuleRecord = Exporter &
+  Waiter & {
+    url: string;
+    done: Promise<unknown>;
+    /** Whether its code ran to the end. */
+    isRun: boolean;
+    waiting: ReturnType<typeof createWaiting>;
+  };
 
 type StaticRequest = ImportRequest & {
   /** The names it takes, `default` among them. */
   names: string[];
   /** The modules whose run waits for it. */
   chain: ReadonlySet<string>;
-  /** Of the importer, when its code says that it has all its imports; otherwise each is waited for to its end. */
-  waiting: ReturnType<typeof createWaiting> | undefined;
+  importer: ModuleRecord;
+  /** Whether the importer's code says that it has all its imports; otherwise each is waited for to its end. */
+  isTelling: boolean;
 };
 
 /** What the server says of a static import besides its specifier. */
@@ -97,6 +101,14 @@ export interface FunctionVersion {
   id: string;
   url: string;
   file: string;
+}
+
+interface Start {
+  id: string;
+  /** The modules whose run waits for it. */
+  chain: ReadonlySet<string>;
+  /** The number of the load it is part of. */
+  load: number;
 }
 
 interface EvaluatorParts {
@@ -140,7 +152,10 @@ export function functionEvaluator(parts: EvaluatorParts) {
   const records: Map<string, ModuleRecord> = new Map();
   /** What importers that ask for JSON get, by the exports of the module it is read from. */
   const jsonExporterOf = createJsonExporters();
-  function evaluate({ version, chain }: { version: FunctionVersion; chain: ReadonlySet<string> }) {
+  let loadCount = 0;
+  let startCount = 0;
+
+  function evaluate({ version, chain, load }: Omit<Start, "id"> & { version: FunctionVersion }) {
     const source = takeSource(version.url);
     if (source === undefined) {
       throw new Error(`No code for ${version.url}`);
@@ -172,6 +187,18 @@ export function functionEvaluator(parts: EvaluatorParts) {
 
     const current = runs.begin(version);
     const waiting = createWaiting();
+    startCount += 1;
+    const record: ModuleRecord = {
+      url: version.url,
+      exports,
+      absenceOf,
+      done: Promise.resolve(),
+      isRun: false,
+      waiting,
+      load,
+      start: startCount,
+      waits: new Set()
+    };
     const helpers = [
       exports,
       meta,
@@ -182,7 +209,8 @@ export function functionEvaluator(parts: EvaluatorParts) {
           attributes,
           chain: inner,
           version,
-          waiting: isTellingOfImports(source) ? waiting : undefined
+          importer: record,
+          isTelling: isTellingOfImports(source)
         }),
       (specifier: unknown, options?: ImportCallOptions) =>
         importDynamically({
@@ -215,14 +243,6 @@ export function functionEvaluator(parts: EvaluatorParts) {
       waiting.ready
     ];
 
-    const record: ModuleRecord = {
-      url: version.url,
-      exports,
-      absenceOf,
-      done: Promise.resolve(),
-      isRun: false,
-      waiting
-    };
     records.set(version.id, record);
     onExports?.({
       id: version.id,
@@ -240,19 +260,28 @@ export function functionEvaluator(parts: EvaluatorParts) {
   }
 
   /** The record of a project module's current version, whose code runs from here on when it had not. */
-  async function startProject({ id, chain }: { id: string; chain: ReadonlySet<string> }) {
+  async function startProject({ id, chain, load }: Start) {
     const version = await versionOf(id);
     const known = records.get(id);
     return known?.url === version.url
       ? known
       : evaluate({
           version,
-          chain
+          chain,
+          load
         });
   }
 
   /** What an import that asks for JSON gets of the module that holds it. */
-  async function importStatically({ specifier, names, attributes, chain, version, waiting }: StaticRequest) {
+  async function importStatically({
+    specifier,
+    names,
+    attributes,
+    chain,
+    version,
+    importer,
+    isTelling
+  }: StaticRequest) {
     assertSupported({
       attributes,
       specifier,
@@ -279,7 +308,8 @@ export function functionEvaluator(parts: EvaluatorParts) {
     });
     const record = await startProject({
       id,
-      chain
+      chain,
+      load: importer.load
     });
     const isJson = attributes["type"] === ImportType.JSON;
     const exporter = isJson
@@ -293,18 +323,24 @@ export function functionEvaluator(parts: EvaluatorParts) {
       return exporter.exports;
     }
 
-    const done = record.done.then(() =>
-      assertExports({
-        names,
-        exporter,
-        id: specifier,
-        importer: version.file
-      })
-    );
-    await (waiting?.start({
-      done,
-      isOnHold: record.waiting.isOnHold
-    }) ?? done);
+    const done = waitFor({
+      from: importer,
+      to: record,
+      done: record.done.then(() =>
+        assertExports({
+          names,
+          exporter,
+          id: specifier,
+          importer: version.file
+        })
+      )
+    });
+    await (isTelling
+      ? importer.waiting.start({
+          done,
+          isOnHold: record.waiting.isOnHold
+        })
+      : done);
     return exporter.exports;
   }
 
@@ -349,9 +385,11 @@ export function functionEvaluator(parts: EvaluatorParts) {
 
   /** The exports of the current version of a project module, run first when it has not. */
   async function importModule(id: string) {
+    loadCount += 1;
     const { exports, done } = await startProject({
       id,
-      chain: new Set()
+      chain: new Set(),
+      load: loadCount
     });
     await done;
     return exports;
