@@ -23,7 +23,7 @@ see [The native programs](#the-native-programs)
 ```text
 my-extension/
   package.json              manifest; "main": "./out/extension.cjs"
-  tsconfig.json             "paths": { "@/*": ["./*"] }
+  tsconfig.json             "target": "ESNext", "paths": { "@/*": ["./*"] }
   entrypoints/
     <name>.ts               host entrypoint
     <name>/index.ts         host entrypoint, as a folder
