@@ -1,5 +1,5 @@
 /** Workbench colors the page shows side by side. */
-export interface SwatchGroup {
+interface SwatchGroup {
   readonly title: string;
   /** Workbench color ids, as `colors` in a theme file names them. */
   readonly colorIds: readonly string[];
