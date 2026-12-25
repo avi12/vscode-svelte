@@ -8,6 +8,7 @@ import { Realm } from "#es/catalog.ts";
 import { HostTarget, runsOn } from "#runtime/entrypoints/discover.ts";
 import type { Target } from "#runtime/entrypoints/discover.ts";
 import { rootAliases } from "#runtime/host/root-alias.ts";
+import { classFields } from "#runtime/native/plugins/class-fields.ts";
 import { hostConfigFile } from "#shared/config.ts";
 import type { ConfiguredExtension } from "#shared/config.ts";
 import { targetsFor } from "#shared/engines/targets.ts";
@@ -15,6 +16,7 @@ import type { entrypointsOf } from "#shared/entrypoints.ts";
 import { browserSchema, mainSchema, readManifest, webEntryFiles } from "#shared/manifest/manifest.ts";
 import { importAttributes } from "#shared/vite/import-attributes.ts";
 import { ownEffects } from "#shared/vite/own-effects.ts";
+import { HOST_VITE_FOLDER } from "#shared/vite/own-vite.ts";
 import type { Vite } from "#shared/vite/own-vite.ts";
 
 import { externalsPlugin } from "./externals/plugin.ts";
@@ -198,7 +200,11 @@ async function bundleHost({ vite, root, config, entrypoints, shipment, polyfills
                 // VS Code gives the bundle no URL; `dev --web` gives a module one of this form
                 url: JSON.stringify(`file:///${path.relative(root, file).replaceAll("\\", "/")}`)
               })
-            ])
+            ]),
+        classFields({
+          vite,
+          viteFolder: HOST_VITE_FOLDER
+        })
       ],
       // A worker has no `process`: a dependency's check of the environment is settled while building
       ...(isNode

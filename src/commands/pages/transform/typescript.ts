@@ -6,6 +6,9 @@ import path from "node:path";
 
 import type { transformWithOxc } from "vite";
 
+import { TSCONFIG_READER, tsconfigOf } from "#runtime/native/plugins/class-fields.ts";
+import type { TsconfigReader } from "#runtime/native/plugins/class-fields.ts";
+
 export const TYPESCRIPT = /\.m?ts$/u;
 
 /** What is used of `rolldown/utils`, a package of Vite's own. */
@@ -25,7 +28,9 @@ interface RolldownUtils {
 }
 
 const own = createRequire(import.meta.url);
-const { transformSync }: RolldownUtils = createRequire(own.resolve("vite"))("rolldown/utils");
+const ofVite = createRequire(own.resolve("vite"));
+const { transformSync }: RolldownUtils = ofVite("rolldown/utils");
+const reader: TsconfigReader = ofVite(TSCONFIG_READER);
 
 /** The JavaScript of a TypeScript module, with its source map in it; `undefined` for one that does not parse. */
 export function withoutTypes({
@@ -40,7 +45,11 @@ export function withoutTypes({
   const { code, map, errors } = transformSync(file, source, {
     target: "esnext",
     sourcemap: true,
-    define: defines
+    define: defines,
+    tsconfig: tsconfigOf({
+      reader,
+      file
+    })
   });
   if (errors.length > 0) {
     return undefined;

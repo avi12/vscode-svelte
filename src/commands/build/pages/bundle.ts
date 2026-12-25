@@ -3,18 +3,19 @@ import path from "node:path";
 
 import { ModuleFormat } from "#commands/build/format.ts";
 import type { Entrypoints } from "#commands/build/host-bundle.ts";
-import { pageStylesPlugin } from "#commands/build/page-styles.ts";
 import { keepNamesByDefault } from "#commands/build/keep-names.ts";
+import { pageStylesPlugin } from "#commands/build/page-styles.ts";
 import { pagePolyfills, scriptPolyfills, workerGlobals } from "#commands/build/polyfills/plugin.ts";
 import { ofPageWorker, Runtime } from "#commands/build/polyfills/polyfills.ts";
 import type { Polyfills } from "#commands/build/polyfills/polyfills.ts";
 import { Realm } from "#es/catalog.ts";
+import { classFields } from "#runtime/native/plugins/class-fields.ts";
 import { pagesConfigFile } from "#shared/config.ts";
 import type { ConfiguredExtension } from "#shared/config.ts";
 import { PAGE_ENTRY, PAGES_OUT_FOLDER } from "#shared/protocol.ts";
 import { importAttributes } from "#shared/vite/import-attributes.ts";
 import { ownEffects } from "#shared/vite/own-effects.ts";
-import { importHostVite, importOwnVite } from "#shared/vite/own-vite.ts";
+import { HOST_VITE_FOLDER, importHostVite, importOwnVite } from "#shared/vite/own-vite.ts";
 import { pagesViteOptions } from "#shared/vite/pages-vite.ts";
 import { acceptLatestSyntax } from "#shared/vite/svelte-syntax.ts";
 
@@ -49,6 +50,10 @@ export async function buildPages({ root, config, entrypoints, polyfills }: Pages
   // The extension's Vite may be older than the one that has the visitor of a syntax tree
   const hostVite = await importHostVite();
   const workerPolyfills = ofPageWorker(polyfills);
+  const hostParts = {
+    vite: hostVite,
+    viteFolder: HOST_VITE_FOLDER
+  };
   try {
     await vite.build({
       ...pagesViteOptions({
@@ -86,7 +91,8 @@ export async function buildPages({ root, config, entrypoints, polyfills }: Pages
             isNested: true
           }),
           standaloneWorker(hostVite),
-          scriptPolyfills(workerPolyfills)
+          scriptPolyfills(workerPolyfills),
+          classFields(hostParts)
         ]
       },
       plugins: [
@@ -108,7 +114,8 @@ export async function buildPages({ root, config, entrypoints, polyfills }: Pages
           realm: Realm.PAGE
         }),
         minifier.plugin,
-        pageStylesPlugin(pages)
+        pageStylesPlugin(pages),
+        classFields(hostParts)
       ]
     });
   } catch (error) {

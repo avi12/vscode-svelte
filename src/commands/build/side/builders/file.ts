@@ -21,6 +21,7 @@ import { targetByDefault } from "#commands/build/syntax/target.ts";
 import { buildAwaiting, isAwaitRefusal } from "#commands/build/syntax/top-level-await.ts";
 import { Realm } from "#es/catalog.ts";
 import { rootAliases } from "#runtime/host/root-alias.ts";
+import { classFields } from "#runtime/native/plugins/class-fields.ts";
 import { hostConfigFile, pagesConfigFile } from "#shared/config.ts";
 import type { ConfiguredExtension } from "#shared/config.ts";
 import { oldestEnginesOf } from "#shared/engines/oldest-engines.ts";
@@ -29,7 +30,7 @@ import type { SideEntry } from "#shared/side-entries.ts";
 import { SideKind } from "#shared/side-entries.ts";
 import { importAttributes } from "#shared/vite/import-attributes.ts";
 import { ownEffects } from "#shared/vite/own-effects.ts";
-import { importHostVite, importOwnVite } from "#shared/vite/own-vite.ts";
+import { HOST_VITE_FOLDER, importHostVite, importOwnVite } from "#shared/vite/own-vite.ts";
 import type { Vite } from "#shared/vite/own-vite.ts";
 import { acceptLatestSyntax } from "#shared/vite/svelte-syntax.ts";
 
@@ -152,7 +153,8 @@ export async function buildFile(build: FileBuild) {
     acceptLatestSyntax();
   }
 
-  const vite = isPageLike ? await importOwnVite(root) : await importHostVite();
+  const hostVite = await importHostVite();
+  const vite = isPageLike ? await importOwnVite(root) : hostVite;
   function optionsFor(output: { format: ModuleFormat; input: string }) {
     return {
       root,
@@ -207,6 +209,10 @@ export async function buildFile(build: FileBuild) {
         recordPlugin({
           record,
           folder
+        }),
+        classFields({
+          vite: hostVite,
+          viteFolder: HOST_VITE_FOLDER
         })
       ],
       build: {

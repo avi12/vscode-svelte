@@ -30,6 +30,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- A class field with no value (`name;`) of a `.ts` file is there in a built extension and in the pages, and the others are defined, not assigned, also where `tsconfig.json` names no `target`
 - `pade-ide-bridge` was a dependency installed from GitHub, which pnpm refuses in a subdependency and npm cannot verify; its build now ships inside the package (`src/vendor/`)
 - `vscode-svelte pack` fails a tarball whose dependencies are `git:`, `github:`, `file:` or `link:` specifiers, naming the dependency
 

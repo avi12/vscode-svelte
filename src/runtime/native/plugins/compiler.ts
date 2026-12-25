@@ -14,6 +14,7 @@ import { compileModule } from "#runtime/native/modules/compile.ts";
 import { mapLimit } from "#runtime/shared/map-limit.ts";
 import { loadZod } from "#runtime/shared/zod/load.ts";
 
+import { classFields } from "./class-fields.ts";
 import {
   CSS_PLUGIN,
   Environment,
@@ -115,15 +116,25 @@ export async function createPluginCompiler({
         v8Version
       })
     : [];
+  const fields = classFields({
+    vite,
+    viteFolder
+  });
   const environmentName = isPages ? Environment.PAGES : Environment.HOST;
   const own = await pluginNames(written.plugins);
   const withPlugins = await openContainer({
     vite,
     config: {
       ...config,
-      plugins: [written.plugins, ...framework, ...lowering]
+      plugins: [written.plugins, ...framework, fields, ...lowering]
     },
-    names: new Set([...VITE_PLUGINS, ...(isPages ? [CSS_PLUGIN] : []), ...own, ...lowering.map(({ name }) => name)]),
+    names: new Set([
+      ...VITE_PLUGINS,
+      ...(isPages ? [CSS_PLUGIN] : []),
+      ...own,
+      fields.name,
+      ...lowering.map(({ name }) => name)
+    ]),
     name: environmentName
   });
   // What an import leads to without the plugins, which tells the imports they answer

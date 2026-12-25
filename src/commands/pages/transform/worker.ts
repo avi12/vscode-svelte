@@ -11,6 +11,7 @@ import type { Alias, ESTree, Plugin } from "vite";
 import { pageWorkers } from "#commands/build/pages/workers.ts";
 import { scriptPolyfills } from "#commands/build/polyfills/plugin.ts";
 import { createPolyfills, ofPageWorker } from "#commands/build/polyfills/polyfills.ts";
+import { classFields } from "#runtime/native/plugins/class-fields.ts";
 import { slashed, splitQuery } from "#runtime/native/plugins/compile-parts/module-ids.ts";
 import { importAttributes, importedFileOf } from "#shared/vite/import-attributes.ts";
 import { importOwnVite } from "#shared/vite/own-vite.ts";
@@ -141,7 +142,11 @@ async function bundle({ vite, file, root, folder, configFile, aliases, polyfills
         vite,
         record
       }),
-      scriptPolyfills(lacked)
+      scriptPolyfills(lacked),
+      classFields({
+        vite,
+        viteFolder: root
+      })
     ];
   }
 

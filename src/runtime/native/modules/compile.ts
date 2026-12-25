@@ -7,6 +7,7 @@ import path from "node:path";
 import type * as viteTypes from "vite";
 
 import { importFromFolder } from "#runtime/host/import-from-folder.ts";
+import { tsconfigOf, tsconfigReader } from "#runtime/native/plugins/class-fields.ts";
 
 import { COMMON_JS_EXTENSION } from "./evaluator/import-request.ts";
 import { parsedJson } from "./evaluator/typed-imports.ts";
@@ -163,7 +164,12 @@ export async function compileModule({
     folder: packageFolder
   });
   if (TRANSPILED.has(extension)) {
-    const { code, map } = await vite.transformWithOxc(source, id);
+    const { code, map } = await vite.transformWithOxc(source, id, {
+      tsconfig: tsconfigOf({
+        reader: await tsconfigReader(packageFolder),
+        file: id
+      })
+    });
     const encoded = Buffer.from(JSON.stringify(map)).toString("base64");
     return `${code}\n//# sourceMappingURL=data:application/json;base64,${encoded}`;
   }
