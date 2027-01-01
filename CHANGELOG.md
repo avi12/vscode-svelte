@@ -5,6 +5,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.0.4]
+
 ### Added
 
 - `chrome.runtime.setUninstallURL` (an `http` or `https` URL kept in the global storage; `vscode-svelte build` writes `out/uninstall-url.cjs` for a `vscode:uninstall` script that opens it at the next start of VS Code)
